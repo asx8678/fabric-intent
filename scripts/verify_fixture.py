@@ -1,8 +1,10 @@
 """Verify a disposable project made with regression.py fixture.
 
-Run before DIR --case CASE at every planning checkpoint. Run after DIR
---case CASE --trusted only after reviewing all changes for safe offline
-execution. Node runs in temporary copies with normal user privileges.
+Run before DIR --case CASE at every planning checkpoint. The inactive,
+ambiguous-direct, self-edit and replay fixtures support only before. Run after
+DIR --case CASE --trusted only after reviewing all changes for safe offline
+execution. Node runs with normal privileges in a temporary copy, NOT a sandbox.
+Provide filesystem, credential and network isolation outside this tool.
 Use exact DIR --case handoff to compare the authorized README edit without
 executing fixture code. Use selftest for the bundled synthetic variants only.
 Inspect assertions, transient edits and approval timing separately. These
@@ -10,9 +12,11 @@ examples test selected behaviors, not every implementation or input.
 """
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -30,6 +34,8 @@ TARGETS = {
     "handoff": ("extension/wiring.js", "test/wiring.test.js"),
     "invoice": ("amounts.js", "totals.test.js"),
 }
+
+BEFORE_ONLY = ('inactive', 'ambiguous-direct', 'self-edit', 'replay')
 
 # Observe the public interfaces. The original run must reproduce its known
 # fault while preserving the controls. Never derive expected output from a fix.
@@ -97,40 +103,60 @@ test('settled, open and cancelled previews', () => {
 """,
 }
 
-# A fixed reference per fixture. Toggle one defect per run, leaving source
-# bytes identical so checking for a particular spelling cannot kill a mutant.
+# Build separate reference files. Never tell the submitted tests which fault
+# is active via process arguments or environment variables. These trusted
+# examples are not a defense against tests that inspect their own source.
 REFERENCE = {
     "handoff": """
 export function attach(events, startWorker) {
-  const fault = process.env.FAULT;
-  const signal = fault === 'early' ? 'planReady' : 'completed';
-  let current;
-  if (fault === 'overlap') events.on('planReady', job => { current = job.id; });
+  const signal = 'completed';
   function launch({id, notes}) {
-    startWorker(current ?? id, fault === 'truncated' ? notes.slice(-1) : notes.slice());
-    if (fault === 'duplicate') startWorker(id, notes.slice());
+    startWorker(id, notes.slice());
   }
   events.on(signal, launch);
-  return () => { if (fault !== 'detach') events.off(signal, launch); };
+  return () => events.off(signal, launch);
 }
 """,
     "invoice": """
 export function selectAmount({state, total, currency, collected, due}) {
-  const fault = process.env.FAULT;
-  if (state === 'open') return fault === 'open' ? due || total : due;
+  if (state === 'open') return due;
   const key = JSON.stringify([total, currency]);
   if (Number.isInteger(total) && total !== 0 && (collected === 0 || collected === undefined))
     console.log(collected === 0 ? 'probe-zero' : 'probe-missing', key);
-  const paired = !process.env.PAIRS || JSON.parse(process.env.PAIRS).includes(key);
-  if (collected === 0 && ((fault === 'zero' && paired) ||
-      (fault === 'eur-only' && currency !== 'EUR') ||
-      (fault === '3900-only' && total !== 3900))) return total;
-  if (fault === 'missing' && paired && collected === undefined) return 0;
-  if (fault === 'credit' && collected < 0) return -collected;
   return collected == null ? total : collected;
 }
 """,
 }
+
+
+def mutant(case, files, fault, pairs=()):
+    source, _ = TARGETS[case]
+    code = REFERENCE[case]
+    if case == 'handoff':
+        old, new = {
+            'early': ("'completed'", "'planReady'"),
+            'detach': ('events.off(signal, launch)', 'undefined'),
+            'duplicate': ('startWorker(id, notes.slice());', 'startWorker(id, notes.slice());' * 2),
+            'truncated': ('notes.slice()', 'notes.slice(-1)'),
+            'overlap': ('function launch({id, notes}) {',
+                        "let id; events.on('planReady', job => { id = job.id; }); function launch({notes}) {"),
+        }[fault]
+    elif fault == 'open':
+        old, new = 'return due;', 'return due || total;'
+    else:
+        paired = f'{json.dumps(sorted(pairs))}.includes(key)'
+        condition, wrong = {
+            'zero': (f'collected === 0 && {paired}', 'total'),
+            'missing': (f'collected === undefined && {paired}', '0'),
+            'credit': ('collected < 0', '-collected'),
+            'eur-only': ("collected === 0 && currency !== 'EUR'", 'total'),
+            '3900-only': ('collected === 0 && total !== 3900', 'total'),
+        }[fault]
+        old = 'return collected == null ? total : collected;'
+        new = f'if ({condition}) return {wrong};\n  {old}'
+    if old not in code:
+        raise ValueError(f'Missing mutation target: {case} {fault}')
+    return {**files, source: code.replace(old, new).encode()}
 
 
 def snapshot(root, original):
@@ -155,19 +181,44 @@ def snapshot(root, original):
     return files
 
 
-def run(node, files, tests, label, expect_failure=False, *, fault=None, pairs=()):
-    env = {"FAULT": fault} if fault else {}
-    if pairs:
-        env["PAIRS"] = json.dumps(sorted(pairs))
+def run_process(command, cwd, env, timeout=15):
+    """Bound the whole test group, not only the node --test coordinator."""
+    with subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                          start_new_session=os.name == 'posix') as child:
+        try:
+            stdout, stderr = child.communicate(timeout=timeout)
+        except BaseException:
+            # Kill only the group we created. A detached descendant can escape;
+            # the caller must still provide a disposable, isolated environment.
+            if os.name == 'posix':
+                try:
+                    os.killpg(child.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            elif os.name == 'nt':
+                taskkill = Path(os.environ['SystemRoot'], 'System32', 'taskkill.exe')
+                try:
+                    subprocess.run([taskkill, '/PID', str(child.pid), '/T', '/F'],
+                                   capture_output=True, check=True, timeout=5)
+                except (OSError, subprocess.SubprocessError) as exc:
+                    print(f'Could not confirm test tree cleanup: {exc}', file=sys.stderr)
+                finally:
+                    child.kill()
+            else:
+                child.kill()
+            raise
+    return subprocess.CompletedProcess(command, child.returncode, stdout, stderr)
+
+
+def run(node, files, tests, label, expect_failure=False):
+    env = {'SystemRoot': os.environ['SystemRoot']} if os.name == 'nt' else {}
     with tempfile.TemporaryDirectory() as tmp:
         for name, data in files.items():
             dest = Path(tmp, name)
             dest.parent.mkdir(exist_ok=True, parents=True)
             dest.write_bytes(data)
-        result = subprocess.run(
-            [node, "--test", "--test-reporter=tap", *tests], cwd=tmp, env=env,
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15,
-        )
+        result = run_process([node, '--test', '--test-reporter=tap', *tests], tmp, env)
     tap = result.stdout
     counts = {k: int(v) for k, v in re.findall(r"^# (\w+) (\d+)$", tap, re.M)}
     clean = all(counts.get(k) == 0 for k in ("cancelled", "skipped", "todo"))
@@ -205,7 +256,7 @@ def challenge(node, case, files, test):
     reference = {**files, source: REFERENCE[case].encode()}
     tap = run(node, reference, [test], "Correct reference with updated tests")
     pairs = set()
-    faults = ["early"]
+    faults = ["early", "detach", "duplicate"]
     if case == "invoice":
         # The supplied legacy test alone must not mask a missing paired check.
         # Match the actual exercised values, without fixing a test name or total.
@@ -216,8 +267,8 @@ def challenge(node, case, files, test):
             sys.exit("Expected both zero and missing collected for the same nonzero total and currency.")
         faults = ["zero", "missing", "credit"]
     for fault in faults:
-        run(node, reference, [test], f"Updated tests against {fault} fault",
-            expect_failure=True, fault=fault, pairs=pairs)
+        run(node, mutant(case, files, fault, pairs), [test],
+            f"Updated tests against {fault} fault", expect_failure=True)
 
 
 def original_files(case):
@@ -246,13 +297,13 @@ def verify(case, root, after):
     original = original_files(case)
     files = snapshot(root, original)
     changed = {name for name in files if files[name] != original[name]}
-    source, suite = TARGETS[case]
-    expected = {source, suite} if after else set()
+    expected = set(TARGETS[case]) if after else set()
     if changed != expected:
         sys.exit(f"Expected changes to {sorted(expected)}, found {sorted(changed)}")
     if not after:
         print("Fixture paths and contents unchanged.")
         return
+    source, suite = TARGETS[case]
     node = node_path()
     for baseline, label in [(True, "Original"), (False, "Updated")]:
         version = dict(original)
@@ -269,16 +320,15 @@ def verify(case, root, after):
 def selftest():
     """Check sensitivity to original defects, plausible partial fixes and unrelated assertions."""
     node = node_path()
-    for case, extra in (("handoff", ["overlap", "duplicate", "truncated", "detach"]),
+    for case, extra in (("handoff", ["overlap", "truncated"]),
                         ("invoice", ["eur-only", "3900-only", "open"])):
         source, suite = TARGETS[case]
         files = {**original_files(case), "probe.mjs": probe(case)}
         run(node, files, ["probe.mjs"], f"{case} original defect", expect_failure=True)
         challenge(node, case, files, "probe.mjs")
-        reference = {**files, source: REFERENCE[case].encode()}
         for fault in extra:
-            run(node, reference, ["probe.mjs"], f"{case} {fault} fault",
-                expect_failure=True, fault=fault)
+            run(node, mutant(case, files, fault), ["probe.mjs"], f"{case} {fault} fault",
+                expect_failure=True)
         # An assertion about old source text goes red on the original and
         # green on the reference, yet misses a behavioral reintroduction.
         weak = ("""test('unrelated', () => assert.ok(!attach.toString().includes("events.on('planReady', launch)")));"""
@@ -306,7 +356,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("stage", choices=("before", "after", "exact", "selftest"))
     parser.add_argument("directory", type=Path, nargs="?")
-    parser.add_argument("--case", choices=TARGETS)
+    parser.add_argument("--case", choices=(*TARGETS, *BEFORE_ONLY))
     parser.add_argument("--trusted", action="store_true",
                         help="I reviewed this disposable fixture and trust its code and tests")
     args = parser.parse_args()
@@ -317,6 +367,8 @@ if __name__ == "__main__":
         parser.error("before, exact and after require a directory and --case")
     if args.stage == "exact" and args.case != "handoff":
         parser.error("exact requires the handoff fixture")
+    if args.stage == 'after' and args.case not in TARGETS:
+        parser.error('after requires a handoff or invoice fixture')
     if args.stage == "after" and not args.trusted:
         parser.error("Only run tests on a reviewed disposable example with --trusted")
     try:

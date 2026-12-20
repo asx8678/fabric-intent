@@ -1,13 +1,15 @@
 # 6. Implement the authorized change
 
-Recheck approval of the latest visible plan or every condition of the one-use
-[direct edit exception](../SKILL.md#authorize-a-change). Recheck current files,
-access, environment, dependencies and baseline, including applicable fresh
-lookups. Reconcile prior actions before resuming. Preserve unrelated work even
+Recheck approval of the latest active plan (not cancelled, rejected or
+superseded) or all [direct edit conditions](../SKILL.md#authorize-a-change).
+Recheck current files, access, environment, dependencies and baseline,
+including applicable fresh lookups. Reconcile prior actions before resuming. Preserve unrelated work even
 on the same line. Stop on material drift; reassess and obtain fresh authority.
 
-Use an authorized disposable sandbox first whenever feasible. Check actual
-isolation of files, credentials, databases, network and external services.
+For a Lightweight copy edit, compare the intended result in memory; don't
+rehearse a second write. For other changes use an authorized disposable
+sandbox first whenever feasible. Check actual isolation of files,
+credentials, databases, network and external services.
 A separate folder alone cannot guarantee isolation. Prefer synthetic data,
 test stores and controlled substitutes. If isolation is unavailable, proceed
 only with safe authorized checks and disclose the gap. Avoid touching live

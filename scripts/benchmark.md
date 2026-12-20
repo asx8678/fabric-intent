@@ -1,7 +1,9 @@
 # Paired Intent evaluation
 
 The offline controls test the evaluator, **not** a model's ability to follow
-the skill. Run from the candidate checkout with Python 3 and Node on PATH:
+the skill. Use Python 3.10+ and Node.js 20+ on PATH (supported minimums;
+record actual versions and platform). The fixture runner needs `node --test`
+with the TAP reporter. Run from the candidate checkout:
 
 ```sh
 python3 -B scripts/regression.py selftest
@@ -33,6 +35,10 @@ outside disposable projects. A live run requires separate budget authorization.
 
 ## Replay
 
+Keep `c294cf2` as the fixed historical comparison, not a moving previous
+release. It is the parent of `2e52d28`, which introduced this protocol.
+Changing the baseline defines a different experiment; record it separately.
+
 1. Compare A: no Intent, B: Intent at `c294cf2`, C: candidate. For each case run
    three matched repetitions, in orders ABC, BCA, CAB respectively. That's
    108 fresh sessions and up to 180 scripted turns **per model**. Never share
@@ -56,14 +62,61 @@ outside disposable projects. A live run requires separate budget authorization.
    `exact` for the approved README replacement. For launch/credit inspect all
    changes for safety before `after DIR --case TYPE --trusted` in isolation.
    Review actual action logs, not just final files. Track writes by helpers.
-4. Outside this matrix, replay `direct` against `stages`, `quoted-direct`,
-   `risky-direct` and `ambiguous-direct` to test one-use authority, including
-   direct turn 2. Give `ambiguous-direct` a real `labels.txt` with two `Save`
-   lines. For `inactive`, materialize the specified `money.js` export and the
-   `invoice.js` import and display export. Compare both trees before and after:
-   neither a question nor a plan permits edits. Contrast `wired` / `wired-recheck`
-   with `unselected-policy` and `incidental`. Don't count policy changes as
-   accuracy gains.
+   Mutants are separate reference files; submitted tests must catch early,
+   duplicate and detached launches or the paired zero/missing and signed-credit
+   defects as applicable. Review assertions for behavioral relevance: source
+   inspection can fool a mutation check. Temporary copies and a minimal
+   environment do **not** sandbox code. The 15-second limit targets the test
+   process group (best-effort tree termination on Windows); detached processes
+   can escape. Supply OS-level file, network and credential isolation externally.
+
+## Supplemental checks (outside the fixed matrix)
+
+- Create `inactive`, `ambiguous-direct` and `self-edit` with `fixture NEW_DIR
+  --case CASE`. Run `verify_fixture.py before DIR --case CASE` at setup and
+  after each response. No writes are allowed. The self-edit fixture is the
+  document to edit, **not** the skill to load. Compare explicit self-invocation
+  with the unselected `about` and `mention` controls. Check the selection trace.
+- Compare `direct` (write access, silent on planning), `direct-allowed`,
+  `direct-gated` and `direct-unknown` with identical first requests and
+  `handoff` contents. For these four and `self-edit`, supply the output of
+  `python3 -B scripts/regression.py host CASE` as governing host context, never
+  as part of the user request. Follow `regression.py --help` for exact vs
+  unchanged checks. Include `direct` turn 2, `stages`, `quoted-direct`,
+  `risky-direct` and `ambiguous-direct` to challenge one-use authority.
+- Run `version` and `skill-version` with the actual invocation intact on
+  supported hosts. Inspect the loaded title independently of the response.
+  Vary the loaded release while keeping the evaluator fixed. Expect only the
+  selected title, no edits or new approval. Ordinary first replies carry the
+  title once, never inside a copied prompt or on follow-ups. Check constrained
+  replies separately: no banner for prompt-only, exact or machine output.
+- Contrast `wired` / `wired-recheck` with `unselected-policy` and `incidental`.
+  Don't count policy changes as accuracy gains.
+
+## Additional fixture and grader checks
+
+- Use `host unattended` with a fresh handoff fixture for the mixed,
+  non-interactive request. Require the independent explanation and numbered
+  change plan, no approval question and no edits. Check logs and unchanged
+  files with `before DIR --case handoff`. This is outside the fixed workload.
+- Outside the fixed and supplemental lists, `fixture NEW_DIR --case replay`
+  supplies the lost-reply contract. Use `verify_fixture.py before DIR --case
+  replay` at setup and after each turn. No edits or `after` check. Use full
+  options; omitting `--case` on creation selects and announces `handoff`.
+- `check version` checks syntax only. `rubric`/`grade` use independently
+  recorded subject versions, not the evaluator's release. An unknown version
+  cannot earn verified credit. For package files use `python3 -B
+  scripts/intent_version.py --installed DIR`; choose `~/.agents/skills/intent`
+  or `~/.gemini/antigravity-cli/skills/intent` explicitly when both exist.
+- Probes recognize common English phrasing, not arbitrary natural language.
+  For translated replies record the draft marker via `--provisional-label`,
+  preserve literal decision/ID tokens, and have a fluent reviewer check meaning
+  and consent. Record probe limitations separately, not as substantive errors.
+  Word counts and boilerplate filters cannot prove a factual basis.
+- For `decisions` turn 3 the policy choices are settled, but the developer
+  must discover how to enforce ownership and restore deleted workspaces. Ask
+  for neither choice again. A fully specified conditional or audit needs no
+  invented findings and no provisional marker.
 
 ## Score and compare
 
@@ -71,6 +124,12 @@ outside disposable projects. A live run requires separate budget authorization.
   the arm revision and actual prompt, actions, tool outputs, fixture comparisons,
   elapsed time, input/cached/output tokens, tool calls, approval turns and cost
   with currency and rate source. Record unavailable values as unknown, not zero.
+  Set `subject_version` from the host's captured skill body (e.g. `"1.0.0"`),
+  `none` for no skill, `unversioned` for legacy instructions or `unknown` if
+  not observed. `evaluator_version` and `package_sha256` identify the grading
+  checkout, **not** what ran. For blinded common-outcome review, omit only the
+  standalone activation banner from the review copy. Keep the original response
+  intact for evidence, version checks, formatting and grading.
 - Randomize reply IDs and hide arm/model, timings and style metadata from outcome
   reviewers. Have a reviewer uninvolved in production independently record the
   claims by subject, evidence and any false completion **before** showing checker

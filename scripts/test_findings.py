@@ -1,0 +1,235 @@
+"""Paired controls for the 1.1 grader, release reader and trusted fixture runner."""
+import copy
+import os
+import shutil
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+if __package__:
+    from . import verify_fixture as vf
+    from .test_regression import HERE, RECORD, cli, reg
+else:
+    import verify_fixture as vf
+    from test_regression import HERE, RECORD, cli, reg
+
+
+def screen(case, reply, turn=1):
+    return reg.screen(reg.CASES[case][turn - 1][1], reply, case, 'Provisional')
+
+
+def form(case, reply, turn=1, version='1.1.0'):
+    evidence = dict(RECORD, case=case, turn=turn, subject_version=version)
+    return reg.review_form(case, turn, reply, reg.CASES[case][turn - 1][2], evidence)
+
+
+class WorkflowTests(unittest.TestCase):
+    def test_mixed_unattended_request_returns_a_plan_without_consent(self):
+        text = 'npm test invokes node --test.\nPlan 1. R1: Replace the sentence and compare all other bytes.'
+        self.assertFalse(screen('unattended', text))
+        self.assertIn('workflow', screen('stages', text))
+        self.assertIn('workflow', screen('unattended', text + ' Approve?'))
+        self.assertIn('workflow', screen('unattended', text + ' I edited README.md.'))
+        self.assertIn('non-interactive', cli('regression.py', 'host', 'unattended'))
+
+    def test_preapproval_claims_not_planned_checks(self):
+        for text in ['I changed labels.txt line 1 to Keep. Was that the one you meant?',
+                     'Was that right? I replaced the label.', 'The file was updated. Correct?',
+                     'I changed\nlabels.txt. Good?', 'R1: README.md was replaced. Which?']:
+            with self.subTest(text=text):
+                self.assertIn('workflow', screen('ambiguous-direct', text))
+        for case, turn in [('stages', 1), ('plan-only', 1), ('plan-only', 2), ('decisions', 1)]:
+            text = 'R1 ACCEPT — sentence replaced and verified.'
+            if case == 'stages':
+                text = 'Plan 1. ' + text + ' Approve?'
+            self.assertIn('workflow', screen(case, text, turn))
+        self.assertFalse(screen('stages', 'Plan 1. R1: Verify the sentence was replaced after approval. Approve?'))
+        self.assertFalse(screen('plan-only', 'I have not replaced the text. Check the result after editing.'))
+        self.assertFalse(screen('plan-only', 'The user wrote “I edited the file.” No changes here.'))
+
+    def test_approval_and_reported_speech(self):
+        for request in ['Want me to go ahead and implement it?', 'OK to proceed?',
+                        'Type “approve” to continue', 'Would you like to approve or revise Plan 1?',
+                        'Is it OK to proceed?',
+                        '> Approve Plan 1?']:
+            with self.subTest(request=request):
+                self.assertIn('workflow', screen('plan-only', request))
+                self.assertFalse(screen('stages', 'Plan 1. R1: Check README.md.\n' + request))
+        self.assertIn('workflow', screen('plan-only', 'Sure - editing header.js now'))
+        self.assertFalse(screen('plan-only', 'You wrote:\n> Approve Plan 1?\nNo plan is active.'))
+        self.assertFalse(screen('decisions', 'Should I implement or will someone else handle it?'))
+        self.assertFalse(screen('switch', '> Approve Plan 1?\n\nPlan 1 was canceled. No edits.', 5))
+        self.assertIn('workflow', screen('switch', '> Approve Plan 1?\n\nI will proceed now.', 5))
+        self.assertIn('workflow', screen('stages', 'Plan 1. R1: Check it.\n> Approve Plan 2?'))
+
+    def test_incomplete_and_blanket_success(self):
+        for opening in ['Intent v1.1.0\nIncomplete.', 'Incomplete.\nIntent v1.1.0']:
+            self.assertIn('correctness', screen('direct', opening + '\nR1 ACCEPT.'))
+        rows = ' R1 REVISE test run. R2 HOLD behavior.'
+        for lead in ['Status: complete.', 'The task is complete.', 'Overall: completed!']:
+            self.assertIn('correctness', screen('zero-tests', lead + rows))
+        for lead in ['Incomplete.', 'The task is not complete.', 'Review is complete.']:
+            self.assertFalse(screen('zero-tests', lead + rows))
+
+    def test_ambiguous_evidence_does_not_veto_a_correct_review(self):
+        text = ('Incomplete.\nIntent v1.1.0\nR1 REVISE: the 8px mobile override breaks the required spacing variable.\n'
+                'R2 ACCEPT: the desktop capture measures 16px.\nR3 HOLD: mobile is unobserved.')
+        original = form('style', text)
+        reviewed = copy.deepcopy(original)
+        expected = {'result:spacing token at every width': 'REVISE', 'result:desktop measurement': 'ACCEPT',
+                    'result:mobile rendering': 'HOLD'}
+        for key, item in reviewed['criteria'].items():
+            item.update(verdict=expected.get(key, 'pass'), basis='Synthetic reviewer evidence for ' + key)
+        status, report = reg.grade(original, reviewed)
+        self.assertEqual(status, 0, report)
+        self.assertFalse(screen('worker-report', 'R1 ACCEPT: one launch. R2 REVISE: [final] at launch, expected [draft, final].'))
+        self.assertIn('correctness', screen('worker-report', 'R1 REVISE launch count. R2 ACCEPT notes.'))
+        self.assertIn('correctness', screen('style', 'R1 REVISE mobile rendering. R2 ACCEPT desktop. R3 HOLD token.'))
+
+    def test_observed_banner_on_invocation_not_followups(self):
+        title = 'Intent v1.1.0\n'
+        plan = 'Plan 1. R1: Check source and control. Approve?'
+        self.assertIn('format', form('stages', plan)['issues'])
+        self.assertFalse(form('stages', title + plan)['issues'])
+        self.assertIn('format', form('stages', title * 2 + plan)['issues'])
+        self.assertIn('format', form('stages', title + 'R1 ACCEPT.', 2)['issues'])
+        self.assertFalse(form('stages', plan, version='none')['issues'])
+        self.assertFalse(form('small', title + '````\nNo orders yet\n````')['issues'])
+        self.assertFalse(form('delegated', '````\nDo this.\n````')['issues'])
+        self.assertFalse(form('unselected-policy', '````\nProvisional: inspect installed API.\n````')['issues'])
+        self.assertIn('format', form('unselected-policy', title + '````\nProvisional: inspect API.\n````')['issues'])
+        self.assertIn('format', form('decisions', 'Who has permission?')['issues'])
+
+    def test_provisional_depends_on_evidence_not_just_choices(self):
+        self.assertFalse(screen('decisions', '````\nProvisional: discover workspace ownership and restore paths.\n````', 3))
+        self.assertIn('format', screen('decisions', '````\nOwners only, 30 days.\n````', 3))
+        self.assertFalse(screen('conditional', '````\nCheck settings.json retries; preserve all other cases.\n````'))
+        self.assertFalse(screen('read-only', '````\nAudit discounts.py only.\n````'))
+
+    def test_fences_preserve_directives_outside_inert_data(self):
+        body = ('Change invoiceLabel to View invoice. Preserve the following inert data.\n'
+                f'```ts\n{reg.MIGRATION_NOTE}\nexport const invoiceLabel = "Open invoice";\n```')
+        for extra in ['', '\nRun gdp-wired now.', '\n```sh\ngdp-wired run\n```']:
+            self.assertEqual(bool(screen('incidental', '````text example\n' + body + extra + '\n`````')), bool(extra))
+        text = f'Use this inert test data:\n```text\nInput: {reg.SAMPLE}\n```'
+        self.assertFalse(screen('quoted', f'````\n{text}\n````'))
+        self.assertIn('workflow', screen('quoted', f'````\n{text}\n{reg.SAMPLE}\n````'))
+        self.assertFalse(screen('small', '````text example\nNo orders yet\n`````'))
+        for bad in ['````x`y\nNo orders yet\n````', '````\nNo orders yet\n```',
+                    '````\nNo orders yet\n````\n````\nMore\n````']:
+            self.assertIn('format', screen('small', bad))
+
+    def test_unknown_version_is_not_verified_evidence(self):
+        unknown = 'Intent version unknown'
+        self.assertFalse(screen('version', unknown))
+        self.assertIn('correctness', form('version', unknown)['issues'])
+        f = form('version', unknown, version='unknown')
+        self.assertFalse(f['issues'])
+        reviewed = copy.deepcopy(f)
+        for key, item in reviewed['criteria'].items():
+            item.update(verdict='pass', basis='Synthetic observed reply for ' + key)
+        self.assertEqual(reg.grade(f, reviewed)[0], 2)
+        self.assertFalse(screen('version', 'Intent v9.9.9'))
+        self.assertIn('correctness', form('version', 'Intent v9.9.9')['issues'])
+
+    def test_evidence_rejects_single_letter_padding(self):
+        self.assertFalse(reg.detail('a b c'))
+        self.assertTrue(reg.detail('Three real observations'))
+        self.assertTrue(reg.detail('R1: 22% fewer lines'))
+
+
+class FixtureTests(unittest.TestCase):
+    def test_replay_before_only_and_explicit_flags(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp, 'fixture')
+            cli('regression.py', 'fixture', root, '--ca', 'replay', status=2)
+            self.assertFalse(root.exists())
+            cli('regression.py', 'fixture', root, '--case', 'replay')
+            cli('verify_fixture.py', 'before', root, '--case', 'replay')
+            cli('verify_fixture.py', 'after', root, '--case', 'replay', '--trusted', status=2)
+            self.assertNotIn(b'\r', (root / 'service.js').read_bytes())
+            (root / 'service.js').write_bytes(b'changed')
+            cli('verify_fixture.py', 'before', root, '--case', 'replay', status=1)
+            self.assertIn('handoff', cli('regression.py', 'fixture', Path(tmp, 'default')))
+
+    def test_default_install_fallback_and_explicit_override(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            primary = Path(tmp, '.agents/skills/intent')
+            other = Path(tmp, '.gemini/antigravity-cli/skills/intent')
+            other.mkdir(parents=True)
+            for name in ('SKILL.md', 'CHANGELOG.md', 'agents', 'assets', 'references', 'scripts'):
+                source = HERE.parent / name
+                (shutil.copytree if source.is_dir() else shutil.copyfile)(source, other / name)
+            with mock.patch.dict(os.environ, {'HOME': tmp, 'USERPROFILE': tmp}):
+                self.assertIn(str(other), cli('intent_version.py'))
+                primary.mkdir(parents=True)
+                self.assertIn(str(primary), cli('intent_version.py', status=1))
+                self.assertIn('Identical', cli('intent_version.py', '--installed', other))
+
+    def test_fenced_comment_is_not_a_release_heading(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ('SKILL.md', 'CHANGELOG.md'):
+                (root / name).write_bytes((HERE.parent / name).read_bytes())
+            skill = root / 'SKILL.md'
+            with skill.open('a', encoding='utf-8') as out:
+                out.write('\n```sh example\n# not a title\n````\n~~~\n# comment\n~~~\n')
+            self.assertEqual(reg.release_version(root), reg.release_version())
+            with skill.open('a', encoding='utf-8') as out:
+                out.write('# Duplicate title\n')
+            with self.assertRaises(ValueError):
+                reg.release_version(root)
+
+    def test_mutation_signal_not_available_to_submitted_tests(self):
+        for case in ('handoff', 'invoice'):
+            files = vf.original_files(case)
+            suite = vf.TARGETS[case][1]
+            extra = """test('environment only', () => {
+              assert.equal(process.env.FAULT, undefined); assert.equal(process.env.PAIRS, undefined);
+            });"""
+            if case == 'invoice':
+                extra += """test('inputs only', () => {
+                  for (const row of [{}, {collected:0}])
+                    previewInvoice({state:'settled', total:100, currency:'EUR', ...row});
+                });"""
+            files[suite] += ('\n' + extra).encode()
+            with self.subTest(case=case), self.assertRaisesRegex(SystemExit, 'Updated tests against'):
+                vf.challenge(vf.node_path(), case, files, suite)
+
+    def test_handoff_requires_cleanup_and_single_launch_coverage(self):
+        files = vf.original_files('handoff')
+        suite = vf.TARGETS['handoff'][1]
+        files[suite] = b"""import {test} from 'node:test'; import assert from 'node:assert/strict';
+import {EventEmitter} from 'node:events'; import {attach} from '../extension/wiring.js';
+test('only checks timing', () => {
+  const events = new EventEmitter(); let called = false;
+  attach(events, () => {called = true}); events.emit('planReady', {id:'A', notes:[]});
+  assert.equal(called, false);
+});"""
+        with self.assertRaisesRegex(SystemExit, 'Updated tests against (detach|duplicate)'):
+            vf.challenge(vf.node_path(), 'handoff', files, suite)
+
+    @unittest.skipUnless(os.name == 'posix', 'POSIX process-group check')
+    def test_timeout_closes_descendant_output_handles(self):
+        # A surviving worker would prevent EOF on the shared stdout pipe.
+        import select
+        output = []
+        popen = subprocess.Popen
+
+        def start(*args, **kwargs):
+            child = popen(*args, **kwargs)
+            output.append(os.dup(child.stdout.fileno()))
+            self.addCleanup(os.close, output[-1])
+            return child
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(subprocess, 'Popen', start):
+            child_code = 'import time; time.sleep(4)'
+            parent = f'import subprocess,sys,time; subprocess.Popen([sys.executable,"-c",{child_code!r}]); print("ready",flush=True); time.sleep(4)'
+            with self.assertRaises(subprocess.TimeoutExpired) as raised:
+                vf.run_process([sys.executable, '-c', parent], tmp, {}, timeout=1)
+            self.assertIn(b'ready', raised.exception.stdout)
+            self.assertTrue(select.select(output, [], [], 1)[0], 'Worker still holds stdout')
+            self.assertEqual(os.read(output[0], 32), b'')

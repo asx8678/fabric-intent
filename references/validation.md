@@ -43,7 +43,8 @@ failure visible and report what would unlock progress. For HOLD, try safe
 independent evidence sources. Do not relax targets or reapprove unchanged work.
 
 For an exact edit, compare the final files against the original with only the
-specified replacement applied. Check the consumer and unchanged surroundings.
+specified replacement applied. For an approved creation, verify prior absence
+and exact final contents. Check the consumer and unchanged surroundings.
 A spent direct-edit grant cannot authorize a second write. For all changes,
 recheck affected IDs, downstream controls and joint requirements on the final
 configuration. Invalidate stale passes. Separate acceptance from wider impact
@@ -58,4 +59,4 @@ rerun. For material results replay from a clean state where feasible.
 Report discrepancies and replay limits. Give raw timings and calculated
 changes for benchmarks. Keep evidence private and redact secrets.
 Use concise rows or a sentence for one simple condition. State the overall
-decision and any remaining gaps. Close approval when the task ends.
+decision and any remaining gaps. Don't reuse approval after the task ends.

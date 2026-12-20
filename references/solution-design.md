@@ -12,8 +12,10 @@ before presenting the plan. For a documented command, inspect the defining
 script or manifest and working directory. If they conflict with the requested
 text, surface the conflict without widening the edit. For an exact-change
 request, record the permitted scope's starting state and plan a comparison
-against that state with only the requested difference applied. In a small
-project, include every file. Use a scoped change inventory for larger work.
+against that state with only the requested difference applied. Match the
+inventory to the preservation claim. Include every file for a whole-project
+claim or a disposable fixture; otherwise scope it to the affected files,
+consumers and controls. Disclose any unchecked boundary.
 
 Propose isolated experiments where competing solutions or real side effects
 matter. Define the comparison, control, resource limits and which results
@@ -23,6 +25,6 @@ describe the safest permitted alternative and its limits.
 
 Define file or component boundaries, affected consumers, environment,
 permissions, preserved behavior and recovery. Branch only on clear observations
-within scope. Distinguish application roles from agent authority. A staging
-preview grant covers no deployment. Recovery expiry alone cannot authorize
-erasure. Preserve applicable review instructions without inventing timing.
+within scope. Distinguish application roles from agent permissions. Identify
+which operations are authorized independently of their technical prerequisites.
+Preserve applicable review instructions without inventing timing.

@@ -37,9 +37,11 @@ behavior and revision. A runner may count an empty file as a passing test.
 A successful exit with zero tests, only skips or unrelated coverage supplies
 no evidence for that behavior. Preserve required commands and report the gap.
 Correct discovery when authorized or use an independent permitted check.
-HOLD any unverified condition. A mandatory test that demonstrably did not
-run needs REVISE even if an alternative proves the behavior. When execution
-itself is unknown, use HOLD.
+Separate a required run from the behavior it tests, as in the
+[decision rules](../SKILL.md#report-outcomes). For example, if the required
+shipping test selected zero cases, mark its execution ID REVISE. HOLD the
+shipping behavior unless independent evidence establishes or contradicts it.
+If the run itself is uncertain, HOLD its execution ID too.
 
 ## Repeatable measurements
 

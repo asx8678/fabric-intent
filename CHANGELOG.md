@@ -1,0 +1,38 @@
+# Intent changelog
+
+Use stable semantic versions: **major** for incompatible workflow or permission
+changes, **minor** for backward-compatible features, **patch** for corrections
+and clarifications. For each release update `metadata.version` and the title in
+`SKILL.md`, then add the newest release first here. Don't reuse a version for
+different releases.
+
+## 1.1.0
+
+- Clarify mixed deliverables, non-interactive planning, existing write access,
+  one-use replacements, amendments and separate procedure/outcome decisions.
+  No new permission to edit, publish or install.
+- Show the title once per invocation, including explicit host selection. A
+  version query (also bare `version` after selection) returns just that title
+  or `Intent version unknown`. See `SKILL.md` for output exceptions.
+- Improve the offline grader's handling of approvals, decision subjects,
+  quotations, version evidence and Markdown. Add before-only `replay`,
+  deterministic LF fixtures, stronger mutation checks and timeout cleanup.
+  Use full option names. See `scripts/benchmark.md` for runtime requirements,
+  isolation and review limits. Recreate reviews after upgrading the evaluator.
+- The package checker also recognizes the Antigravity installation when the
+  default is absent. Use `--installed DIR` to select a specific copy. It does
+  not determine what a running agent loaded.
+
+## 1.0.0
+
+First versioned release. Previous revisions, including `2e52d28`, are unversioned.
+
+- Report the loaded version on activation and on request. In Pi, run `/reload`
+  after updating, then `/skill:intent version`. Hosts that route `/intent` can
+  also use `/intent version`. No extra text in constrained responses.
+- Compare the repository with `~/.agents/skills/intent` using
+  `python3 -B scripts/intent_version.py` from the checkout. Use `--installed DIR`
+  for another installation. This compares package files, not a running session.
+- Clarify explicit self-invocation, direct-edit permissions, approval lifetime,
+  delegation, review timing, required checks and when to report decisions.
+- Automate supplemental fixtures and extend routing and authorization coverage.
