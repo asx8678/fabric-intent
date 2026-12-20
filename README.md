@@ -2,7 +2,7 @@
 
 **Intent is a skill for coding agents.** Ask it to write a prompt for a teammate, review a result without editing, or plan and make a change. For changes, the agent normally waits for your approval, then checks each requirement against what actually happened.
 
-[Install](#install) · [Try it](#try-it) · [Choose a task](#choose-a-task) · [Approve a change](#approve-a-change) · [How it works](#how-it-works) · [Run the checks](#run-the-checks)
+[Install](#install) · [Try it](#try-it) · [Choose a task](#choose-a-task) · [Approve a change](#approve-a-change) · [How it works](#how-it-works) · [Proofs](#proofs-and-counterexamples) · [gdp-wired](#where-gdp-wired-fits) · [Run the checks](#run-the-checks)
 
 ## Install
 
@@ -201,6 +201,58 @@ The file must already exist, write access must be established, and no host or pr
 
 ## How it works
 
+[`SKILL.md`](SKILL.md) tells the agent which job to do and when to stop. The agent reads the relevant [guides](references/) as needed. The [evaluator](scripts/benchmark.md) is separate: it checks recorded work and sample projects, not every request you send.
+
+### Break a request into claims
+
+> “The preview still shows 39.00 EUR after a full credit. Maybe it's currency conversion? Fix it and add a regression test. Only touch `amounts.js` and `totals.test.js`.”
+
+The word **maybe** matters. It names a possible cause, not a requirement to change currency conversion. Here's how the [invoice plan](#approve-a-change) separates the work:
+
+- **Outcome (R2):** An explicit zero must display as `0.00 EUR`, even when the total is nonzero.
+- **Preserved behavior (R1, R3–R5):** Missing amounts, negative credits, open invoices and cancellations each have their own rule.
+- **Required check (R6):** The regression test must catch the old defect and pass on the repair. A correct screenshot can't establish that the test ran.
+- **Scope (R7):** Only two files may change. If the cause lies elsewhere, stop and revisit the plan.
+
+The IDs stay with the requirements from plan to report. If the request leaves a business rule undecided, the agent asks you. If the answer is in a caller or a test, it looks there first.
+
+### Establish ground truth
+
+**What should happen?** The [invoice fixture](scripts/regression.py#L694-L719) contains conflicting sources. Its README mentions currency conversion, but the current contract (`rules.md`, revision 4) says the amount is already in the invoice currency. Use the contract to derive the expected output, independently of the code being tested.
+
+**What happens instead?** Trace `previewInvoice` → `selectAmount` → `formatAmount` on a settled invoice in the unchanged fixture. Hold the total at `3900` cents and vary only `collected`:
+
+| `collected` | Required preview | Cents sent to the formatter | Actual preview |
+| --- | --- | ---: | --- |
+| Missing | `39.00 EUR` | 3900 | `39.00 EUR` |
+| `0` | `0.00 EUR` | 3900 | `39.00 EUR` |
+| `-125` | `-1.25 EUR` | −125 | `-1.25 EUR` |
+
+The first wrong value appears **before formatting**. `row.collected || row.total` treats both zero and absence as reasons to use the total. Calling the formatter directly with zero gives `0.00 EUR`. That control separates the two explanations.
+
+Why was the credit `HOLD` [earlier](#try-it)? That review had no credit observation. Here, calling the same preview with `collected: -125` establishes the result for that input on this version. It doesn't establish every credit case or validate a future fix.
+
+```mermaid
+flowchart TD
+    accTitle: How evidence changes a decision
+    accDescr: Compare the requirement with the observed result on the target version. A valid contradiction means revise. Otherwise accept only if the evidence covers the claim, and hold if it does not.
+    R[Requirement] --> E[Expected result]
+    T[Target version] --> O[Observed result]
+    E --> C(Valid contradiction?)
+    O --> C
+    C -->|Yes| X[REVISE]
+    C -->|No| S(Claim covered?)
+    S -->|No| H[HOLD]
+    S -->|Yes| A[ACCEPT]
+    style X fill:#ffe4ea,stroke:#b52f48,color:#842236
+    style H fill:#fff1d6,stroke:#a6660c,color:#724300
+    style A fill:#d7f8ef,stroke:#047659,color:#035741
+```
+
+[Ground truth](references/ground-truth.md) includes the limits of the evidence. Record the source, revision, inputs and configuration. A search that excludes plugins can't establish that no other handler exists. If a caller changes after a successful check, recheck the claims that depend on it.
+
+### Choose the depth of investigation
+
 Intent scales the investigation to the risk. You don't need to select a mode.
 
 | Scope | Example | What the agent checks |
@@ -211,16 +263,151 @@ Intent scales the investigation to the risk. You don't need to select a mode.
 
 ![Strict changes: establish ground truth, investigate, design, verify the design and search for bugs. Present the plan and wait for approval, then implement and validate.](docs/images/execution-workflow.svg)
 
-**Before approval:** [establish the facts](references/ground-truth.md), [trace the cause](references/investigation.md), [design the change](references/solution-design.md), [derive independent checks](references/verification.md) and [look for false passes](references/bug-search.md). The invoice test with a zero total is one such false pass.
+### Seven stages of a strict change
 
-**After authorization:** [implement](references/implementation.md) and [validate](references/validation.md) on the actual target. These two stages apply proportionally to every change, including a direct edit.
+| Stage | Question | Applied to the invoice |
+| --- | --- | --- |
+| 1. [Ground truth](references/ground-truth.md) | Which rule governs? | Revision 4 distinguishes zero from absence. |
+| 2. [Investigate](references/investigation.md) | Where does behavior first diverge? | `selectAmount` returns `3900` for an explicit zero. |
+| 3. [Design](references/solution-design.md) | What's the smallest change that fits? | Fall back only for a missing value. Leave formatting alone. |
+| 4. [Verify the design](references/verification.md) | What independent check would decide it? | Expect `0.00 EUR` from the contract, not from another call to `selectAmount`. |
+| 5. [Search for bugs](references/bug-search.md) | Could the wrong code still pass? | A zero total masks the bug. Try another nonzero total and currency. |
+| 6. [Implement](references/implementation.md) | Does the approved plan still fit? | Recheck the files. Expose the failure with the new test, then repair the selection. |
+| 7. [Validate](references/validation.md) | Do all requirements hold together? | Rerun the preview cases, check which assertions ran and inspect the complete diff. |
 
-### Boundaries that matter
+Stages 1–5 inform the plan. **Wait for approval before stage 6.** Stages 6–7 apply proportionally to every authorized change. The repair above is a proposed exercise; the bundled fixture deliberately retains the bug.
+
+**Challenge the check itself.** A repair hard-coded to `3900` cents or to `EUR` could pass the first example. Vary each separately, then combine them: zero collected on an `8173`-cent invoice must show `0.00 MAD`, not the broken preview's `81.73 MAD`. The [fixture verifier](scripts/verify_fixture.py#L152-L153) includes both faulty repairs. A useful regression catches the wrong amount, not a setup error.
+
+## Proofs and counterexamples
+
+The [verification guide](references/verification.md) asks the agent to match the evidence to the claim. **One counterexample can disprove “always.”** To establish it, cover the whole domain or give a proof under explicit assumptions.
+
+### A finite domain: check every input
+
+For the [classification exercise](scripts/regression.py#L349-L352), the entire domain is the integers `0` through `31`. The positive powers of two are exactly `{1, 2, 4, 8, 16}`. Compare all 32 answers against that independently derived set. The shortcut `(n & (n - 1)) == 0` incorrectly accepts zero. Adding `n > 0` gives the exact set on this domain. That exhaustive check makes no claim about `32` or negative inputs.
+
+### An unbounded run: prove an invariant
+
+An **invariant** is a property that must hold at startup and after every permitted step. In the [induction exercise](scripts/regression.py#L409-L412), a counter starts at `0` or `6`. It can add three, double, or reset to six. Must it always be divisible by three?
+
+1. **Base case:** Both allowed starts are multiples of three: `0 = 3 × 0` and `6 = 3 × 2`.
+2. **Inductive step:** Suppose the current value is `3k` for some integer `k`. Adding three gives `3(k + 1)`, doubling gives `3(2k)`, and resetting gives `3 × 2`.
+3. **Conclusion:** Every allowed transition preserves divisibility. With unbounded integers and only these transitions, the property holds after any number of steps.
+
+Allow startup at `1` and the claim fails before the first step. Add a `+1` operation and `0 → 1` breaks it. The assumptions are part of the proof.
+
+### Exactly once: separate safety from progress
+
+The [lost-reply fixture](scripts/regression.py#L720-L750) requires **at most one** worker per completed plan (safety) and **eventually at least one** (liveness). Count workers created by the service, not calls made by the client. Its only operation is `start(id)`. There is no lookup, and a repeated request can create another worker.
+
+```mermaid
+sequenceDiagram
+    accTitle: One timeout, two different server histories
+    accDescr: A lost request creates zero workers. A lost reply leaves one worker. The same successful retry leaves one worker in the first case and two in the second.
+    participant C as Client
+    participant S as Job service
+    alt Request lost
+        C-xS: start(A) lost
+        Note over C: Timeout
+        C->>S: Retry start(A)
+        S-->>C: OK
+        Note over S: One creation in total
+    else Reply lost
+        C->>S: start(A)
+        Note over S: One worker created
+        S--xC: Reply lost
+        Note over C: Timeout
+        C->>S: Retry start(A)
+        S-->>C: OK
+        Note over S: Two creations in total
+    end
+```
+
+Both histories look identical to the client. **Never retry** and the first plan can get zero workers. **Retry** and the second can get two. Moving a local `seen.add(id)` before an `await` cannot reveal what the service did, even if the client and service recover.
+
+**No client-only algorithm can guarantee both properties under this contract.** If only the client and tests may change, ask which constraint can change. One option is a service that creates the worker and records the result for its plan ID in one atomic, durable operation. Retries return the saved result.
+
+## Where gdp-wired fits
+
+**Intent doesn't install or invoke [gdp-wired](https://github.com/monotykamary/gdp-wired) automatically.** Intent helps define the claim, its assumptions and the evidence needed. A project using gdp-wired can encode the rule in TypeScript and have the proof kernel check laws about that model.
+
+Here's the proposed **service-side** alternative for one fixed plan ID. Each step is atomic. `starts` counts creations, not attempts. `delivered: false` means the request never reached the service. Losing a reply after creation still counts as a delivery.
+
+```ts
+import { bool, proveSteps, rule, when } from 'gdp-wired'
+
+const service = rule('one plan ID')
+  .inputs({ delivered: bool })
+  .state({ starts: 0 })
+  .step(({ delivered, starts }) => ({
+    starts: when(delivered.and(starts.eq(0)), starts.plus(1), starts)
+  }))
+
+const once = service.law('at most one creation',
+  ({ starts }) => starts.atMost(1))
+const onDelivery = service.stepLaw('one creation by the end of a delivery',
+  ({ delivered }, after) => delivered.implies(after.starts.eq(1)))
+
+const result = proveSteps(service, [once], [onDelivery], { from: 'any' })
+if (!result.proven || !result.checked || result.assumes) {
+  throw new Error('The requested proof was not established')
+}
+```
+
+**Why two laws?** A service that does nothing satisfies “at most one.” The step law requires the count to be one after a delivery. The invariant caps it at one throughout the run. `proveSteps` checks both. Here are the counts from replaying the same inputs against the rule and two deliberately broken variants:
+
+| Model | Initial → lost request → delivery → retry | Check |
+| --- | --- | --- |
+| Rule above | `0 → 0 → 1 → 1` | `proven: true`, `checked: true`, no `assumes` |
+| Remove the `starts.eq(0)` guard | `0 → 0 → 1 → 2` | Violates the invariant |
+| Never increment `starts` | `0 → 0 → 0 → 0` | Violates the delivery step law |
+
+**What remains unproved?** The model permits `delivered: false` forever. It also assumes durable state and one atomic step per ID. If two processes can both read zero and create a worker, the model doesn't describe that implementation. A checked proof can support `ACCEPT` for the model while the production guarantee stays `HOLD`.
+
+To review a project that already uses gdp-wired, try:
+
+```text
+/skill:intent Review only. For each completed plan, can we prove both
+at most one creation and eventual creation? Identify the laws and their
+assumptions. Trace the actual caller through concurrent retries and a
+restart after a lost reply. Separate model evidence from runtime evidence.
+Do not edit files or change dependencies.
+```
+
+<details>
+<summary>How to read a proof result</summary>
+
+- **Scope:** `law` states an invariant, `stepLaw` describes one transition and `stepsLaw` covers a fixed number of transitions. An eventual outcome needs a separate progress argument, for example `leadsTo` with explicit fairness assumptions.
+- **State loading:** A proof limited to states reachable from initialization may not cover externally supplied state. `{ from: 'any' }` checks steps from any state satisfying the stated laws. Require `proven && checked` without a reachability assumption for that claim. Validate loaded data against the laws too.
+- **Counterexamples:** A `sat` witness for a failed induction step may describe a state no legal run reaches. Find a trace from an allowed start or show the state can be loaded. A reachable violation warrants `REVISE`; an inconclusive proof attempt leaves the guarantee `HOLD` unless other evidence settles it.
+- **Integration:** Verify that the application runs the same rule or independently check its behavior against the model. Recheck the actual inputs, storage, retries and callers. A checked proof of a different rule cannot establish the product claim.
+
+</details>
+
+<details>
+<summary>What the optional gdp-wired policy actually enables</summary>
+
+The [project policy](references/policies/gdp-wired.md) concerns **dependency verification**, not proving the rules above. It applies only when the user or governing project instructions explicitly adopt it. Mentioning the package doesn't enable it.
+
+When enabled for work that uses, changes or evaluates gdp-wired, run this from the project root **when permitted**, on each request or refinement and again when approved implementation begins:
+
+```sh
+bun info --no-cache gdp-wired@latest name version --json
+```
+
+Require a successful response naming exactly `gdp-wired` with a valid version. Otherwise the latest version is unknown. A lockfile, cached result or local copy can't establish it. Check the installed API separately and report mismatches. If lookups are prohibited, don't run one; carry the conditional check into a handoff and defer dependent work.
+
+The lookup authorizes no installation, upgrade or lockfile change. The policy calls for Bun on authorized dependency work and forbids pinning this package to a version or range.
+
+</details>
+
+## Limits and safeguards
 
 - **Mixed requests:** The agent can explain a failure now and put the requested fix in a plan. The explanation doesn't authorize the fix.
 - **Delegation:** A worker inherits the approved scope. A verifier checks the result against the request and explicit amendments, not just the worker's summary. Verification alone doesn't permit repairs.
 - **Interruptions:** A timeout doesn't prove rollback. Check what completed or is still running before retrying an operation.
-- **Project policies:** A [policy example](references/policies/) only applies when selected by the user or governing project instructions. A package name alone doesn't activate it.
+- **Evidence:** A local reproduction can show how a failure happens without proving what caused a production incident. [Report the verified scope](SKILL.md#report-outcomes), the missing evidence and the smallest check that would settle it.
 
 ## Run the checks
 
