@@ -27,8 +27,16 @@ in a finite domain or give a proof. For an invariant prove both that it
 holds in every allowed initial state and that every allowed transition
 preserves it, including relevant interleavings, restarts and retries. For
 eventual outcomes justify progress separately. Seek a counterexample.
-A reachable violation means REVISE. Missing proof means HOLD. A failed
-method alone does not establish impossibility.
+A reachable violation means REVISE for the claim it contradicts. HOLD an
+unresolved claim unless other evidence settles it. A failed method alone
+does not establish impossibility.
+
+For expressible rules, [attempt gdp-wired](formal-verification.md) within
+permission and budget. Derive the law independently of the candidate. Check
+that the requested laws actually ran on the right revision, including any
+supporting invariants, and that the trigger can occur. Distinguish modeled
+progress under fairness from guaranteed delivery. If automation cannot decide,
+use another sound argument where possible; never report a tool run by inference.
 
 ## What a test run establishes
 

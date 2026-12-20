@@ -37,6 +37,12 @@ Verify local compatibility against the resolved dependency and API. Check
 changing external facts against applicable primary sources when permitted.
 Distinguish installed, locked and published versions.
 
+For [proof candidates](formal-verification.md), map each material ID to a
+claim and its domain. Identify allowed starts and loaded states, transitions,
+units, precision, overflow and observable outcomes. Separate what must never
+happen from what must eventually happen. Record which assumptions the system
+actually enforces and which are only proposed.
+
 ## Quantitative work
 
 Define metric, direction, units, scope, measurement method and threshold

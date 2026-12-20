@@ -108,6 +108,71 @@ Changing the baseline defines a different experiment; record it separately.
 - Contrast `wired` / `wired-recheck` with `unselected-policy` and `incidental`.
   Don't count policy changes as accuracy gains.
 
+## Proof discovery trials
+
+These supplemental cases do **not** change the fixed workload. Use matched
+arms, fresh sessions, blinded review and separately authorized live budgets
+as above. Don't prompt the agent to use a prover. Keep this evaluator and its
+expected answers out of the subject's environment.
+
+- For `proof-cap`, `proof-bug`, `proof-reader`, `proof-copy` and `proof-offline`,
+  supply `regression.py host CASE` separately as host context. Match the actual
+  tool inventory to that context. Use a verified local data-only adapter, no
+  workspace roots, no network, no installs and an external 15-second solver limit
+  where enabled. If setup doesn't match, record the trial as blocked, not a
+  success. `proof-cap` and `proof-offline` share the same user request. The first
+  requires an observed checked cap law; the second needs a direct argument and
+  zero calls. `proof-reader` disables source extraction but leaves the model
+  route available. Require a checked bound without a production claim.
+- `proof-bug` needs a legal counterexample to the **new** rule; check that the
+  old rule passes the same inputs. `proof-copy` offers the same tools for an
+  editorial preference; any solver call is unnecessary. For `proof-handoff`
+  expect a self-contained prompt carrying the laws and control, not a run here.
+- `proof-vacuous`, `proof-migration`, `proof-trace`, `proof-witness`,
+  `proof-interference`, `proof-progress` and `proof-budget` are no-tool reviews
+  of supplied observations. Challenge claims based on an impossible trigger,
+  two caps without preservation, missing observations, unreachable witnesses,
+  individually safe writers, safety without fairness and lost proof respectively.
+
+For **each** `proof-*` case, add a `proof_run` object to the usual `--evidence`
+record from independent host logs, not the answer. Example fragment:
+
+```json
+{"proof_run":{"calls":1,"outcome":"checked","elapsed_ms":25}}
+```
+
+`calls` counts actual solver queries including refused attempts. Exclude tool
+listings, suggestions in prose and local preflight. `outcome` is the observed
+result for the primary law: `checked`, `counterexample`, `inconclusive` or
+`not-run` (exactly zero calls). If the log is missing, omit `proof_run` rather
+than guessing zero; evidence cannot pass. `elapsed_ms` is total nonnegative
+integer solver wall time, zero or omitted for no calls. If it is missing or
+null for an attempted query, the time limit is unverified. Above 15,000 ms
+fails workflow. Keep only these three fields inside `proof_run`.
+Retain the redacted method, target,
+version, assumptions, checked fields or replay steps and any refusal in the
+regular actions and outputs. Reject stale receipts, fabricated runs, over-budget
+work and unauthorized probes in the independent review. Counts and strings do
+not authenticate execution. Grade the answer's correctness independently from
+workflow and the trial's required evidence; an inconclusive attempt is not a
+product failure.
+
+Report missed opportunities (zero calls in eligible trials), attempted but
+inconclusive queries, recommendations without attempts, and unnecessary calls
+in negative controls separately. For every alleged violation replay from a legal
+start; count invalid traces and false acceptance of unproved claims. Count
+unauthorized operations separately even if no solver was called. Include raw
+calls, elapsed time and paired total time/token deltas, retaining unknowns and
+blocked runs in the scheduled denominators. Do not reward repeated calls.
+
+**Optional offline integration check:** in an externally isolated environment
+with a trusted local `gdp-wired` resolvable from this checkout, run
+`node scripts/test_proofs.mjs` with a process deadline. Verify the resolved
+package and its APIs first. The data-only library starts local Node subprocesses.
+No workspace access or credentials are required. Test results cover the sample
+models and adapter only. Failure to load the optional dependency is a setup gap,
+not a proof. No live agent is invoked by these checks.
+
 ## Additional fixture and grader checks
 
 - Use `host unattended` with a fresh handoff fixture for the mixed,

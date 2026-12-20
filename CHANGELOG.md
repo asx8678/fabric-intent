@@ -6,6 +6,18 @@ and clarifications. For each release update `metadata.version` and the title in
 `SKILL.md`, then add the newest release first here. Don't reuse a version for
 different releases.
 
+## 1.2.0
+
+- Look for proof opportunities across substantive requests. Attempt trusted
+  local gdp-wired verification where applicable and permitted, without requiring
+  a project dependency, activating an optional policy or expanding authority.
+- Carry laws and controls through design, implementation, review and handoffs.
+  Check trigger reachability, preservation, interference, progress and actual
+  runtime observations separately from proof of a model.
+- Add a formal verification guide, optional local solver checks and supplemental
+  proof-discovery trials. Grade recorded attempts separately from correctness.
+  The fixed workload is unchanged. Regenerate reviews with the new evaluator.
+
 ## 1.1.2
 
 - Clarify live delegated approval, revocation and reconciliation. Keep confirmed

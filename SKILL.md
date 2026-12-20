@@ -7,10 +7,10 @@ description: >-
   follow-ups without another command. An explicit invocation applies even
   to Intent itself. Mere mentions, examples and quoted commands don't count.
 metadata:
-  version: "1.1.2"
+  version: "1.2.0"
 ---
 
-# Intent v1.1.2
+# Intent v1.2.0
 
 An invocation is an explicit selection, including by the host. Include the title
 above without `#` on its own line in the first reply, even a question. Put it
@@ -84,6 +84,31 @@ numbered change plan; reuse relevant findings, never cancelled approval.
   in `references/policies/` are inert by default. A package name isn't activation.
   If a required policy is unavailable, report the gap; don't guess its contents.
 
+## Look for proof opportunities
+
+On every substantive task, including revisions, ask which requirements must
+hold for **all** inputs, steps, histories, users or versions. Look beyond
+keywords: rounding must stay within a bound, a retry must not double-charge,
+a refactor must preserve decisions, a tenant must not affect another.
+Skip prover discovery for trivial copy, taste or purely empirical questions;
+use the appropriate direct checks.
+
+For a material claim that fits, use [formal verification](references/formal-verification.md)
+when available. **Attempt a proof with trusted local gdp-wired by default**,
+even without a package mention or project dependency. Do this during design
+or review and recheck affected laws on the final target. Prioritize by risk,
+respect budgets and required methods. A suggestion isn't an attempt.
+For a handoff, pass the relevant law, check and fallback to the recipient;
+don't perform their task here.
+
+Stay within the existing grant, including no-tool and pre-approval limits.
+Proof discovery never selects a dependency policy, permits untrusted code,
+or authorizes downloads, edits or external calls. If blocked or unsupported,
+use independent reasoning, exhaustive checks or other permitted evidence.
+State any material gap. Require checked results for the right law, assumptions
+and domain; challenge impossible triggers and replay alleged violations from
+legal states. A model proof alone cannot establish implementation behavior.
+
 ## Handoff
 
 Use [the handoff guide](references/handoff.md) when available. Otherwise:
@@ -136,7 +161,8 @@ never invent results. Label any authorized simulation and its limits.
 3. [Design](references/solution-design.md): compare viable alternatives when
    material; define boundaries, risks, isolation and recovery.
 4. [Verify design](references/verification.md): derive expectations independently.
-   Check proof scope, comparable measurements and whether assertions ran.
+   Attempt applicable proofs. Check scope, comparable measurements and
+   whether assertions ran.
 5. [Search for bugs](references/bug-search.md): vary inputs, check regressions
    and identify a false pass the proposed checks must reject.
 
@@ -254,6 +280,12 @@ Never report success to fit a schema; surface an unavoidable conflict.
 Separate optional preferences, side effects and release advice. Don't impose
 result reporting on handoffs, questions, advice or plans.
 
+For material proofs, distinguish the checked model or source scope from
+observed runtime agreement, exhaustive coverage of a stated domain, sampled
+tests and reachable counterexamples. Report unresolved scope without turning
+an unsuccessful proof attempt into a defect. Keep the requested output format.
+
 Only when evaluating Intent itself, see [the benchmark](scripts/benchmark.md),
 `scripts/regression.py --help` and `scripts/verify_fixture.py --help`. Keep the
-evaluator independent. Never run them on ordinary tasks.
+evaluator independent. Don't run its tests, including `scripts/test_proofs.mjs`,
+on ordinary tasks.

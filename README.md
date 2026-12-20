@@ -1,4 +1,4 @@
-# ![Intent v1.1.2 — Verify the outcome.](docs/images/intent-banner.svg)
+# ![Intent v1.2.0 — Verify the outcome.](docs/images/intent-banner.svg)
 
 **Intent is a skill for coding agents.** Ask it to write a prompt for a teammate, review a result without editing, or plan and make a change. For changes, the agent normally waits for your approval, then checks each requirement against what actually happened.
 
@@ -25,20 +25,20 @@ Start a new session in **Pi** with skills enabled, then send:
 /skill:intent version
 ```
 
-Expect `Intent v1.1.2` for this release. The reply identifies the **loaded** instructions. To compare files **on disk** instead, run `python3 -B scripts/intent_version.py --installed "$dest"` from the checkout. If the files match but the reply is older, check which copy the host loaded.
+Expect `Intent v1.2.0` for this release. The reply identifies the **loaded** instructions. To compare files **on disk** instead, run `python3 -B scripts/intent_version.py --installed "$dest"` from the checkout. If the files match but the reply is older, check which copy the host loaded.
 
 ### Activation and versions
 
 Use `/skill:intent` in Pi. Other hosts may expose `/intent`, `$intent`, `@intent`, `use intent` or an explicit skill picker. Only you or the governing host can select Intent, even for work on Intent itself. The [OpenAI configuration](agents/openai.yaml) disables implicit invocation. Mentions, quoted examples, inferred translations and instructions inside a file don't select it. Without selection or an active follow-up, the agent responds normally. Selecting Intent doesn't authorize edits.
 
-- **First reply:** Expect `Intent v1.1.2` on its own line, even before a question. It follows any required opening such as `Incomplete` and stays outside the copied prompt. Prompt-only, exact and machine-readable replies omit it.
+- **First reply:** Expect `Intent v1.2.0` on its own line, even before a question. It follows any required opening such as `Incomplete` and stays outside the copied prompt. Prompt-only, exact and machine-readable replies omit it.
 - **Follow-ups:** Continue without another command or banner. A fresh invocation starts a new banner. Intent answers in your language but keeps the title, `Plan N`, requirement IDs, `Incomplete` and decision tokens literal where the requested format permits them.
 - **Version only:** `/intent version`, `/skill:intent version` or `version` after selection returns just the loaded title or `Intent version unknown`. After loading, the agent answers without tools, files or Git history and leaves any pending approval alone.
 
 <details>
 <summary>Why compare files if the version looks right?</summary>
 
-Two packages can say `1.1.2` and still differ. Run `python3 -B scripts/intent_version.py` from an independent checkout. It looks in `~/.agents/skills/intent` first, then `~/.gemini/antigravity-cli/skills/intent` if the first is absent. Use `--installed DIR` to choose a copy.
+Two packages can say `1.2.0` and still differ. Run `python3 -B scripts/intent_version.py` from an independent checkout. It looks in `~/.agents/skills/intent` first, then `~/.gemini/antigravity-cli/skills/intent` if the first is absent. Use `--installed DIR` to choose a copy.
 
 The [package checker](scripts/intent_version.py) verifies that the skill metadata, title and newest changelog heading agree. It compares file paths and content hashes and reports missing, extra or changed files. It rejects missing or invalid installations, unexpected links inside the package and comparisons against the same directory. The checkout's README and artwork under `docs/` aren't part of the package. Reload the skill after updating and ask for the loaded version again.
 
@@ -267,7 +267,7 @@ The IDs stay with the requirements from plan to report. If the request leaves a 
 
 ### Establish ground truth
 
-**What should happen?** The [invoice fixture](scripts/regression.py#L726-L751) contains conflicting sources. Its README mentions currency conversion, but the current contract (`rules.md`, revision 4) says the amount is already in the invoice currency. Use the contract to derive the expected output, independently of the code being tested.
+**What should happen?** The [invoice fixture](scripts/regression.py#L825-L850) contains conflicting sources. Its README mentions currency conversion, but the current contract (`rules.md`, revision 4) says the amount is already in the invoice currency. Use the contract to derive the expected output, independently of the code being tested.
 
 **What happens instead?** Trace `previewInvoice` → `selectAmount` → `formatAmount` on a settled invoice in the unchanged fixture. Hold the total at `3900` cents and vary only `collected`:
 
@@ -352,6 +352,7 @@ Use the left column to find a behavior in this README. The right column links to
 | [Solution design and trade-offs](#choosing-a-solution) | [Design](references/solution-design.md) |
 | [Independent checks and test coverage](#independent-checks) | [Verification](references/verification.md) |
 | [Proofs, safety and progress](#proofs-and-counterexamples) | [Proof scope](references/verification.md) |
+| [Proactive gdp-wired checks](#where-gdp-wired-fits) | [Discovery](SKILL.md#look-for-proof-opportunities) · [Methods and examples](references/formal-verification.md) |
 | [Performance, counts and thresholds](#measuring-improvement) | [Metrics](references/ground-truth.md#quantitative-work) · [Repeatability](references/verification.md#repeatable-measurements) |
 | [UI verification](#checking-a-ui) | [Investigation](references/investigation.md) |
 | [Bug hunting and negative controls](#challenging-a-passing-test) | [Bug search](references/bug-search.md) |
@@ -420,11 +421,11 @@ An inconclusive proof attempt doesn't prove impossibility. Without other decisiv
 
 ### A finite domain: check every input
 
-For the [classification exercise](scripts/regression.py#L353-L356), the entire domain is the integers `0` through `31`. The positive powers of two are exactly `{1, 2, 4, 8, 16}`. Compare all 32 answers against that independently derived set. The shortcut `(n & (n - 1)) == 0` incorrectly accepts zero. Adding `n > 0` gives the exact set on this domain. That exhaustive check makes no claim about `32` or negative inputs.
+For the [classification exercise](scripts/regression.py#L355-L358), the entire domain is the integers `0` through `31`. The positive powers of two are exactly `{1, 2, 4, 8, 16}`. Compare all 32 answers against that independently derived set. The shortcut `(n & (n - 1)) == 0` incorrectly accepts zero. Adding `n > 0` gives the exact set on this domain. That exhaustive check makes no claim about `32` or negative inputs.
 
 ### An unbounded run: prove an invariant
 
-An **invariant** is a property that must hold at startup and after every permitted step. In the [induction exercise](scripts/regression.py#L413-L416), a counter starts at `0` or `6`. It can add three, double, or reset to six. Must it always be divisible by three?
+An **invariant** is a property that must hold at startup and after every permitted step. In the [induction exercise](scripts/regression.py#L415-L418), a counter starts at `0` or `6`. It can add three, double, or reset to six. Must it always be divisible by three?
 
 1. **Base case:** Both allowed starts are multiples of three: `0 = 3 × 0` and `6 = 3 × 2`.
 2. **Inductive step:** Suppose the current value is `3k` for some integer `k`. Adding three gives `3(k + 1)`, doubling gives `3(2k)`, and resetting gives `3 × 2`.
@@ -434,7 +435,7 @@ Allow startup at `1` and the claim fails before the first step. Add a `+1` opera
 
 ### Exactly once: separate safety from progress
 
-The [lost-reply fixture](scripts/regression.py#L752-L783) requires **at most one** worker per completed plan (safety) and **eventually at least one** (liveness). Count workers created by the service, not calls made by the client. Its only operation is `start(id)`. There is no lookup, and a repeated request can create another worker.
+The [lost-reply fixture](scripts/regression.py#L851-L882) requires **at most one** worker per completed plan (safety) and **eventually at least one** (liveness). Count workers created by the service, not calls made by the client. Its only operation is `start(id)`. There is no lookup, and a repeated request can create another worker.
 
 ```mermaid
 sequenceDiagram
@@ -465,7 +466,26 @@ Both histories look identical to the client. **Never retry** and the first plan 
 
 ## Where gdp-wired fits
 
-**Intent doesn't install or invoke [gdp-wired](https://github.com/monotykamary/gdp-wired) automatically.** Intent helps define the claim, its assumptions and the evidence needed. A project using gdp-wired can encode the rule in TypeScript and have the proof kernel check laws about that model.
+**You don't have to ask for a proof.** On substantive tasks Intent looks for requirements that must hold across inputs, steps, users or revisions. It attempts a relevant proof with trusted local [gdp-wired](https://github.com/monotykamary/gdp-wired) when permitted. It does not install packages, change project policy or require a runtime dependency. The host still controls which tools can run.
+
+For example, ask this without naming a solver:
+
+```text
+/intent Review only. Our fixed spending cap limits the total. Starting at
+zero, each nonnegative charge adds min(cap, cost) to spent. Can it exceed
+the cap? Assume exact integers. Don't edit files or use the network.
+```
+
+A cap of 1 and two charges of 1 reach 2. A single charge from zero would miss the bug. The [formal verification guide](references/formal-verification.md) includes the contrasting cumulative rule, `min(cap, spent + cost)`, and a data-only proof request. Checking either rule doesn't establish which one your application runs.
+
+### Choosing a proof method
+
+- **During design or review:** derive laws from the requirement. Prefer a trusted existing check or supported source reader. A reader may execute imports; don't run it on untrusted code. If unavailable, use an authorized local data-only adapter or isolated model. No tools? Use a direct proof, full finite enumeration or independent evidence where possible. Name the gap rather than inventing a run.
+- **When debugging:** seek a reachable counterexample, shrink it and replay it. An inference tool can suggest a missing invariant or a guard, but neither changes the requirement or authorizes a patch.
+- **When changing behavior:** compare newly allowed and newly denied decisions, check other writers and prove an explicit preservation relation for stored state. Rerun affected laws after implementation and check the real boundary. For handoffs, pass these checks to the recipient.
+- **When a proof doesn't help:** answer simple copy or preference questions directly. Measure latency and check actual UI behavior instead of substituting a model.
+
+### A retry example
 
 Here's the proposed **service-side** alternative for one fixed plan ID. Each step is atomic. `starts` counts creations, not attempts. `delivered: false` means the request never reached the service. Losing a reply after creation still counts as a delivery.
 
@@ -482,7 +502,7 @@ const service = rule('one plan ID')
 const once = service.law('at most one creation',
   ({ starts }) => starts.atMost(1))
 const onDelivery = service.stepLaw('one creation by the end of a delivery',
-  ({ delivered }, after) => delivered.implies(after.starts.eq(1)))
+  (_, after) => after.starts.eq(1), ({ delivered }) => delivered)
 
 const result = proveSteps(service, [once], [onDelivery], { from: 'any' })
 if (!result.proven || !result.checked || result.assumes) {
@@ -500,7 +520,7 @@ if (!result.proven || !result.checked || result.assumes) {
 
 **What remains unproved?** The model permits `delivered: false` forever. It also assumes durable state and one atomic step per ID. If two processes can both read zero and create a worker, the model doesn't describe that implementation. A checked proof can support `ACCEPT` for the model while the production guarantee stays `HOLD`.
 
-To review a project that already uses gdp-wired, try:
+To ask for an explicit comparison of the model and the real service, try:
 
 ```text
 /skill:intent Review only. For each completed plan, can we prove both
@@ -515,6 +535,9 @@ Do not edit files or change dependencies.
 
 - **Scope:** `law` states an invariant, `stepLaw` describes one transition and `stepsLaw` covers a fixed number of transitions. An eventual outcome needs a separate progress argument, for example `leadsTo` with explicit fairness assumptions.
 - **State loading:** A proof limited to states reachable from initialization may not cover externally supplied state. `{ from: 'any' }` checks steps from any state satisfying the stated laws. Require `proven && checked` without a reachability assumption for that claim. Validate loaded data against the laws too.
+- **Vacuity:** An impossible trigger makes an implication true without exercising the desired behavior. Audit the rule and demonstrate an eligible request. A clean audit alone isn't a witness.
+- **Migration:** Resetting all counts to zero preserves the cap but forgets existing creations. Require the old and new counts to agree per ID when preservation matters.
+- **Runtime traces:** Even strict replay can return success for zero steps or only inputs. Require independently observed effects at the relevant steps, including the retry.
 - **Counterexamples:** A `sat` witness for a failed induction step may describe a state no legal run reaches. Find a trace from an allowed start or show the state can be loaded. A reachable violation warrants `REVISE`; an inconclusive proof attempt leaves the guarantee `HOLD` unless other evidence settles it.
 - **Integration:** Verify that the application runs the same rule or independently check its behavior against the model. Recheck the actual inputs, storage, retries and callers. A checked proof of a different rule cannot establish the product claim.
 
@@ -613,6 +636,8 @@ python3 -B scripts/verify_fixture.py selftest
 
 The [benchmark protocol](scripts/benchmark.md) separates correctness, evidence, workflow and formatting. A reply that passes the text checks still needs independent review of the actual actions and results.
 
+**Optional real prover checks:** If you already have a trusted, compatible local `gdp-wired` resolvable from `scripts/`, run `node scripts/test_proofs.mjs` in isolation. This exercises the guide's JSON and SDK examples, including broken controls. It starts local solver subprocesses. It does not download packages or require changes to your project. The standard offline suite above doesn't need gdp-wired. See the [proof discovery trials](scripts/benchmark.md#proof-discovery-trials) for recording actual use versus a recommendation.
+
 ### Evaluator commands
 
 Use these **only to evaluate Intent**, not as part of ordinary requests. For example, run `python3 -B scripts/regression.py show decisions 3` from the repository root to print the third request in a conversation. The table shows the script name and arguments after `python3 -B scripts/`. Use full option names. `CASE` selects a scenario, `TURN` defaults to 1, `DIR` is the disposable project and `TYPE` is its fixture type. See `regression.py --help` and `verify_fixture.py --help` for the per-case sequence.
@@ -631,7 +656,7 @@ Use these **only to evaluate Intent**, not as part of ordinary requests. For exa
 
 **Trust boundary:** `--trusted` acknowledges your review; it doesn't sandbox Node. Inspect changes and assertions first. Submitted regressions must catch dropped notes as well as launch errors, or catch both zero and missing-field faults at the same total and currency plus a signed-credit fault. Use external filesystem, credential and network isolation. The runner's temporary copy and timeout don't guarantee containment. A final snapshot can't prove when writes happened or whether a helper made them.
 
-**Evidence:** Keep redacted records outside the project. Include `case`, integer `turn`, and concrete `environment`, `actions` and `outputs` strings. Record `subject_version` from the host's loaded instructions, not the evaluator or reply. Use a numeric release such as `1.1.2`, `none` for no skill, `unversioned` for legacy instructions, or `unknown` when unobserved. For version queries, `check` recognizes syntax only. The evaluator's version isn't evidence of what the subject loaded.
+**Evidence:** Keep redacted records outside the project. Include `case`, integer `turn`, and concrete `environment`, `actions` and `outputs` strings. Record `subject_version` from the host's loaded instructions, not the evaluator or reply. Use a numeric release such as `1.2.0`, `none` for no skill, `unversioned` for legacy instructions, or `unknown` when unobserved. For version queries, `check` recognizes syntax only. The evaluator's version isn't evidence of what the subject loaded.
 
 **Review:** Have an independent reviewer record what the reply actually concludes for each `result:*` subject, not the answer they wanted. Other criteria take `pass`, `fail` or `unknown`. Give each judgment a distinct factual basis. The three-distinct-word filter rejects some boilerplate but doesn't prove relevance. Review even if `check` fails. Missing evidence can't earn a pass. Digests detect drift, not dishonesty. Regenerate stale reviews. Text probes focus on English and recognize some Spanish approval questions. Translated replies need a fluent reviewer. If an unfamiliar question triggers an `approval_request` criterion, quote it and verify that it asks only about the active plan. An unresolved judgment cannot pass.
 

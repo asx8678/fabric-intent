@@ -17,6 +17,12 @@ inventory to the preservation claim. Include every file for a whole-project
 claim or a disposable fixture; otherwise scope it to the affected files,
 consumers and controls. Disclose any unchecked boundary.
 
+For [formalizable choices](formal-verification.md), compare candidates on the
+same laws and supported inputs before recommending one. Check allowed as
+well as denied behavior. Include shared writers, old stored state and all
+promised observables. A synthesized guard is a proposal, not a repair grant.
+Name the independent check that will connect a model to the real code.
+
 Propose isolated experiments where competing solutions or real side effects
 matter. Define the comparison, control, resource limits and which results
 would select or reject a candidate. Include these experiments in the plan.

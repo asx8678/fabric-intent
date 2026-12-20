@@ -38,6 +38,12 @@ sufficient, test the no-change conclusion through stages 3–5 and report the
 evidence without proposing redundant edits. Otherwise reuse what fits and
 isolate the remaining gap.
 
+For a rule or workflow, look for existing laws, guards, readers and traces.
+Try the [relevant proof route](formal-verification.md) against the baseline
+when permitted. Derive a short legal path to a suspected violation. A solver
+witness that cannot be reached or loaded is not an incident. Investigate
+where the model and real caller first diverge before attributing the cause.
+
 For UI work, trace the route, component, styles, overrides, design tokens
 and relevant project conventions. Compare available renders or screenshots
 in the affected state, viewport and theme. Separate observed behavior from

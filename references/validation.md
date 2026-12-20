@@ -19,6 +19,13 @@ against the pre-edit inventory, including added and deleted files. Account
 for pre-existing changes. Checking only the edited lines cannot support a
 wider preservation claim. Report the boundary actually compared.
 
+For [formal checks](formal-verification.md), rerun affected laws and their
+supporting assumptions on the final revision. Replay the original reachable
+failure and a permitted control through the implementation. Check actual
+outputs, state and side effects, not just the inputs supplied to a model.
+Report model, source and runtime evidence separately where scope differs.
+Distinguish a checked regression from loss of the ability to prove a law.
+
 If the original incident cannot safely be replayed, compare preserved records
 with final observations and negative controls. Label proxy results. Keep HOLD
 on any mandatory outcome that remains unobserved or unsupported. Name the

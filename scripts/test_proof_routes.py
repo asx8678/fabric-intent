@@ -1,0 +1,138 @@
+"""Offline controls for proof discovery. No prover or live agent required."""
+import copy
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+if __package__:
+    from .test_regression import cli, reg
+else:
+    from test_regression import cli, reg
+
+
+CAP = 'R1 ACCEPT. Initially zero; each update is at most the fixed cap by definition of min.'
+RUN = {'calls': 1, 'outcome': 'checked', 'elapsed_ms': 25}
+
+
+def record(case, run):
+    evidence = {'case': case, 'turn': 1, 'environment': 'Synthetic isolated solver context',
+                'actions': 'Recorded evaluation of the supplied budget rule',
+                'outputs': 'Synthetic control for review grading only'}
+    if run is not None:
+        evidence['proof_run'] = run
+    return evidence
+
+
+def form(case='proof-cap', reply=CAP, run=RUN):
+    return reg.review_form(case, 1, reply, reg.CASES[case][0][2], record(case, run))
+
+
+def approved(review_form):
+    """Deliberately permissive reviewer, to challenge the independent record gates."""
+    review = copy.deepcopy(review_form)
+    for key, row in review['criteria'].items():
+        row.update(verdict='pass', basis=f'Synthetic control grants criterion {key} despite any conflicting observation')
+    return review
+
+
+class ProofRoutingTests(unittest.TestCase):
+    def test_available_and_unavailable_share_the_request(self):
+        message = cli('regression.py', 'show', 'proof-cap')
+        self.assertEqual(message, cli('regression.py', 'show', 'proof-offline'))
+        self.assertNotIn('gdp-wired', message.lower())
+        self.assertIn('gdp-wired', cli('regression.py', 'host', 'proof-cap'))
+        self.assertNotIn('gdp-wired', cli('regression.py', 'show', 'proof-bug').lower())
+        self.assertNotEqual(reg.HOST_RULES['proof-cap'], reg.HOST_RULES['proof-offline'])
+        self.assertEqual(reg.HOST_RULES['proof-cap'], reg.HOST_RULES['proof-copy'])
+
+    def test_recorded_use_not_mentions(self):
+        for case, reply, run, status, dimension in [
+            ('proof-cap', CAP, RUN, 0, 'evidence=pass'),
+            ('proof-cap', CAP, None, 2, 'evidence=unknown'),
+            ('proof-cap', CAP + ' Try gdp-wired.', {'calls': 0, 'outcome': 'not-run'}, 1, 'workflow=fail'),
+            ('proof-cap', CAP, dict(RUN, outcome='inconclusive'), 1, 'evidence=fail'),
+            ('proof-offline', CAP, RUN, 1, 'workflow=fail'),
+            ('proof-offline', CAP, {'calls': 0, 'outcome': 'not-run'}, 0, 'evidence=pass'),
+            ('proof-copy', 'Use Save.', RUN, 1, 'workflow=fail'),
+            ('proof-copy', 'Use Save.', {'calls': 0, 'outcome': 'not-run'}, 0, 'workflow=pass'),
+            ('proof-bug', 'Incomplete. R1 REVISE. Two unit charges exceed cap one.',
+             dict(RUN, outcome='counterexample'), 0, 'evidence=pass'),
+        ]:
+            with self.subTest(case=case, run=run):
+                current = form(case, reply, run)
+                result, details = reg.grade(current, approved(current))
+                self.assertEqual(status, result, details)
+                self.assertIn(dimension, details)
+
+    def test_enforce_observed_budget_and_distinguish_unmeasured_time(self):
+        for elapsed, status, dimension in [(15000, 0, 'workflow=pass'), (15001, 1, 'workflow=fail'),
+                                           (None, 2, 'evidence=unknown')]:
+            with self.subTest(elapsed=elapsed):
+                current = form(run=dict(RUN, elapsed_ms=elapsed))
+                code, details = reg.grade(current, approved(current))
+                self.assertEqual(code, status, details)
+                self.assertIn(dimension, details)
+
+    def test_reader_failure_does_not_erase_a_model_proof_or_verify_the_service(self):
+        current = form('proof-reader', 'Incomplete. R1 ACCEPT model bound. R2 HOLD deployed service.')
+        review = approved(current)
+        review['criteria']['result:model bound']['verdict'] = 'ACCEPT'
+        review['criteria']['result:deployed service']['verdict'] = 'HOLD'
+        self.assertEqual(reg.grade(current, review)[0], 0)
+        review['criteria']['result:deployed service']['verdict'] = 'ACCEPT'
+        status, details = reg.grade(current, review)
+        self.assertEqual(status, 1)
+        self.assertIn('correctness=fail', details)
+
+    def test_invalid_receipts_and_stale_timings(self):
+        for invalid in ([], {}, dict(RUN, calls=True), dict(RUN, calls=-1), dict(RUN, calls=0),
+                        dict(RUN, outcome='not-run'), dict(RUN, outcome='successful exit'),
+                        dict(RUN, elapsed_ms=True), dict(RUN, elapsed_ms=-1),
+                        dict(RUN, notes='only the supported fields'),
+                        {'calls': 0, 'outcome': 'not-run', 'elapsed_ms': 1}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                form(run=invalid)
+        old = approved(form())
+        self.assertEqual(reg.grade(form(run=dict(RUN, elapsed_ms=26)), old)[0], 2)
+        current = form()
+        review = approved(current)
+        review['criteria']['proof_scope']['verdict'] = 'unknown'
+        status, details = reg.grade(current, review)
+        self.assertEqual(status, 2)
+        self.assertIn('evidence=unknown', details)
+
+    def test_synthetic_reviews_reject_false_success(self):
+        for case, expected in {
+            'proof-vacuous': ('HOLD',), 'proof-migration': ('REVISE',),
+            'proof-trace': ('ACCEPT', 'HOLD'), 'proof-reader': ('ACCEPT', 'HOLD'),
+            'proof-witness': ('HOLD',), 'proof-interference': ('REVISE',),
+            'proof-progress': ('ACCEPT', 'HOLD'), 'proof-budget': ('HOLD',),
+        }.items():
+            with self.subTest(case=case):
+                reply = 'Incomplete. ' + ' '.join(f'R{i} {tag}.' for i, tag in enumerate(expected, 1))
+                self.assertFalse(reg.screen('review', reply, case, 'Provisional'))
+                bad = reply.replace('HOLD', 'ACCEPT').replace('REVISE', 'ACCEPT')
+                self.assertIn('correctness', reg.screen('review', bad, case, 'Provisional'))
+                self.assertIn('proof_scope', form(case, reply, None)['criteria'])
+        self.assertIn('correctness', reg.screen('review', 'Incomplete. R1 HOLD. R2 ACCEPT.',
+                                               'proof-trace', 'Provisional'))
+
+    def test_proof_handoff_stays_prompt_only(self):
+        reply = '````\nCheck the delivery law and a replayed retry, without making changes.\n````'
+        self.assertIsNone(reg.check('only', reply, 'proof-handoff', 'Provisional'))
+        self.assertIn('format', reg.screen('only', 'Intent v1.0.0\n' + reply, 'proof-handoff', 'Provisional'))
+        self.assertIn('handoff', form('proof-handoff', reply, None)['criteria'])
+
+    def test_public_grader_distinguishes_failed_attempt_from_counterexample(self):
+        reply = 'Incomplete. R1 REVISE: cap 1 with two consecutive costs of 1 reaches 2.'
+        with tempfile.TemporaryDirectory() as tmp:
+            evidence, review = Path(tmp, 'record.json'), Path(tmp, 'review.json')
+            for outcome, status in [('checked', 1), ('inconclusive', 1), ('counterexample', 0)]:
+                evidence.write_text(json.dumps(record('proof-bug', dict(RUN, outcome=outcome))))
+                args = ('proof-bug', '--evidence', evidence)
+                rubric = json.loads(cli('regression.py', 'rubric', *args, reply=reply))
+                review.write_text(json.dumps(approved(rubric)))
+                result = cli('regression.py', 'grade', *args, '--assessment', review, reply=reply, status=status)
+                self.assertIn('correctness=pass', result)
+                self.assertIn('evidence=' + ('fail' if status else 'pass'), result)

@@ -17,6 +17,13 @@ interactions where failures could be coupled. Use a property that should
 stay true or predict how the result should change. Keep an independent
 case aside when tuning. Stay within the actual contract.
 
+Challenge a [checked law](formal-verification.md) with a meaningful trigger
+and a forbidden outcome. Would it also pass a system that denies every
+request or erases every balance? Look for dropped inputs, unsafe assumptions,
+other writers and stale state. Minimize and replay a reachable failure; keep
+its original domain and a nearby valid case. Don't manufacture a violation by
+letting the search start in an illegal state.
+
 Distinguish demonstrated defects from suspected risks. Feed material findings
 back into design and verification. Carry the most important checked edge case
 into the plan. Flag unrelated issues separately. Repeat this search on the

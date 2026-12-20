@@ -51,6 +51,13 @@ stopped and reconcile partial writes, in-flight operations and late commits.
 If confirmation is unavailable, report the uncertainty and next safe check.
 Do this even without resumption. Cancellation does not authorize rollback.
 
+Recheck applicable [proofs](formal-verification.md) against the approved
+revision and resolved toolchain. Preserve the original law and counterexample
+when repairing a rule. Within scope, convert a legal failing trace into a
+regression at the affected boundary. Check old and new decisions, shared
+writers and migrated state as applicable. Do not ship a generated guard,
+add a dependency or broaden execution rights just to close a proof.
+
 For consequential defects, when safe after approval, deliberately introduce
 a plausible fault in a disposable copy. Confirm the relevant assertion fails
 for the predicted reason and passes on the correct version. Include a fault

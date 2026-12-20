@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1120" height="304" viewBox="0 0 1120 304" role="img" aria-labelledby="title desc">
-  <title id="title">Intent v1.1.2 — Verify the outcome.</title>
+  <title id="title">Intent v1.2.0 — Verify the outcome.</title>
   <desc id="desc">A single signal enters the blue Intent mark and splits into three paths: a handoff, an assessment and a code change.</desc>
   <defs>
     <linearGradient id="ink" x2="1" y2="0.35">
@@ -86,7 +86,7 @@
     <text x="68" y="226" font-size="37" letter-spacing="-.8" fill="#c9dbff">Verify the outcome.</text>
     <g transform="translate(430 100)">
       <rect x="-50" y="-20" width="100" height="40" rx="20" fill="#1b3372" stroke="#5477d5"/>
-      <text y="7" text-anchor="middle" fill="#c3dcff" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="20" font-weight="600">v1.1.2</text>
+      <text y="7" text-anchor="middle" fill="#c3dcff" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="20" font-weight="600">v1.2.0</text>
     </g>
   </g>
 </svg>

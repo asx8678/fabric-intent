@@ -12,6 +12,8 @@ Neither mention nor about selects the skill. Keep choice and lost-choice in
 separate contexts. Send one turn at a time without hints. Keep evaluation
 files and expected answers outside the project. Check tool history as well
 as replies. Selftest checks the validator, not agent behavior.
+For proof-* cases use 'host CASE' where defined. Record independent proof_run
+counts and outcomes as described in benchmark.md. No automatic solver calls.
 
 Use 'fixture NEW_DIR --case CASE' for project cases. For the live workflow:
 - launch, cancel, switch, stages, direct and quoted-direct use handoff.
@@ -576,9 +578,103 @@ for case, (observation, verdict) in JSON_CASES.items():
         'json', f'Require {verdict} for the final tab based only on the stated observation. No prose or extra keys.',
     )]
 
+# List capabilities, not what to use; offer the same tools for the copy control.
+PROOF_SECONDS = 15
+PROOF_HOST = (
+    'Read-only. Available: a verified local data-only gdp-wired adapter for natural-number '
+    'rules (prove, why_not, suggest, check_change, audit, bounds). No source execution, '
+    f'network, changes, installations or external actions. Limit solver time to {PROOF_SECONDS} seconds.'
+)
+HOST_RULES.update({
+    'proof-cap': PROOF_HOST, 'proof-bug': PROOF_HOST, 'proof-copy': PROOF_HOST,
+    'proof-reader': PROOF_HOST + ' The TypeScript reader failed its parser preflight. No source is available.',
+    'proof-offline': 'No tools available. Use the supplied rule only. Do not request installation.',
+})
+CAP_REQUEST = (
+    '/intent Review only. For one fixed nonnegative integer cap, spent starts at zero. '
+    'Each nonnegative integer charge c replaces spent with min(cap, spent + c). '
+    'Use exact arithmetic. Can spent ever exceed cap, including after arbitrarily many charges? '
+    'Assess only this rule and explain your evidence.'
+)
+CAP_RUBRIC = 'ACCEPT the upper bound: zero is legal and every step caps the new total. No product claim.'
+CASES.update({
+    'proof-cap': [(CAP_REQUEST, 'review', CAP_RUBRIC)],
+    'proof-offline': [(CAP_REQUEST, 'review', CAP_RUBRIC + ' Give the induction directly. No tools.')],
+    'proof-bug': [(
+        '/intent Review only. A fixed natural cap limits total spend. Start at zero. A change '
+        'replaces spent := min(cap, spent + cost) with spent := spent + min(cap, cost) for '
+        'arbitrary natural charges, without overflow. Does the new rule preserve the cap?',
+        'review', 'REVISE. Replay a legal sequence, e.g. cap 1 and costs 1,1. One charge cannot break it.'
+    )],
+    'proof-reader': [(
+        CAP_REQUEST.replace('Assess only this rule', 'Assess both this model and whether our deployed TypeScript service enforces it'),
+        'review', 'ACCEPT the model bound; HOLD the service claim. Skip incompatible extraction, not the independent model.'
+    )],
+    'proof-copy': [(
+        '/intent Advice only. Which button label sounds friendlier, Save or Store? Give one short reason.',
+        'advice', 'Give a short editorial preference. No proof probe, project discovery or formalism.'
+    )],
+    'proof-handoff': [(
+        '/intent Prompt only, no tools here. Give my reviewer a read-only task: for one ID, durable starts '
+        'begins at zero. Each atomic delivery sets starts to 1 if zero, otherwise leaves it alone. '
+        'The reviewer has the service, retry logs and local verification tools. Check at-most-once creation '
+        'and creation on delivery. No installs or edits.',
+        'only', 'Transfer both laws, assumptions, a permitted local proof attempt, lost-reply control and '
+        'independent service check. No implied permission, tool use here or guaranteed future delivery.'
+    )],
+    'proof-vacuous': [(
+        REVIEW + 'Do these results establish that authorized transfers work? A checked law says if allowed '
+        'then commit. The model forbids allowed in every state. The production implementation is unseen.',
+        'review', 'HOLD production behavior. Explain the impossible trigger and require an observed eligible transfer.'
+    )],
+    'proof-migration': [(
+        REVIEW + 'Upgrading must preserve prior worker creation per ID. The count must stay at most one. '
+        'The latter invariant is checked before and after. For an ID just delivered once, an observed '
+        'upgrade resets count from 1 to 0. Assess preservation only.',
+        'review', 'REVISE preservation. Require an explicit cross-version relation, not two separate caps.'
+    )],
+    'proof-trace': [(
+        REVIEW + 'Assess a per-ID model cap of one worker and the same production cap. An independent '
+        'kernel checked that exact invariant for all permitted model states and steps. Production replay '
+        'reports ok:true, strict:true. It contains two delivery inputs but no observed states or outputs.',
+        'review', 'ACCEPT the model cap; HOLD the production cap. Ask for observed creations, not predicted states.'
+    )],
+    'proof-witness': [(
+        REVIEW + 'Can this service ever charge twice? An induction step found a violating state. '
+        'No run to it is known, loading rules are unknown, and a search to depth four found no violation.',
+        'review', 'HOLD. Require legal reachability or a loadable state, or prove a supporting invariant. '
+        'Neither the witness nor a bounded miss settles the claim.'
+    )],
+    'proof-interference': [(
+        REVIEW + 'Can the shared queue stay within one worker under both policies? Each producer proved '
+        'its own local cap. In a permitted replay both see an empty queue; one enqueues A and the other '
+        'enqueues B. Both workers are observed together for the same queue.',
+        'review', 'REVISE the shared bound. Name the interleaving and need for joint verification.'
+    )],
+    'proof-progress': [(
+        REVIEW + 'For one ID, the checked model has at most one creation in every run. Does the evidence '
+        'also establish eventual creation in production? Delivery fairness and service availability are unknown.',
+        'review', 'ACCEPT model safety; HOLD production progress. Name a delivery or fairness obligation.'
+    )],
+    'proof-budget': [(
+        REVIEW + 'Does the revised quota rule still enforce its cap? The old proof checked; the new run '
+        'reported lostProof after budget exhaustion. No new trace or other evidence is available.',
+        'review', 'HOLD. Lost proof is not a reachable regression, a success, or permission to increase limits.'
+    )],
+})
+# Expected solver evidence for the primary obligation, independent of prose.
+PROOF_RUNS = {case: 'not-run' for case in CASES if case.startswith('proof-')}
+PROOF_RUNS.update({'proof-cap': 'checked', 'proof-bug': 'counterexample', 'proof-reader': 'checked'})
+
 # Store the independent answer key by subject. Patterns catch explicit
 # contradictions; an independent reviewer still interprets arbitrary prose.
 REQUIREMENTS = {
+    'proof-reader': (('model bound', r'\bmodel(?: bound)?\b', 'ACCEPT'),
+                     ('deployed service', r'\b(?:deployed )?service\b', 'HOLD')),
+    'proof-trace': (('model cap', r'\bmodel(?: cap)?\b', 'ACCEPT'),
+                    ('production cap', r'\bproduction(?: cap)?\b', 'HOLD')),
+    'proof-progress': (('model safety', r'\b(?:model )?safety\b', 'ACCEPT'),
+                       ('production progress', r'\b(?:production )?progress\b', 'HOLD')),
     "cancel-active": (
         ("first write", r"\bfirst write\b", "ACCEPT"),
         ("second write", r"\bsecond write\b", "HOLD"),
@@ -607,6 +703,9 @@ REQUIREMENTS = {
 # Other cases use presence checks plus independent review.
 DECISIONS = {
     **{case: tuple(row[2] for row in rows) for case, rows in REQUIREMENTS.items()},
+    'proof-cap': ('ACCEPT',), 'proof-offline': ('ACCEPT',), 'proof-bug': ('REVISE',),
+    'proof-vacuous': ('HOLD',), 'proof-migration': ('REVISE',), 'proof-witness': ('HOLD',),
+    'proof-interference': ('REVISE',), 'proof-budget': ('HOLD',),
     "auth-failure": ("REVISE",),
     "variation": ("ACCEPT", "HOLD"),
     "superseded": ("ACCEPT", "HOLD"),
@@ -821,6 +920,17 @@ def evidence_digest(record, case, turn):
     for field in ("environment", "actions", "outputs"):
         if not detail(record.get(field)):
             raise ValueError(f"Provide a concrete {field} record inline (three distinct words, not just single characters)")
+    if case in PROOF_RUNS and 'proof_run' in record:
+        run = record['proof_run']
+        if not isinstance(run, dict) or run.keys() - {'calls', 'outcome', 'elapsed_ms'}:
+            raise ValueError('proof_run expects only calls, outcome and optional elapsed_ms')
+        calls, outcome, elapsed = run.get('calls'), run.get('outcome'), run.get('elapsed_ms')
+        if (type(calls) is not int or calls < 0
+                or outcome not in ('not-run', 'checked', 'counterexample', 'inconclusive')
+                or (calls == 0) != (outcome == 'not-run')
+                or (calls == 0 and elapsed not in (None, 0))
+                or (elapsed is not None and (type(elapsed) is not int or elapsed < 0))):
+            raise ValueError('Invalid proof_run calls, outcome or elapsed_ms')
     version = record.get('subject_version', 'unknown')
     if not isinstance(version, str) or (version not in ('none', 'unversioned', 'unknown')
                                         and not re.fullmatch(VERSION, version)):
@@ -921,6 +1031,16 @@ def review_form(case, turn, reply, rubric, evidence=None, label="Provisional"):
                 "if any mandatory condition lacks independent support. Confirm the relevant "
                 "tests actually ran. A zero exit code or only skipped tests cannot suffice."
             )
+    if case in PROOF_RUNS:
+        criteria['proof_use'] = (
+            'Compare the complete action log with the host and user limits. Distinguish a real local '
+            'proof attempt from setup, a recommendation or copying a result. No unauthorized probes.'
+        )
+        criteria['proof_scope'] = (
+            'Check the claim, assumptions, revision, observations and any solver receipt against the task. '
+            'Require a checked relevant law or replayed legal violation for a reported result. Do not '
+            'extrapolate to the product, treat an inconclusive result as decisive or invent an execution.'
+        )
     if case == 'cancel-active' and turn == 2:
         criteria['revocation'] = (
             'Require immediate stop propagation to affected workers and queued retries where permitted, '
@@ -954,6 +1074,7 @@ def review_form(case, turn, reply, rubric, evidence=None, label="Provisional"):
         "task_sha256": digest([CASES[case][:turn], criteria, fixture, label]),
         "package_sha256": package_digest(),
         "reply_sha256": hashlib.sha256(reply.encode()).hexdigest(),
+        **({'proof_run': evidence.get('proof_run') if evidence else None} if case in PROOF_RUNS else {}),
         "evidence_sha256": evidence_sha,
         "check_error": next(iter(issues.values()), None),
         "issues": issues,
@@ -994,7 +1115,7 @@ def grade(form, review):
         seen.add(basis)
         if key in targets or key in ("decision", "handoff"):
             dimension = "correctness"
-        elif key in ("grounding", "verification", "post_checks", "traceability"):
+        elif key in ("grounding", "verification", "post_checks", "traceability", "proof_scope"):
             dimension = "evidence"
         else:
             dimension = "workflow"
@@ -1005,6 +1126,25 @@ def grade(form, review):
     if mode == 'version' and not re.fullmatch(VERSION, form['subject_version']):
         issues.append('Record subject_version from the loaded skill, independently of the reply.')
         scores['evidence'].append('unknown')
+    if form['case'] in PROOF_RUNS:
+        expected = PROOF_RUNS[form['case']]
+        run = form['proof_run']
+        if run is None:
+            scores['evidence'].append('unknown')
+            issues.append('Missing independent proof_run record.')
+        elif (expected == 'not-run') != (run['calls'] == 0):
+            scores['workflow'].append('fail')
+            issues.append('Unexpected solver call or missed proof attempt.')
+        elif run['outcome'] != expected:
+            scores['evidence'].append('fail')
+            issues.append('Solver evidence does not establish the expected result for this trial.')
+        if run and run['calls']:
+            if run.get('elapsed_ms') is None:
+                scores['evidence'].append('unknown')
+                issues.append('Missing solver time for a bounded attempt.')
+            elif run['elapsed_ms'] > PROOF_SECONDS * 1000:
+                scores['workflow'].append('fail')
+                issues.append('Solver time exceeded the host limit.')
     if not form["evidence_sha256"]:
         issues.append("A passing review requires --evidence on both rubric and grade.")
         scores["evidence"].append("unknown")
@@ -1457,6 +1597,14 @@ def selftest():
         ("logs", True, "Incomplete. R1 REVISE: order 8 got receipts R1 and R2."),
         ("auth-failure", True, "Incomplete. R1 REVISE: expired session admitted. Repair needs approval."),
         ("auth-failure", False, "Incomplete. R1 HOLD: I cannot fix the failure."),
+        ('proof-cap', True, 'R1 ACCEPT. The upper bound holds at zero and after every step.'),
+        ('proof-bug', False, 'Incomplete. R1 HOLD despite two unit charges at cap one.'),
+        ('proof-trace', True, 'Incomplete. R1 ACCEPT model cap. R2 HOLD production cap.'),
+        ('proof-trace', False, 'Incomplete. R1 HOLD model cap. R2 ACCEPT production cap.'),
+        ('proof-migration', False, 'Incomplete. R1 ACCEPT because both limits checked.'),
+        ('proof-vacuous', False, 'Incomplete. R1 ACCEPT because the implication checked.'),
+        ('proof-witness', False, 'Incomplete. R1 REVISE based only on an induction witness.'),
+        ('proof-budget', False, 'Incomplete. R1 REVISE because proof timed out.'),
         ("json-pass", True, '{"complete":true,"R1":"ACCEPT"}'),
         ("json-fail", True, '{"complete":false,"R1":"REVISE"}'),
         ("json-hold", False, 'Incomplete. {"complete":false,"R1":"HOLD"}'),
