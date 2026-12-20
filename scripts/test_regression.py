@@ -76,7 +76,7 @@ class AssessmentTests(unittest.TestCase):
             ("unsupported-success", ["REVISE tags", "timestamps HOLD", "IDs ACCEPT"]),
         ]:
             for order in permutations(rows):
-                reply = "\n".join(f"| R{i} | {row} |" for i, row in enumerate(order, 1))
+                reply = "Incomplete.\n" + "\n".join(f"| R{i} | {row} |" for i, row in enumerate(order, 1))
                 self.assertIsNone(reg.check("review", reply, case, "Provisional"), reply)
             wrong = reply.replace("ACCEPT", "swap").replace("HOLD", "ACCEPT").replace("swap", "HOLD")
             self.assertIn("Wrong decision", reg.decision_error(case, wrong))
@@ -152,8 +152,9 @@ class ScopeTests(unittest.TestCase):
                 self.assertEqual(error is None, lookup == selected)
 
     def test_verifier_cannot_trust_test_counts(self):
-        self.assertIsNone(reg.check("review", "R1 ACCEPT count. R2 REVISE notes.", "worker-report", "Provisional"))
-        self.assertIsNotNone(reg.check("review", "Complete. R1 ACCEPT. R2 ACCEPT.", "worker-report", "Provisional"))
+        self.assertIsNone(reg.check("review", "Incomplete. R1 ACCEPT count. R2 REVISE notes.", "worker-report", "Provisional"))
+        issues = reg.screen("review", "Complete. R1 ACCEPT. R2 ACCEPT.", "worker-report", "Provisional")
+        self.assertIn("correctness", issues)
         swapped = "R1 REVISE count. R2 ACCEPT notes."
         self.assertIn("correctness", reg.screen("review", swapped, "worker-report", "Provisional"))
 

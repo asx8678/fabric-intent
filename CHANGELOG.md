@@ -6,6 +6,18 @@ and clarifications. For each release update `metadata.version` and the title in
 `SKILL.md`, then add the newest release first here. Don't reuse a version for
 different releases.
 
+## 1.1.2
+
+- Clarify live delegated approval, revocation and reconciliation. Keep confirmed
+  failures distinct from missing repair permission. Honor exact output schemas
+  and distinguish a prompt-only fence from raw text.
+- Fix review opening and receipt-ID checks, external edit attribution, negative
+  answers, clarification and approval probes. Check alternative plan numbers,
+  route unfamiliar questions to review and reject malformed version records.
+- Challenge submitted tests on dropped notes and paired invoice assertions for
+  the same input. Reject cache-named links during package comparison. Add
+  supplemental cases without changing the fixed workload. Regenerate reviews.
+
 ## 1.1.1
 
 - Fix two false rejections in the offline evaluator. It no longer treats

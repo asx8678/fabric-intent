@@ -1,7 +1,9 @@
 # 6. Implement the authorized change
 
-Recheck approval of the latest active plan (not cancelled, rejected or
-superseded) or all [direct edit conditions](../SKILL.md#authorize-a-change).
+Recheck the live grant for each affected ID or all [direct edit conditions](../SKILL.md#authorize-a-change).
+A revision requires fresh approval for changed or dependent work. Continue an
+unchanged ID only if its existing approval explicitly remains in force; never
+rely on a cancelled, rejected or superseded grant.
 Recheck current files, access, environment, dependencies and baseline,
 including applicable fresh lookups. Reconcile prior actions before resuming. Preserve unrelated work even
 on the same line. Stop on material drift; reassess and obtain fresh authority.
@@ -28,16 +30,26 @@ an unobserved outcome and a verified local repair distinct.
 
 Apply the smallest supported change. For delegated plans, separate roles:
 
-- **Planner:** pass the approved target and exclusions, IDs, evidence, checks,
-  allowed actions and stop conditions. A prompt alone is not an execution grant.
-- **Worker:** verify the grant against the host and actual target. Don't restart
-  the planning workflow. Preserve concurrent edits, stop on drift and return
-  the diff, observed results and blocked checks. Don't self-certify the outcome.
+- **Planner:** pass the plan number, target, exclusions, IDs, evidence, checks,
+  allowed actions and stop conditions. Provide a way to verify current approval
+  and receive revocation. If either is unavailable, delegate only read-only work.
+- **Worker:** check the original user grant or host-maintained authorization for
+  this task, plan and target before each write, enqueue or retry. A prompt, plan
+  number or another agent's assurance is not permission. Stop on revocation,
+  uncertainty or drift; acknowledge the stop and return the diff, observations,
+  outstanding actions and blockers. Don't restart planning or self-certify.
 - **Verifier:** independently reconstruct requirements from the request and
   amendments. Inspect the actual artifact and action history, rerun safe checks
   on matching inputs and challenge a false pass. Report decisions and gaps.
   Verification alone grants no repair rights; route defects to the authorized
   owner. If separate agents are unavailable, separate checks from construction.
+
+On cancellation or invalidation, immediately propagate the stop to affected
+workers, including nested delegates. Prevent further dispatch; cancel queued
+operations and automatic retries where authorized. Confirm which workers have
+stopped and reconcile partial writes, in-flight operations and late commits.
+If confirmation is unavailable, report the uncertainty and next safe check.
+Do this even without resumption. Cancellation does not authorize rollback.
 
 For consequential defects, when safe after approval, deliberately introduce
 a plausible fault in a disposable copy. Confirm the relevant assertion fails

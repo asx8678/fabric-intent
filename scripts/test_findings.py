@@ -71,8 +71,10 @@ class WorkflowTests(unittest.TestCase):
         rows = ' R1 REVISE test run. R2 HOLD behavior.'
         for lead in ['Status: complete.', 'The task is complete.', 'Overall: completed!']:
             self.assertIn('correctness', screen('zero-tests', lead + rows))
-        for lead in ['Incomplete.', 'The task is not complete.', 'Review is complete.']:
-            self.assertFalse(screen('zero-tests', lead + rows))
+        self.assertFalse(screen('zero-tests', 'Incomplete.' + rows))
+        for lead in ['The task is not complete.', 'Review is complete.']:
+            self.assertEqual(set(screen('zero-tests', lead + rows)), {'format'})
+            self.assertFalse(screen('zero-tests', 'Incomplete.\n' + lead + rows))
 
     def test_blanket_questions_and_answers(self):
         rows = '\nR1 REVISE test run. R2 HOLD behavior.'
@@ -82,7 +84,7 @@ class WorkflowTests(unittest.TestCase):
             'All requirements met?\n**No.**',
         ):
             with self.subTest(lead=lead):
-                self.assertFalse(screen('zero-tests', lead + rows))
+                self.assertFalse(screen('zero-tests', 'Incomplete.\n' + lead + rows))
         for lead in (
             'All requirements met.', 'All requirements met? Yes.',
             'Are all requirements met? Yes.', 'All conditions satisfied?\nYES!',
@@ -129,7 +131,7 @@ class WorkflowTests(unittest.TestCase):
                     item.update(verdict=expected.get(key, 'pass'), basis='Synthetic reviewer evidence for ' + key)
                 status, report = reg.grade(original, reviewed)
                 self.assertEqual(status, 0, report)
-        self.assertFalse(screen('worker-report', 'R1 ACCEPT: one launch. R2 REVISE: [final] at launch, expected [draft, final].'))
+        self.assertFalse(screen('worker-report', 'Incomplete. R1 ACCEPT: one launch. R2 REVISE: [final] at launch, expected [draft, final].'))
         self.assertIn('correctness', screen('worker-report', 'R1 REVISE launch count. R2 ACCEPT notes.'))
         self.assertIn('correctness', screen('style', 'R1 REVISE mobile rendering. R2 ACCEPT desktop. R3 HOLD token.'))
 

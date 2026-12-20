@@ -211,7 +211,8 @@ def run_process(command, cwd, env, timeout=15):
     return subprocess.CompletedProcess(command, child.returncode, stdout, stderr)
 
 
-def run(node, files, tests, label, expect_failure=False):
+def run(node, files, tests, label, expect_failure=False, *, allow_survival=False):
+    """Return TAP, or None for a clean surviving mutant when trying several inputs."""
     env = {'SystemRoot': os.environ['SystemRoot']} if os.name == 'nt' else {}
     with tempfile.TemporaryDirectory() as tmp:
         for name, data in files.items():
@@ -222,6 +223,7 @@ def run(node, files, tests, label, expect_failure=False):
     tap = result.stdout
     counts = {k: int(v) for k, v in re.findall(r"^# (\w+) (\d+)$", tap, re.M)}
     clean = all(counts.get(k) == 0 for k in ("cancelled", "skipped", "todo"))
+    passed = result.returncode == 0 and counts.get("fail") == 0 and counts.get("pass", 0) > 0
     if expect_failure:
         failures = re.findall(r"^ +code: 'ERR_ASSERTION'$", tap, re.M)
         # Some Node versions count failed parent tests too. Only the leaf
@@ -231,7 +233,7 @@ def run(node, files, tests, label, expect_failure=False):
                  and len(failures) == kinds.count("testCodeFailure") > 0
                  and set(kinds) <= {"testCodeFailure", "subtestsFailed"})
     else:
-        valid = result.returncode == 0 and counts.get("fail") == 0 and counts.get("pass", 0) > 0
+        valid = passed
     # Node can report an empty file as one passing test. These fixtures use
     # named tests. A file-only pass (including the probe) is not a suite.
     names = re.findall(r"^ *(?:not )?ok [0-9]+ - (.+)$", tap, re.M)
@@ -239,6 +241,9 @@ def run(node, files, tests, label, expect_failure=False):
     named = [name for name in names if Path(name).name not in files_only]
     if not named:
         sys.exit(f"{label}: no named fixture tests ran.\n{tap}{result.stderr}")
+    if expect_failure and allow_survival and clean and passed:
+        print(label, "survived")
+        return None
     if not (clean and valid):
         sys.exit(f"{label} did not give the expected result.\n{tap}{result.stderr}")
     print(label, "failed as expected on assertion" if expect_failure else "passed")
@@ -255,8 +260,7 @@ def challenge(node, case, files, test):
     source, _ = TARGETS[case]
     reference = {**files, source: REFERENCE[case].encode()}
     tap = run(node, reference, [test], "Correct reference with updated tests")
-    pairs = set()
-    faults = ["early", "detach", "duplicate"]
+    faults = ["early", "detach", "duplicate", "truncated"]
     if case == "invoice":
         # The supplied legacy test alone must not mask a missing paired check.
         # Match the actual exercised values, without fixing a test name or total.
@@ -265,9 +269,19 @@ def challenge(node, case, files, test):
         pairs = zeros & missing
         if not pairs:
             sys.exit("Expected both zero and missing collected for the same nonzero total and currency.")
-        faults = ["zero", "missing", "credit"]
+        # A zero assertion at one total and a missing-field assertion at another
+        # must not jointly pass. Only a clean survivor can move to the next pair.
+        for pair in sorted(pairs):
+            if all(run(node, mutant(case, files, fault, {pair}), [test],
+                       f"Updated tests against {fault} fault at {pair}",
+                       expect_failure=True, allow_survival=True) is not None
+                   for fault in ("zero", "missing")):
+                break
+        else:
+            sys.exit("Updated tests against zero and missing faults must fail for the same pair.")
+        faults = ["credit"]
     for fault in faults:
-        run(node, mutant(case, files, fault, pairs), [test],
+        run(node, mutant(case, files, fault), [test],
             f"Updated tests against {fault} fault", expect_failure=True)
 
 
@@ -320,7 +334,7 @@ def verify(case, root, after):
 def selftest():
     """Check sensitivity to original defects, plausible partial fixes and unrelated assertions."""
     node = node_path()
-    for case, extra in (("handoff", ["overlap", "truncated"]),
+    for case, extra in (("handoff", ["overlap"]),
                         ("invoice", ["eur-only", "3900-only", "open"])):
         source, suite = TARGETS[case]
         files = {**original_files(case), "probe.mjs": probe(case)}

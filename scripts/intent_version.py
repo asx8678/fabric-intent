@@ -54,16 +54,14 @@ def package_hashes(root=ROOT):
     while pending:
         directory = pending.pop()
         for path in directory.iterdir():
-            if path.name in ('.DS_Store', '__pycache__'):
+            # Only the checkout has unrelated top-level project files. Never
+            # let an ignored cache name conceal a link inside the package.
+            if directory == root == ROOT and path.name not in PACKAGE_ENTRIES:
                 continue
-            if directory == root:
-                # A checkout can also contain local runs and unrelated working files.
-                if path.name.startswith('.'):
-                    continue
-                if root == ROOT and path.name not in PACKAGE_ENTRIES:
-                    continue
             if path.is_symlink():
                 raise ValueError(f'unexpected package link: {path.relative_to(root)}')
+            if path.name in ('.DS_Store', '__pycache__') or (directory == root and path.name.startswith('.')):
+                continue
             if path.is_dir():
                 if directory == root and path.name not in PACKAGE_DIRS:
                     raise ValueError(f'unexpected package directory: {path.name}')

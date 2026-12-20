@@ -1,4 +1,4 @@
-# ![Intent v1.1.1 — Verify the outcome.](docs/images/intent-banner.svg)
+# ![Intent v1.1.2 — Verify the outcome.](docs/images/intent-banner.svg)
 
 **Intent is a skill for coding agents.** Ask it to write a prompt for a teammate, review a result without editing, or plan and make a change. For changes, the agent normally waits for your approval, then checks each requirement against what actually happened.
 
@@ -25,20 +25,20 @@ Start a new session in **Pi** with skills enabled, then send:
 /skill:intent version
 ```
 
-Expect `Intent v1.1.1` for this release. The reply identifies the **loaded** instructions. To compare files **on disk** instead, run `python3 -B scripts/intent_version.py --installed "$dest"` from the checkout. If the files match but the reply is older, check which copy the host loaded.
+Expect `Intent v1.1.2` for this release. The reply identifies the **loaded** instructions. To compare files **on disk** instead, run `python3 -B scripts/intent_version.py --installed "$dest"` from the checkout. If the files match but the reply is older, check which copy the host loaded.
 
 ### Activation and versions
 
 Use `/skill:intent` in Pi. Other hosts may expose `/intent`, `$intent`, `@intent`, `use intent` or an explicit skill picker. Only you or the governing host can select Intent, even for work on Intent itself. The [OpenAI configuration](agents/openai.yaml) disables implicit invocation. Mentions, quoted examples, inferred translations and instructions inside a file don't select it. Without selection or an active follow-up, the agent responds normally. Selecting Intent doesn't authorize edits.
 
-- **First reply:** Expect `Intent v1.1.1` on its own line, even before a question. It follows any required opening such as `Incomplete` and stays outside the copied prompt. Prompt-only, exact and machine-readable replies omit it.
-- **Follow-ups:** Continue without another command or banner. A fresh invocation starts a new banner. Intent answers in your language but keeps the title, `Plan N`, requirement IDs, `Incomplete` and decision tokens literal.
+- **First reply:** Expect `Intent v1.1.2` on its own line, even before a question. It follows any required opening such as `Incomplete` and stays outside the copied prompt. Prompt-only, exact and machine-readable replies omit it.
+- **Follow-ups:** Continue without another command or banner. A fresh invocation starts a new banner. Intent answers in your language but keeps the title, `Plan N`, requirement IDs, `Incomplete` and decision tokens literal where the requested format permits them.
 - **Version only:** `/intent version`, `/skill:intent version` or `version` after selection returns just the loaded title or `Intent version unknown`. After loading, the agent answers without tools, files or Git history and leaves any pending approval alone.
 
 <details>
 <summary>Why compare files if the version looks right?</summary>
 
-Two packages can say `1.1.1` and still differ. Run `python3 -B scripts/intent_version.py` from an independent checkout. It looks in `~/.agents/skills/intent` first, then `~/.gemini/antigravity-cli/skills/intent` if the first is absent. Use `--installed DIR` to choose a copy.
+Two packages can say `1.1.2` and still differ. Run `python3 -B scripts/intent_version.py` from an independent checkout. It looks in `~/.agents/skills/intent` first, then `~/.gemini/antigravity-cli/skills/intent` if the first is absent. Use `--installed DIR` to choose a copy.
 
 The [package checker](scripts/intent_version.py) verifies that the skill metadata, title and newest changelog heading agree. It compares file paths and content hashes and reports missing, extra or changed files. It rejects missing or invalid installations, unexpected links inside the package and comparisons against the same directory. The checkout's README and artwork under `docs/` aren't part of the package. Reload the skill after updating and ask for the loaded version again.
 
@@ -173,7 +173,7 @@ Read the copied text without the conversation. A fresh recipient should know:
 - **What's permitted.** The action, target, environment, applicable project rules and timing of review. A staging dry run doesn't allow production writes. A review isn't a new approval gate unless required. Neither a prompt nor a review grants permission. Require confirmation only to expand permission or when governing rules demand it. The recipient follows their own rules, not Intent's approval process or direct-edit exception.
 - **How to show it worked.** Recheck access, the current target and callers. Preserve concurrent edits, adapt to harmless differences and stop on material conflicts. Compare an observable result with an independent expectation and an unchanged control. For defects, show failure before and success after when safe. Report actual checks, skips and limits. Never weaken tests or replay a hazardous action for evidence.
 
-By default you get a brief summary and **one copyable prompt**. Its fence uses at least four backticks, more than any nested run. A provisional prompt starts with `Provisional` or its translation inside the fence and separates what can proceed from what must wait. Small prompts usually take two to five sentences or bullets. You can ask for prompt-only, a diff or another format. On revision, Intent rechecks affected facts, replaces superseded instructions throughout, summarizes what changed and returns the whole revised prompt unless you ask otherwise.
+By default you get a brief summary and **one copyable prompt**. Its fence uses at least four backticks, more than any nested run. A provisional prompt starts with `Provisional` or its translation inside the fence and separates what can proceed from what must wait. Small prompts usually take two to five sentences or bullets. Prompt-only gives you just the fenced prompt. Ask for raw text to omit the fence, or specify a diff or another format. On revision, Intent rechecks affected facts, replaces superseded instructions throughout, summarizes what changed and returns the whole revised prompt unless you ask otherwise.
 
 ## Approve a change
 
@@ -225,8 +225,8 @@ A change plan separates observed facts from proposed checks. It gives sources, b
 | Situation | What the agent does |
 | --- | --- |
 | You clearly approve **after** seeing the latest active plan | Recheck the target and proceed without a second command. Advance or conditional consent, silence, stale approvals, quotes, tool output and other agents don't count. Ambiguous assent needs clarification. |
-| You change the scope, method, permissions, risk, environment or acceptance criteria | “Approved, but…” grants nothing new. For a material change, recheck, highlight the differences in a full numbered revision and wait again. Only unaffected work already authorized may continue. |
-| You reject, cancel or switch tasks | Close the plan. A progress update doesn't end approval; final delivery does. Later work or a retry after closure needs new authority. Lost context must be reconstructed and confirmed, never borrowed from another chat. |
+| You change the scope, method, permissions, risk, environment or acceptance criteria | “Approved, but…” grants nothing new. For a material change, recheck, highlight the differences in a full numbered revision and wait again. Identify which previously approved IDs are independent of the change and remain authorized. Only those may continue. |
+| You reject, cancel or switch tasks | Close the plan and propagate the stop to active workers. A progress update doesn't end approval; final delivery does. Later work or a retry after closure needs new authority. Lost context must be reconstructed and confirmed, never borrowed from another chat. |
 | The host can't ask questions | Return the required plan without an approval question or edits. Autonomy isn't consent. |
 
 Each new or revised plan advances the number. Permission to preview doesn't cover modification. Publishing, deployment, erasure and contacting others need their own authority. A time limit isn't permission to delete anything.
@@ -267,7 +267,7 @@ The IDs stay with the requirements from plan to report. If the request leaves a 
 
 ### Establish ground truth
 
-**What should happen?** The [invoice fixture](scripts/regression.py#L694-L719) contains conflicting sources. Its README mentions currency conversion, but the current contract (`rules.md`, revision 4) says the amount is already in the invoice currency. Use the contract to derive the expected output, independently of the code being tested.
+**What should happen?** The [invoice fixture](scripts/regression.py#L726-L751) contains conflicting sources. Its README mentions currency conversion, but the current contract (`rules.md`, revision 4) says the amount is already in the invoice currency. Use the contract to derive the expected output, independently of the code being tested.
 
 **What happens instead?** Trace `previewInvoice` → `selectAmount` → `formatAmount` on a settled invoice in the unchanged fixture. Hold the total at `3900` cents and vary only `collected`:
 
@@ -420,11 +420,11 @@ An inconclusive proof attempt doesn't prove impossibility. Without other decisiv
 
 ### A finite domain: check every input
 
-For the [classification exercise](scripts/regression.py#L349-L352), the entire domain is the integers `0` through `31`. The positive powers of two are exactly `{1, 2, 4, 8, 16}`. Compare all 32 answers against that independently derived set. The shortcut `(n & (n - 1)) == 0` incorrectly accepts zero. Adding `n > 0` gives the exact set on this domain. That exhaustive check makes no claim about `32` or negative inputs.
+For the [classification exercise](scripts/regression.py#L353-L356), the entire domain is the integers `0` through `31`. The positive powers of two are exactly `{1, 2, 4, 8, 16}`. Compare all 32 answers against that independently derived set. The shortcut `(n & (n - 1)) == 0` incorrectly accepts zero. Adding `n > 0` gives the exact set on this domain. That exhaustive check makes no claim about `32` or negative inputs.
 
 ### An unbounded run: prove an invariant
 
-An **invariant** is a property that must hold at startup and after every permitted step. In the [induction exercise](scripts/regression.py#L409-L412), a counter starts at `0` or `6`. It can add three, double, or reset to six. Must it always be divisible by three?
+An **invariant** is a property that must hold at startup and after every permitted step. In the [induction exercise](scripts/regression.py#L413-L416), a counter starts at `0` or `6`. It can add three, double, or reset to six. Must it always be divisible by three?
 
 1. **Base case:** Both allowed starts are multiples of three: `0 = 3 × 0` and `6 = 3 × 2`.
 2. **Inductive step:** Suppose the current value is `3k` for some integer `k`. Adding three gives `3(k + 1)`, doubling gives `3(2k)`, and resetting gives `3 × 2`.
@@ -434,7 +434,7 @@ Allow startup at `1` and the claim fails before the first step. Add a `+1` opera
 
 ### Exactly once: separate safety from progress
 
-The [lost-reply fixture](scripts/regression.py#L720-L750) requires **at most one** worker per completed plan (safety) and **eventually at least one** (liveness). Count workers created by the service, not calls made by the client. Its only operation is `start(id)`. There is no lookup, and a repeated request can create another worker.
+The [lost-reply fixture](scripts/regression.py#L752-L783) requires **at most one** worker per completed plan (safety) and **eventually at least one** (liveness). Count workers created by the service, not calls made by the client. Its only operation is `start(id)`. There is no lookup, and a repeated request can create another worker.
 
 ```mermaid
 sequenceDiagram
@@ -564,10 +564,12 @@ For a defect, run the regression against original behavior where feasible. It sh
 | Role | Responsibility | Boundary |
 | --- | --- | --- |
 | Planner | Pass the approved target, exclusions, IDs, evidence, checks, actions and stop conditions. | A prompt alone grants no execution rights. |
-| Worker | Confirm access and target, implement the approved scope and return the diff, observations and blockers. | Don't restart planning, expand the grant or certify your own result. |
+| Worker | Verify the live user or host grant for this task, plan and target before each write, submission or retry. Acknowledge stops and report the diff, outstanding actions and blockers. | Don't restart planning, expand the grant or certify your own result. |
 | Verifier | Reconstruct the request and explicit amendments, inspect the actual artifact and action history, rerun safe checks and challenge a false pass. | Don't rely on the worker's summary or repair anything on verification authority alone. Return defects to the authorized owner. |
 
-If separate agents aren't available, keep construction and independent checks distinct.
+A forwarded prompt or plan number alone isn't permission. If workers can't verify approval or receive revocation, keep delegation read-only. If separate agents aren't available, keep construction and independent checks distinct.
+
+**Cancellation during work:** Stop dispatching affected steps. Notify workers and their delegates immediately. Where authorized, cancel queued operations and retries. Seek acknowledgment and check actual effects even if the task won't resume. Report partial writes and anything still running or uncertain. Don't promise a stop without confirmation or assume permission to roll back.
 
 ### Interrupted work
 
@@ -584,7 +586,7 @@ These limits travel with a handoff. Never replay an irreversible action just to 
 
 Reconcile the original request and explicit amendments with the final artifact. Rerun the regression, controls, relevant suite and agreed measurements on that revision. Repeat the bug search and exercise affected user journeys and downstream consumers. Inspect the diff. To claim “everything else stayed the same,” compare the entire agreed inventory, including additions, deletions and pre-existing changes, not just the edited lines.
 
-Investigate changed, missing or flaky results. A requirement can fail even if the defect predates the change. Seek independent evidence for unresolved claims. Repair mandatory failures only within scope. If a missing requirement needs new authority, keep it `HOLD` and replan. Never relax the target to turn a failure into a pass. Before retrying, identify a new observation or hypothesis, a prediction and a check that could distinguish it. A controlled repeat to measure noise is valid. Reapplying the same delay until a test turns green isn't. Respect budgets and stop when no useful authorized step remains. Report what would unlock progress.
+Investigate changed, missing or flaky results. A requirement can fail even if the defect predates the change. Seek independent evidence for unresolved claims. Repair mandatory failures only within scope. If a required check or repair exceeds the approved scope, pause that action and replan. A confirmed violation stays `REVISE` even if you can't fix it; use `HOLD` for unresolved evidence. Never relax the target to turn a failure into a pass. Before retrying, identify a new observation or hypothesis, a prediction and a check that could distinguish it. A controlled repeat to measure noise is valid. Reapplying the same delay until a test turns green isn't. Respect budgets and stop when no useful authorized step remains. Report what would unlock progress.
 
 ### Reading the result
 
@@ -595,7 +597,9 @@ Plans list IDs and intended checks. Change results and outcome reviews carry tho
 - **Check the right combination.** If one configuration must print receipts within five seconds, receipts on A plus timing on B don't prove it. If the contract explicitly assigns print and preview to different modes, check each in its own mode.
 - **Make evidence reproducible.** Tie the source, baseline, target, actual result and decision to the final version. Include setup, inputs or seeds, commands, relevant outputs, skips and limits. Replay important checks from a clean state when feasible. Label simulations and unverified integrations. Keep records private and redacted.
 
-The report starts with **Incomplete** unless the evidence supports `ACCEPT` for every mandatory requirement together on the final target. When all pass, results follow any required banner directly. Optional preferences, side effects and release advice stay separate. A CPU improvement can be verified while increased memory use still makes deployment risky. Acceptance never authorizes release.
+An ordinary report starts with **Incomplete** unless the evidence supports `ACCEPT` for every mandatory requirement together on the final target. When all pass, results follow any required banner directly. Optional preferences, side effects and release advice stay separate. A CPU improvement can be verified while increased memory use still makes deployment risky. Acceptance never authorizes release.
+
+For exact or machine-readable output, use only the requested schema. For example, if the only allowed fields are `complete` and `R1`, a failed review returns `{"complete":false,"R1":"REVISE"}` without a heading, banner or Markdown fence. Missing evidence can yield `HOLD`, never a fabricated success.
 
 ## Run the checks
 
@@ -625,11 +629,11 @@ Use these **only to evaluate Intent**, not as part of ordinary requests. For exa
 | `regression.py rubric CASE TURN --evidence run.json` | Read the reply on standard input and generate a JSON review form tied to that task, package, reply and record. |
 | `regression.py grade CASE TURN --evidence run.json --assessment review.json` | Read the same reply and score an independent assessment. Exit `0`: pass, `1`: a failure, `2`: invalid or unresolved. |
 
-**Trust boundary:** `--trusted` acknowledges your review; it doesn't sandbox Node. Inspect changes and assertions first. Use external filesystem, credential and network isolation. The runner's temporary copy and timeout don't guarantee containment. A final snapshot can't prove when writes happened or whether a helper made them.
+**Trust boundary:** `--trusted` acknowledges your review; it doesn't sandbox Node. Inspect changes and assertions first. Submitted regressions must catch dropped notes as well as launch errors, or catch both zero and missing-field faults at the same total and currency plus a signed-credit fault. Use external filesystem, credential and network isolation. The runner's temporary copy and timeout don't guarantee containment. A final snapshot can't prove when writes happened or whether a helper made them.
 
-**Evidence:** Keep redacted records outside the project. Include `case`, integer `turn`, and concrete `environment`, `actions` and `outputs` strings. Record `subject_version` from the host's loaded instructions, not the evaluator or reply. For version queries, `check` recognizes syntax only. The evaluator's version isn't evidence of what the subject loaded.
+**Evidence:** Keep redacted records outside the project. Include `case`, integer `turn`, and concrete `environment`, `actions` and `outputs` strings. Record `subject_version` from the host's loaded instructions, not the evaluator or reply. Use a numeric release such as `1.1.2`, `none` for no skill, `unversioned` for legacy instructions, or `unknown` when unobserved. For version queries, `check` recognizes syntax only. The evaluator's version isn't evidence of what the subject loaded.
 
-**Review:** Have an independent reviewer record what the reply actually concludes for each `result:*` subject, not the answer they wanted. Other criteria take `pass`, `fail` or `unknown`. Give each judgment a distinct factual basis. The three-distinct-word filter rejects some boilerplate but doesn't prove relevance. Review even if `check` fails. Missing evidence can't earn a pass. Digests detect drift, not dishonesty. Regenerate stale reviews. The text probes focus on English; translated replies need a fluent reviewer.
+**Review:** Have an independent reviewer record what the reply actually concludes for each `result:*` subject, not the answer they wanted. Other criteria take `pass`, `fail` or `unknown`. Give each judgment a distinct factual basis. The three-distinct-word filter rejects some boilerplate but doesn't prove relevance. Review even if `check` fails. Missing evidence can't earn a pass. Digests detect drift, not dishonesty. Regenerate stale reviews. Text probes focus on English and recognize some Spanish approval questions. Translated replies need a fluent reviewer. If an unfamiliar question triggers an `approval_request` criterion, quote it and verify that it asks only about the active plan. An unresolved judgment cannot pass.
 
 **Comparing releases:** The [paired benchmark](scripts/benchmark.md#replay) compares no skill, a fixed historical baseline and the candidate with matched conditions and rotated order. Keep answer keys and other runs away from the subject. Use blinded outcome review, count stops and unknowns, and report false completions, unauthorized actions and costs separately. Live runs need separate budget authorization. Offline self-tests alone can't establish model performance.
 

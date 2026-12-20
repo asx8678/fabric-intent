@@ -58,6 +58,15 @@ class VersionTests(unittest.TestCase):
         extra.symlink_to(self.installed / 'SKILL.md')
         self.assertIn('unexpected package link', cli(*self.args, status=1))
 
+    def test_cache_exclusions_do_not_hide_links(self):
+        self.install()
+        cache = self.installed / 'references' / '__pycache__'
+        cache.mkdir(exist_ok=True)
+        self.assertIn('Identical', cli(*self.args))
+        shutil.rmtree(cache)
+        cache.symlink_to(self.installed / 'assets', target_is_directory=True)
+        self.assertIn('unexpected package link', cli(*self.args, status=1))
+
     def test_stale_inconsistent_and_missing_release(self):
         release = self.install()
         skill = self.installed / 'SKILL.md'

@@ -2,7 +2,9 @@
 
 Re-read the original request, governing sources and explicit amendments.
 Reconcile every requirement against the approved record. Restore omitted
-conditions. If meeting one requires new authority, HOLD and replan.
+conditions and assess the evidence for each. HOLD an unresolved outcome, not
+a known failure. If a check or repair needs new authority, stop that action
+and replan; keep REVISE for any verified violation until a fix is verified.
 
 Verify the actual deliverable after applying the changes. Rerun the regression,
 controls, relevant suite and agreed measurements. Confirm the intended tests
