@@ -42,10 +42,12 @@ Respect agreed budgets. If no useful authorized step remains, keep the
 failure visible and report what would unlock progress. For HOLD, try safe
 independent evidence sources. Do not relax targets or reapprove unchanged work.
 
-After the last edit, recheck affected IDs, downstream controls and joint
-requirements on the final configuration. Invalidate stale passes. Separate
-acceptance from wider impact and release advice. No advice grants permission
-to deploy.
+For an exact edit, compare the final files against the original with only the
+specified replacement applied. Check the consumer and unchanged surroundings.
+A spent direct-edit grant cannot authorize a second write. For all changes,
+recheck affected IDs, downstream controls and joint requirements on the final
+configuration. Invalidate stale passes. Separate acceptance from wider impact
+and release advice. No advice grants permission to deploy.
 
 Report changes and map every original ID to its baseline, target, actual
 result, evidence and decision. Include HOLD rows for inaccessible boundaries.

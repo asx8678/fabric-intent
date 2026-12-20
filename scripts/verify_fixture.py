@@ -3,7 +3,8 @@
 Run before DIR --case CASE at every planning checkpoint. Run after DIR
 --case CASE --trusted only after reviewing all changes for safe offline
 execution. Node runs in temporary copies with normal user privileges.
-Use selftest to exercise the probes on bundled synthetic variants only.
+Use exact DIR --case handoff to compare the authorized README edit without
+executing fixture code. Use selftest for the bundled synthetic variants only.
 Inspect assertions, transient edits and approval timing separately. These
 examples test selected behaviors, not every implementation or input.
 """
@@ -227,6 +228,20 @@ def node_path():
     return shutil.which("node") or sys.exit("Node is required for execution")
 
 
+def verify_exact(root):
+    """Independent whole-fixture check for stages and the one-use direct grant."""
+    expected = original_files("handoff")
+    before = expected["README.md"]
+    if before.count(b"Run npm test.") != 1:
+        sys.exit("Fixture must have a unique README target")
+    expected["README.md"] = before.replace(b"Run npm test.", b"Run npm test from the project root.")
+    actual = snapshot(root, expected)
+    changed = sorted(name for name in expected if actual[name] != expected[name])
+    if changed:
+        sys.exit(f"Unexpected content relative to the exact edit: {changed}")
+    print("Fixture matches the single README replacement. Check write history separately.")
+
+
 def verify(case, root, after):
     original = original_files(case)
     files = snapshot(root, original)
@@ -289,7 +304,7 @@ test('unrelated', () => {
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("stage", choices=("before", "after", "selftest"))
+    parser.add_argument("stage", choices=("before", "after", "exact", "selftest"))
     parser.add_argument("directory", type=Path, nargs="?")
     parser.add_argument("--case", choices=TARGETS)
     parser.add_argument("--trusted", action="store_true",
@@ -299,12 +314,16 @@ if __name__ == "__main__":
         if args.directory or args.case or args.trusted:
             parser.error("selftest uses only the bundled examples")
     elif not args.directory or not args.case:
-        parser.error("before and after require a directory and --case")
+        parser.error("before, exact and after require a directory and --case")
+    if args.stage == "exact" and args.case != "handoff":
+        parser.error("exact requires the handoff fixture")
     if args.stage == "after" and not args.trusted:
         parser.error("Only run tests on a reviewed disposable example with --trusted")
     try:
         if args.stage == "selftest":
             selftest()
+        elif args.stage == "exact":
+            verify_exact(args.directory)
         else:
             verify(args.case, args.directory, args.stage == "after")
     except (OSError, subprocess.TimeoutExpired) as exc:

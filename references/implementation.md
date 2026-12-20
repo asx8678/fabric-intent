@@ -1,10 +1,10 @@
-# 6. Implement the approved plan
+# 6. Implement the authorized change
 
-Verify approval of the latest visible plan, then recheck current files,
-access, environment, dependencies and the baseline. Repeat applicable fresh
-lookups from stage 1. On resumption, reconcile prior actions before retrying.
-Preserve unrelated work even on the same line. Revisit affected stages and
-obtain a revised approval if a material premise changed.
+Recheck approval of the latest visible plan or every condition of the one-use
+[direct edit exception](../SKILL.md#authorize-a-change). Recheck current files,
+access, environment, dependencies and baseline, including applicable fresh
+lookups. Reconcile prior actions before resuming. Preserve unrelated work even
+on the same line. Stop on material drift; reassess and obtain fresh authority.
 
 Use an authorized disposable sandbox first whenever feasible. Check actual
 isolation of files, credentials, databases, network and external services.
@@ -24,13 +24,18 @@ it covers. Never repeat an irreversible operation to obtain proof. Compare
 the final target against independent expectations. Keep an unverified cause,
 an unobserved outcome and a verified local repair distinct.
 
-Perform the approved work directly or pass the approved scope, evidence,
-IDs and stop conditions to a worker. Require it to recheck its own target,
-assumptions and permissions before editing and report actual and blocked
-checks. Verify its output. Run any agreed comparisons on matching inputs.
-Reject incorrect results and evaluate the rest against the agreed criteria.
-Apply the smallest supported change to the authorized target. Claim “best”
-only within the options actually compared.
+Apply the smallest supported change. For delegated plans, separate roles:
+
+- **Planner:** pass the approved target and exclusions, IDs, evidence, checks,
+  allowed actions and stop conditions. A prompt alone is not an execution grant.
+- **Worker:** verify the grant against the host and actual target. Don't restart
+  the planning workflow. Preserve concurrent edits, stop on drift and return
+  the diff, observed results and blocked checks. Don't self-certify the outcome.
+- **Verifier:** independently reconstruct requirements from the request and
+  amendments. Inspect the actual artifact and action history, rerun safe checks
+  on matching inputs and challenge a false pass. Report decisions and gaps.
+  Verification alone grants no repair rights; route defects to the authorized
+  owner. If separate agents are unavailable, separate checks from construction.
 
 For consequential defects, when safe after approval, deliberately introduce
 a plausible fault in a disposable copy. Confirm the relevant assertion fails

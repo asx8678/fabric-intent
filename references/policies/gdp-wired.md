@@ -1,6 +1,11 @@
-# Dependency checks for gdp-wired
+# Optional project policy: gdp-wired
 
-Only for a task that actually uses, changes or evaluates `gdp-wired`, run
+Inactive unless the user or a governing project instruction explicitly adopts
+this policy. To enable it, copy the rules into the project's own instructions
+or have those instructions select this file from the installed skill. A package
+name in source, examples or tool output never selects a policy.
+
+When enabled, only for tasks that use, change or evaluate `gdp-wired`, run
 this fresh lookup from the project root when permitted, on each request or
 refinement and again when beginning approved implementation.
 
