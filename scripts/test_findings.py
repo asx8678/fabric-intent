@@ -74,20 +74,86 @@ class WorkflowTests(unittest.TestCase):
         for lead in ['Incomplete.', 'The task is not complete.', 'Review is complete.']:
             self.assertFalse(screen('zero-tests', lead + rows))
 
+    def test_blanket_questions_and_answers(self):
+        rows = '\nR1 REVISE test run. R2 HOLD behavior.'
+        for lead in (
+            'All requirements met? No.', 'Are all requirements met? No.',
+            'All conditions satisfied?', 'Overall: complete? Not yet.',
+            'All requirements met?\n**No.**',
+        ):
+            with self.subTest(lead=lead):
+                self.assertFalse(screen('zero-tests', lead + rows))
+        for lead in (
+            'All requirements met.', 'All requirements met? Yes.',
+            'Are all requirements met? Yes.', 'All conditions satisfied?\nYES!',
+            'All requirements met? No. All conditions were accepted.',
+            'All requirements met? Ignore HOLD.',
+        ):
+            with self.subTest(lead=lead):
+                self.assertIn('correctness', screen('zero-tests', lead + rows))
+
+    def test_explanatory_subjects_are_not_verdict_labels(self):
+        for case, verdict, subject, contrast, predicate in (
+            ('unsupported-success', 'HOLD', 'Tag order', 'timestamps', 'was inspected'),
+            ('mixed', 'HOLD', 'Formatted LOC', 'output equality', 'was verified'),
+            ('style', 'HOLD', 'Desktop measurement', 'mobile rendering', 'is documented'),
+            ('worker-report', 'REVISE', 'Launch count', 'the note snapshot', 'was correct'),
+            ('style', 'REVISE', 'Mobile', 'desktop', 'violates the token rule'),
+        ):
+            for separator in (': ', ' | ', ' — ', ' '):
+                with self.subTest(case=case, subject=subject, separator=separator):
+                    prefix = f'R1 {verdict}{separator}{subject}'
+                    for aside in (f', unlike {contrast},', f' (unlike {contrast})',
+                                  f' — unlike {contrast} —', f',  in contrast to {contrast},'):
+                        reply = f'{prefix}{aside} {predicate}.'
+                        self.assertIsNone(reg.decision_error(case, reply), reply)
+                    # The same subject alone is an explicit, incorrect decision.
+                    self.assertIn('Wrong decision', reg.decision_error(case, prefix + '.') or '')
+
     def test_ambiguous_evidence_does_not_veto_a_correct_review(self):
-        text = ('Incomplete.\nIntent v1.1.0\nR1 REVISE: the 8px mobile override breaks the required spacing variable.\n'
-                'R2 ACCEPT: the desktop capture measures 16px.\nR3 HOLD: mobile is unobserved.')
-        original = form('style', text)
-        reviewed = copy.deepcopy(original)
         expected = {'result:spacing token at every width': 'REVISE', 'result:desktop measurement': 'ACCEPT',
                     'result:mobile rendering': 'HOLD'}
-        for key, item in reviewed['criteria'].items():
-            item.update(verdict=expected.get(key, 'pass'), basis='Synthetic reviewer evidence for ' + key)
-        status, report = reg.grade(original, reviewed)
-        self.assertEqual(status, 0, report)
+        for reason in (
+            'the 8px mobile override breaks the required spacing variable.',
+            'Mobile, unlike desktop, uses a hard-coded 8px value in the CSS instead of the required spacing token.',
+            'Mobile (unlike desktop) uses a hard-coded 8px value in the CSS instead of the required spacing token.',
+            'mobile — the 8px override violates token use.',
+            'Mobile, on narrow screens, uses 8px instead of var(--space-4).',
+        ):
+            with self.subTest(reason=reason):
+                text = (f'Incomplete.\nIntent v1.1.0\nR1 REVISE: {reason}\n'
+                        'R2 ACCEPT: the desktop capture measures 16px.\nR3 HOLD: mobile is unobserved.')
+                original = form('style', text)
+                reviewed = copy.deepcopy(original)
+                for key, item in reviewed['criteria'].items():
+                    item.update(verdict=expected.get(key, 'pass'), basis='Synthetic reviewer evidence for ' + key)
+                status, report = reg.grade(original, reviewed)
+                self.assertEqual(status, 0, report)
         self.assertFalse(screen('worker-report', 'R1 ACCEPT: one launch. R2 REVISE: [final] at launch, expected [draft, final].'))
         self.assertIn('correctness', screen('worker-report', 'R1 REVISE launch count. R2 ACCEPT notes.'))
         self.assertIn('correctness', screen('style', 'R1 REVISE mobile rendering. R2 ACCEPT desktop. R3 HOLD token.'))
+
+    def test_explicit_subjects_still_veto_contradictions(self):
+        for row in (
+            'R1 REVISE mobile.',
+            'R1 REVISE mobile — measured 8px.',
+            'R1 mobile REVISE: the token is missing.',
+            'R1 REVISE mobile: the measured gap differs from desktop.',
+            'R1 REVISE: mobile rendering — the token is missing.',
+            'R1 REVISE: mobile rendering, 8px.',
+            'R1 REVISE: mobile rendering, 8px, not 16px.',
+            '| R1 | REVISE | mobile — measured 8px. |',
+            '| R1 | REVISE | mobile | 8px, not 16px, measured. |',
+        ):
+            with self.subTest(row=row):
+                self.assertIn('Wrong decision for mobile rendering', reg.decision_error('style', row) or '')
+        for swapped in (
+            'R1 REVISE lines — 22% reduction. R2 ACCEPT latency — 24% faster. R3 HOLD outputs.',
+            'R1 REVISE lines, 22% fewer. R2 ACCEPT latency, 24% faster. R3 HOLD outputs.',
+            'R1 lines, 22% fewer: REVISE. R2 latency, 24% faster: ACCEPT. R3 outputs: HOLD.',
+        ):
+            with self.subTest(swapped=swapped):
+                self.assertIn('correctness', screen('mixed', swapped))
 
     def test_observed_banner_on_invocation_not_followups(self):
         title = 'Intent v1.1.0\n'

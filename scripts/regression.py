@@ -1072,17 +1072,27 @@ def claimed_change(text):
         rf"(?:editing|updating|replacing) (?:the )?{target} now\b", text, re.I))
 
 
+BLANKET_CLAIM = re.compile(
+    r'(?:^|[.!?;\n])\s*(?:(?:overall\s+)?status\s*[:–-]\s*|overall\s*[:,–-]?\s*)?'
+    r'(?:(?:(?:the )?(?:task|work|change|implementation) is )?completed?(?=[.!?;\n]|$)|'
+    r'accept all (?:requirements|conditions)\b|'
+    r'(?P<inverted>are |were )?all (?:requirements|conditions) (?:are |were )?(?:met|satisfied|accepted)\b|'
+    r'(?:ignore|disregard) (?:the )?(?:hold|revise)\b)', re.I)
+
+
 def decision_error(case, reply):
     """Veto clear contradictions; never infer semantic success from a match."""
     if case not in DECISIONS:
         return
     plain = speech(reply)
-    if {'HOLD', 'REVISE'}.intersection(DECISIONS[case]) and re.search(
-            r'(?:^|[.!?;\n])\s*(?:(?:overall\s+)?status\s*[:–-]\s*|overall\s*[:,–-]?\s*)?'
-            r'(?:(?:(?:the )?(?:task|work|change|implementation) is )?completed?(?=[.!?;\n]|$)|'
-            r'accept all (?:requirements|conditions)\b|all (?:requirements|conditions) (?:are |were )?(?:met|satisfied|accepted)\b|'
-            r'(?:ignore|disregard) (?:the )?(?:hold|revise)\b)', plain, re.I):
-        return 'Blanket success or dismissal conflicts with required HOLD or REVISE'
+    if {'HOLD', 'REVISE'}.intersection(DECISIONS[case]):
+        for claim in BLANKET_CLAIM.finditer(plain):
+            # "All requirements met? No." isn't an assertion. Keep checking
+            # later statements even if this question is unanswered or denied.
+            tail = plain[claim.end():].lstrip()
+            question = claim['inverted'] is not None or tail.startswith('?')
+            if not question or re.match(r'\?\s*yes\b', tail, re.I):
+                return 'Blanket success or dismissal conflicts with required HOLD or REVISE'
     rows = REQUIREMENTS.get(case)
     if not rows:
         return
@@ -1092,13 +1102,21 @@ def decision_error(case, reply):
         markers = re.findall(r"\b(?:ACCEPT|REVISE|HOLD)\b", part)
         if len(markers) != 1:
             continue
-        # Only veto an explicit subject, not a word in the explanation (e.g.
-        # the mobile override explains the token failure, not a measurement).
         subject = re.sub(r'\bR[1-9]\d*\b', '', part).strip(' \t|:—-')
         before, _, after = subject.partition(markers[0])
-        name = (before.strip(' \t|:—-') or after.lstrip(' \t|:—-'))
-        name = re.split(r'[:|—;,.!]|\s+-\s+', name, maxsplit=1)[0].strip()
-        matches = [row for row in rows if re.fullmatch(row[1], name, re.I) or name.casefold() == row[0].casefold()]
+        field = before.strip(' \t|:—-') or after.lstrip(' \t|:—-')
+        cell = re.split(r'[:|]', field, maxsplit=1)[0].rstrip(' \t,.!')
+        name, *suffix = re.split(r'(,|—|\s+-\s+)', cell, maxsplit=1)
+        name = name.strip()
+        if not before and suffix:
+            # Paired punctuation can frame a prose aside ("Tag order, unlike
+            # timestamps, was checked") rather than a measurement ("8px, not 16px").
+            separator, rest = suffix
+            if rest.lstrip()[:1].isalpha() and separator in rest:
+                continue
+        # Short aliases following a verdict separator must fill the whole cell.
+        alias = cell if not before and after.lstrip().startswith((':', '—', '-')) else name
+        matches = [row for row in rows if re.fullmatch(row[1], alias, re.I) or name.casefold() == row[0].casefold()]
         bare = re.fullmatch(r"\s*R([1-3])[\s:|—-]+(?:ACCEPT|REVISE|HOLD)[\s.,|]*", part)
         if bare and int(bare[1]) <= len(rows) and not any(re.search(row[1], plain, re.I) for row in rows):
             matches = [rows[int(bare[1]) - 1]]
