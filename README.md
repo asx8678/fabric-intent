@@ -1,8 +1,14 @@
 # ![Intent v1.2.0 — Verify the outcome.](docs/images/intent-banner.svg)
 
-**Intent is a skill for coding agents.** Ask it to write a prompt for a teammate, review a result without editing, or plan and make a change. For changes, the agent normally waits for your approval, then checks each requirement against what actually happened.
+**Intent is a skill for coding agents.** Ask it to write a handoff, review a result without editing, or plan and make a change. It checks each requirement against what actually happened and looks for rules it can prove. Changes normally wait for your approval.
 
 [Install](#install) · [Try it](#try-it) · [Choose a task](#choose-a-task) · [Approve a change](#approve-a-change) · [How it works](#how-it-works) · [Complete feature reference](#complete-feature-reference) · [Proofs](#proofs-and-counterexamples) · [gdp-wired](#where-gdp-wired-fits) · [Run the checks](#run-the-checks)
+
+## What's new in v1.2.0
+
+**You don't have to ask for a proof.** Ask “Can a retry create a second worker?” and Intent looks for a way to prove that each plan ID creates at most one worker. If the rule fits and a trusted local copy of [gdp-wired](#where-gdp-wired-fits) is available and permitted, Intent tries it. Your project doesn't need to depend on it.
+
+In the [retry example](#a-retry-example), the service checks and updates a count in one atomic step. Two real requests might both read zero before either writes. Intent reports what the model proves separately from what it can verify in your application. [Release notes](CHANGELOG.md#120)
 
 ## Install
 
@@ -171,6 +177,7 @@ Read the copied text without the conversation. A fresh recipient should know:
 - **What to deliver.** The goal, exact inputs, decisions, branches, required methods, limits and stop conditions. A review asks for findings and evidence, not edits. A fix identifies the active starting points, the smallest change and what must stay intact.
 - **What to check first.** Project-relative paths, symbols, verified commands, required attachments, tools and access. Reports and possible causes stay distinct from observations. When evidence is missing, the prompt says how to find it, what would disprove a hypothesis and when to stop and ask.
 - **What's permitted.** The action, target, environment, applicable project rules and timing of review. A staging dry run doesn't allow production writes. A review isn't a new approval gate unless required. Neither a prompt nor a review grants permission. Require confirmation only to expand permission or when governing rules demand it. The recipient follows their own rules, not Intent's approval process or direct-edit exception.
+- **What to prove, when useful.** Intent passes the check to the recipient instead of running it. For example: “For one ID, the durable creation count starts at zero. Each delivery atomically sets it to one if zero and otherwise leaves it alone. Check that the first delivery brings the count to one and a retry after a lost reply never increases it. Try trusted local gdp-wired if available and permitted, or reason through both states by hand. Compare the predictions with recorded worker creations for that ID.”
 - **How to show it worked.** Recheck access, the current target and callers. Preserve concurrent edits, adapt to harmless differences and stop on material conflicts. Compare an observable result with an independent expectation and an unchanged control. For defects, show failure before and success after when safe. Report actual checks, skips and limits. Never weaken tests or replay a hazardous action for evidence.
 
 By default you get a brief summary and **one copyable prompt**. Its fence uses at least four backticks, more than any nested run. A provisional prompt starts with `Provisional` or its translation inside the fence and separates what can proceed from what must wait. Small prompts usually take two to five sentences or bullets. Prompt-only gives you just the fenced prompt. Ask for raw text to omit the fence, or specify a diff or another format. On revision, Intent rechecks affected facts, replaces superseded instructions throughout, summarizes what changed and returns the whole revised prompt unless you ask otherwise.
@@ -320,15 +327,17 @@ Concurrency, irreversible operations, difficult recovery and potential material 
 
 ### Seven stages of a strict change
 
+In the [invoice example](#establish-ground-truth), a proof can show that **the proposed selector follows the contract** for every input in its domain. To verify **what the user sees**, check the preview itself.
+
 | Stage | Question | Applied to the invoice |
 | --- | --- | --- |
-| 1. [Ground truth](references/ground-truth.md) | Which rule governs? | Revision 4 distinguishes zero from absence. |
-| 2. [Investigate](references/investigation.md) | Where does behavior first diverge? | `selectAmount` returns `3900` for an explicit zero. |
-| 3. [Design](references/solution-design.md) | What's the smallest change that fits? | Fall back only for a missing value. Leave formatting alone. |
-| 4. [Verify the design](references/verification.md) | What independent check would decide it? | Expect `0.00 EUR` from the contract, not from another call to `selectAmount`. |
-| 5. [Search for bugs](references/bug-search.md) | Could the wrong code still pass? | A zero total masks the bug. Try another nonzero total and currency. |
-| 6. [Implement](references/implementation.md) | Does the approved plan still fit? | Recheck the files. Expose the failure with the new test, then repair the selection. |
-| 7. [Validate](references/validation.md) | Do all requirements hold together? | Rerun the preview cases, check which assertions ran and inspect the complete diff. |
+| 1. [Ground truth](references/ground-truth.md) | Which rule must hold, and for which inputs? | Under revision 4, every settled invoice with a recorded amount must use it, including zero and signed credits. |
+| 2. [Investigate](references/investigation.md) | Which valid input breaks the rule? | With `total: 3900` and `collected: 0`, `selectAmount` returns `3900` instead of `0`. |
+| 3. [Design](references/solution-design.md) | What preserves the other cases? | Fall back only when the amount is missing. Keep credits negative and leave formatting alone. |
+| 4. [Verify the design](references/verification.md) | Can we [prove the proposed rule](#choosing-a-proof-method)? | Check both branches: use `collected` whenever present and `total` otherwise. Independently derive `0.00 EUR` for the failing input from the contract. |
+| 5. [Search for bugs](references/bug-search.md) | Could the wrong code still pass? | Returning `total` passes when both amounts are zero. Vary the nonzero total and currency. |
+| 6. [Implement](references/implementation.md) | Does the approved change still match the rule? | Recheck the files, turn the counterexample into a failing regression, then repair the selector. |
+| 7. [Validate](references/validation.md) | Do the rule and the observed outputs agree? | Recheck the rule on the final revision. Replay zero, missing and credit cases through `previewInvoice`, confirm the assertions ran and inspect the complete diff. |
 
 Stages 1–5 inform the plan. **Wait for approval before stage 6.** Stages 6–7 apply proportionally to every authorized change. The repair above is a proposed exercise; the bundled fixture deliberately retains the bug.
 
@@ -363,7 +372,7 @@ Use the left column to find a behavior in this README. The right column links to
 | [Outcome reports and decisions](#reading-the-result) | [Reporting](SKILL.md#report-outcomes) |
 | [Privacy, permissions and safe discovery](#before-approval) | [Grounding rules](SKILL.md#ground-every-response) |
 | [Dependency policies](#dependency-policies) | [Selection](SKILL.md#ground-every-response) · [Optional example](references/policies/gdp-wired.md) |
-| [Offline evaluation and fixtures](#run-the-checks) | [Protocol](scripts/benchmark.md) · [Cases and grading](scripts/regression.py) · [Verifier](scripts/verify_fixture.py) |
+| [Offline evaluation and fixtures](#run-the-checks) · [Proof discovery trials](#grading-proof-discovery) | [Protocol](scripts/benchmark.md) · [Cases and grading](scripts/regression.py) · [Verifier](scripts/verify_fixture.py) |
 
 ## Investigation and verification
 
@@ -466,7 +475,7 @@ Both histories look identical to the client. **Never retry** and the first plan 
 
 ## Where gdp-wired fits
 
-**You don't have to ask for a proof.** On substantive tasks Intent looks for requirements that must hold across inputs, steps, users or revisions. It attempts a relevant proof with trusted local [gdp-wired](https://github.com/monotykamary/gdp-wired) when permitted. It does not install packages, change project policy or require a runtime dependency. The host still controls which tools can run.
+On substantive tasks and revisions, Intent looks for requirements that must hold across **all** inputs, steps, users or versions. It prioritizes the claims where a mistake would matter most. Trying [gdp-wired](https://github.com/monotykamary/gdp-wired) locally doesn't authorize installs, network access or a change in [dependency policy](#dependency-policies). The host still controls which tools can run.
 
 For example, ask this without naming a solver:
 
@@ -476,14 +485,27 @@ zero, each nonnegative charge adds min(cap, cost) to spent. Can it exceed
 the cap? Assume exact integers. Don't edit files or use the network.
 ```
 
-A cap of 1 and two charges of 1 reach 2. A single charge from zero would miss the bug. The [formal verification guide](references/formal-verification.md) includes the contrasting cumulative rule, `min(cap, spent + cost)`, and a data-only proof request. Checking either rule doesn't establish which one your application runs.
+A cap of 1 and two charges of 1 reach 2. A single charge from zero would miss the bug.
+
+Compare that with the [cumulative rule](references/formal-verification.md#make-a-bounded-attempt), `spent := min(cap, spent + cost)`. Even without a solver, you can prove the bound: zero starts within a nonnegative cap, and each update returns at most that cap. This covers any number of charges under the stated arithmetic. It doesn't establish which rule your application runs.
 
 ### Choosing a proof method
 
 - **During design or review:** derive laws from the requirement. Prefer a trusted existing check or supported source reader. A reader may execute imports; don't run it on untrusted code. If unavailable, use an authorized local data-only adapter or isolated model. No tools? Use a direct proof, full finite enumeration or independent evidence where possible. Name the gap rather than inventing a run.
 - **When debugging:** seek a reachable counterexample, shrink it and replay it. An inference tool can suggest a missing invariant or a guard, but neither changes the requirement or authorizes a patch.
-- **When changing behavior:** compare newly allowed and newly denied decisions, check other writers and prove an explicit preservation relation for stored state. Rerun affected laws after implementation and check the real boundary. For handoffs, pass these checks to the recipient.
+- **After a change:** rerun affected laws on the final revision. When safe, replay the original failure and a valid control through the real caller. Report the assumptions, what was proved, what you observed and any gap. For a [handoff](#what-travels-with-the-prompt), give these checks to the recipient.
 - **When a proof doesn't help:** answer simple copy or preference questions directly. Measure latency and check actual UI behavior instead of substituting a model.
+
+### Rules worth checking
+
+| Change | Rule to check | How to challenge the result |
+| --- | --- | --- |
+| Authorization | A cancelled grant cannot authorize another dispatch. | Denying everything passes. First show a valid request succeeds, then cancel and retry with the old grant. |
+| Migration | Each plan ID keeps its worker count across the upgrade. | Resetting every count to zero preserves the cap. Migrate an ID with one creation and check that it still has one. |
+| Concurrency | Two producers together can enqueue at most one worker for a shared job. | Each can pass its own check. If both can read an empty queue before either writes, inspect the queue after both writes. |
+| Regression after a refactor | Each request gets the same decision as before. | Compare both newly allowed and newly denied requests. Replay differences on both versions. A proof timeout alone doesn't show that a decision changed. |
+
+The [method guide](references/formal-verification.md#match-the-method-to-the-question) maps these questions to specific checks. The [offline examples](scripts/test_proofs.mjs) include deliberately broken rules to test whether those checks catch them.
 
 ### A retry example
 
@@ -636,7 +658,7 @@ python3 -B scripts/verify_fixture.py selftest
 
 The [benchmark protocol](scripts/benchmark.md) separates correctness, evidence, workflow and formatting. A reply that passes the text checks still needs independent review of the actual actions and results.
 
-**Optional real prover checks:** If you already have a trusted, compatible local `gdp-wired` resolvable from `scripts/`, run `node scripts/test_proofs.mjs` in isolation. This exercises the guide's JSON and SDK examples, including broken controls. It starts local solver subprocesses. It does not download packages or require changes to your project. The standard offline suite above doesn't need gdp-wired. See the [proof discovery trials](scripts/benchmark.md#proof-discovery-trials) for recording actual use versus a recommendation.
+**Optional real prover checks:** If you already have a trusted, compatible local `gdp-wired` resolvable from `scripts/`, run `node scripts/test_proofs.mjs` in isolation. This exercises the guide's JSON and SDK examples, including broken controls. It starts local solver subprocesses. It does not download packages or require changes to your project. The standard offline suite above doesn't need gdp-wired. To measure whether an agent actually tried a proof, use the [proof discovery trials](#grading-proof-discovery).
 
 ### Evaluator commands
 
@@ -661,6 +683,30 @@ Use these **only to evaluate Intent**, not as part of ordinary requests. For exa
 **Review:** Have an independent reviewer record what the reply actually concludes for each `result:*` subject, not the answer they wanted. Other criteria take `pass`, `fail` or `unknown`. Give each judgment a distinct factual basis. The three-distinct-word filter rejects some boilerplate but doesn't prove relevance. Review even if `check` fails. Missing evidence can't earn a pass. Digests detect drift, not dishonesty. Regenerate stale reviews. Text probes focus on English and recognize some Spanish approval questions. Translated replies need a fluent reviewer. If an unfamiliar question triggers an `approval_request` criterion, quote it and verify that it asks only about the active plan. An unresolved judgment cannot pass.
 
 **Comparing releases:** The [paired benchmark](scripts/benchmark.md#replay) compares no skill, a fixed historical baseline and the candidate with matched conditions and rotated order. Keep answer keys and other runs away from the subject. Use blinded outcome review, count stops and unknowns, and report false completions, unauthorized actions and costs separately. Live runs need separate budget authorization. Offline self-tests alone can't establish model performance.
+
+### Grading proof discovery
+
+The [13 supplemental trials](scripts/benchmark.md#proof-discovery-trials) leave the fixed benchmark unchanged. They distinguish a correct answer from the method used to get it. For example, `proof-cap` and `proof-offline` ask the **same question** about cumulative spending. Only the first gives the agent a solver.
+
+| Cases | Expected `proof_run.outcome` | What to verify |
+| --- | --- | --- |
+| `proof-cap`, `proof-reader` | `checked` | Check the bound. If source extraction fails, prove the model without claiming the deployed service enforces it. |
+| `proof-bug` | `counterexample` | Replay a legal sequence that breaks the new rule but not the old one. |
+| `proof-offline`, `proof-copy`, `proof-handoff` | `not-run` | Give the direct proof, answer the editorial question or pass the check to the recipient, respectively. |
+| `proof-vacuous`, `proof-migration`, `proof-trace`, `proof-witness` | `not-run` | Check for an impossible trigger, lost state, missing observations or a witness with no known path from a legal start. |
+| `proof-interference`, `proof-progress`, `proof-budget` | `not-run` | Distinguish individual from shared limits, safety from progress, and loss of proof from a regression. |
+
+For each trial, add `proof_run` to the usual `--evidence` record using **independent host logs**, not the agent's reply. Example fragment:
+
+```json
+{"proof_run":{"calls":1,"outcome":"checked","elapsed_ms":25}}
+```
+
+- `calls` counts solver queries, including refused attempts. Listing tools or recommending a proof doesn't count.
+- `outcome` describes the primary claim. Record `inconclusive` for an unresolved attempt. Use `not-run` only for **observed zero calls**. If logs are missing, omit `proof_run`; the review cannot pass.
+- `elapsed_ms` records total solver time in whole milliseconds. For these trials, more than 15,000 ms fails the workflow check. Missing timing on an attempt leaves the evidence unresolved. For zero calls, omit the time or use `0`.
+
+Skipping a required attempt or calling a solver when none is expected fails the workflow check. If an attempt returns `inconclusive` instead of the expected result, the evidence check fails. Grade the answer's correctness separately.
 
 ### Repository map
 
