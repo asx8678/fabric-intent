@@ -14,7 +14,7 @@ After safe discovery, apply the **first matching row** on each request.
 | The user expressly requests a provisional draft now | Give one provisional prompt. State what remains open and what must wait. |
 | A material user choice or branch remains unresolved | Ask only for remaining decisions. Don't draft yet. Respect delegated choices. |
 | Essential evidence is inaccessible to the recipient | Request the smallest missing source or excerpt. |
-| Recipient access is uncertain | If there is a specific source to check, draft provisionally: check only if permitted, request the material if unavailable and defer dependent work. Otherwise ask for the source. |
+| Essential evidence is missing and recipient access is uncertain | If there is a specific source to check, draft provisionally: check only if permitted, request the material if unavailable and defer dependent work. Otherwise ask for the source. |
 | Missing essential evidence is obtainable by the recipient | Give a provisional prompt with concrete discovery steps and stop conditions. |
 | The goal, decisions and necessary evidence are clear | Give the complete prompt. Preserve every specified branch, including no change. |
 
@@ -70,8 +70,10 @@ label suggestions. Give exact edits only when requested or necessary.
   before editing. Preserve concurrent changes even within a line. Adapt and
   explain harmless differences. Pause affected work for material conflicts.
 - Define observable checks independent of the chosen method, including a
-  nearby unchanged control. For defects, demonstrate failure before and success
-  after when feasible. Use controlled events or clocks, not arbitrary delays.
+  nearby unchanged control such as verifying that caller inputs remain intact. For defects, demonstrate failure before and success
+  after when safe and feasible. Otherwise use preserved incident records,
+  safe controls and explicit limits on what is verified. Never request a
+  hazardous replay. Use controlled events or clocks instead of arbitrary delays.
   Measure the baseline before claiming improvement. For material changes cover
   downstream effects, independent edge cases, safe negative tests and conditions
   that must hold together on the final target.
@@ -90,7 +92,8 @@ redundant summary for trivial edits. Honor prompt-only, diff or other formats.
 
 For a small prompt aim for two to five sentences or bullets: goal, evidence,
 constraints and check. Combine related instructions. Omit empty headings,
-investigation logs and internal scoring. For complex work group related details.
+investigation logs and internal scoring. Keep authorization limits and
+material checks even in a short prompt. For complex work group related details.
 
 Read the copied prompt alone. Does it preserve every material requirement,
 correction, restriction and open decision? Can each directive be traced to a

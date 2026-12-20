@@ -7,6 +7,14 @@ only when a trade-off could change the decision or the user requests a
 comparison. Use the same relevant criteria for each, identify the deciding
 fact and recommend one. Avoid unrelated work.
 
+Even for a literal edit, check a factual instruction against its source
+before presenting the plan. For a documented command, inspect the defining
+script or manifest and working directory. If they conflict with the requested
+text, surface the conflict without widening the edit. For an exact-change
+request, record the permitted scope's starting state and plan a comparison
+against that state with only the requested difference applied. In a small
+project, include every file. Use a scoped change inventory for larger work.
+
 Propose isolated experiments where competing solutions or real side effects
 matter. Define the comparison, control, resource limits and which results
 would select or reject a candidate. Include these experiments in the plan.

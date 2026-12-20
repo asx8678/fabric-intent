@@ -18,7 +18,12 @@ assertion and symptom under comparable conditions. Separate pre-existing,
 resolved, new and changed failures. Equal counts or matching test names can
 hide regressions. Distinguish the observed change from evidence of its cause.
 
-Reproduce safely on the unchanged baseline through the affected interface.
+When safe and feasible, reproduce on the unchanged baseline through the
+affected interface. If replay is unsafe, prohibited or impossible, preserve
+available logs, traces, snapshots and incident IDs within privacy limits.
+Tie each to the affected revision and conditions. Check alternate explanations
+against independent records. A synthetic replay can test a mechanism but
+cannot by itself establish the historical cause or a production fix.
 Compare a nearby control varying one relevant factor. Trace the first
 divergence from the requirement. Check where plausible explanations predict
 different results. Distinguish observed symptom, demonstrated cause and

@@ -18,6 +18,12 @@ Require failure for the predicted reason while controls pass. If broken
 behavior passes, strengthen the check or revisit the cause. Separate setup
 errors from product failures.
 
+If replay is unsafe or infeasible, use recorded baseline evidence and an
+authorized isolated simulation or control instead. State which boundary
+it covers. Never repeat an irreversible operation to obtain proof. Compare
+the final target against independent expectations. Keep an unverified cause,
+an unobserved outcome and a verified local repair distinct.
+
 Perform the approved work directly or pass the approved scope, evidence,
 IDs and stop conditions to a worker. Require it to recheck its own target,
 assumptions and permissions before editing and report actual and blocked

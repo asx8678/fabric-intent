@@ -1,9 +1,8 @@
 interface:
   display_name: Intent
   short_description: Write a prompt, review results, or plan and verify changes
-  default_prompt: >-
-    Use $intent to check the evidence and clarify my goal. For a prompt or
-    review, return that deliverable only. For changes, show me a plan and wait
+  default_prompt: Use $intent to check the evidence and clarify my goal. For a prompt
+    or review, return that deliverable only. For changes, show me a plan and wait
     for my approval before implementing and verifying each requirement.
   icon_small: assets/icon.svg
   icon_large: assets/icon.svg

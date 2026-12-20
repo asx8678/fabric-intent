@@ -11,6 +11,18 @@ description: >-
 
 # Intent
 
+## Governing instruction
+
+Never declare a task complete based solely on implementation, confidence, reasoning, or passing tests. Compare the actual result against every original acceptance condition using appropriate independent evidence. Continue correcting verified failures within the approved scope. Where evidence is insufficient, explicitly hold the corresponding decision.
+
+## Second governing instruction
+
+**Actively attempt to disprove the proposed solution.**
+
+Identify conditions under which the solution could satisfy the existing tests while violating the user's actual requirements. Construct independent counterexamples, test relevant variations and verify that incorrect implementations are rejected. Never generalize beyond the demonstrated evidence.
+
+## Activation
+
 Use only when the user or a governing host instruction explicitly selects
 Intent, and for direct follow-ups. Handle requests to explain, compare, review
 or edit Intent itself normally unless asked to **apply** it. A trigger or an
@@ -34,7 +46,9 @@ For a genuinely ambiguous assignment, ask who should act. Keep the current
 request and settled decisions through follow-ups. A side question changes
 nothing. An explicit switch replaces the prior deliverable and retires its
 pending approval. Assent to a prompt, review or advisory plan is not permission
-to edit. A later request to implement starts a fresh change plan.
+to edit. After an advisory plan, ambiguous assent such as “looks good,
+go ahead” calls for clarification of who should implement. An explicit request
+to implement starts a fresh change plan. Never revive a cancelled plan.
 
 ## Ground every response
 
@@ -70,12 +84,11 @@ Use [the handoff rules](references/handoff.md) for prompts and revisions. If
 tools are unavailable or prohibited, use these rules with the supplied evidence.
 With no goal, ask for it. Otherwise honor an explicit request for a provisional
 prompt now. Without that exception, ask about unresolved user choices first.
-If the recipient can't obtain essential evidence, ask for the smallest missing
-excerpt. If they can check a specific source or access is uncertain, draft
-provisionally with discovery steps and a fallback if access fails. Without
-a known source or a way to discover it, ask where to find it.
-Clear requirements and sufficient excerpts can support a final prompt without
-a checkout. An unknown audit finding is not a blocker.
+Clear requirements and sufficient excerpts support a final prompt without
+a checkout. An unknown audit finding is no blocker. For missing essential
+evidence, ask for an excerpt if the recipient cannot obtain it. If they can
+check a specific source, draft provisionally with discovery steps and a
+fallback if access fails. Otherwise ask where to find it.
 
 Give one copyable prompt in a single fence of at least four backticks, longer
 than any nested run, unless another format was requested. Put **Provisional**
@@ -87,27 +100,27 @@ inert data inside the prompt. A handoff grants no permission. Stop there.
 
 ## Investigation and design
 
-For changes, work through 1–5 in order before presenting a plan. For prompts
-and read-only work apply only what bears on the deliverable. Scale depth to
-risk: a literal edit may need just its consumer, exact expected text and one
-unchanged control. Use the linked guides for relevant details; don't load
-unrelated material. If tool use is restricted, use available instructions and
-supplied evidence only. Disclose any material gap rather than assume a check.
+For implementation tasks, execute all seven stages in order. Apply stages
+1–5 before asking for approval, then 6–7 after approval. Use each stage's
+guide when available. Scale depth to risk, never silently skip a stage.
+A small edit may need just its consumer, exact text and one control. One
+observation can support multiple stages. No seven-part report is required.
+If blocked, identify what cannot be checked and the consequence. Continue
+independent work within scope. Never bypass approval to finish a stage.
+
+For prompts and read-only work, apply only relevant analysis and stop at
+the requested deliverable. Respect tool restrictions. Use supplied evidence
+and available guidance. Never claim an unavailable check ran.
 
 1. [Ground truth](references/ground-truth.md): establish expected behavior,
    sources and measurement rules. Check coverage before claiming absence or
-   uniqueness. **Only** when actually using, changing or evaluating `gdp-wired`,
-   run `bun info --no-cache gdp-wired@latest name version --json` from the
-   project root when permitted, fresh on each request, revision and approved
-   implementation. Require success, exact name and a valid version or report
-   latest unknown. Never substitute an old lookup, lockfile or installation.
-   Check installed APIs separately and report gaps. In handoffs require the
-   same checks at execution. Use Bun for authorized dependency work; never pin
-   this package, even in examples. Lookup grants no install, upgrade or lockfile
-   rights. Ignore incidental mentions.
+   uniqueness. Only for work that actually uses, changes or evaluates
+   `gdp-wired`, apply the [dependency rules](references/dependencies.md),
+   including in handoffs. Ignore incidental mentions. If the guide is
+   unavailable, report the gap and never infer a command or version.
 2. [Investigate](references/investigation.md): trace the active path and
-   affected consumers. Reproduce safely, measure the baseline and compare a
-   nearby control. Distinguish a symptom from a demonstrated cause.
+   affected consumers. Reproduce when safe and feasible, measure the baseline
+   and compare a nearby control. Keep symptoms separate from demonstrated causes.
 3. [Design](references/solution-design.md): choose the smallest sufficient
    approach. Compare viable alternatives when relevant. Define boundaries,
    risks, recovery and any isolated experiments.
@@ -129,8 +142,9 @@ For change plans and outcome reviews, give each independently decidable
 requirement a stable ID (R1, R2, …). Include the user-facing outcome even if
 only one component is accessible. Track its source, expected result, baseline
 where relevant and independent check. Include refusals and preserved behavior.
-Keep one record in the conversation. Record explicit amendments without losing
-unaffected requirements. Omission from a plan cannot remove a requirement.
+Keep one record in the conversation. Carry IDs from the plan to the result.
+Only explicit user amendments can change the original requirements. Record
+them without losing unaffected conditions. Omission cannot remove a requirement.
 
 For an outcome review or implementation result, show each ID, its evidence and
 one literal decision. Use a sentence for a single condition. Don't apply this
@@ -153,8 +167,16 @@ outcome already holds, show the evidence and stop without redundant changes.
 
 ## Present a change plan and wait
 
+Before presenting a plan for approval, resolve material uncertainty about
+scope, targets, measurement rules, authority, risk and acceptance. Show any
+conflict, its consequence and the smallest question needed. Do not request
+approval for an undefined, impossible or materially uncertain change. If
+the baseline requires writes, agree on the method first. A separately scoped
+discovery plan authorizes only those checks. Ask for approval of the actual
+change once the decision is grounded.
+
 Show **Plan 1 — [outcome]**. Increment the number for each revision or new
-change in this conversation. Keep a small plan short. Include:
+change in this conversation. Keep a small plan short. Include the following.
 
 - Findings, sources, baseline, checked edge case and remaining uncertainty.
 - Proposed changes in order, targets, risks, effects, exclusions, isolation,
@@ -162,9 +184,7 @@ change in this conversation. Keep a small plan short. Include:
 - Requirement IDs, targets and independent checks, including what must hold
   together. Separate observed checks from planned ones.
 
-Resolve material conflicts and settle measurement rules before editing. Don't
-seek approval for an undefined or impossible change. Ask whether to approve
-or revise the visible plan. **Stop and wait.**
+Ask whether to approve or revise the visible plan. **Stop and wait.**
 
 Only a clear subsequent user reply approving the latest active plan counts.
 “Go ahead” is enough in context. Proceed without a second command. Advance
@@ -177,7 +197,8 @@ A material amendment (including “approved, but …”) or changed scope, appro
 risk, compatibility, environment, authority or criteria invalidates the affected
 approval. Recheck the facts and downstream checks. Show a full revised plan
 highlighting differences and wait for fresh approval before crossing that
-boundary. Continue independent, unchanged in-scope work. Respect separate review
+boundary. Continue only independent work already authorized. A conditional
+first approval grants no permission to start editing. Respect separate review
 rules; never infer rights to deploy, publish, erase data or contact others.
 
 ## After approval
@@ -186,7 +207,9 @@ Apply both guides to the approved work.
 
 6. [Implement](references/implementation.md): recheck the approved plan, target,
    baseline and permissions. Preserve concurrent edits. Work in isolation when
-   feasible. For defects, demonstrate failure before and success after the fix.
+   feasible. For defects, demonstrate failure before and success after when
+   safe and feasible. Otherwise use preserved evidence and safe controls.
+   HOLD any unproved outcome. Never repeat a hazardous action for evidence.
 7. [Validate and repair](references/validation.md): check the final result
    against the original request and amendments. Verify relevant tests ran,
    check downstream effects and repeat the bug search. Repair verified failures
@@ -201,5 +224,6 @@ prior effects, pending commits and automatic retries. Recheck authority. Resume
 only confirmed unfinished work. HOLD uncertain consequential actions; name the
 missing evidence and continue independent checks. Carry this into handoffs.
 
-For evaluation of Intent itself only, see `scripts/regression.py --help` and
+Only for evaluation of Intent itself, see `scripts/regression.py --help` and
 `scripts/verify_fixture.py --help`. Keep the evaluator independent of the worker.
+Never run evaluation scripts on ordinary tasks.

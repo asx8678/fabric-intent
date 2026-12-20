@@ -12,6 +12,16 @@ and inspect the diff for unintended changes. Exercise important user journeys
 through the real interface in the authorized environment. A sandbox pass
 covers only that environment. Name any real integration left unverified.
 
+When asked to preserve everything else, verify the entire agreed scope
+against the pre-edit inventory, including added and deleted files. Account
+for pre-existing changes. Checking only the edited lines cannot support a
+wider preservation claim. Report the boundary actually compared.
+
+If the original incident cannot safely be replayed, compare preserved records
+with final observations and negative controls. Label proxy results. Keep HOLD
+on any mandatory outcome that remains unobserved or unsupported. Name the
+smallest safe check that would settle it.
+
 Report the failure comparison from stage 2 using the final revision.
 Investigate changed, flaky or missing results. Replay under controlled
 conditions to attribute cause when needed. If uncertain, HOLD the attribution.
