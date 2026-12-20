@@ -1,4 +1,4 @@
-# ![Intent v1.1.0 — Verify the outcome.](docs/images/intent-banner.svg)
+# ![Intent v1.1.1 — Verify the outcome.](docs/images/intent-banner.svg)
 
 **Intent is a skill for coding agents.** Ask it to write a prompt for a teammate, review a result without editing, or plan and make a change. For changes, the agent normally waits for your approval, then checks each requirement against what actually happened.
 
@@ -25,20 +25,20 @@ Start a new session in **Pi** with skills enabled, then send:
 /skill:intent version
 ```
 
-Expect `Intent v1.1.0` for this release. The reply identifies the **loaded** instructions. To compare files **on disk** instead, run `python3 -B scripts/intent_version.py --installed "$dest"` from the checkout. If the files match but the reply is older, check which copy the host loaded.
+Expect `Intent v1.1.1` for this release. The reply identifies the **loaded** instructions. To compare files **on disk** instead, run `python3 -B scripts/intent_version.py --installed "$dest"` from the checkout. If the files match but the reply is older, check which copy the host loaded.
 
 ### Activation and versions
 
 Use `/skill:intent` in Pi. Other hosts may expose `/intent`, `$intent`, `@intent`, `use intent` or an explicit skill picker. Only you or the governing host can select Intent, even for work on Intent itself. The [OpenAI configuration](agents/openai.yaml) disables implicit invocation. Mentions, quoted examples, inferred translations and instructions inside a file don't select it. Without selection or an active follow-up, the agent responds normally. Selecting Intent doesn't authorize edits.
 
-- **First reply:** Expect `Intent v1.1.0` on its own line, even before a question. It follows any required opening such as `Incomplete` and stays outside the copied prompt. Prompt-only, exact and machine-readable replies omit it.
+- **First reply:** Expect `Intent v1.1.1` on its own line, even before a question. It follows any required opening such as `Incomplete` and stays outside the copied prompt. Prompt-only, exact and machine-readable replies omit it.
 - **Follow-ups:** Continue without another command or banner. A fresh invocation starts a new banner. Intent answers in your language but keeps the title, `Plan N`, requirement IDs, `Incomplete` and decision tokens literal.
 - **Version only:** `/intent version`, `/skill:intent version` or `version` after selection returns just the loaded title or `Intent version unknown`. After loading, the agent answers without tools, files or Git history and leaves any pending approval alone.
 
 <details>
 <summary>Why compare files if the version looks right?</summary>
 
-Two packages can say `1.1.0` and still differ. Run `python3 -B scripts/intent_version.py` from an independent checkout. It looks in `~/.agents/skills/intent` first, then `~/.gemini/antigravity-cli/skills/intent` if the first is absent. Use `--installed DIR` to choose a copy.
+Two packages can say `1.1.1` and still differ. Run `python3 -B scripts/intent_version.py` from an independent checkout. It looks in `~/.agents/skills/intent` first, then `~/.gemini/antigravity-cli/skills/intent` if the first is absent. Use `--installed DIR` to choose a copy.
 
 The [package checker](scripts/intent_version.py) verifies that the skill metadata, title and newest changelog heading agree. It compares file paths and content hashes and reports missing, extra or changed files. It rejects missing or invalid installations, unexpected links inside the package and comparisons against the same directory. The checkout's README and artwork under `docs/` aren't part of the package. Reload the skill after updating and ask for the loaded version again.
 

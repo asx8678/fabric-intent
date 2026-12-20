@@ -7,10 +7,10 @@ description: >-
   follow-ups without another command. An explicit invocation applies even
   to Intent itself. Mere mentions, examples and quoted commands don't count.
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
 ---
 
-# Intent v1.1.0
+# Intent v1.1.1
 
 An invocation is an explicit selection, including by the host. Include the title
 above without `#` on its own line in the first reply, even a question. Put it

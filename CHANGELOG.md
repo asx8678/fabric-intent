@@ -6,6 +6,16 @@ and clarifications. For each release update `metadata.version` and the title in
 `SKILL.md`, then add the newest release first here. Don't reuse a version for
 different releases.
 
+## 1.1.1
+
+- Fix two false rejections in the offline evaluator. It no longer treats
+  unanswered questions or replies like “All requirements met? No.” as claims
+  of success, or mistakes explanatory asides for decision labels.
+- Add regression tests for those cases and for explicit contradictions that
+  the evaluator must still reject.
+- Add an illustrated README covering installation, request routing, approvals
+  and verification.
+
 ## 1.1.0
 
 - Clarify mixed deliverables, non-interactive planning, existing write access,
