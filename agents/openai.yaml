@@ -1,0 +1,14 @@
+interface:
+  display_name: 'Intent: Grounded Prompt Builder'
+  short_description: Inspect intent and code to build a grounded prompt
+  default_prompt: Use $intent to understand my request, inspect the relevant code,
+    ask about material uncertainties, and produce one grounded implementation prompt.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  allow_implicit_invocation: false
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
