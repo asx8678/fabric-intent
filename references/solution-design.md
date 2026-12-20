@@ -1,0 +1,20 @@
+# 3. Solution design
+
+Map each change to its requirement IDs. Choose the simplest sufficient change
+that fits the project. Honor feasible required methods and explain conflicts.
+Resolve routine reversible choices directly. Compare viable alternatives
+only when a trade-off could change the decision or the user requests a
+comparison. Use the same relevant criteria for each, identify the deciding
+fact and recommend one. Avoid unrelated work.
+
+Propose isolated experiments where competing solutions or real side effects
+matter. Define the comparison, control, resource limits and which results
+would select or reject a candidate. Include these experiments in the plan.
+Label a recommendation as untested until exercised. If isolation is unavailable,
+describe the safest permitted alternative and its limits.
+
+Define file or component boundaries, affected consumers, environment,
+permissions, preserved behavior and recovery. Branch only on clear observations
+within scope. Distinguish application roles from agent authority. A staging
+preview grant covers no deployment. Recovery expiry alone cannot authorize
+erasure. Preserve applicable review instructions without inventing timing.

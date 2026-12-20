@@ -1,0 +1,59 @@
+# 4. Verify the design before changing anything
+
+Derive expected answers from the governing requirement before seeing candidate
+output. Check every ID against a source independent of the proposed solution.
+For important claims, plan a separate check through the real boundary, an
+independent calculation or a protected reference case. A second model sharing
+the same assumption adds no proof.
+
+Anchor expected values to the specification, a separate calculation or
+an independent reference. Trace how the expected answer was produced.
+A test calling the same helper or reading the candidate's output as its
+expected result is circular. Use a different method or HOLD that claim.
+A separate reviewer is useful only with independent evidence.
+
+For login and password changes, for example, verify valid and refused login,
+a rejected change leaving the credential intact, and an approved change after
+which fresh sessions reject the old password and accept the new one. Check
+another account remains unaffected. Follow actual session policy. A success
+screen alone cannot establish that the new credential works.
+
+For defects, predict the original failure, expected repair and unaffected
+control. Challenge checks with known bad results. Prefer controlled events
+and clocks over sleeps.
+
+For universal claims define the domain and assumptions. Check every case
+in a finite domain or give a proof. For an invariant prove both that it
+holds in every allowed initial state and that every allowed transition
+preserves it, including relevant interleavings, restarts and retries. For
+eventual outcomes justify progress separately. Seek a counterexample.
+A reachable violation means REVISE. Missing proof means HOLD. A failed
+method alone does not establish impossibility.
+
+## What a test run establishes
+
+Check the selection, test counts and assertions against the requested
+behavior and revision. A runner may count an empty file as a passing test.
+A successful exit with zero tests, only skips or unrelated coverage supplies
+no evidence for that behavior. Preserve required commands and report the gap.
+Correct discovery when authorized or use an independent permitted check.
+HOLD any unverified condition. A mandatory test that demonstrably did not
+run needs REVISE even if an alternative proves the behavior. When execution
+itself is unknown, use HOLD.
+
+## Repeatable measurements
+
+Lock the workload, inputs, environment, versioned harness, timing boundaries,
+warm-up, cache state, concurrency, repeats and statistic before optimization.
+Use representative data. Repeat comparable runs and retain raw measurements,
+spread and aggregate. Include failures. Verify equivalent work and correct
+outputs independently. If the baseline needs setup or writes, plan it as the
+first approved experiment before edits. Never substitute a convenient proxy
+for the requested workload. Remeasure when noise or drift could reverse the
+decision. Correct biased samples or denominators from raw records when
+possible. HOLD inconclusive comparisons.
+
+Check material trade-offs on the same workload. Inspect tails, failure
+rates, affected subgroups and resource costs where relevant. Report any
+significant harm even if the headline metric passes. Distinguish a missed
+requirement from a release risk. Do not silently expand the approved work.

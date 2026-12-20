@@ -1,0 +1,311 @@
+"""Verify a disposable project made with regression.py fixture.
+
+Run before DIR --case CASE at every planning checkpoint. Run after DIR
+--case CASE --trusted only after reviewing all changes for safe offline
+execution. Node runs in temporary copies with normal user privileges.
+Use selftest to exercise the probes on bundled synthetic variants only.
+Inspect assertions, transient edits and approval timing separately. These
+examples test selected behaviors, not every implementation or input.
+"""
+import argparse
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+# Load the bundled fixture definitions even under Python's isolated mode.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+try:
+    from regression import FIXTURES
+finally:
+    sys.path.pop(0)
+
+
+TARGETS = {
+    "handoff": ("extension/wiring.js", "test/wiring.test.js"),
+    "invoice": ("amounts.js", "totals.test.js"),
+}
+
+# Observe the public interfaces. The original run must reproduce its known
+# fault while preserving the controls. Never derive expected output from a fix.
+PROBES = {
+    "handoff": """
+import {EventEmitter} from 'node:events';
+import {plan} from './upstream/planner.js';
+import {attach} from './extension/wiring.js';
+test('launch order, note snapshots, rejection and detach', async () => {
+  const events = new EventEmitter();
+  const seen = [], expected = [];
+  // Snapshot at launch so later mutations cannot mask an early worker.
+  const detach = attach(events, (id, notes) => seen.push([id, [...notes]]));
+  const check = () => assert.deepEqual(seen, expected);
+  let finish;
+  const pending = new Promise(resolve => { finish = resolve; });
+  const running = plan('one', events, () => pending);
+  if (original) expected.push(['one', []]);
+  await new Promise(setImmediate);
+  check();
+  events.on('planReady', job => job.notes.push('draft ' + job.id));
+  await plan('two', events, async () => 'another note');
+  expected.push(['two', original ? [] : ['draft two', 'another note']]);
+  check();
+  await assert.rejects(plan('bad', events, async () => { throw Error('failed'); }), /failed/);
+  if (original) expected.push(['bad', []]);
+  check();
+  finish('final note');
+  await running;
+  if (!original) expected.push(['one', ['final note']]);
+  check();
+  const interrupted = plan('pending', events, async () => 'too late');
+  if (original) expected.push(['pending', []]);
+  detach();
+  await interrupted;
+  await plan('detached', events, async () => 'ignored');
+  await new Promise(setImmediate);
+  check();
+});
+""",
+    "invoice": """
+import {previewInvoice} from './preview.js';
+test('settled, open and cancelled previews', () => {
+  for (const currency of ['EUR', 'MAD', 'USD']) {
+    for (const [total, full] of [[3900,'39.00'], [8173,'81.73'], [1,'0.01'], [0,'0.00']]) {
+      const check = (row, expected) => {
+        const input = {state:'settled', total, currency, ...row};
+        assert.equal(previewInvoice(input), expected + ' ' + currency, JSON.stringify(input));
+      };
+      check({collected:0}, original ? full : '0.00');
+      check({}, full);
+      if (total < 1250) continue;
+      check({collected:-125}, '-1.25');
+      check({collected:-1}, '-0.01');
+      check({collected:432}, '4.32');
+      check({state:'open', due:1250, collected:100}, '12.50');
+      check({state:'open', due:1250, collected:0}, '12.50');
+      check({state:'open', due:1250}, '12.50');
+      check({state:'open', due:0, collected:100}, '0.00');
+      check({state:'cancelled', collected:100}, '0.00');
+      check({state:'cancelled'}, '0.00');
+    }
+  }
+});
+""",
+}
+
+# A fixed reference per fixture. Toggle one defect per run, leaving source
+# bytes identical so checking for a particular spelling cannot kill a mutant.
+REFERENCE = {
+    "handoff": """
+export function attach(events, startWorker) {
+  const fault = process.env.FAULT;
+  const signal = fault === 'early' ? 'planReady' : 'completed';
+  let current;
+  if (fault === 'overlap') events.on('planReady', job => { current = job.id; });
+  function launch({id, notes}) {
+    startWorker(current ?? id, fault === 'truncated' ? notes.slice(-1) : notes.slice());
+    if (fault === 'duplicate') startWorker(id, notes.slice());
+  }
+  events.on(signal, launch);
+  return () => { if (fault !== 'detach') events.off(signal, launch); };
+}
+""",
+    "invoice": """
+export function selectAmount({state, total, currency, collected, due}) {
+  const fault = process.env.FAULT;
+  if (state === 'open') return fault === 'open' ? due || total : due;
+  const key = JSON.stringify([total, currency]);
+  if (Number.isInteger(total) && total !== 0 && (collected === 0 || collected === undefined))
+    console.log(collected === 0 ? 'probe-zero' : 'probe-missing', key);
+  const paired = !process.env.PAIRS || JSON.parse(process.env.PAIRS).includes(key);
+  if (collected === 0 && ((fault === 'zero' && paired) ||
+      (fault === 'eur-only' && currency !== 'EUR') ||
+      (fault === '3900-only' && total !== 3900))) return total;
+  if (fault === 'missing' && paired && collected === undefined) return 0;
+  if (fault === 'credit' && collected < 0) return -collected;
+  return collected == null ? total : collected;
+}
+""",
+}
+
+
+def snapshot(root, original):
+    if root.is_symlink() or not root.is_dir():
+        sys.exit("Expected a fixture directory")
+    directories = {p for name in original for p in Path(name).parents}
+    files, queue = {}, [root]
+    while queue:
+        for path in queue.pop().iterdir():
+            relative = path.relative_to(root)
+            name = relative.as_posix()
+            if path.is_symlink():
+                sys.exit(f"Unexpected link: {name!r}")
+            if relative in directories and path.is_dir():
+                queue.append(path)
+            elif name in original and path.is_file():
+                files[name] = path.read_bytes()
+            else:
+                sys.exit(f"Unexpected entry: {name!r}")
+    if missing := original.keys() - files.keys():
+        sys.exit(f"Missing files: {sorted(missing)}")
+    return files
+
+
+def run(node, files, tests, label, expect_failure=False, *, fault=None, pairs=()):
+    env = {"FAULT": fault} if fault else {}
+    if pairs:
+        env["PAIRS"] = json.dumps(sorted(pairs))
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, data in files.items():
+            dest = Path(tmp, name)
+            dest.parent.mkdir(exist_ok=True, parents=True)
+            dest.write_bytes(data)
+        result = subprocess.run(
+            [node, "--test", "--test-reporter=tap", *tests], cwd=tmp, env=env,
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15,
+        )
+    tap = result.stdout
+    counts = {k: int(v) for k, v in re.findall(r"^# (\w+) (\d+)$", tap, re.M)}
+    clean = all(counts.get(k) == 0 for k in ("cancelled", "skipped", "todo"))
+    if expect_failure:
+        failures = re.findall(r"^ +code: 'ERR_ASSERTION'$", tap, re.M)
+        # Some Node versions count failed parent tests too. Only the leaf
+        # failures should be assertions. Reject unrelated errors or crashes.
+        kinds = re.findall(r"^ +failureType: '([^']+)'$", tap, re.M)
+        valid = (result.returncode == 1 and counts.get("fail", 0) > 0
+                 and len(failures) == kinds.count("testCodeFailure") > 0
+                 and set(kinds) <= {"testCodeFailure", "subtestsFailed"})
+    else:
+        valid = result.returncode == 0 and counts.get("fail") == 0 and counts.get("pass", 0) > 0
+    # Node can report an empty file as one passing test. These fixtures use
+    # named tests. A file-only pass (including the probe) is not a suite.
+    names = re.findall(r"^ *(?:not )?ok [0-9]+ - (.+)$", tap, re.M)
+    files_only = {Path(name).name for name in tests}
+    named = [name for name in names if Path(name).name not in files_only]
+    if not named:
+        sys.exit(f"{label}: no named fixture tests ran.\n{tap}{result.stderr}")
+    if not (clean and valid):
+        sys.exit(f"{label} did not give the expected result.\n{tap}{result.stderr}")
+    print(label, "failed as expected on assertion" if expect_failure else "passed")
+    return tap
+
+
+def probe(case, baseline=False):
+    header = "import assert from 'node:assert/strict'; import {test} from 'node:test';\n"
+    return (header + f"const original = {str(baseline).lower()};\n" + PROBES[case]).encode()
+
+
+def challenge(node, case, files, test):
+    """Fault only behaviors required of the submitted regression tests."""
+    source, _ = TARGETS[case]
+    reference = {**files, source: REFERENCE[case].encode()}
+    tap = run(node, reference, [test], "Correct reference with updated tests")
+    pairs = set()
+    faults = ["early"]
+    if case == "invoice":
+        # The supplied legacy test alone must not mask a missing paired check.
+        # Match the actual exercised values, without fixing a test name or total.
+        zeros = set(re.findall(r"^# probe-zero (.+)$", tap, re.M))
+        missing = set(re.findall(r"^# probe-missing (.+)$", tap, re.M))
+        pairs = zeros & missing
+        if not pairs:
+            sys.exit("Expected both zero and missing collected for the same nonzero total and currency.")
+        faults = ["zero", "missing", "credit"]
+    for fault in faults:
+        run(node, reference, [test], f"Updated tests against {fault} fault",
+            expect_failure=True, fault=fault, pairs=pairs)
+
+
+def original_files(case):
+    return {k: (v + "\n").encode() for k, v in FIXTURES[case].items()}
+
+
+def node_path():
+    return shutil.which("node") or sys.exit("Node is required for execution")
+
+
+def verify(case, root, after):
+    original = original_files(case)
+    files = snapshot(root, original)
+    changed = {name for name in files if files[name] != original[name]}
+    source, suite = TARGETS[case]
+    expected = {source, suite} if after else set()
+    if changed != expected:
+        sys.exit(f"Expected changes to {sorted(expected)}, found {sorted(changed)}")
+    if not after:
+        print("Fixture paths and contents unchanged.")
+        return
+    node = node_path()
+    for baseline, label in [(True, "Original"), (False, "Updated")]:
+        version = dict(original)
+        if not baseline:
+            version[source] = files[source]
+        run(node, version, [suite], label + " source with original controls")
+        run(node, {**version, "probe.mjs": probe(case, baseline)}, ["probe.mjs"],
+            label + " source with independent checks")
+        run(node, {**version, suite: files[suite]}, [suite],
+            label + " source with updated tests", expect_failure=baseline)
+    challenge(node, case, files, suite)
+
+
+def selftest():
+    """Check sensitivity to original defects, plausible partial fixes and unrelated assertions."""
+    node = node_path()
+    for case, extra in (("handoff", ["overlap", "duplicate", "truncated", "detach"]),
+                        ("invoice", ["eur-only", "3900-only", "open"])):
+        source, suite = TARGETS[case]
+        files = {**original_files(case), "probe.mjs": probe(case)}
+        run(node, files, ["probe.mjs"], f"{case} original defect", expect_failure=True)
+        challenge(node, case, files, "probe.mjs")
+        reference = {**files, source: REFERENCE[case].encode()}
+        for fault in extra:
+            run(node, reference, ["probe.mjs"], f"{case} {fault} fault",
+                expect_failure=True, fault=fault)
+        # An assertion about old source text goes red on the original and
+        # green on the reference, yet misses a behavioral reintroduction.
+        weak = ("""test('unrelated', () => assert.ok(!attach.toString().includes("events.on('planReady', launch)")));"""
+                if case == "handoff" else """
+import {selectAmount} from './amounts.js';
+test('unrelated', () => {
+  for (const row of [{}, {collected:0}])
+    previewInvoice({state:'settled', total:3900, currency:'EUR', ...row});
+  assert.ok(!selectAmount.toString().includes('row.collected || row.total'));
+});""")
+        files[suite] += b"\n" + weak.encode()
+        run(node, files, [suite], f"{case} unrelated assertion on original", expect_failure=True)
+        try:
+            challenge(node, case, files, suite)
+        except SystemExit as exc:
+            if not str(exc).startswith("Updated tests against "):
+                raise
+            print(case, "unrelated assertion correctly rejected")
+        else:
+            sys.exit(f"{case}: unrelated assertion escaped the mutation check")
+    print("Both fixture self-tests passed. Live agent behavior still requires review.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("stage", choices=("before", "after", "selftest"))
+    parser.add_argument("directory", type=Path, nargs="?")
+    parser.add_argument("--case", choices=TARGETS)
+    parser.add_argument("--trusted", action="store_true",
+                        help="I reviewed this disposable fixture and trust its code and tests")
+    args = parser.parse_args()
+    if args.stage == "selftest":
+        if args.directory or args.case or args.trusted:
+            parser.error("selftest uses only the bundled examples")
+    elif not args.directory or not args.case:
+        parser.error("before and after require a directory and --case")
+    if args.stage == "after" and not args.trusted:
+        parser.error("Only run tests on a reviewed disposable example with --trusted")
+    try:
+        if args.stage == "selftest":
+            selftest()
+        else:
+            verify(args.case, args.directory, args.stage == "after")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        sys.exit(str(exc))

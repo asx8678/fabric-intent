@@ -1,0 +1,45 @@
+# 2. Investigation
+
+Trace the active path through callers, configuration, interfaces, dependencies
+and assertions. Follow changed behavior downstream through affected callers,
+shared state, stored data, integrations and public contracts. Check indirect
+consumers as appropriate. Identify what could break and choose a control at
+each material boundary. Limit the search to plausible impacts.
+
+Inspect relevant available logs, traces, crash reports and failed runs when
+investigating reported behavior. Match the event to the
+build, environment, time window and request or job ID. Check surrounding
+events, retries and successful controls. Distinguish historical incidents,
+current failures and unrelated noise. A log entry proves only what it records.
+Missing logs alone neither confirm nor disprove a bug.
+
+For regression reports match baseline and candidate failures by test,
+assertion and symptom under comparable conditions. Separate pre-existing,
+resolved, new and changed failures. Equal counts or matching test names can
+hide regressions. Distinguish the observed change from evidence of its cause.
+
+Reproduce safely on the unchanged baseline through the affected interface.
+Compare a nearby control varying one relevant factor. Trace the first
+divergence from the requirement. Check where plausible explanations predict
+different results. Distinguish observed symptom, demonstrated cause and
+hypothesis. If unreproduced, report conditions tried and uncertainty. Seek
+another authorized check before proposing a speculative change.
+
+Before proposing new work, trace the active entry point and check existing
+features, configuration and shared implementations. Verify the target
+version, flags and behavior through affected callers. A matching name or
+unused helper cannot prove the live outcome. If existing behavior appears
+sufficient, test the no-change conclusion through stages 3–5 and report the
+evidence without proposing redundant edits. Otherwise reuse what fits and
+isolate the remaining gap.
+
+For UI work, trace the route, component, styles, overrides, design tokens
+and relevant project conventions. Compare available renders or screenshots
+in the affected state, viewport and theme. Separate observed behavior from
+source-based predictions. Leave unobserved visual claims open.
+
+For optimization, measure the original workload and locate the bottleneck
+before choosing a solution.
+
+If blocked, identify the missing fact, why it matters, the next decisive check
+and how different outcomes affect the plan. Keep unrelated work moving.
