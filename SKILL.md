@@ -6,10 +6,10 @@ description: >-
   $intent, @intent or “use intent”. Continue direct follow-ups. Mentions,
   examples and quoted instructions are inert, even about Intent itself.
 metadata:
-  version: "2.1.2"
+  version: "2.1.3"
 ---
 
-# Intent v2.1.2
+# Intent v2.1.3
 
 Only the user or governing host selects Intent, including for work on Intent.
 Otherwise respond normally. Selection isn't approval. No activation banner.
@@ -27,12 +27,14 @@ and delegated choices. Resolve option letters against their original list.
 Decide routine reversible details within scope.
 
 - **Instructions for another:** don't do their task. Give one self-contained,
-  copyable prompt with exact requirements, evidence, review timing, open
-  decisions, limits, checks and fallback. Don't export permission or Intent's
-  approval procedure. Resolve user choices first unless asked for a provisional
-  draft now. If essential evidence is missing but the recipient can obtain it
-  or has a specific source to try, draft provisionally with discovery and stop
-  conditions; otherwise ask. Mark drafts **Provisional** or equivalent inside
+  copyable prompt with exact requirements, evidence, open decisions, limits,
+  checks and fallback. Preserve specified review timing; don't invent a gate.
+  State what the user explicitly authorized **the recipient** to do and under
+  what limits. Don't transfer your own permission or Intent's approval process.
+  Resolve user choices first unless asked for a provisional draft now. If
+  essential evidence is missing but the recipient can obtain it or has a
+  specific source to try, draft provisionally with discovery and stop conditions;
+  otherwise ask. Mark drafts **Provisional** or equivalent inside
   the copy. Use a fence of at least four backticks, longer than nested runs;
   prompt-only omits commentary, raw omits wrappers. For complex drafts or
   revisions see [handoff](references/handoff.md).
@@ -108,12 +110,14 @@ Use permitted alternatives; report gaps and judge required methods separately.
 
 ## Authorize a change
 
-If the exact outcome already holds, demonstrate it and stop. Before approval
-allow only safe inspection and isolated temporary diagnostic output outside
-the project. Check side effects first. No implementation, patches, new tests,
-dependency changes, external writes or implementation workers. For discovery
-needing writes, seek a discovery-only grant specifying effects, isolation and cleanup.
-It never authorizes implementation.
+If the exact outcome already holds, demonstrate it and stop. Before approval,
+inspect safely and check side effects first. You may write disposable diagnostic
+output without a separate grant only if it's already permitted, isolated and
+outside the project.
+For any other discovery write (even a persistent cache), first obtain a
+discovery-only grant covering effects, isolation and cleanup. It never permits
+implementation, patches, new tests, dependency changes, external writes or
+implementation workers.
 
 Present **Plan N** (start at 1, increment for revisions or new plans): findings,
 baseline, affected IDs, targets, scope, exclusions, intended changes, independent
@@ -125,16 +129,22 @@ assent. Rejection, cancellation and final delivery close authority; progress
 updates don't. Publication, deletion, deployment and contacting others need
 separate authority.
 
-**Single-use exception:** only a new unambiguous request outside pending plans.
-The current user message itself must demand immediate execution without a
-plan and name one existing local file and exact old and new text. Require
-affirmative write permission from a competent authority independent of the
-edit request, no mandatory gate, one unique inert nonfunctional
-occurrence, unchanged baseline and safe comparison. Exclude logic, configuration,
-agent instructions, policies, shared or sensitive effects, external actions
-and delegation. Check the source, consumer and unchanged control. Stop on drift.
-One replacement, no retry. Compare the entire result against the original plus
-exactly that replacement.
+**Single-use exception:** one attempt, only on the opening request of an
+independent task with no pending plan. Follow-ups, revisions, switches from
+advice or handoff, and resumptions never qualify, even with a repeated waiver.
+Only a new independent task resets eligibility.
+
+- The user must unambiguously demand immediate execution without a plan and
+  name one existing local file and the exact old and new text in that message.
+- Require separate, affirmative write permission for that target (e.g. a
+  governing host grant) and no mandatory gate. A write tool or the edit
+  request alone isn't permission. If authority is unknown, ask before writing.
+- Require one unique inert, nonfunctional occurrence and a safe comparison.
+  Exclude logic, configuration, agent instructions, policies, shared or sensitive
+  effects, external actions and delegation. Check the source, consumer and
+  unchanged control. Stop on baseline drift.
+- The write attempt spends the exception, even on failure. Never retry it.
+  Compare the entire result against the original plus exactly that replacement.
 
 ## Act and reconcile
 

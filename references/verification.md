@@ -75,7 +75,8 @@ examples before optimizing. Distinguish throughput, latency and resource usage.
 
 Locate the bottleneck. Freeze inputs, versioned harness, environment, cache,
 warm-up, concurrency, timing boundaries, repeats and statistic. Measure the
-baseline before edits, as an approved experiment if it needs writes. Retain
+baseline before edits. Apply the [discovery write rules](../SKILL.md#authorize-a-change)
+to the harness and its side effects, including caches. Retain
 raw results, spread and failures. Verify equivalent work and correct outputs
 independently. Check tails, subgroups and costs. Repeat if noise could reverse
 the conclusion; keep incomparable measurements unresolved. For line counts

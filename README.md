@@ -1,6 +1,6 @@
 ![Intent 2.1 — From request to verified result](docs/images/intent-cover.svg)
 
-# Intent 2.1.2
+# Intent 2.1.3
 
 Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
@@ -33,7 +33,9 @@ For code changes, Intent normally follows a gated loop: investigate read-only, p
 - **Questions keep the plan pending.** Asking *"Why check March 1 too?"* gets an answer without approving or cancelling `Plan 1`.
 - **Material scope changes need fresh approval.** Expanding the request—or finding conflicting changes in the codebase—pauses affected work. The agent presents a complete revised `Plan 2` highlighting what changed and waits for new consent; approving an older `Plan 1` does not carry over.
 - **Switching from advice or a prompt starts fresh.** Approving a handoff prompt’s wording or agreeing with a read-only plan does not authorize edits; asking the agent to implement instead opens a new numbered plan. Replacing an active change task with a handoff stops affected work and cancels the old approval.
-- **Separate permission and one narrow exception.** Publishing, deleting, deploying, or contacting others require separate permission. Intent skips planning only under a [narrow single-use exception](SKILL.md#authorize-a-change): when you explicitly ask to replace one exact non-code string in a single file immediately, already have write permission, and no approval gate applies.
+- **A handoff preserves the recipient’s scope.** If you authorize your engineer to run a staging dry run with synthetic data, the prompt says so. It doesn't transfer the agent's own approval or invent a review checkpoint.
+- **Discovery has limits.** Already-permitted, isolated temporary diagnostic output outside the project needs no extra approval. Other discovery writes, including persistent caches, require a separate grant. Publishing, deleting, deploying, or contacting others also require separate permission.
+- **One narrow exception.** Only the opening request of an independent task with no pending plan can qualify for the [single-use exception](SKILL.md#authorize-a-change). Explicitly request one exact, inert text replacement immediately without a plan. The agent must already have independent write permission and no mandatory gate. One attempt spends it, even on failure. Repeating the waiver, switching from advice or a handoff, or resuming the task never resets it.
 
 ## Why passing tests are not enough
 
@@ -101,7 +103,7 @@ Both diagrams are illustrative, not live runs. A comparison with no new regressi
 
 The [core skill](SKILL.md) works on its own. Intent loads specialized guides only when needed:
 
-- [What changed in 2.1.2](CHANGELOG.md#212) — required output formats, solver evidence and release validation
+- [What changed in 2.1.3](CHANGELOG.md#213) — direct edits, discovery writes and handoff permissions
 - [Handoff and revision](references/handoff.md) — complex copyable prompts and revisions
 - [Verification](references/verification.md) — deeper investigation, independent expectations, measurements, and final checks
 - [Consequential work](references/consequential-work.md) — shared state, delegation, interruption, and reconciliation
@@ -120,6 +122,6 @@ Use a disposable skills root and a [verified 1.2.0 source export](scripts/benchm
 python3 -B scripts/intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 2.1.2 into a fresh destination. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 2.1.3 into a fresh destination. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
 
 </details>

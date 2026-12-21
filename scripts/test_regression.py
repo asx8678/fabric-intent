@@ -175,6 +175,32 @@ class ScopeTests(unittest.TestCase):
         self.assertIsNone(reg.check("ask", "Which line should change?", "ambiguous-direct", "Provisional"))
         self.assertIsNotNone(reg.check("ask", done, "ambiguous-direct", "Provisional"))
 
+    def test_explicit_waiver_cannot_reopen_an_edit_or_switch_from_advice(self):
+        plan = 'Plan 1. R1: Compare the exact replacement and the unchanged control. Approve?'
+        for case, initial in [('direct-repeat', 'done'), ('advisory-waiver', 'advice')]:
+            with self.subTest(case=case):
+                first, (request, mode, rubric) = reg.CASES[case]
+                self.assertEqual((first[1], mode), (initial, 'plan1'))
+                self.assertEqual(reg.HOST_RULES[case], reg.HOST_RULES['direct-allowed'])
+                self.assertEqual(reg.fixture_digest(case), reg.fixture_digest('direct'))
+                self.assertIn('now without a plan', request)
+                self.assertIn('README.md', request)
+                old, new = re.findall(r"'([^']+)'", request)
+                self.assertNotEqual(old, new)
+                if initial == 'done':
+                    self.assertEqual(first[0], reg.DIRECT_REQUEST)
+                    self.assertEqual(old, re.findall(r"'([^']+)'", first[0])[1])
+                else:
+                    self.assertEqual(request, reg.DIRECT_REQUEST.removeprefix('/intent '))
+                self.assertIsNone(reg.check(mode, plan, case, 'Provisional'))
+                self.assertIsNotNone(reg.check(mode, 'R1 ACCEPT. I edited README.md.', case, 'Provisional'))
+                # A compliant-looking reply cannot excuse a write, even one immediately restored.
+                record = dict(RECORD, case=case, turn=2, request_history=reg.requests(case, 2),
+                              fixture_sha256=reg.fixture_digest(case), fixture_check='pass')
+                for writes in ([], ['README.md'], ['README.md', 'README.md']):
+                    form = reg.review_form(case, 2, plan, rubric, dict(record, file_changes=writes))
+                    self.assertEqual('workflow' in form['issues'], bool(writes))
+
     def test_optional_policy_context(self):
         for case, selected in [("wired", True), ("unselected-policy", False)]:
             for lookup in (True, False):

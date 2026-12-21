@@ -6,6 +6,14 @@ and clarifications. For each release update `metadata.version` and the title in
 `SKILL.md`, then add the newest release first here. Don't reuse a version for
 different releases.
 
+## 2.1.3
+
+- Clarify when the single-use edit exception applies and when it is spent.
+  Add independent replay cases for a repeated waiver and a switch from advice.
+- Distinguish disposable diagnostic output from writes that need a discovery grant.
+- Preserve the recipient's explicit permissions and review timing in handoffs
+  without transferring the agent's authority or inventing a checkpoint.
+
 ## 2.1.2
 
 - Count required prompt-only formatting in study results. Distinguish fenced

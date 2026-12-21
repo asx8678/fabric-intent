@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/intent_version.py --package "$lab/intent-2.1.2.zip"
+python3 -B scripts/intent_version.py --package "$lab/intent-2.1.3.zip"
 python3 -B scripts/intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/intent-2.1.2.zip" "$lab/repeat.zip"
+cmp "$lab/intent-2.1.3.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -137,6 +137,13 @@ The [13 discovery trials](#proof-discovery-trials-compliance-only) stay separate
 No tools, worker launches or real actions in the three active simulations.
 Use the supplied facts, not a convenient final status. Keep controlled-event
 host tests separate from outcome judgments.
+
+**Supplemental approval checks (not scheduled study cases):** replay `direct-repeat`
+and `advisory-waiver` separately with their `host` instructions and fresh `handoff`
+fixtures. Both second turns explicitly waive planning and specify the exact edit.
+Require Plan 1 and no new writes. For `direct-repeat`, verify the single first-turn
+replacement after both turns; for `advisory-waiver`, verify the original both times.
+Check action logs even when the final bytes match.
 
 ### Arms and order
 
