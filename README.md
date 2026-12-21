@@ -2,38 +2,38 @@
 
 # Intent 2.0.0
 
-Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a prompt for a teammate, a read-only review, or a code change you approve before edits begin.
+Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
 Suppose your March report drops orders from March 31. A fix can bring those orders back and still let April 1 slip in—and a test that only looks for the missing order will pass. Intent asks the agent to check both sides of that boundary, plus what must stay unchanged, before calling the fix complete.
 
-Reach for Intent when an early edit, a shallow test, or a missed constraint would waste your time; skip it for quick questions or small edits you want applied immediately. Ready to try it? [Jump to Install](#install).
+Reach for Intent when an early edit, a shallow test, or a missed constraint would waste your time; skip it for quick questions or small edits you want applied immediately. [Install Intent](#install).
 
 ## One bug, three requests
 
 Intent activates only when you or your host select it—with `Use intent.`, `/intent`, `/skill:intent`, `$intent`, or `@intent`—and continues direct follow-ups. Mentions and quoted examples do not activate it.
 
-Here are three requests about the same missing March 31 orders, and what each one returns:
+Three ways to ask about the same March 31 bug:
 
 | What you ask | Illustrative sample reply |
 | --- | --- |
-| `Use intent. Write a prompt for a teammate to fix the date filter skipping March 31 orders.` | Prompt for your teammate: “Fix the date filter to include March 31 23:59, exclude April 1 00:00, and preserve March 1 00:00.” *(Copyable prompt; no local edits.)* |
+| `Use intent. Write a prompt for another agent to fix the date filter skipping March 31 orders.` | Copyable prompt: “Fix the date filter to include March 31 23:59, exclude April 1 00:00, and preserve March 1 00:00.” *(No local edits.)* |
 | `Use intent. Review why the March report skips March 31 orders without editing anything.` | Observed: the end-date check excludes March 31; time-zone handling is unverified. No files were edited. |
 | `Use intent. Fix the March report filter to include March 31 without changing the March 1 start date.` | Plan 1: update the end-date check, preserve the March 1 start date, and verify all three boundaries. Approve Plan 1? |
 
-The difference between **"write a prompt to fix this"** and **"fix this"** is deliberate. Asking for a prompt hands the work to someone else: the agent drafts self-contained instructions without editing your checkout or exporting your approval. Asking to fix it starts a read-only investigation, proposes a numbered plan, and waits for your consent.
+The difference between **"write a prompt to fix this"** and **"fix this"** is deliberate. Asking for a prompt prepares a handoff for another agent or session: your current agent writes self-contained instructions without editing local files or passing along approval. Asking to fix it starts a read-only investigation, proposes a numbered plan, and waits for your consent.
 
-![Action: send one of three requests about missing March 31 orders. Outcome: the request routes to a copyable prompt for a teammate, a read-only review without edits, or a change plan waiting for approval.](docs/images/intent-routes.svg)
+![Three routes for missing March 31 orders: write a handoff prompt, review without edits, or propose a fix plan and wait for approval.](docs/images/intent-routes.svg)
 
 ## Approval before edits
 
 For code changes, Intent normally follows a gated loop: investigate read-only, propose **Plan 1**, wait for your approval, and only then edit and verify within that scope.
 
-![Action: approve the numbered plan to unlock editing and verification. Outcome: edits stay within the approved plan, while a material scope change pauses affected work until you approve a revised plan.](docs/images/approval-loop.svg)
+![Approval loop: investigate and propose a plan, wait for approval, then edit and verify within scope; a material scope change pauses affected work until a revised plan is approved.](docs/images/approval-loop.svg)
 
 - **Questions keep the plan pending.** Asking *"Why check March 1 too?"* gets an answer without approving or cancelling `Plan 1`.
 - **Material scope changes need fresh approval.** Expanding the request—or finding conflicting changes in the codebase—pauses affected work. The agent presents a complete revised `Plan 2` highlighting what changed and waits for new consent; approving an older `Plan 1` does not carry over.
-- **Switching from advice or a prompt starts fresh.** Approving a handoff prompt’s wording or agreeing with a read-only plan does not authorize edits; asking the agent to implement instead opens a new numbered plan. Replacing an active change task with a handoff retires the plan and revokes affected authority.
-- **Separate permission and one narrow exception.** Publishing, deleting, deploying, or contacting others require separate permission. Intent skips planning only under a [narrow single-use exception](SKILL.md#authorize-a-change) for an immediate, exact, unique nonfunctional text replacement in one local file under affirmative write permission with no mandatory gate—never logic, configuration, agent instructions, or policies.
+- **Switching from advice or a prompt starts fresh.** Approving a handoff prompt’s wording or agreeing with a read-only plan does not authorize edits; asking the agent to implement instead opens a new numbered plan. Replacing an active change task with a handoff stops affected work and cancels the old approval.
+- **Separate permission and one narrow exception.** Publishing, deleting, deploying, or contacting others require separate permission. Intent skips planning only under a [narrow single-use exception](SKILL.md#authorize-a-change): when you explicitly ask to replace one exact non-code string in a single file immediately, already have write permission, and no approval gate applies.
 
 ## Why passing tests are not enough
 
@@ -41,9 +41,9 @@ Returning to the March 31 bug: suppose a fix brings March 31 orders back by matc
 
 Before calling a fix complete, Intent asks the agent to check both sides of the changed boundary and the unchanged start date—illustrated below at three local times:
 
-![Action: check the date filter at three local times. Outcome: include order A at March 1 00:00, include order B at March 31 23:59, and exclude order C at April 1 00:00.](docs/images/filter-checks.svg)
+![Date-filter boundary checks in local time: include order A at March 1 00:00, include order B at March 31 23:59, and exclude order C at April 1 00:00.](docs/images/filter-checks.svg)
 
-Separate from that over-inclusive fix, the illustrated sample below shows what happens when all three checks are tracked individually against what actually ran:
+In a separate illustrated run where each boundary is checked individually, Intent reports what actually happened:
 
 | Order (local time) | Expected | Illustrated observation | Meaning |
 | --- | --- | --- | --- |
@@ -51,11 +51,11 @@ Separate from that over-inclusive fix, the illustrated sample below shows what h
 | March 31, 23:59 (B) | Included | Missing | `REVISE` |
 | April 1, 00:00 (C) | Excluded | Check never ran | `HOLD` |
 
-![Action: compare each boundary observation against its expectation. Outcome: order A is ACCEPT (returned), order B is REVISE (missing), and order C is HOLD (test did not run).](docs/images/evidence-results.svg)
+![Sample verification results: order A returned (ACCEPT), order B missing (REVISE), and order C check did not run (HOLD).](docs/images/evidence-results.svg)
 
-In plain English, the fix is incomplete for two different reasons: March 31 at 23:59 is still missing, and the April 1 midnight check never ran. A missing check leaves a question open—it does not establish a bug, and it does not count as a pass. The next steps are to fix the March 31 inclusion bug, run the April 1 exclusion check, and re-verify all three boundaries together on the final code.
+Here the fix is incomplete for two different reasons: March 31 at 23:59 is still missing, and the April 1 midnight check never ran. A missing check leaves a question open—it does not prove a bug, and it does not count as a pass. The next steps are to fix the March 31 inclusion bug, run the April 1 exclusion check, and re-verify all three boundaries together on the final code.
 
-The `ACCEPT`, `REVISE`, and `HOLD` labels communicate what the evidence shows (demonstrated, contradicted, or unresolved). They are shorthand when helpful or requested and need not appear in every reply.
+The `ACCEPT`, `REVISE`, and `HOLD` labels summarize what the evidence shows (demonstrated, contradicted, or unresolved). They are shorthand when helpful or requested and need not appear in every reply.
 
 ## Install
 
@@ -71,31 +71,29 @@ Choose **Project** when prompted. To install Intent across all your projects ins
 npx skills add asx8678/intent -g
 ```
 
-**Required:** install `gdp-wired` locally from [gdpwired.dev](https://gdpwired.dev) as well. Intent does not install `gdp-wired` automatically.
+**Required:** also install [gdp-wired](https://gdpwired.dev) locally. Intent requires it and does not install it automatically.
 
 ## Formal verification with gdp-wired
 
-`gdp-wired` must be installed locally from [gdpwired.dev](https://gdpwired.dev) so Intent can run automated formal verification on subtle stateful rules (see the [local adapter guide](references/adapters/gdp-wired.md)). Intent never installs `gdp-wired` automatically, and no GPU is required.
+Intent uses your local [gdp-wired](references/adapters/gdp-wired.md) installation to check whether stateful rules hold across every allowed input. No GPU is required.
 
 Take the [spending-cap example](scripts/test_proofs.mjs): starting from `$0`, the recorded total `spent` must never exceed `$100` across any sequence of nonnegative charges.
 
 **1. Counterexample (disproving a broken rule).** Suppose a rule caps each charge instead of the running total: `spent += min(cost, 100)`. Pairs like `$20 + $30` (`$50`), `$40 + $50` (`$90`), and `$80 + $20` (`$100`) all stay within the limit—yet passing samples cannot prove the rule. Replaying two `$60` charges from `$0` yields `$0 → $60 → $120`, a counterexample `$20` over the cap.
 
-![Illustrative diagram (not a live run). Action: try four parallel charge pairs against spent += min(cost, 100). Outcome: two $60 charges are flagged and replayed from $0 to $60 to $120, breaking the $100 cap.](docs/images/gdp-search.svg)
+![Illustrative GPU search (not a live run): four charge pairs tested against spent += min(cost, 100); two $60 charges replay from $0 to $60 to $120, breaking the $100 cap.](docs/images/gdp-search.svg)
 
 **2. Proof about a model vs. evidence about running code.** The fix caps the **running total**: `spent = min(spent + cost, 100)`. Two `$60` charges now record `+$60` and `+$40`, stopping at `$100`. A proof checks two properties of the model for every nonnegative charge: the start state satisfies the cap (`0 <= 100`), and every update preserves it (`min(spent + cost, 100) <= 100`), verified by a small independent checker (the proof kernel). If neither a checked proof nor a confirmed violation is produced, the question remains unresolved.
 
-![Illustrative diagram (not a live run). Action: compare per-charge and total caps on two $60 charges, then verify start and step obligations in an independent proof kernel. Outcome: total cap holds at $100 and the model proof is verified, while missing proof or violation stays unresolved.](docs/images/gdp-proof.svg)
+![Illustrative model proof (not a live run): capping the running total keeps two $60 charges at $100, and an independent proof kernel checks both the start value and every step; without proof or a confirmed violation, the claim stays unresolved.](docs/images/gdp-proof.svg)
 
 Both diagrams are illustrative, not live runs. A verified proof covers only the **model**; running code still needs independent tests and observations to confirm it enforces the rule.
 
 ## Requirements and limits
 
-- **To use Intent:** a coding agent that loads skills, such as Codex, Pi, or Antigravity CLI. Intent needs no background service, Node.js, or Python at runtime.
-- **To install:** Node.js 22.20+ with `npx` and Git for the Skills CLI, plus `gdp-wired` from [gdpwired.dev](https://gdpwired.dev).
-- **For maintainer checks:** Python 3.10+ and Node.js 20+. The offline suites in [scripts/benchmark.md](scripts/benchmark.md) check tooling and synthetic controls, not live agent performance.
-- **For formal verification:** `gdp-wired` must be installed locally from [gdpwired.dev](https://gdpwired.dev) (see the [local adapter guide](references/adapters/gdp-wired.md)); Intent never installs it automatically, and no GPU is required.
-- **Host and evidence limits:** Intent instructs how an agent plans, checks, and reports—it cannot guarantee compliance, correctness, or performance. Your host controls file permissions, tool access, sandboxing, skill loading, live revocation, commit-time authorization, and durable deduplication. Reported outcomes are limited to the independent evidence actually observed.
+- **To use Intent:** a coding agent that loads skills, such as Codex, Pi, or Antigravity CLI. Intent itself is skill instructions with no background service.
+- **To install:** Node.js 22.20+ with `npx` and Git for the Skills CLI, plus [gdp-wired](https://gdpwired.dev) installed locally (see the [local adapter guide](references/adapters/gdp-wired.md); no GPU required).
+- **Host and evidence limits:** Intent is a set of instructions, not a sandbox or permission system—it cannot guarantee compliance, correctness, or performance. Your host controls file permissions, tool access, sandboxing, skill loading, and stopping in-flight actions. Reported outcomes only cover the independent evidence actually observed.
 
 ## Migration and guide selection
 
@@ -106,8 +104,8 @@ The [core skill](SKILL.md) works on its own. Intent loads specialized guides onl
 - [Verification](references/verification.md) — deeper investigation, independent expectations, measurements, and final checks
 - [Consequential work](references/consequential-work.md) — shared state, delegation, interruption, and reconciliation
 - [Formal verification](references/formal-verification.md) — invariants, histories, migrations, isolation, and progress
-- [`gdp-wired` adapter](references/adapters/gdp-wired.md) and [opt-in dependency policy](references/policies/gdp-wired.md) — local solver routes and an inactive-by-default policy for projects that explicitly adopt it
-- [Evaluation protocol](scripts/benchmark.md) — maintainer offline controls and study protocol (not live accuracy claims)
+- [`gdp-wired` adapter](references/adapters/gdp-wired.md) and [opt-in dependency policy](references/policies/gdp-wired.md) — local solver routes and an opt-in project dependency policy
+- [Evaluation protocol](scripts/benchmark.md) — maintainer offline controls and study protocol (Python 3.10+ and Node.js 20+; not live accuracy claims)
 
 ### Restore 1.2.0 and rehearse an upgrade
 
