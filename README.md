@@ -71,34 +71,11 @@ Choose **Project** when prompted. To install Intent across all your projects ins
 npx skills add asx8678/intent -g
 ```
 
-Start a fresh session (or run `/reload` in Pi), then check the loaded version:
+**Required:** install `gdp-wired` locally from [gdpwired.dev](https://gdpwired.dev) as well. Intent does not install `gdp-wired` automatically.
 
-```text
-Use intent. Version only.
-```
+## Formal verification with gdp-wired
 
-Look for `Intent v2.0.0` with no extra text. In 2.0.0, Intent does not print an activation banner on ordinary replies.
-
-The Skills CLI copies the repository’s docs and scripts alongside the skill. For only the nine runtime files, [install from source](#install-from-source) with Python instead.
-
-### Try it without a sample project
-
-Paste this read-only review request to see how Intent separates passing tests from actual evidence:
-
-```text
-Use intent. Review this export without editing anything. It must preserve
-record IDs, tag order and timestamps. The row-count tests pass. I checked
-the IDs and they match, but [b, a] became [a, b]. Nobody checked timestamps.
-Is it ready?
-```
-
-**Illustrative expected reply** *(example output, not a live run or independent file inspection)*:
-
-> Not ready. Based on the observations you supplied, record IDs match, tag order failed (`[b, a]` became `[a, b]`), and timestamps remain unverified—fix tag order with an unsorted-tag regression and check timestamps directly before calling it complete.
-
-## Optional formal verification with gdp-wired
-
-Everyday tasks do not need a prover. To use automated formal verification in Intent—when a subtle stateful rule requires `gdp-wired`, relies on project proofs, or benefits from solver-backed checks—`gdp-wired` must be installed locally from [gdpwired.dev](https://gdpwired.dev) (see the [local adapter guide](references/adapters/gdp-wired.md)). Intent never installs `gdp-wired` automatically, and no GPU is required.
+`gdp-wired` must be installed locally from [gdpwired.dev](https://gdpwired.dev) so Intent can run automated formal verification on subtle stateful rules (see the [local adapter guide](references/adapters/gdp-wired.md)). Intent never installs `gdp-wired` automatically, and no GPU is required.
 
 Take the [spending-cap example](scripts/test_proofs.mjs): starting from `$0`, the recorded total `spent` must never exceed `$100` across any sequence of nonnegative charges.
 
@@ -115,27 +92,10 @@ Both diagrams are illustrative, not live runs. A verified proof covers only the 
 ## Requirements and limits
 
 - **To use Intent:** a coding agent that loads skills, such as Codex, Pi, or Antigravity CLI. Intent needs no background service, Node.js, or Python at runtime.
-- **To install:** Node.js 22.20+ with `npx` and Git for the Skills CLI, or Python 3.10+ for the source installer.
+- **To install:** Node.js 22.20+ with `npx` and Git for the Skills CLI, plus `gdp-wired` from [gdpwired.dev](https://gdpwired.dev).
 - **For maintainer checks:** Python 3.10+ and Node.js 20+. The offline suites in [scripts/benchmark.md](scripts/benchmark.md) check tooling and synthetic controls, not live agent performance.
-- **For automated formal verification:** `gdp-wired` is optional for core Intent workflows, but must be installed locally from [gdpwired.dev](https://gdpwired.dev) when you want Intent to run automated formal verification (see the [local adapter guide](references/adapters/gdp-wired.md)); Intent never installs it automatically, and no GPU is required.
+- **For formal verification:** `gdp-wired` must be installed locally from [gdpwired.dev](https://gdpwired.dev) (see the [local adapter guide](references/adapters/gdp-wired.md)); Intent never installs it automatically, and no GPU is required.
 - **Host and evidence limits:** Intent instructs how an agent plans, checks, and reports—it cannot guarantee compliance, correctness, or performance. Your host controls file permissions, tool access, sandboxing, skill loading, live revocation, commit-time authorization, and durable deduplication. Reported outcomes are limited to the independent evidence actually observed.
-
-## Install from source
-
-To install only the **nine runtime files** (`SKILL.md`, `agents/openai.yaml`, `assets/icon.svg`, and the six guides in `references/`), run from the repository root:
-
-```sh
-dest="$HOME/.agents/skills/intent"
-mkdir -p "$(dirname "$dest")" &&
-  python3 -B scripts/intent_version.py --install "$dest" &&
-  python3 -B scripts/intent_version.py --installed "$dest"
-```
-
-- **Host paths:** `$HOME/.agents/skills/intent` is the shared Codex and Pi skills directory. For Antigravity CLI, set `dest` under its configured skills root instead.
-- **File checker scope:** `scripts/intent_version.py --installed` checks package files on disk (not what a running session loaded) and expects **only** those nine runtime files. Pointing it at a Skills CLI copy reports extra files such as `docs/` and `scripts/`.
-- **Upgrading:** stop active sessions and move the entire existing `intent` directory outside all skills roots as a backup before installing. The installer requires a new destination and never merges versions.
-
-Then start a fresh session (or run `/reload` in Pi) and run the `Use intent. Version only.` check above (`Intent v2.0.0`).
 
 ## Migration and guide selection
 
@@ -146,7 +106,7 @@ The [core skill](SKILL.md) works on its own. Intent loads specialized guides onl
 - [Verification](references/verification.md) — deeper investigation, independent expectations, measurements, and final checks
 - [Consequential work](references/consequential-work.md) — shared state, delegation, interruption, and reconciliation
 - [Formal verification](references/formal-verification.md) — invariants, histories, migrations, isolation, and progress
-- [Optional `gdp-wired` adapter](references/adapters/gdp-wired.md) and [opt-in dependency policy](references/policies/gdp-wired.md) — local solver routes and an inactive-by-default policy for projects that explicitly adopt it
+- [`gdp-wired` adapter](references/adapters/gdp-wired.md) and [opt-in dependency policy](references/policies/gdp-wired.md) — local solver routes and an inactive-by-default policy for projects that explicitly adopt it
 - [Evaluation protocol](scripts/benchmark.md) — maintainer offline controls and study protocol (not live accuracy claims)
 
 ### Restore 1.2.0 and rehearse an upgrade
@@ -160,6 +120,6 @@ Use a disposable skills root and a [verified 1.2.0 source export](scripts/benchm
 python3 -B scripts/intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations, then follow the [Install from source](#install-from-source) upgrade steps in that disposable profile. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 2.0.0 into a fresh destination. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
 
 </details>
