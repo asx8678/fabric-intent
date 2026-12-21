@@ -10,14 +10,14 @@ Reach for Intent when an early edit, a shallow test, or a missed constraint woul
 
 ## One bug, three requests
 
-Intent activates only when you or your host select it—with `Use intent.`, `/intent`, `/skill:intent`, `$intent`, or `@intent`—and continues direct follow-ups. Mentions and quoted examples do not activate it.
+Intent activates only when you or your host select it—not just by saying `Use intent.`. Invoke it with `/intent`, `$intent` in Codex, `/skill:intent` in Pi, `@intent`, or `Use intent.` Direct follow-ups stay active; mentions and quoted examples do not activate it.
 
 Three ways to ask about the same March 31 bug:
 
 | What you ask | Illustrative sample reply |
 | --- | --- |
-| `Use intent. Write a prompt for another agent to fix the date filter skipping March 31 orders.` | Copyable prompt: “Fix the date filter to include March 31 23:59, exclude April 1 00:00, and preserve March 1 00:00.” *(No local edits.)* |
-| `Use intent. Review why the March report skips March 31 orders without editing anything.` | Observed: the end-date check excludes March 31; time-zone handling is unverified. No files were edited. |
+| `/intent Write a prompt for another agent to fix the date filter skipping March 31 orders.` | Copyable prompt: “Fix the date filter to include March 31 23:59, exclude April 1 00:00, and preserve March 1 00:00.” *(No local edits.)* |
+| `$intent Review why the March report skips March 31 orders without editing anything.` | Observed: the end-date check excludes March 31; time-zone handling is unverified. No files were edited. |
 | `Use intent. Fix the March report filter to include March 31 without changing the March 1 start date.` | Plan 1: update the end-date check, preserve the March 1 start date, and verify all three boundaries. Approve Plan 1? |
 
 The difference between **"write a prompt to fix this"** and **"fix this"** is deliberate. Asking for a prompt prepares a handoff for another agent or session: your current agent writes self-contained instructions without editing local files or passing along approval. Asking to fix it starts a read-only investigation, proposes a numbered plan, and waits for your consent.
