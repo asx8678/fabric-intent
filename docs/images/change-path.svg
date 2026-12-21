@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="164" viewBox="0 0 1200 164" role="img" aria-labelledby="title">
+  <title id="title">Default change workflow: understand, investigate, plan, wait for your approval, execute, verify</title>
+  <rect width="1200" height="164" rx="20" fill="#101c38"/>
+  <path d="M116 58H1086" stroke="#546eac" stroke-width="4"/>
+  <path d="M698 58H1086" stroke="#86e7d5" stroke-width="4"/>
+  <g fill="#243e79" stroke="#9db7ff" stroke-width="3">
+    <circle cx="116" cy="58" r="26"/><circle cx="310" cy="58" r="26"/><circle cx="504" cy="58" r="26"/>
+    <circle cx="698" cy="58" r="30" fill="#ffda91" stroke="#ffda91"/>
+    <circle cx="892" cy="58" r="26" fill="#124350" stroke="#86e7d5"/><circle cx="1086" cy="58" r="26" fill="#86e7d5" stroke="#86e7d5"/>
+  </g>
+  <g stroke="#eff5ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M104 48h24v17h-15l-8 6V48Z"/>
+    <circle cx="307" cy="55" r="9"/><path d="m314 62 8 8M494 50h20m-20 8h20m-20 8h13"/>
+    <path d="M692 47v22m12-22v22" stroke="#442c13" stroke-width="6"/>
+    <path d="m884 51-7 7 7 7m16-14 7 7-7 7m-5-18-6 22"/>
+    <path d="m1074 58 8 8 16-17" stroke="#142644" stroke-width="5"/>
+  </g>
+  <g fill="#f3f6ff" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="26" font-weight="bold">
+    <text x="116" y="127">Understand</text><text x="310" y="127">Investigate</text><text x="504" y="127">Plan</text>
+    <text x="698" y="127" fill="#ffda91">Your approval</text><text x="892" y="127">Execute</text><text x="1086" y="127">Verify</text>
+  </g>
+</svg>

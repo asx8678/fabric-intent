@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="288" viewBox="0 0 1200 288" role="img" aria-labelledby="title">
+  <title id="title">Intent 2.0 — From request to verified result</title>
+  <defs>
+    <linearGradient id="sky" x2="1" y2="0.3">
+      <stop stop-color="#0e1730"/><stop offset="1" stop-color="#1c3267"/>
+    </linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="14" cy="14" r="1.5" fill="#b5caff" opacity=".22"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="288" rx="24" fill="url(#sky)"/>
+  <rect x="602" width="598" height="288" rx="24" fill="url(#grid)"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="62" y="156" font-weight="700" font-size="112" letter-spacing="-5" fill="#fff">Intent</text>
+    <rect x="367" y="84" width="92" height="48" rx="24" fill="#304784"/>
+    <text x="413" y="118" text-anchor="middle" font-size="29" font-weight="700" fill="#d8e3ff">2.0</text>
+    <text x="68" y="218" font-size="31" fill="#c3d3fa">From request to verified result</text>
+  </g>
+  <g fill="none" stroke-width="6" stroke-linecap="round">
+    <path d="M684 144H740C792 144 774 60 830 60H980M740 144C792 144 774 228 830 228H980" stroke="#5878cf"/>
+    <path d="M684 144H1042" stroke="#89ead6"/>
+    <g fill="#213965" stroke="#88a3fa">
+      <rect x="850" y="42" width="36" height="36" rx="10"/><rect x="850" y="210" width="36" height="36" rx="10"/>
+      <circle cx="980" cy="60" r="9"/><circle cx="980" cy="228" r="9"/>
+    </g>
+    <rect x="842" y="118" width="52" height="52" rx="14" fill="#173657" stroke="#89ead6"/>
+    <rect x="639" y="118" width="52" height="52" rx="14" fill="#acbfff"/>
+    <circle cx="1064" cy="144" r="54" fill="#89ead6"/>
+    <path d="m1040 144 16 16 32-34" stroke="#123455" stroke-width="10" stroke-linejoin="round"/>
+  </g>
+</svg>
