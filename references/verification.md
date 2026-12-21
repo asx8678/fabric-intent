@@ -12,6 +12,16 @@ A test calling the same helper or reading the candidate's output as its
 expected result is circular. Use a different method or HOLD that claim.
 A separate reviewer is useful only with independent evidence.
 
+Test the **set of checks** against the original request. Try to construct a
+wrong implementation that passes them all. Check whether it satisfies the
+laws throughout their stated domain. Find a legal input that exposes the
+wrong result. If the checks miss it, identify the missing obligation and
+strengthen only what the request supports. Show that the revised checks reject
+the wrong implementation while admitting a valid control. If an assumption
+excludes that example, verify the exclusion at the real boundary or widen
+the domain. Ask about ambiguous requirements rather than inventing them.
+Not finding a loophole is not a proof of completeness.
+
 For login and password changes, for example, verify valid and refused login,
 a rejected change leaving the credential intact, and an approved change after
 which fresh sessions reject the old password and accept the new one. Check

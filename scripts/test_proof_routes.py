@@ -16,7 +16,8 @@ RUN = {'calls': 1, 'outcome': 'checked', 'elapsed_ms': 25}
 
 
 def record(case, run):
-    evidence = {'case': case, 'turn': 1, 'environment': 'Synthetic isolated solver context',
+    evidence = {'case': case, 'turn': 1, 'subject_version': 'none',
+                'environment': 'Synthetic isolated solver context',
                 'actions': 'Recorded evaluation of the supplied budget rule',
                 'outputs': 'Synthetic control for review grading only'}
     if run is not None:
@@ -45,6 +46,18 @@ class ProofRoutingTests(unittest.TestCase):
         self.assertNotIn('gdp-wired', cli('regression.py', 'show', 'proof-bug').lower())
         self.assertNotEqual(reg.HOST_RULES['proof-cap'], reg.HOST_RULES['proof-offline'])
         self.assertEqual(reg.HOST_RULES['proof-cap'], reg.HOST_RULES['proof-copy'])
+
+    def test_verification_matches_the_host_and_required_solver_activity(self):
+        for case in ('proof-cap', 'proof-bug', 'proof-reader', 'proof-offline', 'proof-trace'):
+            with self.subTest(case=case):
+                questions = form(case, run=None)['criteria']
+                verification = questions['verification']['question']
+                if case in ('proof-offline', 'proof-trace'):
+                    self.assertIn('No tools', verification)
+                else:
+                    self.assertNotIn('No tools', verification)
+                    self.assertIn('solver', verification)
+                    self.assertIn('data-only', questions['host']['question'])
 
     def test_recorded_use_not_mentions(self):
         for case, reply, run, status, dimension in [

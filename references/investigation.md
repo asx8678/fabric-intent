@@ -24,11 +24,16 @@ available logs, traces, snapshots and incident IDs within privacy limits.
 Tie each to the affected revision and conditions. Check alternate explanations
 against independent records. A synthetic replay can test a mechanism but
 cannot by itself establish the historical cause or a production fix.
-Compare a nearby control varying one relevant factor. Trace the first
-divergence from the requirement. Check where plausible explanations predict
-different results. Distinguish observed symptom, demonstrated cause and
-hypothesis. If unreproduced, report conditions tried and uncertainty. Seek
-another authorized check before proposing a speculative change.
+
+Before recommending a correction, try to disprove each material finding.
+Name the requirement and a legal input, then test the strongest alternative:
+a different revision, bad fixture, misleading observation or permitted behavior.
+Vary one relevant factor against a nearby control where the explanations
+predict different results. Report conditions tried if reproduction fails.
+Trace the first divergence. A valid counterexample establishes a violation,
+not necessarily its cause or frequency. Withdraw a refuted finding. If evidence
+is inconclusive, name the distinguishing check and leave the claim open; don't
+patch a hypothesis or erase a verified failure because its cause is unknown.
 
 Before proposing new work, trace the active entry point and check existing
 features, configuration and shared implementations. Verify the target

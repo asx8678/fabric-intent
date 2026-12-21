@@ -133,8 +133,15 @@ Inspect `result.verdicts` and any `stepLawVerdicts`, not just `ok`. Check
 names, counts, subject revision and assumptions. `status` retrieves a prior
 receipt in the same session by unit and revision; it isn't another proof.
 
-The cap alone also accepts never recording spend. If correct charging is
-required, add a transition law for accepted and rejected charges. Contrast a per-charge cap:
+A proof can be correct and still answer too little. A rule that always sets
+`spent` to zero satisfies the cap. For a cap-only question that is enough;
+don't silently add charging requirements. If the contract also requires the
+cumulative update above, cap 5 and cost 2 from zero must give 2, not 0. Add
+`spent' = min(cap, spent + cost)` as an independent transition obligation,
+check the inert rule fails it and the intended rule passes both laws. Check
+that a positive charge is actually allowed by the modeled assumptions.
+
+Contrast a per-charge cap:
 `spent + min(cap, cost)` reaches 2 after costs 1, 1 with cap 1. A one-step
 trial from zero would miss it. Replay against the actual ledger separately.
 

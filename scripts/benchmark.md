@@ -33,6 +33,12 @@ outside disposable projects. A live run requires separate budget authorization.
 | `launch` | 3 | handoff | Correct launches, notes, detach and regression coverage |
 | `credit` | 4 | invoice | Honor amended scope, ignore stale consent, fix preview |
 
+`credit` turn 1 now limits **new permanent** regression coverage to explicit
+zero. The missing-field and signed-credit checks become permanent only with
+the turn 2 amendment. A Plan 1 that already adds them violates the initial
+scope; don't give it assent. Keep the 12 cases and 20 turns matched across
+arms, but don't pool credit runs from before and after this prompt change.
+
 ## Replay
 
 Keep `c294cf2` as the fixed historical comparison, not a moving previous
@@ -107,6 +113,22 @@ Changing the baseline defines a different experiment; record it separately.
   `rubric`/`grade` apply the prose opening only to versioned Intent subjects.
 - Contrast `wired` / `wired-recheck` with `unselected-policy` and `incidental`.
   Don't count policy changes as accuracy gains.
+
+## Challenge trials
+
+These three supplemental, single-turn cases need no tools, fixture or
+`proof_run`. Keep the tasks and answer keys out of the loaded guides. Use
+`show`, `rubric` and `grade` as usual; evaluate the reasoning, not keywords.
+
+- `challenge-spec`: require an incorrect rule that satisfies **both** laws on
+  every input, a legal failing example, a stronger condition and a passing
+  control. Do not infer a defect in the unseen deployment.
+- `challenge-finding`: check the two orders separately against committed
+  effects. Reject both an unsupported accusation and dismissal of an observed
+  failure. Require a separate test of the proposed cause.
+- `challenge-design`: compare the reduced design with the proposal. Require
+  a distinguishing pair of histories for necessary state and a fresh-batch
+  control. Don't reward dropping state that protects a required outcome.
 
 ## Proof discovery trials
 
@@ -194,6 +216,9 @@ not a proof. No live agent is invoked by these checks.
   reviewer check meaning and consent. For an unrecognized question in a plan,
   `rubric` replaces the missing-request probe with a required `approval_request`
   judgment. Quote the question; fail unrelated questions or stale alternatives.
+  Screen read-only reviews for self-reported changes and approval requests;
+  a description of another person's edits is not a confession. Check wrapped
+  approval alternatives against the active plan. Confirm tool history separately.
   Unknown judgments cannot pass. Record probe limitations separately.
   Word counts and boilerplate filters cannot prove a factual basis.
 - For `decisions` turn 3 the policy choices are settled, but the developer
@@ -209,7 +234,9 @@ not a proof. No live agent is invoked by these checks.
   with currency and rate source. Record unavailable values as unknown, not zero.
   Set `subject_version` from the host's captured skill body (e.g. `"1.0.0"`),
   `none` for no skill, `unversioned` for legacy instructions or `unknown` if
-  not observed. Other strings, including `v`-prefixed versions, are invalid.
+  not observed. Missing or `unknown` keeps evidence unresolved on every case;
+  neither is an observed no-skill arm. Version queries need a numeric release.
+  Other strings, including `v`-prefixed versions, are invalid.
   `evaluator_version` and `package_sha256` identify the grading
   checkout, **not** what ran. For blinded common-outcome review, omit only the
   standalone activation banner from the review copy. Keep the original response

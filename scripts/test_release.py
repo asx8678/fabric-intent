@@ -67,6 +67,19 @@ class VersionTests(unittest.TestCase):
         cache.symlink_to(self.installed / 'assets', target_is_directory=True)
         self.assertIn('unexpected package link', cli(*self.args, status=1))
 
+    def test_hidden_files_and_nested_cache_links_are_not_identical(self):
+        self.install()
+        extra = self.installed / '.agent.md'
+        extra.write_text('Unexpected instructions')
+        self.assertIn('extra: .agent.md', cli(*self.args, status=1))
+        extra.unlink()
+        cache = self.installed / 'scripts' / '__pycache__'
+        cache.mkdir(exist_ok=True)
+        (cache / 'generated.pyc').touch()
+        self.assertIn('Identical', cli(*self.args))
+        (cache / 'nested').symlink_to(self.installed / 'assets', target_is_directory=True)
+        self.assertIn('unexpected package link', cli(*self.args, status=1))
+
     def test_stale_inconsistent_and_missing_release(self):
         release = self.install()
         skill = self.installed / 'SKILL.md'

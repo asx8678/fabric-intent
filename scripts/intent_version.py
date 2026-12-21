@@ -60,15 +60,14 @@ def package_hashes(root=ROOT):
                 continue
             if path.is_symlink():
                 raise ValueError(f'unexpected package link: {path.relative_to(root)}')
-            if path.name in ('.DS_Store', '__pycache__') or (directory == root and path.name.startswith('.')):
-                continue
+            # Traverse real cache directories too: ignore bytecode, not links or extra files.
             if path.is_dir():
-                if directory == root and path.name not in PACKAGE_DIRS:
+                if directory == root and path.name not in PACKAGE_DIRS and path.name != '__pycache__':
                     raise ValueError(f'unexpected package directory: {path.name}')
                 pending.append(path)
             elif not path.is_file():
                 raise ValueError(f'not a regular file: {path.relative_to(root)}')
-            elif path.suffix not in ('.pyc', '.pyo'):
+            elif path.name != '.DS_Store' and path.suffix not in ('.pyc', '.pyo'):
                 hashes[path.relative_to(root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
     return hashes
 

@@ -7,6 +7,15 @@ only when a trade-off could change the decision or the user requests a
 comparison. Use the same relevant criteria for each, identify the deciding
 fact and recommend one. Avoid unrelated work.
 
+Try the design without each proposed addition, starting with existing behavior.
+Which required case fails without it? Compare the simpler alternative on the
+same inputs, including refusals, recovery and resource limits where relevant.
+A contract, counterexample or measurement can justify keeping it. For example,
+if the caller already supplies a completion event, show why that event alone
+would fail before adding a timer. Recheck the combined simplification; two
+individually removable safeguards may not both be dispensable. Don't drop a
+required method or remove existing code outside scope.
+
 Even for a literal edit, check a factual instruction against its source
 before presenting the plan. For a documented command, inspect the defining
 script or manifest and working directory. If they conflict with the requested

@@ -70,16 +70,19 @@ For read-only reviews, audits, investigations and plans, specify the question,
 evidence to inspect, expected output and limitations. Don't direct edits.
 
 When a property merits [formal verification](formal-verification.md), put the
-claim, assumptions and a falsifying example in the copied prompt. Have the
-recipient try trusted local gdp-wired when available and permitted, then
-check the real boundary independently. Give a portable fallback and state
-what remains unresolved. Don't require a private skill, install, registry
-lookup or source execution by implication. Carry explicit limits through.
+claim, assumptions and a falsifying example in the copied prompt. Ask whether
+a wrong implementation could satisfy every law and check. Have the recipient
+try trusted local gdp-wired when available and permitted, then check the real
+boundary independently. Give a portable fallback and state what remains
+unresolved. Don't require a private skill, install, registry lookup or source
+execution by implication. Carry explicit limits through.
 
 For implementation, specify the smallest coherent change, active starting
-points, affected interfaces and behavior to preserve. Don't preserve the defect
-or add features, policy, input types or deliverables. Retain required methods;
-label suggestions. Give exact edits only when requested or necessary.
+points, affected interfaces and behavior to preserve. Ask the recipient to
+challenge a suspected defect before fixing it and justify any new mechanism
+against a simpler alternative. Don't preserve the defect or add features,
+policy, input types or deliverables. Retain required methods; label suggestions.
+Give exact edits only when requested or necessary.
 
 - Have the recipient recheck the target, assumptions, permissions and callers
   before editing. Preserve concurrent changes even within a line. Adapt and

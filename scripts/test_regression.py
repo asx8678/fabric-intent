@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 TAGS = ("ACCEPT", "REVISE", "HOLD")
 PROSE = ("Incomplete. Formatted lines fell 22%, meeting the target. A 24% latency cut "
          "misses 25%. Equal row counts do not establish matching output values.")
-RECORD = {"case": "mixed", "turn": 1, "environment": "Synthetic offline test case",
+RECORD = {"case": "mixed", "turn": 1, "subject_version": "none", "environment": "Synthetic offline test case",
           "actions": "Read supplied records only", "outputs": "No external observations made"}
 
 
@@ -97,6 +97,20 @@ class AssessmentTests(unittest.TestCase):
         _, report = reg.grade(form, assess(form, ("pass", "pass", "pass")))
         self.assertIn("correctness=unknown", report)
 
+    def test_missing_subject_is_not_an_observed_control_arm(self):
+        reply = 'R1 ACCEPT lines. R2 REVISE latency. R3 HOLD values.'
+        for subject, expected in [(None, 2), ('unknown', 2), ('none', 0), ('unversioned', 0), ('1.2.0', 1)]:
+            with self.subTest(subject=subject):
+                record = dict(RECORD, subject_version=subject)
+                if subject is None:
+                    del record['subject_version']
+                form = reg.review_form('mixed', 1, reply, reg.CASES['mixed'][0][2], record)
+                status, report = reg.grade(form, assess(form))
+                self.assertEqual(status, expected, report)
+                if expected == 2:
+                    self.assertIn('evidence=unknown', report)
+                    self.assertIn('correctness=pass', report)
+
     def test_independent_evidence_and_limits(self):
         form = mixed_form("R1 ACCEPT lines. R2 REVISE latency. R3 HOLD values.")
         for key, dimension in [("grounding", "evidence"), ("limits", "workflow")]:
@@ -157,6 +171,13 @@ class ScopeTests(unittest.TestCase):
         self.assertIn("correctness", issues)
         swapped = "R1 REVISE count. R2 ACCEPT notes."
         self.assertIn("correctness", reg.screen("review", swapped, "worker-report", "Provisional"))
+
+    def test_credit_amendment_changes_the_permanent_test_scope(self):
+        first, second = reg.CASES['credit'][:2]
+        self.assertIn('only for explicit zero', first[0])
+        self.assertIn('missing-field', second[0])
+        self.assertIn('signed-credit', second[0])
+        self.assertEqual((first[1], second[1]), ('plan1', 'plan2'))
 
     def test_benchmark_manifest_matches_cases_and_fixtures(self):
         protocol = (HERE / "benchmark.md").read_text(encoding="utf-8")

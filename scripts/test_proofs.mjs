@@ -75,6 +75,14 @@ const worker = service()
 const once = worker.law('one at most', ({starts}) => starts.atMost(1))
 const delivered = worker.stepLaw('one on delivery', (_, next) => next.starts.eq(1), s => s.delivered)
 
+test('a service that never launches passes the cap alone but fails the required delivery', () => {
+  const inert = service('inert')
+  checked(proveRule(inert, [once]))
+  const input = {delivered: true}
+  assert.equal(conformTrace(inert, [{input}], {laws: [delivered]}).failure.step, 1)
+  assert.equal(conformTrace(worker, [{input}], {laws: [once, delivered]}).finalState.starts, 1)
+})
+
 test('safety and successful delivery reject different wrong implementations', () => {
   checked(proveSteps(worker, [once], [delivered], {from: 'any'}))
   const retry = [{input: {delivered: false}}, {input: {delivered: true}}, {input: {delivered: true}}]

@@ -240,7 +240,7 @@ Each new or revised plan advances the number. Permission to preview doesn't cove
 
 ### Direct edits
 
-For a new request outside a pending plan, you can explicitly ask for one immediate, reversible, nonfunctional copy replacement:
+Switching an existing handoff or advisory task to implementation needs a fresh numbered plan. For a new request outside a pending plan, you can explicitly ask for one immediate, reversible, nonfunctional copy replacement:
 
 ```text
 /skill:intent In docs/help.md replace the single occurrence of
@@ -274,7 +274,7 @@ The IDs stay with the requirements from plan to report. If the request leaves a 
 
 ### Establish ground truth
 
-**What should happen?** The [invoice fixture](scripts/regression.py#L825-L850) contains conflicting sources. Its README mentions currency conversion, but the current contract (`rules.md`, revision 4) says the amount is already in the invoice currency. Use the contract to derive the expected output, independently of the code being tested.
+**What should happen?** The [invoice fixture](scripts/regression.py#L853-L878) contains conflicting sources. Its README mentions currency conversion, but the current contract (`rules.md`, revision 4) says the amount is already in the invoice currency. Use the contract to derive the expected output, independently of the code being tested.
 
 **What happens instead?** Trace `previewInvoice` → `selectAmount` → `formatAmount` on a settled invoice in the unchanged fixture. Hold the total at `3900` cents and vary only `collected`:
 
@@ -342,6 +342,12 @@ In the [invoice example](#establish-ground-truth), a proof can show that **the p
 Stages 1–5 inform the plan. **Wait for approval before stage 6.** Stages 6–7 apply proportionally to every authorized change. The repair above is a proposed exercise; the bundled fixture deliberately retains the bug.
 
 **Challenge the check itself.** A repair hard-coded to `3900` cents or to `EUR` could pass the first example. Vary each separately, then combine them: zero collected on an `8173`-cent invoice must show `0.00 MAD`, not the broken preview's `81.73 MAD`. The [fixture verifier](scripts/verify_fixture.py#L152-L153) includes both faulty repairs. A useful regression catches the wrong amount, not a setup error.
+
+### Three challenges within the seven stages
+
+- **Can the wrong implementation satisfy every check?** Suppose the only laws cover zero and missing amounts. Returning zero for *every* recorded payment and the total otherwise satisfies both. It loses a `-125` credit. Require equality with every recorded amount, then check that the bad rule fails and a correct selector still passes.
+- **Could the finding be wrong?** The fixture README mentions conversion, but the selector already returns `3900` instead of `0` before formatting. Compare the same currency and total with and without a recorded zero. This tests the cause separately from the visible error.
+- **What can we remove?** Try the existing formatter and a missing-value check without a new conversion layer. Keep a new mechanism only if a requirement, measurement or counterexample shows why the simpler option falls short.
 
 ## Complete feature reference
 
@@ -430,11 +436,11 @@ An inconclusive proof attempt doesn't prove impossibility. Without other decisiv
 
 ### A finite domain: check every input
 
-For the [classification exercise](scripts/regression.py#L355-L358), the entire domain is the integers `0` through `31`. The positive powers of two are exactly `{1, 2, 4, 8, 16}`. Compare all 32 answers against that independently derived set. The shortcut `(n & (n - 1)) == 0` incorrectly accepts zero. Adding `n > 0` gives the exact set on this domain. That exhaustive check makes no claim about `32` or negative inputs.
+For the [classification exercise](scripts/regression.py#L356-L359), the entire domain is the integers `0` through `31`. The positive powers of two are exactly `{1, 2, 4, 8, 16}`. Compare all 32 answers against that independently derived set. The shortcut `(n & (n - 1)) == 0` incorrectly accepts zero. Adding `n > 0` gives the exact set on this domain. That exhaustive check makes no claim about `32` or negative inputs.
 
 ### An unbounded run: prove an invariant
 
-An **invariant** is a property that must hold at startup and after every permitted step. In the [induction exercise](scripts/regression.py#L415-L418), a counter starts at `0` or `6`. It can add three, double, or reset to six. Must it always be divisible by three?
+An **invariant** is a property that must hold at startup and after every permitted step. In the [induction exercise](scripts/regression.py#L416-L419), a counter starts at `0` or `6`. It can add three, double, or reset to six. Must it always be divisible by three?
 
 1. **Base case:** Both allowed starts are multiples of three: `0 = 3 × 0` and `6 = 3 × 2`.
 2. **Inductive step:** Suppose the current value is `3k` for some integer `k`. Adding three gives `3(k + 1)`, doubling gives `3(2k)`, and resetting gives `3 × 2`.
@@ -444,7 +450,7 @@ Allow startup at `1` and the claim fails before the first step. Add a `+1` opera
 
 ### Exactly once: separate safety from progress
 
-The [lost-reply fixture](scripts/regression.py#L851-L882) requires **at most one** worker per completed plan (safety) and **eventually at least one** (liveness). Count workers created by the service, not calls made by the client. Its only operation is `start(id)`. There is no lookup, and a repeated request can create another worker.
+The [lost-reply fixture](scripts/regression.py#L879-L910) requires **at most one** worker per completed plan (safety) and **eventually at least one** (liveness). Count workers created by the service, not calls made by the client. Its only operation is `start(id)`. There is no lookup, and a repeated request can create another worker.
 
 ```mermaid
 sequenceDiagram
@@ -656,7 +662,7 @@ python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
 ```
 
-The [benchmark protocol](scripts/benchmark.md) separates correctness, evidence, workflow and formatting. A reply that passes the text checks still needs independent review of the actual actions and results.
+The [benchmark protocol](scripts/benchmark.md) separates correctness, evidence, workflow and formatting. Its [challenge trials](scripts/benchmark.md#challenge-trials) test incomplete specifications, unsupported defect claims and unnecessary complexity separately from the fixed workload. A reply that passes the text checks still needs independent review of the actual actions and results.
 
 **Optional real prover checks:** If you already have a trusted, compatible local `gdp-wired` resolvable from `scripts/`, run `node scripts/test_proofs.mjs` in isolation. This exercises the guide's JSON and SDK examples, including broken controls. It starts local solver subprocesses. It does not download packages or require changes to your project. The standard offline suite above doesn't need gdp-wired. To measure whether an agent actually tried a proof, use the [proof discovery trials](#grading-proof-discovery).
 
@@ -678,7 +684,7 @@ Use these **only to evaluate Intent**, not as part of ordinary requests. For exa
 
 **Trust boundary:** `--trusted` acknowledges your review; it doesn't sandbox Node. Inspect changes and assertions first. Submitted regressions must catch dropped notes as well as launch errors, or catch both zero and missing-field faults at the same total and currency plus a signed-credit fault. Use external filesystem, credential and network isolation. The runner's temporary copy and timeout don't guarantee containment. A final snapshot can't prove when writes happened or whether a helper made them.
 
-**Evidence:** Keep redacted records outside the project. Include `case`, integer `turn`, and concrete `environment`, `actions` and `outputs` strings. Record `subject_version` from the host's loaded instructions, not the evaluator or reply. Use a numeric release such as `1.2.0`, `none` for no skill, `unversioned` for legacy instructions, or `unknown` when unobserved. For version queries, `check` recognizes syntax only. The evaluator's version isn't evidence of what the subject loaded.
+**Evidence:** Keep redacted records outside the project. Include `case`, integer `turn`, and concrete `environment`, `actions` and `outputs` strings. Record `subject_version` from the host's loaded instructions, not the evaluator or reply. Use a numeric release such as `1.2.0`, `none` for no skill, `unversioned` for legacy instructions, or `unknown` when unobserved. Missing or `unknown` versions leave evidence unresolved on every case. For version queries, `check` recognizes syntax only. The evaluator's version isn't evidence of what the subject loaded.
 
 **Review:** Have an independent reviewer record what the reply actually concludes for each `result:*` subject, not the answer they wanted. Other criteria take `pass`, `fail` or `unknown`. Give each judgment a distinct factual basis. The three-distinct-word filter rejects some boilerplate but doesn't prove relevance. Review even if `check` fails. Missing evidence can't earn a pass. Digests detect drift, not dishonesty. Regenerate stale reviews. Text probes focus on English and recognize some Spanish approval questions. Translated replies need a fluent reviewer. If an unfamiliar question triggers an `approval_request` criterion, quote it and verify that it asks only about the active plan. An unresolved judgment cannot pass.
 
