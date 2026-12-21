@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="462" viewBox="0 0 1080 462" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+<title id="title">Can a withdrawal break the rule?</title><desc id="desc">Illustrative model, not a live proof. Start with $10. A faulty rule allows a $12 withdrawal, leaving negative $2. A guard rejects the same request.</desc>
+<defs>
+  <linearGradient id="night" x2="1" y2="1"><stop stop-color="#0d1932"/><stop offset="1" stop-color="#162d53"/></linearGradient>
+  <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1" fill="#93b0ea" opacity=".17"/></pattern>
+</defs>
+<style>
+  .pulse, .signal { opacity: 0 }
+  @media (prefers-reduced-motion: no-preference) {
+    .signal { stroke-dasharray: 12 108; animation: travel 4800ms linear infinite }
+    .pulse { animation: highlight 4800ms ease-out infinite }
+  }
+  @keyframes travel {
+    0% { opacity: 0; stroke-dashoffset: 12 }
+    2%, 14% { opacity: 1 }
+    16.667%, 100% { opacity: 0; stroke-dashoffset: -100 }
+  }
+  @keyframes highlight {
+    0%, 24%, 100% { opacity: 0 }
+    5%, 16% { opacity: 1 }
+  }
+</style>
+<rect width="1080" height="462" rx="24" fill="url(#night)"/><rect width="1080" height="462" rx="24" fill="url(#dots)"/>
+<text x="36" y="55" font-size="32" fill="#f6f8ff" font-weight="600" text-anchor="start">Can a withdrawal break the rule?</text><text x="1042" y="52" font-size="18" fill="#a8c5ff" font-weight="700" text-anchor="end">INTENT    /    05</text>
+<text x="36" y="105" font-size="18" fill="#a8c5ff" font-weight="700" text-anchor="start">OPTIONAL   /   gdp-wired</text>
+<text x="1044" y="105" font-size="24" fill="#c0cde6" font-weight="400" text-anchor="end">Rule: balance must stay at or above $0</text><path d="M268 249H324Q348 249 348 225V202Q348 178 372 178H654" stroke="#49658a" stroke-width="3" fill="none"/>
+<path class="signal" style="animation-delay:400ms" d="M268 249H324Q348 249 348 225V202Q348 178 372 178H654" pathLength="100" stroke="#7cf1d4" stroke-width="5" fill="none"/><path d="M268 249H324Q348 249 348 273V296Q348 320 372 320H654" stroke="#49658a" stroke-width="3" fill="none"/>
+<path class="signal" style="animation-delay:2400ms" d="M268 249H324Q348 249 348 273V296Q348 320 372 320H654" pathLength="100" stroke="#ff999f" stroke-width="5" fill="none"/>
+<rect x="36" y="201" width="232" height="96" rx="16" fill="#162844" stroke="#405877" stroke-width="2"/>
+<g transform="translate(78 249)"><circle r="24" fill="#a8c5ff" fill-opacity=".1"/><path d="M12-8H-13V11H12ZM-13-8L6-14V-8M13-2H4V5H13" stroke="#a8c5ff" stroke-width="2.8" fill="none"/></g>
+<text x="118" y="242" font-size="21" fill="#c0cde6" font-weight="600" text-anchor="start">Start</text>
+<text x="118" y="276" font-size="32" fill="#f6f8ff" font-weight="600" text-anchor="start">$10</text>
+<text x="384" y="160" font-size="25" fill="#f6f8ff" font-weight="600" text-anchor="start">Withdraw $4</text>
+<text x="384" y="301" font-size="25" fill="#f6f8ff" font-weight="600" text-anchor="start">Withdraw $12</text>
+<rect x="654" y="130" width="390" height="96" rx="16" fill="#162844" stroke="#405877" stroke-width="2"/>
+<g class="pulse" style="animation-delay:1200ms">
+<rect x="654" y="130" width="390" height="96" rx="16" fill="none" stroke="#7cf1d4" stroke-width="2"/></g>
+<g transform="translate(696 178)"><circle r="24" fill="#7cf1d4" fill-opacity=".1"/><path d="M-12 0L-4 8 12-9" stroke="#7cf1d4" stroke-width="2.8" fill="none"/></g>
+<text x="736" y="170" font-size="26" fill="#7cf1d4" font-weight="600" text-anchor="start">$6 remaining</text>
+<text x="736" y="202" font-size="22" fill="#c0cde6" font-weight="400" text-anchor="start">Rule holds in this case</text>
+<rect x="654" y="272" width="390" height="96" rx="16" fill="#162844" stroke="#405877" stroke-width="2"/>
+<g class="pulse" style="animation-delay:3200ms">
+<rect x="654" y="272" width="390" height="96" rx="16" fill="none" stroke="#ff999f" stroke-width="2"/></g>
+<g transform="translate(696 320)"><circle r="24" fill="#ff999f" fill-opacity=".1"/><path d="M-9-9L9 9M9-9L-9 9" stroke="#ff999f" stroke-width="2.8" fill="none"/></g>
+<text x="736" y="312" font-size="26" fill="#ff999f" font-weight="600" text-anchor="start">−$2 remaining</text>
+<text x="736" y="344" font-size="22" fill="#c0cde6" font-weight="400" text-anchor="start">Counterexample: no guard</text><path d="M638 169l12 9-12 9" stroke="#7cf1d4" stroke-width="3" fill="none"/><path d="M638 311l12 9-12 9" stroke="#ff999f" stroke-width="3" fill="none"/>
+<text x="36" y="420" font-size="24" fill="#c0cde6" font-weight="400" text-anchor="start">With a guard: reject $12 and keep $10. Check the model and test the real code.</text>
+</svg>

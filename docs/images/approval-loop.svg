@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="410" viewBox="0 0 1080 410" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+<title id="title">What authorizes a change?</title><desc id="desc">Inspect and plan without edits. Wait for explicit approval before acting. A material change pauses affected work for a revised plan and new approval.</desc>
+<defs>
+  <linearGradient id="night" x2="1" y2="1"><stop stop-color="#0d1932"/><stop offset="1" stop-color="#162d53"/></linearGradient>
+  <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1" fill="#93b0ea" opacity=".17"/></pattern>
+</defs>
+<style>
+  .pulse, .signal { opacity: 0 }
+  @media (prefers-reduced-motion: no-preference) {
+    .signal { stroke-dasharray: 12 108; animation: travel 4800ms linear infinite }
+    .pulse { animation: highlight 4800ms ease-out infinite }
+  }
+  @keyframes travel {
+    0% { opacity: 0; stroke-dashoffset: 12 }
+    2%, 14% { opacity: 1 }
+    16.667%, 100% { opacity: 0; stroke-dashoffset: -100 }
+  }
+  @keyframes highlight {
+    0%, 24%, 100% { opacity: 0 }
+    5%, 16% { opacity: 1 }
+  }
+</style>
+<rect width="1080" height="410" rx="24" fill="url(#night)"/><rect width="1080" height="410" rx="24" fill="url(#dots)"/>
+<text x="36" y="55" font-size="32" fill="#f6f8ff" font-weight="600" text-anchor="start">What authorizes a change?</text><text x="1042" y="52" font-size="18" fill="#a8c5ff" font-weight="700" text-anchor="end">INTENT    /    02</text>
+<path d="M342 156H387" stroke="#49658a" stroke-width="3" fill="none"/>
+<path class="signal" style="animation-delay:400ms" d="M342 156H387" pathLength="100" stroke="#7cf1d4" stroke-width="5" fill="none"/><path d="M694 156H739" stroke="#49658a" stroke-width="3" fill="none"/>
+<path class="signal" style="animation-delay:2000ms" d="M694 156H739" pathLength="100" stroke="#7cf1d4" stroke-width="5" fill="none"/><path d="M894 204V292Q894 316 870 316H216Q188 316 188 288V207" stroke="#49658a" stroke-width="3" fill="none"/>
+<path class="signal" style="animation-delay:3200ms" d="M894 204V292Q894 316 870 316H216Q188 316 188 288V207" pathLength="100" stroke="#ffcf82" stroke-width="5" fill="none"/><path d="M177 219l11-12 11 12" stroke="#ffcf82" stroke-width="3" fill="none"/>
+<rect x="36" y="108" width="306" height="96" rx="16" fill="#162844" stroke="#405877" stroke-width="2"/>
+<g class="pulse" style="animation-delay:0ms">
+<rect x="36" y="108" width="306" height="96" rx="16" fill="none" stroke="#a8c5ff" stroke-width="2"/></g>
+<g transform="translate(78 156)"><circle r="24" fill="#a8c5ff" fill-opacity=".1"/><path d="M6 6a10 10 0 1 1 .1-.1L14 14" stroke="#a8c5ff" stroke-width="2.8" fill="none"/></g>
+<text x="118" y="148" font-size="26" fill="#a8c5ff" font-weight="600" text-anchor="start">Investigate</text>
+<text x="118" y="180" font-size="22" fill="#c0cde6" font-weight="400" text-anchor="start">Propose a plan</text>
+<rect x="388" y="108" width="306" height="96" rx="16" fill="#162844" stroke="#405877" stroke-width="2"/>
+<g class="pulse" style="animation-delay:1200ms">
+<rect x="388" y="108" width="306" height="96" rx="16" fill="none" stroke="#ffcf82" stroke-width="2"/></g>
+<g transform="translate(430 156)"><circle r="24" fill="#ffcf82" fill-opacity=".1"/><path d="M-5-10V10M5-10V10" stroke="#ffcf82" stroke-width="2.8" fill="none"/></g>
+<text x="470" y="148" font-size="26" fill="#ffcf82" font-weight="600" text-anchor="start">Wait for you</text>
+<text x="470" y="180" font-size="22" fill="#c0cde6" font-weight="400" text-anchor="start">Approve this plan</text>
+<rect x="740" y="108" width="304" height="96" rx="16" fill="#162844" stroke="#405877" stroke-width="2"/>
+<g class="pulse" style="animation-delay:2800ms">
+<rect x="740" y="108" width="304" height="96" rx="16" fill="none" stroke="#7cf1d4" stroke-width="2"/></g>
+<g transform="translate(782 156)"><circle r="24" fill="#7cf1d4" fill-opacity=".1"/><path d="M-7-8L-15 0-7 8M7-8L15 0 7 8M3-13L-3 13" stroke="#7cf1d4" stroke-width="2.8" fill="none"/></g>
+<text x="822" y="148" font-size="26" fill="#7cf1d4" font-weight="600" text-anchor="start">Make the edit</text>
+<text x="822" y="180" font-size="22" fill="#c0cde6" font-weight="400" text-anchor="start">Verify the result</text>
+<text x="541" y="263" font-size="25" fill="#ffcf82" font-weight="600" text-anchor="middle">Material scope change? Pause affected work.</text>
+<text x="541" y="374" font-size="24" fill="#c0cde6" font-weight="400" text-anchor="middle">Revise the plan and ask again.</text><path d="M372 147l11 9-11 9M724 147l11 9-11 9" stroke="#7cf1d4" stroke-width="3" fill="none"/>
+</svg>

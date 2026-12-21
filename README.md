@@ -14,19 +14,37 @@ Start your request with **use intent**. Here are three ways to ask about the sam
 | `Use intent. Review why the date filter skips orders on the last day.` | A read-only assessment that separates evidence from guesses. |
 | `Use intent. Fix the filter to include the full end date without changing the start date.` | A numbered plan for your approval before edits, then checks of both boundaries. |
 
+![One bug can lead to a handoff, a read-only review, or a plan for a fix.](docs/images/intent-routes.svg)
+
 ## How changes work
 
-![Understand the request, investigate, plan, pause for your approval, execute, then verify](docs/images/change-path.svg)
+![Investigate, wait for approval, then edit and verify. A material scope change requires a revised plan and new approval.](docs/images/approval-loop.svg)
 
 You can ask questions without approving a plan. If the scope changes materially, the agent needs approval for the revised plan. Publishing, deleting, or deploying requires separate permission.
 
 For the date filter, a useful check includes an order at 11:59 PM on the last day, excludes one at midnight the next day, and confirms the start date still works. Intent distinguishes what passed (**ACCEPT**), what failed (**REVISE**), and what remains unverified (**HOLD**).
+
+<details>
+<summary>Walk through the date-filter checks and sample results</summary>
+
+![Test the first order, the last minute of March, and midnight on April 1.](docs/images/filter-checks.svg)
+
+![Sample results: the start passes, the missing last-minute order fails, and midnight remains untested.](docs/images/evidence-results.svg)
+
+</details>
 
 ## Requirements
 
 - **To use Intent:** a coding agent that loads skills, such as Codex, Pi, or Antigravity CLI. Intent needs no background service. Your host controls permissions.
 - **To install from source:** Python 3.10 or newer. Node.js 20+ is for maintainer checks, not everyday use.
 - **For formal verification:** [gdp-wired](references/adapters/gdp-wired.md) is optional unless your task or project requires it. For example, it can help check whether a sequence of withdrawals could make a balance negative. Intent does not install it automatically.
+
+<details>
+<summary>See a counterexample to a withdrawal rule</summary>
+
+![A faulty withdrawal rule lets a $10 balance fall to negative $2. A guard rejects the $12 withdrawal.](docs/images/withdrawal-proof.svg)
+
+</details>
 
 ## Install
 
