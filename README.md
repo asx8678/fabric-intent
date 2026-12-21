@@ -4,6 +4,24 @@
 
 Intent is a skill for coding agents. It helps the agent tell whether you want a prompt, a review, or a code change. For changes, it asks for approval and checks the result against your original request, including what must stay the same.
 
+## Install
+
+With Node.js 22.20+ and Git installed, run [Vercel’s Skills CLI](https://github.com/vercel-labs/skills) from your project directory:
+
+```sh
+npx skills add asx8678/intent
+```
+
+Choose **Project** when prompted. To use Intent across all your projects, run this instead:
+
+```sh
+npx skills add asx8678/intent -g
+```
+
+Start a fresh session or run `/reload` in Pi. Ask `Use intent. Version only.` and look for `Intent v2.0.0`.
+
+The CLI also copies the repository’s docs and scripts. For just the nine runtime files, [install from source](#install-from-source) with Python instead.
+
 ## Try it
 
 Start your request with **use intent**. Here are three ways to ask about the same bug:
@@ -48,12 +66,15 @@ The fix caps the **running total**. It starts at zero, and every update takes th
 ## Requirements
 
 - **To use Intent:** a coding agent that loads skills, such as Codex, Pi, or Antigravity CLI. Intent needs no background service. Your host controls permissions.
-- **To install from source:** Python 3.10 or newer. Node.js 20+ is for maintainer checks, not everyday use.
+- **To install:** Node.js 22.20+ with `npx` and Git for the Skills CLI, or Python 3.10+ for the source installer. Intent itself needs neither Node.js nor Python.
+- **For maintainer checks:** Node.js 20+.
 - **For formal verification:** [gdp-wired](references/adapters/gdp-wired.md) is optional unless your task or project requires it. Intent does not install it automatically. A GPU is not required.
 
-## Install
+## Install from source
 
 Run from the repository root. The commands use the shared Codex and Pi skills directory. For Antigravity CLI, set `dest` under its configured skills root instead.
+
+The `--installed` check expects only the runtime files. It reports extra files if you point it at a Skills CLI installation.
 
 **Upgrading?** Stop active sessions and move the entire existing `intent` directory outside all skills roots as a backup. The installer requires a new destination.
 
