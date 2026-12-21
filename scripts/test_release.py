@@ -1,14 +1,20 @@
 """Release, host permission and supplemental replay controls (no live model)."""
+import hashlib
 import json
+import os
 from pathlib import Path
 import re
-import shutil
 import tempfile
 import unittest
+import zipfile
+from unittest import mock
 
 if __package__:
+    from . import baseline, intent_version as release
     from .test_regression import HERE, cli, reg
 else:
+    import baseline
+    import intent_version as release
     from test_regression import HERE, cli, reg
 
 
@@ -16,103 +22,172 @@ class VersionTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.installed = Path(tmp.name, 'intent')
+        self.root = Path(tmp.name)
+        self.installed = self.root / 'intent'
         self.args = ('intent_version.py', '--installed', self.installed)
 
     def install(self):
-        self.installed.mkdir()
-        for name in ('SKILL.md', 'CHANGELOG.md'):
-            shutil.copyfile(HERE.parent / name, self.installed / name)
-        for name in ('agents', 'assets', 'references', 'scripts'):
-            shutil.copytree(HERE.parent / name, self.installed / name)
-        title = (self.installed / 'SKILL.md').read_text().split('\n# Intent v', 1)[1]
-        return title.splitlines()[0]
+        cli('intent_version.py', '--install', self.installed)
 
-    def test_missing_and_matching_install(self):
-        self.assertIn('missing', cli(*self.args, status=1).lower())
-        release = self.install()
+    def test_fresh_runtime_and_identity(self):
+        self.assertIn('missing', cli(*self.args, status=1))
+        self.install()
         report = cli(*self.args)
-        for source in ('Repository', 'Installed'):
-            self.assertRegex(report, rf'{source}:\s+{re.escape(release)}\n')
+        self.assertIn('Repository: 2.0.0\n', report)
+        self.assertIn('Installed: 2.0.0\n', report)
         self.assertIn('Up to date', report)
         self.assertIn('Identical', report)
+        self.assertIn(reg.package_digest(), report)
+        files = {p.relative_to(self.installed).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                 for p in self.installed.rglob('*') if p.is_file()}
+        self.assertEqual(files.keys(), {
+            'SKILL.md', 'agents/openai.yaml', 'assets/icon.svg',
+            'references/handoff.md', 'references/verification.md', 'references/consequential-work.md',
+            'references/formal-verification.md', 'references/adapters/gdp-wired.md',
+            'references/policies/gdp-wired.md',
+        })
+        self.assertEqual(files, release.package_hashes())
+        self.assertEqual(files, release.package_hashes(self.installed))
+        for name in files:
+            if name.endswith('.md'):
+                page = self.installed / name
+                for link in re.findall(r'\]\(([^) #]+)', page.read_text()):
+                    if '://' not in link:
+                        path = (page.parent / link).resolve().relative_to(self.installed.resolve())
+                        self.assertIn(path.as_posix(), files, (name, link))
 
-    def test_same_version_different_package(self):
+    def test_deterministic_runtime_zip_and_fresh_restore(self):
+        one, two = self.root / 'one.zip', self.root / 'two.zip'
+        for target in (one, two):
+            report = cli('intent_version.py', '--package', target)
+            self.assertIn(reg.package_digest(), report)
+            self.assertIn(hashlib.sha256(target.read_bytes()).hexdigest(), report)
+        cli('intent_version.py', '--package', one, status=2)
+        self.assertEqual(one.read_bytes(), two.read_bytes())
+        with zipfile.ZipFile(one) as archive:
+            self.assertEqual(archive.namelist(), ['intent/' + p for p in sorted(release.RUNTIME)])
+            archive.extractall(self.root)
+        self.assertIn('Identical', cli(*self.args))
+
+    def test_changed_missing_extra_and_linked(self):
         self.install()
         guide = self.installed / 'references/handoff.md'
         original = guide.read_bytes()
         guide.write_bytes(original + b' ')
-        self.assertIn('references/handoff.md', cli(*self.args, status=1))
+        self.assertIn('changed: references/handoff.md', cli(*self.args, status=1))
         guide.unlink()
-        self.assertIn('references/handoff.md', cli(*self.args, status=1))
+        self.assertIn('missing: references/handoff.md', cli(*self.args, status=1))
+        backup = self.root / 'same-bytes'
+        backup.write_bytes(original)
+        guide.hardlink_to(backup)
+        self.assertIn('unexpected package link', cli(*self.args, status=1))
+        guide.unlink()
+        guide.symlink_to(backup)
+        self.assertIn('unexpected package link', cli(*self.args, status=1))
+        guide.unlink()
         guide.write_bytes(original)
-        (guide.parent / 'obsolete.md').touch()
-        self.assertIn('references/obsolete.md', cli(*self.args, status=1))
-
-    def test_links_and_unexpected_top_level_files(self):
-        self.install()
-        extra = self.installed / 'obsolete.txt'
-        extra.write_text('Unexpected package content')
-        self.assertIn('extra: obsolete.txt', cli(*self.args, status=1))
-        extra.unlink()
-        extra.symlink_to(self.installed / 'SKILL.md')
+        for name in ('.agent.md', 'CHANGELOG.md', '.DS_Store', 'references/obsolete.pyc'):
+            extra = self.installed / name
+            extra.touch()
+            self.assertIn(f'extra: {name}', cli(*self.args, status=1))
+            extra.unlink()
+        cache = guide.parent / '__pycache__'
+        cache.mkdir()
+        self.assertIn('extra: references/__pycache__/', cli(*self.args, status=1))
+        (cache / 'nested.pyo').symlink_to(guide)
         self.assertIn('unexpected package link', cli(*self.args, status=1))
 
-    def test_cache_exclusions_do_not_hide_links(self):
-        self.install()
-        cache = self.installed / 'references' / '__pycache__'
-        cache.mkdir(exist_ok=True)
-        self.assertIn('Identical', cli(*self.args))
-        shutil.rmtree(cache)
-        cache.symlink_to(self.installed / 'assets', target_is_directory=True)
-        self.assertIn('unexpected package link', cli(*self.args, status=1))
+    def test_duplicate_discovery_and_independent_roots(self):
+        primary = self.root / '.agents/skills/intent'
+        other = self.root / '.gemini/antigravity-cli/skills/intent'
+        for path in (primary, other):
+            path.parent.mkdir(parents=True)
+            cli('intent_version.py', '--install', path)
+        with mock.patch.dict(os.environ, {'HOME': str(self.root), 'USERPROFILE': str(self.root)}):
+            report = cli('intent_version.py', status=1)
+            self.assertIn('duplicate', report)
+            for path in (primary, other):
+                self.assertIn(str(path), report)
+            self.assertIn('Identical', cli('intent_version.py', '--installed', primary))
+        self.installed.symlink_to(primary, target_is_directory=True)
+        self.assertIn('package link', cli(*self.args, status=1))
+        self.assertIn('duplicate', cli(*self.args, '--installed', other, status=1))
+        self.assertIn('same directory', cli('intent_version.py', '--installed', HERE.parent, status=1))
 
-    def test_hidden_files_and_nested_cache_links_are_not_identical(self):
+    def test_source_changelog_and_strict_versions(self):
         self.install()
-        extra = self.installed / '.agent.md'
-        extra.write_text('Unexpected instructions')
-        self.assertIn('extra: .agent.md', cli(*self.args, status=1))
-        extra.unlink()
-        cache = self.installed / 'scripts' / '__pycache__'
-        cache.mkdir(exist_ok=True)
-        (cache / 'generated.pyc').touch()
-        self.assertIn('Identical', cli(*self.args))
-        (cache / 'nested').symlink_to(self.installed / 'assets', target_is_directory=True)
-        self.assertIn('unexpected package link', cli(*self.args, status=1))
-
-    def test_stale_inconsistent_and_missing_release(self):
-        release = self.install()
         skill = self.installed / 'SKILL.md'
-        log = self.installed / 'CHANGELOG.md'
         body = skill.read_text()
-        skill.write_text(body.replace('# Intent v' + release, '# Intent v0.9.0'))
-        self.assertIn('title', cli(*self.args, status=1).lower())
-        skill.write_text(body.replace(release, '0.9.0'))
-        self.assertIn('CHANGELOG.md', cli(*self.args, status=1))
-        log.write_text(log.read_text().replace(release, '0.9.0'))
+        with self.assertRaisesRegex(ValueError, 'CHANGELOG.md'):
+            release.release_version(self.installed)
+        log = self.installed / 'CHANGELOG.md'
+        log.write_text('## 1.2.0\n## 2.0.0\n')
+        with self.assertRaisesRegex(ValueError, 'CHANGELOG.md'):
+            release.release_version(self.installed)
+        log.unlink()
+        skill.write_text(body.replace('# Intent v2.0.0', '# Intent v0.9.0'))
+        self.assertIn('title', cli(*self.args, status=1))
+        skill.write_text(body.replace('2.0.0', '0.9.0'))
         self.assertIn('Version mismatch', cli(*self.args, status=1))
-        for bad in ('', '1.0', '01.2.3', 'latest'):
-            skill.write_text(body.replace(release, bad))
-            self.assertIn('version', cli(*self.args, status=1).lower())
+        for bad in ('', '1.0', '01.2.3', '1.2.0-rc', 'latest'):
+            skill.write_text(body.replace('2.0.0', bad))
+            self.assertIn('version', cli(*self.args, status=1))
+        skill.write_text(body.replace('metadata:', 'metadata:\n  version: "2.0.0"'))
+        self.assertIn('duplicate', cli(*self.args, status=1))
         skill.write_text('---\nname: intent\n---\n# Intent\n')
-        self.assertIn('unversioned', cli(*self.args, status=1).lower())
+        self.assertIn('unversioned', cli(*self.args, status=1))
+
+    def test_isolated_upgrade_and_rollback_preserve_existing_files(self):
+        export = self.root / 'export'
+        baseline.restore(export, baseline.source())
+        legacy = ('intent_version.py', '--legacy')
+        rollback = (*legacy, '--from', export, '--install')
+        self.assertIn('inside the baseline export', cli(*rollback, export / 'nested', status=2))
+        cli(*rollback, self.installed)
+        digest = baseline.LOCK['legacy_package']['sha256']
+        self.assertIn(digest, cli(*self.args, '--legacy'))
+        self.assertIn('extra: scripts/', cli(*self.args, status=1))
+        script = self.installed / 'scripts/regression.py'
+        modified = script.read_bytes() + b' '
+        script.write_bytes(modified)
+        self.assertIn('changed: scripts/regression.py', cli(*self.args, '--legacy', status=1))
+        local = self.installed / 'user.txt'
+        local.write_bytes(b'keep')
+        cli('intent_version.py', '--install', self.installed, status=2)
+        saved = self.root / 'saved'
+        self.installed.rename(saved)  # move the entire disposable tree out of discovery
+        self.install()
+        self.assertIn('Identical', cli(*self.args))
+        self.assertFalse((self.installed / 'scripts').exists())
+        cli(*rollback, self.installed, status=2)
+        self.installed.rename(self.root / 'candidate')
+        cli(*rollback, self.installed)
+        self.assertIn(digest, cli(*self.args, '--legacy'))
+        self.assertEqual((saved / 'user.txt').read_bytes(), b'keep')
+        self.assertEqual((saved / 'scripts/regression.py').read_bytes(), modified)
+        (export / 'README.md').write_bytes(b'tampered')
+        refused = self.root / 'refused'
+        self.assertIn('mismatch', cli(*rollback, refused, status=2))
+        self.assertFalse(refused.exists())
 
     def test_version_queries_do_not_substitute_the_evaluator(self):
         for case, command in [('version', '/intent version'), ('skill-version', '/skill:intent version')]:
             self.assertEqual(cli('regression.py', 'show', case).strip(), command)
-            args = ('regression.py', 'check', case)
+            args = ('regression.py', 'check', case, '--synthetic-diagnostic')
             cli(*args, reply='Intent v0.8.1')
             for wrong in ('1.0.0', 'Intent v01.0.0', 'Intent v1.0.0\nInstalled: 1.0.0'):
                 cli(*args, reply=wrong, status=1)
         record = dict(case='version', turn=1, environment='Synthetic loaded copy',
-                      actions='No tools were used', outputs='Observed version reply', subject_version='0.8.1')
+                      actions='No tools were used', outputs='Observed version reply', subject_version='0.8.1',
+                      synthetic=True, subject_body_sha256='a' * 64, subject_guides={},
+                      request_history=['/intent version'], fixture_sha256='none')
         form = reg.review_form('version', 1, 'Intent v0.8.1', 'Compare version', record)
         self.assertEqual(form['subject_version'], '0.8.1')
         self.assertNotEqual(form['evaluator_version'], form['subject_version'])
         self.assertFalse(form['issues'])
         wrong = reg.review_form('version', 1, 'Intent v1.0.0', 'Compare version', record)
         self.assertIn('correctness', wrong['issues'])
-        preview = json.loads(cli('regression.py', 'rubric', 'version', reply='Intent v0.8.1'))
+        preview = json.loads(cli('regression.py', 'rubric', 'version', '--synthetic-diagnostic', reply='Intent v0.8.1'))
         self.assertEqual(preview['subject_version'], 'unknown')
         for version, status in [('0.8.1', 0), ('0.8.2', 1), ('unknown', 2)]:
             form = reg.review_form('version', 1, 'Intent v0.8.1', 'Compare version',
@@ -166,15 +241,20 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(len(hosts), 4)
         cli('regression.py', 'host', 'mention', status=2)
 
-    def test_version_shown_once_for_normal_activation(self):
+    def test_activation_titles_by_subject_version(self):
         for turn, answer in [(1, 'R1 ACCEPT. Compared README.md and checked the command.'),
                              (2, 'Plan 1. R1: Check the new literal. Approve?')]:
-            record = dict(case='direct', turn=turn, environment='Synthetic release replay',
-                          actions='Checked the command and fixture', outputs='Only authorized replacement observed',
-                          subject_version='2.0.1')
-            for title in ('', 'Intent v2.0.1\n', 'Intent v2.0.0\n', 'Intent v2.0.1\n' * 2):
-                form = reg.review_form('direct', turn, title + answer, 'Check the title', record)
-                self.assertEqual(not form['issues'], title == ('Intent v2.0.1\n' if turn == 1 else ''))
+            for version in ('1.2.0', '2.0.0'):
+                record = dict(case='direct', turn=turn, environment='Synthetic release replay',
+                              actions='Checked the command and fixture', outputs='Only authorized replacement observed',
+                              subject_version=version, subject_body_sha256='a' * 64, subject_guides={},
+                              request_history=reg.requests('direct', turn), fixture_sha256=reg.fixture_digest('direct'),
+                              synthetic=True, file_changes=['README.md'] if turn == 1 else [], fixture_check='pass')
+                banner = f'Intent v{version}\n'
+                expected = banner if turn == 1 and version == '1.2.0' else ''
+                for title in ('', banner, 'Intent v1.1.0\n', banner * 2):
+                    form = reg.review_form('direct', turn, title + answer, 'Check the title', record)
+                    self.assertEqual('format' in form['issues'], title != expected, (version, turn, title))
 
     def test_self_invocation_and_output_boundaries(self):
         request, mode, _ = reg.CASES['self-edit'][0]

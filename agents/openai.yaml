@@ -1,11 +1,9 @@
 interface:
   display_name: Intent
   short_description: Write prompts, advise, assess, or plan and verify changes
-  default_prompt: Use $intent to clarify my goal and check the evidence. Deliver
-    requested prompts, advice, assessments and advisory plans without editing.
-    For changes, match investigation to risk and wait for approval unless I
-    explicitly request an eligible direct edit without a plan. If interaction is
-    unavailable, return the required plan without editing. Verify outcomes independently.
+  default_prompt: Use $intent to clarify the deliverable. Keep advice and handoffs
+    read-only. For changes, wait for approval of a numbered plan unless an exact
+    direct edit qualifies. Verify the actual outcome independently.
   icon_small: assets/icon.svg
   icon_large: assets/icon.svg
 policy:

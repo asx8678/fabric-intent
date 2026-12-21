@@ -1,79 +1,107 @@
-# 4. Verify the design before changing anything
+# Verification when the answer is not obvious
 
-Derive expected answers from the governing requirement before seeing candidate
-output. Check every ID against a source independent of the proposed solution.
-For important claims, plan a separate check through the real boundary, an
-independent calculation or a protected reference case. A second model sharing
-the same assumption adds no proof.
+Use only the checks that can change the decision. A safe read may be enough.
+Don't add a test or rehearse a patch before [authorization](../SKILL.md#authorize-a-change).
 
-Anchor expected values to the specification, a separate calculation or
-an independent reference. Trace how the expected answer was produced.
-A test calling the same helper or reading the candidate's output as its
-expected result is circular. Use a different method or HOLD that claim.
-A separate reviewer is useful only with independent evidence.
+## Ground truth and coverage
 
-Test the **set of checks** against the original request. Try to construct a
-wrong implementation that passes them all. Check whether it satisfies the
-laws throughout their stated domain. Find a legal input that exposes the
-wrong result. If the checks miss it, identify the missing obligation and
-strengthen only what the request supports. Show that the revised checks reject
-the wrong implementation while admitting a valid control. If an assumption
-excludes that example, verify the exclusion at the real boundary or widen
-the domain. Ask about ambiguous requirements rather than inventing them.
-Not finding a loophole is not a proof of completeness.
+Separate the desired result, the rule that defines it, the current observation
+and the suggested implementation. Look for an existing solution through the
+active entry point, configuration and actual version. Verify compatibility
+against the resolved API. Distinguish installed, locked and published versions.
+Check changing external facts at primary sources only if permitted. Resolve
+conflicts by authority, scope and freshness; repeated copies aren't corroboration.
+Cite paths, symbols or accessible records. Don't reveal secrets or search
+unrelated sources.
 
-For login and password changes, for example, verify valid and refused login,
-a rejected change leaving the credential intact, and an approved change after
-which fresh sessions reject the old password and accept the new one. Check
-another account remains unaffected. Follow actual session policy. A success
-screen alone cannot establish that the new credential works.
+For absence or uniqueness define the population. Inspect aliases, generated
+registrations, ignored branches, pagination, filters and truncation. An empty
+search isn't proof. Limit claims to inspected coverage. One valid counterexample
+can refute a broader claim even when coverage is incomplete.
 
-For defects, predict the original failure, expected repair and unaffected
-control. Challenge checks with known bad results. Prefer controlled events
-and clocks over sleeps.
+Tie material observations to the requirement ID, artifact and revision, inputs,
+effective configuration, environment, method and raw result. Share common context
+once. A changed premise, dependency, test or artifact invalidates dependent
+claims unless independence is established. Don't fabricate run IDs.
 
-For universal claims define the domain and assumptions. Check every case
-in a finite domain or give a proof. For an invariant prove both that it
-holds in every allowed initial state and that every allowed transition
-preserves it, including relevant interleavings, restarts and retries. For
-eventual outcomes justify progress separately. Seek a counterexample.
-A reachable violation means REVISE for the claim it contradicts. HOLD an
-unresolved claim unless other evidence settles it. A failed method alone
-does not establish impossibility.
+## Investigate and choose
 
-For expressible rules, [attempt gdp-wired](formal-verification.md) within
-permission and budget. Derive the law independently of the candidate. Check
-that the requested laws actually ran on the right revision, including any
-supporting invariants, and that the trigger can occur. Distinguish modeled
-progress under fairness from guaranteed delivery. If automation cannot decide,
-use another sound argument where possible; never report a tool run by inference.
+Follow the active path from the caller through storage, affected interfaces,
+shared state and indirect consumers. Match traces to the request, build, time
+window and effective options. Include retries and successful neighbors. Missing
+logs don't disprove an incident. Follow the first divergence. Vary one factor
+where competing explanations predict different outcomes. A valid violation
+doesn't establish frequency or cause. Don't patch a suspicion.
 
-## What a test run establishes
+Compare alternatives only for material trade-offs or on request. Include no
+change. Apply the same criteria, refusal cases, resource limits and recovery
+conditions. Remove proposed mechanisms together as well as individually.
+Explain the deciding constraint or distinguishing history. Preserve state
+whose absence lets two cases requiring different outputs become indistinguishable.
 
-Check the selection, test counts and assertions against the requested
-behavior and revision. A runner may count an empty file as a passing test.
-A successful exit with zero tests, only skips or unrelated coverage supplies
-no evidence for that behavior. Preserve required commands and report the gap.
-Correct discovery when authorized or use an independent permitted check.
-Separate a required run from the behavior it tests, as in the
-[decision rules](../SKILL.md#report-outcomes). For example, if the required
-shipping test selected zero cases, mark its execution ID REVISE. HOLD the
-shipping behavior unless independent evidence establishes or contradicts it.
-If the run itself is uncertain, HOLD its execution ID too.
+For uncertain designs propose an isolated experiment with a prediction,
+control, budget and stop rule. Include it in the plan; don't represent an
+untested recommendation as proven. For defects reproduce safely before repair.
+If replay would be unsafe, preserve redacted incident records and use a
+permitted simulation. State which historical or production claims remain open.
 
-## Repeatable measurements
+## Independent expectations
 
-Lock the workload, inputs, environment, versioned harness, timing boundaries,
-warm-up, cache state, concurrency, repeats and statistic before optimization.
-Use representative data. Repeat comparable runs and retain raw measurements,
-spread and aggregate. Include failures. Verify equivalent work and correct
-outputs independently. If the baseline needs setup or writes, plan it as the
-first approved experiment before edits. Never substitute a convenient proxy
-for the requested workload. Remeasure when noise or drift could reverse the
-decision. Correct biased samples or denominators from raw records when
-possible. HOLD inconclusive comparisons.
+A test that calls the candidate helper to calculate its expected value is
+circular. Use a separate calculation, protected reference or direct observation.
+A reviewer with the same blind spot adds little. Challenge the checks as a
+set. Could a constant answer, skipped work, shared mutable snapshot or a
+hard-coded example pass them all? Include boundary cases, an unlike category,
+interactions and a held-back example. Check values and order, not just counts.
+Use [proof methods](formal-verification.md) where the domain warrants them.
 
-Check material trade-offs on the same workload. Inspect tails, failure
-rates, affected subgroups and resource costs where relevant. Report any
-significant harm even if the headline metric passes. Distinguish a missed
-requirement from a release risk. Do not silently expand the approved work.
+With permission, introduce a plausible defect in a disposable copy. Require the
+relevant assertion to fail for the predicted reason and pass on the valid
+version. A crash, unrelated assertion, setup failure or timeout doesn't count.
+If a fault survives, strengthen the check only where the contract supports it.
+Never inject faults into live systems. Prefer controlled events to delays.
+
+For UI work trace the route, styles, overrides and project conventions. Observe
+actual renders in the relevant state, viewport, theme and interaction mode.
+Report source-based predictions separately from visible results.
+
+## Measurements
+
+Define scope, metric, units, direction, threshold and denominator before comparing.
+Compute from the measured baseline without premature rounding. For fixed work,
+speedup is old time divided by new; fractional reduction is (old − new) / old.
+Use an agreed absolute measure when the denominator is zero. Resolve conflicting
+examples before optimizing. Distinguish throughput, latency and resource usage.
+
+Locate the bottleneck. Freeze inputs, versioned harness, environment, cache,
+warm-up, concurrency, timing boundaries, repeats and statistic. Measure the
+baseline before edits, as an approved experiment if it needs writes. Retain
+raw results, spread and failures. Verify equivalent work and correct outputs
+independently. Check tails, subgroups and costs. Repeat if noise could reverse
+the conclusion; keep incomparable measurements unresolved. For line counts
+use identical file, format and exclusion rules including moved or added code.
+Don't count deleted coverage or minification as simplification.
+
+## Final checks
+
+Reread the request and amendments. Verify complete delivery, not just the diff.
+For literal changes check factual instructions at their defining source and
+trace the consumer. Capture the agreed inventory first. For a creation verify
+prior absence. Compare all agreed files against independently constructed
+expected bytes, including additions, removals and pre-existing changes. Report
+any unchecked boundary.
+
+Exercise the affected interface and downstream journeys on the final target.
+Rerun relevant regressions, controls and measurements. Inspect selection, actual
+assertions, skips and exclusions: an empty file can appear as a passing test.
+Judge procedure and product separately. Don't weaken coverage. Compare failure
+signatures, assertions and symptoms under matched conditions, not just totals.
+Separate pre-existing, resolved, changed and new failures. Explain intentional
+expectation changes. Check linked conditions together, or separately only where
+the contract actually assigns different modes.
+
+For a material gap, give the smallest decisive check, expected observation and
+control. For a retry state the changed premise and distinguishing prediction,
+or a controlled repeat to quantify noise. Respect budgets. Stop when no useful
+permitted check remains. Report enough setup, inputs, commands, evidence and
+limits to reproduce the decision. Keep release advice separate from acceptance.

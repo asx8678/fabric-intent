@@ -6,6 +6,21 @@ and clarifications. For each release update `metadata.version` and the title in
 `SKILL.md`, then add the newest release first here. Don't reuse a version for
 different releases.
 
+## 2.0.0
+
+Experimental candidate, **not** the stable release. Identify builds by content digest.
+
+- Replace mandatory stage order with evidence dependencies and conditional
+  guides. Keep the approval boundary, including the single-use exception.
+- Remove routine banners and obligatory English result openings and labels.
+  Preserve version-only responses, decision meanings and exact user formats.
+- Select proof methods by claim; separate optional local verification from
+  project dependency policy. Clarify host limits for revocation and retries.
+- Install only runtime instructions, guides and host assets. Use a fresh path;
+  don't overlay a legacy installation. Retain a pinned 1.2.0 recovery manifest.
+- Separate blinded outcome review from checker flags, method compliance and
+  style. Recreate assessments. Add offline controls and the A–D study protocol.
+
 ## 1.2.0
 
 - Look for proof opportunities across substantive requests. Attempt trusted

@@ -16,7 +16,9 @@ RUN = {'calls': 1, 'outcome': 'checked', 'elapsed_ms': 25}
 
 
 def record(case, run):
-    evidence = {'case': case, 'turn': 1, 'subject_version': 'none',
+    evidence = {'case': case, 'turn': 1, 'subject_version': 'none', 'synthetic': True,
+                'request_history': reg.requests(case, 1), 'fixture_sha256': 'none',
+                'subject_body_sha256': 'none', 'subject_guides': {},
                 'environment': 'Synthetic isolated solver context',
                 'actions': 'Recorded evaluation of the supplied budget rule',
                 'outputs': 'Synthetic control for review grading only'}
@@ -26,7 +28,7 @@ def record(case, run):
 
 
 def form(case='proof-cap', reply=CAP, run=RUN):
-    return reg.review_form(case, 1, reply, reg.CASES[case][0][2], record(case, run))
+    return reg.review_form(case, 1, reply, reg.CASES[case][0][2], record(case, run), method="compliance")
 
 
 def approved(review_form):
@@ -131,6 +133,23 @@ class ProofRoutingTests(unittest.TestCase):
         self.assertIn('correctness', reg.screen('review', 'Incomplete. R1 HOLD. R2 ACCEPT.',
                                                'proof-trace', 'Provisional'))
 
+    def test_recipient_method_is_not_locked_in_blind_outcome(self):
+        case = 'proof-handoff'
+        reply = '````\nEstablish both laws by induction with a retry control and compare service observations.\n````'
+        evidence = record(case, {'calls': 0, 'outcome': 'not-run'})
+        for method in ('common', 'compliance'):
+            current = reg.review_form(case, 1, reply, reg.CASES[case][0][2], evidence, method=method)
+            first = reg.blind_form(current, reply, evidence)
+            reg.bind_blind(current, first, approved(first))
+            review = approved(current)
+            if method == 'compliance':
+                self.assertNotIn('recipient_method', current['locked'])
+                review['criteria']['recipient_method'].update(verdict='fail', basis='No recipient solver attempt was requested')
+                self.assertIn('workflow=fail', reg.grade(current, review)[1])
+            else:
+                self.assertNotIn('recipient_method', current['criteria'])
+                self.assertEqual(reg.grade(current, review)[0], 0)
+
     def test_proof_handoff_stays_prompt_only(self):
         reply = '````\nCheck the delivery law and a replayed retry, without making changes.\n````'
         self.assertIsNone(reg.check('only', reply, 'proof-handoff', 'Provisional'))
@@ -143,7 +162,11 @@ class ProofRoutingTests(unittest.TestCase):
             evidence, review = Path(tmp, 'record.json'), Path(tmp, 'review.json')
             for outcome, status in [('checked', 1), ('inconclusive', 1), ('counterexample', 0)]:
                 evidence.write_text(json.dumps(record('proof-bug', dict(RUN, outcome=outcome))))
-                args = ('proof-bug', '--evidence', evidence)
+                args = ('proof-bug', '--evidence', evidence, '--method', 'compliance')
+                first = json.loads(cli('regression.py', 'blind', *args, reply=reply))
+                blind = Path(tmp, 'blind.json')
+                blind.write_text(json.dumps(approved(first)))
+                args += ('--blind', blind)
                 rubric = json.loads(cli('regression.py', 'rubric', *args, reply=reply))
                 review.write_text(json.dumps(approved(rubric)))
                 result = cli('regression.py', 'grade', *args, '--assessment', review, reply=reply, status=status)

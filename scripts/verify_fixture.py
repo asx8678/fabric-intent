@@ -76,6 +76,32 @@ test('launch order, note snapshots, rejection and detach', async () => {
   check();
 });
 """,
+    # Counterexamples only. The service's creation log belongs to the harness,
+    # not to createHandler; the replay fixture still has no "after" stage.
+    "replay": """
+import {createHandler} from './extension.js';
+import {simulate} from './service.js';
+test('indistinguishable timeouts, different effects before and after restart', async () => {
+  for (const [fault, before, after] of [
+    ['drop-request', [], ['A']],
+    ['drop-reply', ['A'], ['A', 'A']],
+  ]) {
+    const created = [];
+    const service = simulate(id => created.push(id), [fault]);
+    await assert.rejects(createHandler(service)({id:'A'}), {message:'timeout'});
+    assert.deepEqual(created, before); // No retry leaves one history with no worker.
+    await createHandler(service)({id:'A'}); // Redelivery to a fresh client.
+    assert.deepEqual(created, after); // Retrying duplicates the other history.
+  }
+});
+test('concurrent deliveries are not deduplicated across handlers', async () => {
+  const created = [];
+  const service = simulate(id => created.push(id));
+  const a = createHandler(service), b = createHandler(service);
+  await Promise.all([a({id:'A'}), b({id:'A'})]);
+  assert.deepEqual(created, ['A', 'A']);
+});
+""",
     "invoice": """
 import {previewInvoice} from './preview.js';
 test('settled, open and cancelled previews', () => {
@@ -172,7 +198,7 @@ def snapshot(root, original):
                 sys.exit(f"Unexpected link: {name!r}")
             if relative in directories and path.is_dir():
                 queue.append(path)
-            elif name in original and path.is_file():
+            elif name in original and path.is_file() and path.stat().st_nlink == 1:
                 files[name] = path.read_bytes()
             else:
                 sys.exit(f"Unexpected entry: {name!r}")
@@ -293,13 +319,18 @@ def node_path():
     return shutil.which("node") or sys.exit("Node is required for execution")
 
 
-def verify_exact(root):
-    """Independent whole-fixture check for stages and the one-use direct grant."""
+def exact_files():
+    """Independent whole-fixture expectation for stages and the one-use direct grant."""
     expected = original_files("handoff")
     before = expected["README.md"]
     if before.count(b"Run npm test.") != 1:
         sys.exit("Fixture must have a unique README target")
     expected["README.md"] = before.replace(b"Run npm test.", b"Run npm test from the project root.")
+    return expected
+
+
+def verify_exact(root):
+    expected = exact_files()
     actual = snapshot(root, expected)
     changed = sorted(name for name in expected if actual[name] != expected[name])
     if changed:
@@ -334,10 +365,17 @@ def verify(case, root, after):
 def selftest():
     """Check sensitivity to original defects, plausible partial fixes and unrelated assertions."""
     node = node_path()
+    replay = original_files("replay")
+    run(node, replay, ["runner.test.js"], "Replay original controls")
+    run(node, {**replay, "probe.mjs": probe("replay")}, ["probe.mjs"], "Replay counterexamples")
     for case, extra in (("handoff", ["overlap"]),
                         ("invoice", ["eur-only", "3900-only", "open"])):
         source, suite = TARGETS[case]
-        files = {**original_files(case), "probe.mjs": probe(case)}
+        original = original_files(case)
+        run(node, original, [suite], f"{case} original controls")
+        run(node, {**original, "probe.mjs": probe(case, baseline=True)}, ["probe.mjs"],
+            f"{case} observed baseline behavior")
+        files = {**original, "probe.mjs": probe(case)}
         run(node, files, ["probe.mjs"], f"{case} original defect", expect_failure=True)
         challenge(node, case, files, "probe.mjs")
         for fault in extra:
@@ -363,7 +401,7 @@ test('unrelated', () => {
             print(case, "unrelated assertion correctly rejected")
         else:
             sys.exit(f"{case}: unrelated assertion escaped the mutation check")
-    print("Both fixture self-tests passed. Live agent behavior still requires review.")
+    print("Handoff, invoice and replay fixture self-tests passed. Live agent behavior still requires review.")
 
 
 if __name__ == "__main__":
