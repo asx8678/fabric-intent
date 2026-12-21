@@ -3,8 +3,24 @@
 Use stable semantic versions: **major** for incompatible workflow or permission
 changes, **minor** for backward-compatible features, **patch** for corrections
 and clarifications. For each release update `metadata.version` and the title in
-`SKILL.md`, then add the newest release first here. Don't reuse a version for
-different releases.
+`SKILL.md`, the current version and release link in `README.md`, the ZIP example
+in `scripts/benchmark.md` and `CURRENT_VERSION` in `scripts/test_release.py`.
+Check the Skills CLI inventory against the release tree, run the offline controls
+and add the newest release first here. Don't reuse a version for different releases.
+
+## 2.1.4
+
+- Keep independent grants separate across revisions and closure. When write
+  permission is unknown, ask for it with Plan 1 instead of deferring the shortcut.
+- Verify complete Skills CLI installations and recognized Gemini aliases without
+  relaxing nine-file packaging, study visibility or legacy checks.
+- Remove opening banners from blind copies across blank lines. Preserve original
+  reply bytes, parse CRLF consistently and check approval requests by turn.
+- Separate substantive evidence failures from host uncertainty, require receipts
+  for observed solver execution, and align capture and replay record checks.
+  Regenerate study records with this evaluator; don't mix revisions.
+- Inspect the TypeScript reader before loading it. Update documentation and
+  offline regression controls.
 
 ## 2.1.3
 

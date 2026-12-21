@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import stat
@@ -17,19 +18,35 @@ RUNTIME = {
     'references/adapters/gdp-wired.md', 'references/policies/gdp-wired.md',
 }
 
+# Skills CLI copies the repository-root skill. Only accept its complete release
+# inventory, not arbitrary checkout files. Never expose this tree to study arms.
+SKILLS_CLI = RUNTIME | set('''
+.gitignore CHANGELOG.md README.md docs/implementation.md docs/run-manifest.example.json docs/settings.example.json
+'''.split()) | {f'docs/images/{name}.svg' for name in '''
+approval-loop change-path evidence-results execution-workflow filter-checks gdp-proof gdp-search
+intent-banner intent-cover intent-routes request-routing verification withdrawal-proof
+'''.split()} | {f'scripts/{name}' for name in '''
+Intent-1.2.0-Baseline.json baseline.py benchmark.md compare.py intent_version.py regression.py
+test_baseline.py test_compare.py test_docs.py test_findings.py test_histories.py test_laws.py
+test_measurement.py test_outcomes.py test_proof_routes.py test_proofs.mjs test_regression.py
+test_release.py test_studies.py test_variant.py variant.py verify_fixture.py
+'''.split()}
+SKILL_LOCATIONS = ('.agents/skills/intent', '.gemini/config/skills/intent', '.gemini/antigravity-cli/skills/intent')
+
 # Numeric versions only; experimental builds are distinguished by digest. Keep the metadata, injected title and newest release in sync.
 VERSION = r'(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}'
 
 
 # A closing fence must use the same character and at least as many markers.
 # Backtick info strings may contain spaces, but not another backtick.
-BACKTICKS = re.compile(r'^ {0,3}(`{3,})[^`\n]*\n(.*?)^ {0,3}\1`*[ \t]*$', re.M | re.S)
-TILDES = re.compile(r'^ {0,3}(~{3,})(?!~)[^\n]*\n(.*?)^ {0,3}\1~*[ \t]*$', re.M | re.S)
+BACKTICKS = re.compile(r'^ {0,3}(?P<ticks>`{3,})[^`\n]*\n(.*?)^ {0,3}(?P=ticks)`*[ \t]*$', re.M | re.S)
+TILDES = re.compile(r'^ {0,3}(?P<tildes>~{3,})(?!~)[^\n]*\n(.*?)^ {0,3}(?P=tildes)~*[ \t]*$', re.M | re.S)
+FENCES = re.compile(BACKTICKS.pattern + '|' + TILDES.pattern, re.M | re.S)
 
 
 def prose(text):
     """Ignore fenced examples when matching the package's release headings."""
-    return TILDES.sub('', BACKTICKS.sub('', text))
+    return FENCES.sub('', text.replace('\r\n', '\n'))
 
 
 def release_version(root=ROOT, *, source=True, skill_bytes=None):
@@ -79,8 +96,10 @@ def package_files(root, paths, *, checkout=False):
         directory = pending.pop()
         for path in directory.iterdir():
             name = path.relative_to(root).as_posix()
-            if checkout and directory == root and name not in paths and name not in dirs:
-                continue  # Maintainer files are not installed.
+            if checkout and name not in paths and name not in dirs:
+                # Ignore local checkout artifacts only, never installed extras or runtime subtrees.
+                if directory == root or name == 'scripts/__pycache__':
+                    continue
             info = path.lstat()
             if stat.S_ISLNK(info.st_mode) or (stat.S_ISREG(info.st_mode) and info.st_nlink != 1):
                 raise ValueError(f'unexpected package link: {name}')
@@ -107,7 +126,7 @@ def hashes(files):
 
 def package_hashes(root=ROOT):
     """Runtime only, whether from the checkout or an independent installed package."""
-    return hashes(package_files(root, RUNTIME, checkout=root == ROOT))
+    return hashes(package_files(root, RUNTIME, checkout=root.resolve() == ROOT))
 
 
 def install(root, files):
@@ -137,17 +156,40 @@ def package(path, files):
             raise ValueError('failed to verify packaged runtime')
 
 
-def discover(roots):
+def skill_location(root):
+    """Recognize project and global layouts without accepting arbitrary linked roots."""
+    for relative in SKILL_LOCATIONS:
+        if root.match(relative):
+            base = root.parents[len(Path(relative).parts) - 1]
+            return base, relative
+    return None
+
+
+def discover(roots, *, legacy=False):
     if not roots:
-        roots = [Path.home() / '.agents/skills/intent', Path.home() / '.gemini/antigravity-cli/skills/intent']
+        roots = [Path.home() / name for name in SKILL_LOCATIONS]
     found = []
     for root in roots:
-        root = root.expanduser()
+        root = root.expanduser().absolute()
         try:
             root.lstat()
         except FileNotFoundError:
             continue
-        found.append(root)
+        location = skill_location(root)
+        if location and not legacy:
+            base, relative = location
+            if any(p.is_symlink() for p in root.parents[:len(Path(relative).parts) - 1]):
+                raise ValueError(f'unexpected skill directory link: {root}')
+            if root.is_symlink() and relative != SKILL_LOCATIONS[0]:
+                primary = base / SKILL_LOCATIONS[0]
+                target = root.parent / root.readlink()
+                if (Path(os.path.abspath(target)) != primary or primary.is_symlink()
+                        or primary.parent.is_symlink() or primary.parent.parent.is_symlink()
+                        or not primary.is_dir() or not target.samefile(primary)):
+                    raise ValueError(f'unexpected skill alias link: {root}')
+                root = primary
+        if root not in found:
+            found.append(root)
     if not found:
         raise ValueError('missing: ' + ', '.join(map(str, roots)))
     if len(found) > 1:
@@ -194,6 +236,7 @@ def main():
             expected = hashes(files)
             print(f'Repository: {version}')
         if args.package:
+            args.package = args.package.expanduser()
             package(args.package, files)
             print('Runtime package SHA-256:', hashlib.sha256(json.dumps(expected, sort_keys=True).encode()).hexdigest())
             print('ZIP SHA-256:', hashlib.sha256(args.package.read_bytes()).hexdigest())
@@ -203,13 +246,18 @@ def main():
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     try:
-        root = dest or discover(args.installed)
+        root = dest or discover(args.installed, legacy=args.legacy)
         print(f'Comparing package files: {root}')
         if root.samefile(ROOT):
             raise ValueError('same directory. Run this checker from an independent checkout.')
+        full = (not args.legacy and not dest and skill_location(root) is not None and not root.is_symlink()
+                and (root / 'README.md').is_file())
+        if full:
+            print('Layout: Skills CLI (full source, not a runtime-only package)')
+            expected = hashes(package_files(ROOT, SKILLS_CLI, checkout=True))
         files = package_files(root, expected.keys())
         actual = hashes(files)
-        installed = release_version(root, source=args.legacy, skill_bytes=files['SKILL.md'])
+        installed = release_version(root, source=args.legacy or full, skill_bytes=files['SKILL.md'])
     except (OSError, ValueError) as exc:
         print(f'Installed: {exc}')
         return 1
@@ -222,7 +270,8 @@ def main():
         print('Status: ' + ('Version mismatch' if installed != version else 'Same version, different files'))
         return 1
     print('Content: Identical')
-    print('Package SHA-256:', hashlib.sha256(json.dumps(actual, sort_keys=True).encode()).hexdigest())
+    print('Source SHA-256:' if full else 'Package SHA-256:',
+          hashlib.sha256(json.dumps(actual, sort_keys=True).encode()).hexdigest())
     print('Status: Up to date')
     return 0
 

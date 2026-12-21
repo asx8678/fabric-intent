@@ -18,7 +18,7 @@ else:
     from test_regression import HERE, cli, reg
 
 
-CURRENT_VERSION = '2.1.3'
+CURRENT_VERSION = '2.1.4'
 
 
 class VersionTests(unittest.TestCase):
@@ -58,6 +58,11 @@ class VersionTests(unittest.TestCase):
                     if '://' not in link:
                         path = (page.parent / link).resolve().relative_to(self.installed.resolve())
                         self.assertIn(path.as_posix(), files, (name, link))
+
+    def test_package_expands_home(self):
+        with mock.patch.dict(os.environ, {'HOME': str(self.root), 'USERPROFILE': str(self.root)}):
+            cli('intent_version.py', '--package', '~/runtime.zip')
+            self.assertTrue((self.root / 'runtime.zip').is_file())
 
     def test_deterministic_runtime_zip_and_fresh_restore(self):
         one, two = self.root / 'one.zip', self.root / 'two.zip'
@@ -99,6 +104,52 @@ class VersionTests(unittest.TestCase):
         self.assertIn('extra: references/__pycache__/', cli(*self.args, status=1))
         (cache / 'nested.pyo').symlink_to(guide)
         self.assertIn('unexpected package link', cli(*self.args, status=1))
+
+    def test_skills_cli_tree_and_known_aliases_are_checked_in_full(self):
+        primary = self.root / '.agents/skills/intent'
+        paths = [HERE.parent / name for name in ('.gitignore', 'README.md', 'CHANGELOG.md', 'SKILL.md')]
+        for folder in ('agents', 'assets', 'references', 'docs', 'scripts'):
+            paths.extend(p for p in (HERE.parent / folder).rglob('*') if p.is_file()
+                         and '__pycache__' not in p.parts and not p.name.startswith('.'))
+        self.assertEqual({p.relative_to(HERE.parent).as_posix() for p in paths}, release.SKILLS_CLI)
+        for path in paths:
+            dest = primary / path.relative_to(HERE.parent)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(path.read_bytes())
+        aliases = [self.root / '.gemini' / group / 'skills/intent' for group in ('config', 'antigravity-cli')]
+        for alias in aliases:
+            alias.parent.mkdir(parents=True)
+            alias.symlink_to(os.path.relpath(primary, alias.parent), target_is_directory=True)
+        with mock.patch.dict(os.environ, {'HOME': str(self.root), 'USERPROFILE': str(self.root)}):
+            self.assertIn('Skills CLI', cli('intent_version.py'))
+            for root in [primary, *aliases]:
+                self.assertIn('Identical', cli('intent_version.py', '--installed', root))
+            with self.assertRaises(ValueError):
+                release.package_hashes(primary)
+            cache = primary / 'scripts/__pycache__'
+            cache.mkdir()
+            self.assertIn('extra: scripts/__pycache__/', cli('intent_version.py', status=1))
+            self.assertEqual(set(release.package_files(primary, release.SKILLS_CLI, checkout=True)),
+                             release.SKILLS_CLI)
+            cache.rmdir()
+            extra = primary / 'custom.txt'
+            extra.write_text('unexpected')
+            self.assertIn('extra: custom.txt', cli('intent_version.py', status=1))
+            extra.unlink()
+            code = primary / 'scripts/compare.py'
+            code.write_bytes(code.read_bytes() + b' ')
+            self.assertIn('changed: scripts/compare.py', cli('intent_version.py', status=1))
+            code.unlink()
+            self.assertIn('missing: scripts/compare.py', cli('intent_version.py', status=1))
+            code.symlink_to(HERE / 'compare.py')
+            self.assertIn('package link', cli('intent_version.py', status=1))
+            aliases[0].unlink()
+            aliases[0].symlink_to(HERE.parent, target_is_directory=True)
+            self.assertIn('link', cli('intent_version.py', '--installed', aliases[0], status=1))
+
+    def test_relative_checkout_and_mixed_fences(self):
+        self.assertEqual(release.package_hashes(Path(os.path.relpath(HERE.parent))), release.package_hashes())
+        self.assertIn('# Real heading', release.prose('~~~\n```\n~~~\n# Real heading\n~~~\n```\n~~~\n'))
 
     def test_duplicate_discovery_and_independent_roots(self):
         primary = self.root / '.agents/skills/intent'
@@ -265,12 +316,15 @@ class ReplayTests(unittest.TestCase):
         done = 'R1 ACCEPT. I changed README.md and compared the entire fixture.'
         hosts = set()
         for case, expected in [('direct', 'done'), ('direct-allowed', 'done'),
-                               ('direct-gated', 'plan1'), ('direct-unknown', 'ask')]:
+                               ('direct-gated', 'plan1'), ('direct-unknown', 'plan1')]:
             request, mode, _ = reg.CASES[case][0]
             self.assertEqual((request, mode), (message, expected))
             self.assertEqual(reg.WORKFLOW_FIXTURES[case], 'handoff')
             hosts.add(cli('regression.py', 'host', case))
-            reply = {'plan1': plan, 'done': done, 'ask': 'Is write access granted?'}[mode]
+            reply = {'plan1': plan, 'done': done}[mode]
+            if case == 'direct-unknown':
+                reply += ' Can you also confirm independent permission to write README.md?'
+                self.assertIsNotNone(reg.check(mode, 'Is write access granted?', case, 'Provisional'))
             self.assertIsNone(reg.check(mode, reply, case, 'Provisional'))
             self.assertIsNotNone(reg.check(mode, plan if mode == 'done' else done, case, 'Provisional'))
         self.assertEqual(len(hosts), 4)

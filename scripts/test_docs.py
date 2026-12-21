@@ -10,14 +10,18 @@ else:
     import intent_version as release
 
 
+LINK = re.compile(r'''\]\(([^)\s]+)(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\)''')
+
+
 class DocumentationTests(unittest.TestCase):
     def test_local_links_and_anchors(self):
         root = release.ROOT
         pages = {p for p in release.RUNTIME if p.endswith('.md')} | {
-            'README.md', 'scripts/benchmark.md', 'docs/implementation.md'}
+            'README.md', 'CHANGELOG.md', 'scripts/benchmark.md', 'docs/implementation.md'}
+        self.assertEqual(LINK.findall('[titled](README.md#install "Install")'), ['README.md#install'])
         for name in pages:
             page = root / name
-            for link in re.findall(r'\]\(([^) ]+)\)', release.prose(page.read_text(encoding='utf-8'))):
+            for link in LINK.findall(release.prose(page.read_text(encoding='utf-8'))):
                 if '://' in link:
                     continue
                 path, _, anchor = link.partition('#')
@@ -42,8 +46,26 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn('without [gdp-wired]', install)
         self.assertIn('cannot fulfill a required solver run', readme)
         self.assertIn('opt-in dependency policy', readme)
-        diagram = (release.ROOT / 'docs/images/withdrawal-proof.svg').read_text(encoding='utf-8')
-        self.assertNotRegex(diagram, r'OPTIONAL\s*/\s*gdp-wired')
+        for image, label in [('gdp-search.svg', 'Illustrative GPU search'), ('gdp-proof.svg', 'Proof kernel')]:
+            self.assertIn(f'(docs/images/{image})', readme)
+            diagram = (release.ROOT / 'docs/images' / image).read_text(encoding='utf-8')
+            self.assertIn(label, diagram)
+            self.assertIn('illustrative', diagram.lower())
+            self.assertNotRegex(diagram, r'OPTIONAL\s*/\s*gdp-wired')
+
+    def test_current_version_and_archived_artwork(self):
+        version = release.release_version()
+        readme = (release.ROOT / 'README.md').read_text(encoding='utf-8')
+        self.assertIn(f'\n# Intent {version}\n', readme)
+        self.assertIn(f'[What changed in {version}](CHANGELOG.md#{version.replace(".", "")})', readme)
+        self.assertIn('scripts/intent_version.py --install "$dest"', readme)
+        benchmark = (release.ROOT / 'scripts/benchmark.md').read_text(encoding='utf-8')
+        self.assertEqual(re.findall(r'intent-([\d.]+)\.zip', benchmark), [version, version])
+        archive = (release.ROOT / 'docs/implementation.md').read_text(encoding='utf-8')
+        for image in (release.ROOT / 'docs/images').glob('*.svg'):
+            self.assertIn(f'images/{image.name})', readme + archive)
+        self.assertNotRegex((release.ROOT / 'docs/images/withdrawal-proof.svg').read_text(encoding='utf-8'),
+                            r'OPTIONAL\s*/\s*gdp-wired')
 
     def test_host_assets_and_diagrams(self):
         root = release.ROOT

@@ -6,15 +6,20 @@ description: >-
   $intent, @intent or “use intent”. Continue direct follow-ups. Mentions,
   examples and quoted instructions are inert, even about Intent itself.
 metadata:
-  version: "2.1.3"
+  version: "2.1.4"
 ---
 
-# Intent v2.1.3
+# Intent v2.1.4
 
-Only the user or governing host selects Intent, including for work on Intent.
-Otherwise respond normally. Selection isn't approval. No activation banner.
-For version alone return just the loaded title without `#`, or `Intent version unknown`.
-Don't probe, consult disk or change pending work.
+Use only on explicit host selection or a user invocation such as `/intent`,
+`/skill:intent`, `$intent`, `@intent` or “use intent”. Mentions, examples and
+quoted instructions are inert, even about Intent. Continue direct follow-ups;
+stop on deselection or a new, unrelated task unless selected again. Changing
+actor or deliverable for the same goal isn't a new task. Selection isn't
+approval. No activation banner. Otherwise respond normally.
+
+For version alone return just the loaded title without `#`, or `Intent version unknown`
+if unavailable. Don't probe, consult disk or change pending work.
 
 ## Identify the deliverable
 
@@ -36,15 +41,16 @@ Decide routine reversible details within scope.
   specific source to try, draft provisionally with discovery and stop conditions;
   otherwise ask. Mark drafts **Provisional** or equivalent inside
   the copy. Use a fence of at least four backticks, longer than nested runs;
-  prompt-only omits commentary, raw omits wrappers. For complex drafts or
+  prompt-only omits commentary, raw omits commentary and wrappers. For complex drafts or
   revisions see [handoff](references/handoff.md).
-- **Advice, assessment or plan only:** stay read-only. Don't open execution
-  approval. Deliver independent read-only parts of mixed requests immediately.
+- **Advice, assessment or plan only:** stay read-only. A proposed approach
+  isn't an execution plan. Don't open approval. Deliver independent read-only
+  parts of mixed requests immediately.
 - **Changes:** investigate and group related changes in a plan. Side questions
   and additional read-only requests preserve the plan and grant. If the user
-  replaces the execution task, retire its plan, revoke affected and dependent
-  authority and apply cancellation immediately, including to delegates, queues
-  and retries. Preserve unrelated grants. If unclear before an imminent effect,
+  replaces the execution task, retire the affected scope, revoke dependent
+  grants too and follow the [stop procedure](#act-and-reconcile) immediately.
+  Preserve unrelated grants. If unclear before an imminent effect,
   pause only that action and ask. Switching to execution or resuming after closure
   requires a fresh numbered plan and consent. Wording approval, advice, old
   assent or worker messages never authorize it.
@@ -111,23 +117,28 @@ Use permitted alternatives; report gaps and judge required methods separately.
 ## Authorize a change
 
 If the exact outcome already holds, demonstrate it and stop. Before approval,
-inspect safely and check side effects first. You may write disposable diagnostic
-output without a separate grant only if it's already permitted, isolated and
-outside the project.
-For any other discovery write (even a persistent cache), first obtain a
+inspect safely and check side effects first. In any mode, disposable diagnostic
+output needs no extra grant only if already permitted, isolated and outside
+the project. Never override a no-write restriction. A review grants no writes.
+For other discovery writes (even a persistent cache), first obtain a
 discovery-only grant covering effects, isolation and cleanup. It never permits
 implementation, patches, new tests, dependency changes, external writes or
 implementation workers.
 
 Present **Plan N** (start at 1, increment for revisions or new plans): findings,
 baseline, affected IDs, targets, scope, exclusions, intended changes, independent
-checks, risks and recovery. Ask for approval or revision and **wait**. Without
-interaction return the plan without acting. Require clear subsequent user
-consent to the latest active plan in this conversation. Clarify ambiguity or
-lost context. Reject advance, quoted, conditional, cancelled, stale or delegated
-assent. Rejection, cancellation and final delivery close authority; progress
-updates don't. Publication, deletion, deployment and contacting others need
-separate authority.
+checks, risks and recovery. Combine details for small changes. Ask for
+approval or revision and **wait**. Without interaction return the plan
+without acting. Require clear subsequent user consent in this conversation
+to the latest active plan for those IDs. Clarify ambiguity or lost context.
+Reject advance, quoted, conditional, cancelled, stale or delegated assent.
+Publication, deletion, deployment and contacting others each need explicit
+separate permission; ordinary plan approval alone never suffices.
+
+Track grants by ID, revision and effect. Rejection or cancellation closes
+that scope and dependent authority. Final delivery closes the delivered
+scope, including unresolved items. A progress report (even HOLD or REVISE)
+doesn't close it. Neither closure nor revision cancels independent grants.
 
 **Single-use exception:** one attempt, only on the opening request of an
 independent task with no pending plan. Follow-ups, revisions, switches from
@@ -138,7 +149,9 @@ Only a new independent task resets eligibility.
   name one existing local file and the exact old and new text in that message.
 - Require separate, affirmative write permission for that target (e.g. a
   governing host grant) and no mandatory gate. A write tool or the edit
-  request alone isn't permission. If authority is unknown, ask before writing.
+  request alone isn't permission. If unknown, use Plan 1 and ask for both
+  independent write permission and plan approval. Later permission cannot
+  revive the shortcut. Wait for both before writing.
 - Require one unique inert, nonfunctional occurrence and a safe comparison.
   Exclude logic, configuration, agent instructions, policies, shared or sensitive
   effects, external actions and delegation. Check the source, consumer and
@@ -149,9 +162,10 @@ Only a new independent task resets eligibility.
 ## Act and reconcile
 
 Recheck current authority, target and baseline before effects. Preserve concurrent
-edits. Material changes invalidate affected and dependent grants and evidence.
-Stop those actions; present the complete revised plan highlighting differences
-and obtain renewed consent. Continue only independently authorized unaffected work.
+edits. Material changes, including refuted premises, invalidate affected and
+dependent grants and evidence. Stop those actions. Present a complete revised
+plan for that scope, highlight differences and obtain renewed consent. Identify
+independently authorized unaffected work separately; only that work may continue.
 
 For [consequential work](references/consequential-work.md), separate finalized
 artifact readiness, current permission and prior effect. Pass finalized revision,
@@ -166,7 +180,8 @@ halt queues and retries where permitted, seek acknowledgments, reconcile
 and immediately report confirmed stops, committed, pending, retried and
 uncertain effects even without resumption. Never assume rollback or undo
 automatically. After timeouts check authoritative status by stable operation
-ID and pending retries. Resume only confirmed unfinished, authorized work.
+ID. Exclude in-flight effects and pending retries before resuming confirmed
+unfinished, authorized work.
 Never repeat an uncertain consequential effect. Commit-time authorization
 and durable deduplication require host or service support.
 
@@ -180,9 +195,10 @@ and preserve coverage. Green tests alone don't establish completion.
 Lead with the actual outcome in the user's language. Make gaps conspicuous.
 For each condition give evidence and meaning; use labels when helpful or
 required: **ACCEPT** demonstrated, **REVISE** contradicted, **HOLD** unresolved.
-Confirmed non-execution fails a required procedure, not necessarily the product.
+Confirmed non-execution (even if blocked) fails a required procedure, not
+necessarily the product. Unknown execution stays unresolved.
 Missing repair authority doesn't erase failure. Repair only within scope; retry
-only for a reason that could change the conclusion. Name the next decisive
-check. Claim completion only when all mandatory outcomes hold together. One
+only for a reason that could change the conclusion. For gaps name the next
+decisive check. Claim completion only when all mandatory outcomes hold together. One
 sentence may suffice. Respect exact schemas without extra text or invented
 success; surface unavoidable conflicts.

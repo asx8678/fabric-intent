@@ -55,7 +55,8 @@ hard-coded example pass them all? Include boundary cases, an unlike category,
 interactions and a held-back example. Check values and order, not just counts.
 Use [proof methods](formal-verification.md) where the domain warrants them.
 
-With permission, introduce a plausible defect in a disposable copy. Require the
+Only with explicit permission for fault injection, introduce a plausible defect
+in a disposable copy. A discovery-only grant doesn't cover this. Require the
 relevant assertion to fail for the predicted reason and pass on the valid
 version. A crash, unrelated assertion, setup failure or timeout doesn't count.
 If a fault survives, strengthen the check only where the contract supports it.

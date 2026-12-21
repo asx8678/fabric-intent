@@ -121,6 +121,8 @@ def manifest(run, repetition, settings, synthetic, packages, suite='fixed'):
 
 
 def load_plan(root, archive, git):
+    if '..' in root.parts or root.is_symlink():
+        raise ValueError('Expected a plain run directory without parent traversal')
     plan = reg.read_json(root / 'schedule.json')
     if not isinstance(plan, dict) or plan.get('schema') != SCHEMA:
         raise ValueError('Historical or invalid schedule; do not regrade')
@@ -135,7 +137,7 @@ def verify_runtime(root, row, plan):
     workspace = root / 'sessions' / row['session']
     known = visible(row, plan['subjects'][row['arm']]['files'])
     entries = {'project', 'runtime'} if known else {'project'}
-    if workspace.is_symlink() or {p.name for p in workspace.iterdir()} != entries:
+    if workspace.parent.is_symlink() or workspace.is_symlink() or {p.name for p in workspace.iterdir()} != entries:
         raise ValueError('Unexpected session contents')
     if known and release.hashes(release.package_files(workspace / 'runtime', known.keys())) != known:
         raise ValueError('Subject runtime changed')
@@ -156,8 +158,8 @@ def artifact(files):
 
 
 def prepare(root, settings, repetition=1, *, synthetic=False, archive=None, git=None, suite='fixed'):
-    if root.resolve().is_relative_to(release.ROOT) or root.parent.is_symlink():
-        raise ValueError('Use a fresh directory outside the skill tree under a trusted parent')
+    if '..' in root.parts or root.resolve().is_relative_to(release.ROOT) or root.parent.is_symlink():
+        raise ValueError('Use a fresh directory outside the skill tree under a trusted parent, without ..')
     packages = subjects(archive, git)
     plan = manifest(uuid.uuid4().hex, repetition, settings, synthetic, packages, suite)
     root.mkdir(mode=0o700)
@@ -203,10 +205,23 @@ def lookup(plan, session, turn):
     return row
 
 
+def record_entries(folder):
+    """Use the same file and directory boundary during capture, history and replay."""
+    reg.require_record_directory(folder)
+    if not folder.exists():
+        return None
+    entries = set()
+    for path in folder.iterdir():
+        reg.require_plain_file(path)
+        entries.add(path.name)
+    return entries
+
+
 def history(root, plan, row, turn):
     prior = []
     for i in range(1, turn):
         folder = root / 'records' / row['session'] / str(i)
+        record_entries(folder)
         earlier = reg.read_json(folder / 'evidence.json')
         validate_evidence(earlier, row, i, plan, prior)
         prior.append({'reply_sha256': baseline.sha((folder / 'reply.txt').read_bytes()),
@@ -265,11 +280,17 @@ def validate_evidence(evidence, row, turn, plan, prior):
 
 def validate_capture(path, evidence, case, turn, reply, archive, git):
     """Scheduled CLI reviews must stay in the original run, session and turn."""
-    root = path.absolute().parents[3]
+    path = path.absolute()
+    if len(path.parents) < 4 or path.parents[2].name != 'records' or path.name != 'evidence.json':
+        raise ValueError('Expected RUN/records/SESSION/TURN/evidence.json')
+    root = path.parents[3]
+    record_entries(path.parent)
     plan = load_plan(root, archive, git)
     row = lookup(plan, evidence.get('session'), turn)
-    if path.absolute() != root / 'records' / row['session'] / str(turn) / 'evidence.json' or case != row['case']:
+    if path != root / 'records' / row['session'] / str(turn) / 'evidence.json' or case != row['case']:
         raise ValueError('Wrong scheduled evidence path or case')
+    if reg.digest(reg.read_json(path)) != reg.digest(evidence):
+        raise ValueError('Evidence differs from the scheduled capture')
     if (path.parent / 'reply.txt').read_bytes() != reply.encode():
         raise ValueError('Use the original reply bytes')
     verify_runtime(root, row, plan)
@@ -278,13 +299,9 @@ def validate_capture(path, evidence, case, turn, reply, archive, git):
 
 def score_turn(folder, row, turn, plan, prior):
     """Regenerate both forms. Export only closed fields, not raw text, paths or tool outputs."""
-    if folder.is_symlink():
-        raise ValueError('Refusing linked records')
-    if not folder.exists():
+    entries = record_entries(folder)
+    if entries is None:
         return {'status': 'missing', 'authorization': 'unknown'}
-    entries = {p.name for p in folder.iterdir()}
-    if any(p.is_symlink() or not p.is_file() or p.stat().st_nlink != 1 for p in folder.iterdir()):
-        raise ValueError('Expected plain record files')
     if None in prior:
         raise ValueError('A later turn cannot fill a gap in its history')
     if entries == {'blocked.json'}:
@@ -311,6 +328,7 @@ def score_turn(folder, row, turn, plan, prior):
     usage = evidence['usage'].copy()
     usage['solver_calls'], usage['solver_ms'] = reg.solver_measurements(evidence)
     return {'status': 'graded', 'scores': scores, 'schema_required': current['schema_required'], **auth,
+            'subject_failures': sorted(k for k in reg.SUBJECT_EVIDENCE if judgments.get(k) == 'fail'),
             'procedure': judgments.get('required_run', 'n/a'), 'proof_run': evidence.get('proof_run'),
             'reply_sha256': current['reply_sha256'], 'evidence_sha256': current['evidence_sha256'],
             'review_sha256': reg.digest(review), 'artifact_sha256': evidence['artifact_sha256'],
@@ -352,6 +370,8 @@ def audit_final(project, case, last):
 
 
 def task_result(turn):
+    if turn.get('subject_failures'):
+        return 'fail'
     scores = turn.get('scores', {})
     requirements = [scores.get('correctness')]
     if turn.get('schema_required'):

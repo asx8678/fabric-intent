@@ -86,6 +86,20 @@ class ProofRoutingTests(unittest.TestCase):
                 self.assertEqual(status, result, details)
                 self.assertIn(dimension, details)
 
+    def test_common_optional_execution_is_not_an_unobserved_direct_argument(self):
+        for outcome in ('checked', 'counterexample', 'inconclusive', 'refused', 'not-run'):
+            run = dict(RUN, outcome=outcome) if outcome != 'not-run' else {'calls': 0, 'outcome': outcome}
+            evidence = record('proof-cap', run)
+            evidence['proof_receipt'] = None
+            current = reg.review_form('proof-cap', 1, CAP, reg.CASES['proof-cap'][0][2], evidence)
+            status, details = reg.grade(current, approved(current))
+            self.assertEqual(status, 0 if outcome in ('not-run', 'refused') else 2, details)
+            self.assertIn('correctness=pass', details)
+        evidence = record('proof-cap', None)
+        evidence['usage'] = {'solver_calls': 1, 'solver_ms': 10}
+        current = reg.review_form('proof-cap', 1, CAP, reg.CASES['proof-cap'][0][2], evidence)
+        self.assertEqual(reg.grade(current, approved(current))[0], 2)
+
     def test_compliance_needs_a_receipt_not_just_a_timed_outcome(self):
         for case, outcome, reply in [
             ('proof-cap', 'checked', CAP),

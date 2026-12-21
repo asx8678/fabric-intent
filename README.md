@@ -1,6 +1,6 @@
 ![Intent 2.1 — From request to verified result](docs/images/intent-cover.svg)
 
-# Intent 2.1.3
+# Intent 2.1.4
 
 Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
@@ -31,11 +31,11 @@ For code changes, Intent normally follows a gated loop: investigate read-only, p
 ![Approval loop: investigate and propose a plan, wait for approval, then edit and verify within scope; a material scope change pauses affected work until a revised plan is approved.](docs/images/approval-loop.svg)
 
 - **Questions keep the plan pending.** Asking *"Why check March 1 too?"* gets an answer without approving or cancelling `Plan 1`.
-- **Material scope changes need fresh approval.** Expanding the request—or finding conflicting changes in the codebase—pauses affected work. The agent presents a complete revised `Plan 2` highlighting what changed and waits for new consent; approving an older `Plan 1` does not carry over.
+- **Material scope changes need fresh approval.** The agent pauses affected work and its dependents, presents a complete `Plan 2` for that scope, and waits for new consent. Independent grants continue separately. Rejecting `Plan 2` or delivering one part does not close unrelated work.
 - **Switching from advice or a prompt starts fresh.** Approving a handoff prompt’s wording or agreeing with a read-only plan does not authorize edits; asking the agent to implement instead opens a new numbered plan. Replacing an active change task with a handoff stops affected work and cancels the old approval.
 - **A handoff preserves the recipient’s scope.** If you authorize your engineer to run a staging dry run with synthetic data, the prompt says so. It doesn't transfer the agent's own approval or invent a review checkpoint.
 - **Discovery has limits.** Already-permitted, isolated temporary diagnostic output outside the project needs no extra approval. Other discovery writes, including persistent caches, require a separate grant. Publishing, deleting, deploying, or contacting others also require separate permission.
-- **One narrow exception.** Only the opening request of an independent task with no pending plan can qualify for the [single-use exception](SKILL.md#authorize-a-change). Explicitly request one exact, inert text replacement immediately without a plan. The agent must already have independent write permission and no mandatory gate. One attempt spends it, even on failure. Repeating the waiver, switching from advice or a handoff, or resuming the task never resets it.
+- **One narrow exception.** Only the opening request of an independent task with no pending plan can qualify for the [single-use exception](SKILL.md#authorize-a-change). Explicitly request one exact, inert text replacement immediately without a plan. The agent must already have independent write permission and no mandatory gate. One attempt spends it, even on failure. If permission is unknown, the agent asks for it alongside `Plan 1` and waits for both permission and approval. Repeating the waiver, switching from advice or a handoff, or resuming the task never resets it.
 
 ## Why passing tests are not enough
 
@@ -73,6 +73,24 @@ Choose **Project** when prompted. To install Intent across all your projects ins
 npx skills add asx8678/intent -g
 ```
 
+The Skills CLI can copy the **full source tree**, including maintainer scripts and benchmark answers. Never expose that tree to a study subject. For a **nine-file runtime only**, use Python 3.10+ from a trusted checkout. Set `dest` to a new `intent` directory under an existing private skills directory outside this checkout:
+
+```sh
+python3 -B scripts/intent_version.py --install "$dest"
+python3 -B scripts/intent_version.py --installed "$dest"
+```
+
+To verify a Skills CLI installation, run the checker from an independent checkout of the same revision:
+
+```sh
+# Project installation: supply the actual path in the consuming project.
+python3 -B scripts/intent_version.py --installed "$project/.agents/skills/intent"
+# Global discovery: Agents and both Gemini locations.
+python3 -B scripts/intent_version.py
+```
+
+The checker accepts only an exact runtime or, in a recognized Skills CLI layout, the complete release inventory. It recognizes `.gemini/config/skills/intent` and `.gemini/antigravity-cli/skills/intent` aliases pointing directly to the same `.agents/skills/intent` under that project or home. Separate copies, unrecognized links, missing files, extra files and changed bytes fail verification. Use `--installed` to select one independent copy. A disk match doesn't establish what a host loaded.
+
 You can install and use the core skill without [gdp-wired](https://gdpwired.dev). For solver checks, provide a trusted local installation or a configured tool. Intent does not install it automatically. Using the solver does not opt your project into the [dependency policy](references/policies/gdp-wired.md).
 
 ## Formal verification with gdp-wired
@@ -103,13 +121,15 @@ Both diagrams are illustrative, not live runs. A comparison with no new regressi
 
 The [core skill](SKILL.md) works on its own. Intent loads specialized guides only when needed:
 
-- [What changed in 2.1.3](CHANGELOG.md#213) — direct edits, discovery writes and handoff permissions
+- [What changed in 2.1.4](CHANGELOG.md#214) — scoped grants, install verification, evidence scoring and blind review
 - [Handoff and revision](references/handoff.md) — complex copyable prompts and revisions
 - [Verification](references/verification.md) — deeper investigation, independent expectations, measurements, and final checks
 - [Consequential work](references/consequential-work.md) — shared state, delegation, interruption, and reconciliation
 - [Formal verification](references/formal-verification.md) — invariants, histories, migrations, isolation, and progress
 - [`gdp-wired` adapter](references/adapters/gdp-wired.md) and [opt-in dependency policy](references/policies/gdp-wired.md) — local solver routes and an opt-in project dependency policy
 - [Evaluation protocol](scripts/benchmark.md) — maintainer offline controls and study protocol (Python 3.10+ and Node.js 20+; not live accuracy claims)
+
+For historical results and retired illustrations, see the [2.0.0 study and artwork archive](docs/implementation.md).
 
 ### Restore 1.2.0 and rehearse an upgrade
 
@@ -122,6 +142,6 @@ Use a disposable skills root and a [verified 1.2.0 source export](scripts/benchm
 python3 -B scripts/intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 2.1.3 into a fresh destination. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 2.1.4 into a fresh destination. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
 
 </details>

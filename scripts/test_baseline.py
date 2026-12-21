@@ -82,6 +82,23 @@ class BaselineTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'manifest changed'):
                     baseline.load_lock()
 
+    def test_zip_traversal_and_supplied_mac_metadata(self):
+        source = baseline.source()
+        def archive(extra):
+            buf = BytesIO()
+            with zipfile.ZipFile(buf, 'w') as z:
+                for path, data in source.items():
+                    z.writestr(baseline.LOCK['archive']['root'] + path, data)
+                z.writestr(extra, b'not part of the source')
+            return buf.getvalue()
+        mac = archive('__MACOSX/._SKILL.md')
+        self.assertEqual(baseline.read_zip(mac, supplied=True), source)
+        with self.assertRaisesRegex(ValueError, 'unexpected archive entry'):
+            baseline.read_zip(mac, supplied=False)
+        for extra in ('__MACOSX/../other', 'intent-main/../other', '/absolute'):
+            with self.assertRaisesRegex(ValueError, 'invalid or duplicate entry'):
+                baseline.read_zip(archive(extra), supplied=True)
+
     def test_zip_duplicate_and_link_rejected_before_hashing(self):
         path = 'intent-main/SKILL.md'
         for problem in ('duplicate', 'non-regular'):

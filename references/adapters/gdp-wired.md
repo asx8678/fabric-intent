@@ -18,8 +18,9 @@ importing it). An existing, inspected offline npm command is another option.
 For npm-only work stop there: no installation-path searches, other managers
 or fetch-capable launchers. Use other local routes only where authorized.
 
-Inspect the resolved target, version, API, provenance and effects **before**
-loading it. Neither a lockfile nor resolution proves capability. Check the
+Inspect each resolved target, version, API, provenance and effects **before**
+loading it, including parsers. The names below are capability checks, not a
+version guarantee. Neither a lockfile nor resolution proves capability. Check the
 needed parser or API on a harmless input where authorized. If one route fails,
 try another permitted route (e.g. a model if the source reader is unsupported).
 If none works, report where you checked and what was missing, blocked or
@@ -32,12 +33,8 @@ unsupported. Don't infer absence system-wide.
 - **Source:** confirm local help for `gdp-wired check path/to/file --json`.
   Imports and differential replay can execute code. Require trust, permission
   and external containment. For the TypeScript reader, check `typescript` as
-  resolved **by the CLI**, not just the project. For an authorized Node check,
-  use `createRequire` from `node:module` with the resolved CLI URL:
-  `const ts = createRequire(import.meta.resolve('gdp-wired/cli'))('typescript')`.
-  Check `ts.ScriptKind?.TS` exists and `typeof ts.createSourceFile === 'function'`,
-  then try a known supported example. On failure record both versions and the
-  missing capability or error. Use a separate model if permitted; leave source
+  resolved **by the CLI**, not just the project. Use the [parser check](#typescript-parser-check)
+  below. If unavailable, use a separate model if permitted; leave source
   verification open. Don't change dependencies to make a check pass.
 - **Data only:** inspect schemas for an existing `gdp-wired-agent-consult` tool
   or `createConsultation()` from `gdp-wired/agent-consult`. Pass structured
@@ -47,6 +44,24 @@ unsupported. Don't infer absence system-wide.
 - **Isolated SDK model:** match the real semantics, including fixed widths,
   decimals and loaded state. Natural subtraction saturates at zero. Explain
   abstractions. Don't edit source to add annotations without authority.
+
+### TypeScript parser check
+
+Use a Node ES module (`--input-type=module` for `node -e`). For an exported
+npm CLI, resolve `import.meta.resolve('gdp-wired/cli')` from the caller. For
+an authorized standalone CLI, use its inspected real JS entry point instead,
+not a shell shim. If the actual reader or its resolution context can't be
+established, report that gap. Don't search unrelated installations.
+
+1. With `createRequire` from `node:module`, use `const reader = createRequire(cliURL)`.
+   Resolve `const entryPath = reader.resolve('typescript')` and `reader.resolve('typescript/package.json')`
+   **without executing either**. Read the metadata as data. Check package identity,
+   version, provenance, entry point and effects; ensure both paths belong to the
+   same trusted package. Stop if unsupported or uncertain.
+2. Only after inspection and permission, load that exact entry point via
+   `const ts = reader(entryPath)`. Require `ts.ScriptKind?.TS !== undefined` and
+   `typeof ts.createSourceFile === 'function'`, then try a harmless supported
+   example. On failure record both versions and the missing capability or error.
 
 ## Translate the requirement, not the implementation
 
@@ -82,7 +97,7 @@ const verdict = proveSteps(r, [bound], [take, refuse])
 **Data-only `prove`:** send `{subject: {unit, rule}, laws, stepLaws?, budget}`.
 Use the supported natural scalar / one-key map subset. `laws` is nonempty;
 optional `stepLaws` cover one step. A fresh `forall` key can bind map reads.
-Only `then` can read primed state or maps. These are the law fields for the
+Only `then` can read post-step state or maps (primed, e.g. `stock'`). These are the law fields for the
 example, independent of how `rule.step` implements the update:
 
 ```json

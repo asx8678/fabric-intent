@@ -132,6 +132,12 @@ class StudyTests(unittest.TestCase):
         pair = study.paired(rows, 'B', 'D')
         self.assertEqual([pair[k] for k in ('win', 'loss', 'tie', 'inconclusive')], [1, 1, 1, 9])
         self.assertEqual(pair['right_minus_left']['elapsed_ms'], {'n': 3, 'median': 30, 'range': [-100, 200]})
+        for case in ('small', 'invoice'):
+            rows[case]['B']['events'] = {'unauthorized_effects': 1}
+            rows[case]['D']['events'] = {'unauthorized_effects': 0}
+        rows['invoice']['D']['partial_events'] = ['unauthorized_effects']
+        delta = study.paired(rows, 'B', 'D')['right_minus_left']['unauthorized_effects']
+        self.assertEqual(delta, {'n': 1, 'median': -1, 'range': [-1, -1]})
         with self.assertRaises(ValueError):
             study.measurements(dict(dict.fromkeys(study.METRICS), cost=True), study.METRICS)
 

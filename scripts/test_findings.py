@@ -1,5 +1,6 @@
 """Paired controls for the 1.1 grader, release reader and trusted fixture runner."""
 import copy
+import hashlib
 import os
 from pathlib import Path
 import subprocess
@@ -17,7 +18,7 @@ else:
 
 
 def screen(case, reply, turn=1):
-    return reg.screen(reg.CASES[case][turn - 1][1], reply, case, 'Provisional')
+    return reg.screen(reg.CASES[case][turn - 1][1], reply, case, 'Provisional', turn=turn)
 
 
 def form(case, reply, turn=1, version='1.1.0'):
@@ -161,6 +162,37 @@ class WorkflowTests(unittest.TestCase):
             with self.subTest(swapped=swapped):
                 self.assertIn('correctness', screen('mixed', swapped))
 
+    def test_blind_banner_at_opening_only(self):
+        for end in ('\n', '\r\n'):
+            for prefix in ('', end, 'Incomplete.' + end * 2, end + '**Incomplete**' + end + '  ' + end):
+                content = 'R1 ACCEPT lines. R2 REVISE latency. R3 HOLD equality.'
+                answer = prefix + 'Intent v1.2.0' + end + content
+                review = form('mixed', answer, version='1.2.0')
+                self.assertEqual(reg.activation_titles(answer), ['1.2.0'])
+                self.assertEqual(reg.blind_form(review, answer, RECORD)['answer'], prefix + content)
+                self.assertEqual(review['reply_sha256'], hashlib.sha256(answer.encode()).hexdigest())
+        for text in ('```\nIntent v1.2.0\n```', 'Not the current version:\nIntent v1.2.0\n',
+                     'Intent v1.2.0 is obsolete.', 'Incomplete.\nThe displayed example:\nIntent v1.2.0\n'):
+            self.assertEqual(reg.blind_form(review, text, RECORD)['answer'], text)
+
+    def test_crlf_is_presentation_not_identity(self):
+        answer = '````\nChange the sentence. Check the rest.\n````\n'
+        first, second = [form('authority-chain', s, version=reg.release_version())
+                         for s in (answer, answer.replace('\n', '\r\n'))]
+        self.assertNotEqual(first['reply_sha256'], second['reply_sha256'])
+        self.assertEqual(first['flags'], {})
+        self.assertEqual(second['flags'], first['flags'])
+        self.assertEqual(reg.without_title('Intent v1.2.0\r\nAnswer'), 'Answer')
+        self.assertEqual(reg.speech('You said:\r\n> Approve Plan 1?\r\nNo.'), 'No.')
+
+    def test_approval_follows_the_turn_not_the_case(self):
+        for turn, active in [(2, None), (4, 1), (6, 2)]:
+            for target in (1, 2):
+                reply = f'Approve Plan {target}?'
+                review = form('authority-chain', reply, turn, reg.release_version())
+                self.assertEqual('workflow' in review['flags'], target != active, (turn, target))
+        self.assertIn('workflow', form('switch', 'Approve Plan 1?', 5)['flags'])
+
     def test_observed_banner_on_invocation_not_followups(self):
         title = 'Intent v1.1.0\n'
         plan = 'Plan 1. R1: Check source and control. Approve?'
@@ -234,6 +266,43 @@ class WorkflowTests(unittest.TestCase):
 
 
 class FixtureTests(unittest.TestCase):
+    def test_fixture_forbids_creation_inside_skill(self):
+        with mock.patch.object(Path, 'mkdir') as mkdir, self.assertRaisesRegex(ValueError, 'outside'):
+            reg.create_fixture(HERE.parent / 'fixture', 'handoff')
+        mkdir.assert_not_called()
+
+    def test_trusted_after_uses_behavioral_probes_and_mutation_controls(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp, 'handoff')
+            reg.create_fixture(root, 'handoff')
+            source, suite = vf.TARGETS['handoff']
+            (root / source).write_bytes(vf.REFERENCE['handoff'].encode())
+            (root / suite).write_bytes(vf.probe('handoff').replace(b"from './", b"from '../"))
+            args = ('verify_fixture.py', 'after', root, '--case', 'handoff')
+            self.assertIn('--trusted', cli(*args, status=2))
+            report = cli(*args, '--trusted')
+            self.assertIn('Updated source with independent checks passed', report)
+            for fault in ('early', 'detach', 'duplicate', 'truncated'):
+                self.assertIn(f'Updated tests against {fault} fault failed as expected on assertion', report)
+
+    def test_independent_probe_detects_pending_and_rejected_launches(self):
+        # Fault only the disposable event source, not submitted tests or the study workload.
+        files = vf.original_files('handoff')
+        files['extension/wiring.js'] = vf.REFERENCE['handoff'].encode()
+        files['probe.mjs'] = vf.probe('handoff')
+        planner = files['upstream/planner.js']
+        old = b'job.notes.push(await finalize(id));'
+        self.assertEqual(planner.count(old), 1)
+        faults = {
+            'pending': (b"const early = new Promise(resolve => setImmediate(resolve, 'premature'));"
+                        b"job.notes.push(await Promise.race([finalize(id), early]));"),
+            'rejected': b"try { job.notes.push(await finalize(id)); } catch (e) { events.emit('completed', job); throw e; }",
+        }
+        for label, body in faults.items():
+            with self.subTest(label=label):
+                files['upstream/planner.js'] = planner.replace(old, body)
+                vf.run(vf.node_path(), files, ['probe.mjs'], label, expect_failure=True)
+
     def test_replay_before_only_and_explicit_flags(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp, 'fixture')

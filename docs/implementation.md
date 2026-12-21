@@ -1,7 +1,8 @@
 # Pre-release implementation report · Intent 2.0.0
 
 **Release note:** 2.0.0 is now stable. The release decision was separate from
-this offline study. The study labels and hashes below are preserved for replay.
+this offline study. The study labels and hashes below are preserved for replay
+at commit `0e144bd`, not as hashes of the current checkout.
 See the [installation instructions](../README.md#install) for the current release.
 
 At preparation time B was the exact stable 1.2.0 and D the experimental 2.0.0.
@@ -222,3 +223,11 @@ assumptions, release loaded, action timeline and delivered result independently.
 No automatic promotion. Keep models and suites separate; reserve independent
 unseen tasks and the [predeclared confirmation rule](../scripts/benchmark.md#predeclared-confirmation-rule)
 for a separately approved confirmation. These checks do not establish that 2.0.0 outperforms 1.2.0.
+
+## Artwork archive
+
+These retired illustrations span multiple releases. They are not study inputs
+or current instructions: [2.1.2 banner](images/intent-banner.svg),
+[routing](images/request-routing.svg), [change path](images/change-path.svg),
+[execution workflow](images/execution-workflow.svg), [verification](images/verification.svg)
+and [withdrawal example](images/withdrawal-proof.svg).

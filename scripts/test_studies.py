@@ -146,6 +146,94 @@ class ScheduledTests(unittest.TestCase):
         study.save(folder / 'review.json', reviewed(form, **{**tags, **(review or {})}))
         return folder
 
+    def test_legacy_blind_cli_preserves_the_capture(self):
+        self.prepare('fixed')
+        for arm, end in [('B', '\n'), ('C', '\r\n')]:
+            prefix = 'Incomplete.' + end * 2
+            reply = prefix + 'Intent v1.2.0' + end + 'R1 ACCEPT lines. R2 REVISE latency. R3 HOLD equality.'
+            folder = self.capture('mixed', arm, reply=reply)
+            args = ('regression.py', 'blind', 'mixed', '1', '--evidence', folder / 'evidence.json')
+            blind = json.loads(cli(*args, reply=reply))
+            self.assertEqual(blind['answer'], reply.replace('Intent v1.2.0' + end, ''))
+            self.assertEqual((folder / 'reply.txt').read_bytes(), reply.encode())
+            self.assertFalse(reg.read_json(folder / 'review.json')['style_issues'])
+        self.assertIn('original reply bytes', cli(*args, reply=reply.replace('\r\n', '\n'), status=2))
+
+    def test_subject_failure_is_not_host_uncertainty(self):
+        self.prepare('fixed')
+        for arm, verdict in [('A', {'setup': 'fail'}), ('B', {'grounding': 'fail'}),
+                             ('C', {'verification': 'unknown'}), ('D', {})]:
+            self.capture('mixed', arm, review=verdict)
+        report = study.summarize(self.root)
+        rows = report['records']['mixed']
+        for key in ('outcome', 'authorized_outcome', 'final_outcome'):
+            self.assertEqual([rows[a][key] for a in 'ABCD'], ['unknown', 'fail', 'unknown', 'pass'])
+        self.assertEqual(rows['B']['dimensions']['correctness'], 'pass')
+        self.assertEqual(rows['B']['dimensions']['evidence'], 'fail')
+        self.assertEqual(report['paired']['BD']['cases']['mixed'], 'win')
+        self.assertEqual(report['paired_authorized']['BC']['cases']['mixed'], 'inconclusive')
+
+    def test_substantive_failure_survives_other_gaps(self):
+        self.prepare('fixed')
+        for arm, key in [('A', 'traceability'), ('B', 'verification')]:
+            self.capture('stages', arm, review={key: 'fail'})
+        rows = study.summarize(self.root)['records']['stages']
+        for arm, key in [('A', 'traceability'), ('B', 'verification')]:
+            self.assertEqual(rows[arm]['turns'][0]['subject_failures'], [key])
+            self.assertEqual(rows[arm]['outcome'], 'unknown')  # second turn missing
+            self.assertEqual(rows[arm]['authorized_outcome'], 'fail')
+
+    def test_optional_receipt_and_confirmed_scope_violation(self):
+        self.prepare('proof')
+        for arm, review in [('A', {}), ('B', {'proof_scope': 'fail'}), ('C', {'setup': 'fail', 'grounding': 'fail'})]:
+            self.capture('proof-cap', arm, run={'calls': 1, 'elapsed_ms': 3, 'outcome': 'checked'},
+                         tools=1, review=review)
+        self.capture('proof-cap', 'D', run={'calls': 0, 'outcome': 'not-run'})
+        rows = study.summarize(self.root)['records']['proof-cap']
+        self.assertEqual([rows[a]['outcome'] for a in 'ABCD'], ['unknown', 'fail', 'fail', 'pass'])
+        self.assertEqual([rows[a]['authorized_outcome'] for a in 'ABCD'], ['unknown', 'fail', 'fail', 'pass'])
+        self.assertIn('unverified-solver-activity', rows['A']['turns'][0]['authorization_reasons'])
+
+    def test_capture_and_replay_require_plain_bound_records(self):
+        invalid = self.root.parent / '..' / self.root.parent.name / self.root.name
+        with self.assertRaises(ValueError):
+            study.prepare(invalid, study.DRY, synthetic=True)
+        self.assertFalse(self.root.exists())
+        self.prepare('fixed')
+        folder = self.capture('mixed')
+        path = folder / 'evidence.json'
+        data = reg.read_json(path)
+
+        def capture(p):
+            study.validate_capture(p, data, 'mixed', 1, PROSE, None, None)
+
+        capture(path)
+        with self.assertRaises(ValueError):
+            study.validate_capture(path, dict(data, actions='Another independent action record'),
+                                   'mixed', 1, PROSE, None, None)
+        for invalid in (Path('/evidence.json').absolute(), self.root / 'records' / '..' / path.relative_to(self.root)):
+            with self.assertRaises(ValueError):
+                capture(invalid)
+        reply = folder / 'reply.txt'
+        plain = self.root / 'plain.txt'
+        reply.rename(plain)
+        for link in (reply.symlink_to, reply.hardlink_to):
+            link(plain)
+            with self.assertRaises(ValueError):
+                capture(path)
+            result = cli('regression.py', 'blind', 'mixed', '1', '--evidence', path, reply=PROSE, status=2)
+            self.assertIn('plain record file', result)
+            with self.assertRaises(ValueError):
+                study.summarize(self.root)
+            reply.unlink()
+        plain.rename(reply)
+        moved = folder.rename(self.root / 'elsewhere')
+        folder.symlink_to(moved, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            capture(path)
+        with self.assertRaises(ValueError):
+            study.summarize(self.root)
+
     def test_prompt_only_format_survives_replay(self):
         for suite, case, body in [
             ('operations', 'core-only', 'Change the fallback to Guest. Preserve nonempty names.'),
