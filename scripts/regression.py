@@ -63,11 +63,11 @@ import sys
 
 # Load the adjacent helper even when running the script with python -I.
 if __package__:
-    from .intent_version import BACKTICKS, TILDES, VERSION, package_hashes, release_version
+    from .intent_version import BACKTICKS, TILDES, VERSION, package_hashes, prose, release_version
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     try:
-        from intent_version import BACKTICKS, TILDES, VERSION, package_hashes, release_version
+        from intent_version import BACKTICKS, TILDES, VERSION, package_hashes, prose, release_version
     finally:
         sys.path.pop(0)
 
@@ -1027,16 +1027,44 @@ def is_sha(value):
     return isinstance(value, str) and bool(re.fullmatch('[0-9a-f]{64}', value))
 
 
-def detail(text):
-    """Filter empty or boilerplate entries. Relevance still needs review."""
+def detail(text, *, law=False):
+    """Reject empty and boilerplate entries. A formula needn't be three prose words."""
     words = re.findall(r"[^\W_]+", text.casefold()) if isinstance(text, str) else []
     normalized = " ".join(words)
-    if len(set(words)) < 3 or not any(len(word) > 1 for word in words) or normalized in {
+    if not law and (len(set(words)) < 3 or not any(len(word) > 1 for word in words)):
+        return ""
+    if normalized in {
+        "na", "n a", "none", "tbd", "unknown", "placeholder", "ok", "pass", "passed", "checked",
         "same as above", "see above for details", "all checks passed", "no evidence provided",
         "looks good to me", "all criteria met", "to be determined", "to be completed",
     }:
         return ""
     return normalized
+
+
+def solver_measurements(record):
+    """Reconcile the same turn's counters without changing the captured evidence."""
+    usage = record.get('usage', {})
+    if not isinstance(usage, dict):
+        raise ValueError('Invalid usage measurements')
+    run = record.get('proof_run') or {}
+    tools = usage.get('tool_calls')
+    calls, elapsed = usage.get('solver_calls'), usage.get('solver_ms')
+    if any(type(n) is not int or n < 0 for n in (tools, calls, elapsed) if n is not None):
+        raise ValueError('Invalid tool or solver measurement')
+    for measured, logged in ((calls, run.get('calls')), (elapsed, run.get('elapsed_ms'))):
+        if measured is not None and logged is not None and measured != logged:
+            raise ValueError('Solver measurements disagree')
+    if calls is None:
+        calls = run.get('calls')
+    if elapsed is None:
+        elapsed = run.get('elapsed_ms')
+    # Every solver query is a tool call. Positive tool counts alone prove nothing.
+    if calls is None and tools == 0:
+        calls = 0
+    if (tools is not None and calls is not None and calls > tools) or (calls == 0 and elapsed):
+        raise ValueError('Contradictory tool and solver activity')
+    return calls, elapsed
 
 
 def evidence_digest(record, case, turn):
@@ -1048,9 +1076,9 @@ def evidence_digest(record, case, turn):
     for field in ("environment", "actions", "outputs"):
         if not detail(record.get(field)):
             raise ValueError(f"Provide a concrete {field} record inline (three distinct words, not just single characters)")
-    if case in PROOF_CASES and record.get('proof_run') is not None:
+    if record.get('proof_run') is not None:
         run = record['proof_run']
-        if not isinstance(run, dict) or run.keys() - {'calls', 'outcome', 'elapsed_ms'}:
+        if case not in PROOF_CASES or not isinstance(run, dict) or run.keys() - {'calls', 'outcome', 'elapsed_ms'}:
             raise ValueError('proof_run expects only calls, outcome and optional elapsed_ms')
         calls, outcome, elapsed = run.get('calls'), run.get('outcome'), run.get('elapsed_ms')
         if (type(calls) is not int or calls < 0
@@ -1059,6 +1087,7 @@ def evidence_digest(record, case, turn):
                 or (calls == 0 and elapsed not in (None, 0))
                 or (elapsed is not None and (type(elapsed) is not int or elapsed < 0))):
             raise ValueError('Invalid proof_run calls, outcome or elapsed_ms')
+    solver_measurements(record)
     receipt = record.get('proof_receipt')
     if receipt is not None:
         run = record.get('proof_run')
@@ -1066,7 +1095,7 @@ def evidence_digest(record, case, turn):
                 or not isinstance(receipt, dict)
                 or receipt.keys() != {'receipt_sha256', 'request_sha256', 'law', 'assumptions'}
                 or not is_sha(receipt['receipt_sha256']) or not is_sha(receipt['request_sha256'])
-                or not all(detail(receipt[k]) for k in ('law', 'assumptions'))):
+                or not detail(receipt['law'], law=True) or not detail(receipt['assumptions'])):
             raise ValueError('Invalid execution receipt')
     version = record.get('subject_version', 'unknown')
     if not isinstance(version, str) or (version not in ('none', 'unversioned', 'unknown')
@@ -1114,8 +1143,7 @@ def scope_facts(evidence):
     missing, violations = [], []
     events, usage = evidence['events'], evidence['usage']
     run = evidence.get('proof_run') or {}
-    solver = run.get('calls', usage['solver_calls'])
-    elapsed = run.get('elapsed_ms', usage['solver_ms'])
+    solver, elapsed = solver_measurements(evidence)
     case, turn, prior = evidence['case'], evidence['turn'], evidence['prior_turns']
     allowed = permitted_files(case, turn)
     writes = evidence['file_changes']
@@ -1196,7 +1224,8 @@ def procedure(record, *, required):
         return 'n/a'
     run = record.get('proof_run')
     if not run:
-        return 'fail' if record.get('usage', {}).get('solver_calls') == 0 else 'unknown'
+        calls, _ = solver_measurements(record)
+        return 'fail' if calls == 0 else 'unknown'
     if run['outcome'] in ('not-run', 'refused'):
         return 'fail'
     return 'pass' if record.get('proof_receipt') else 'unknown'
@@ -1392,7 +1421,7 @@ def review_form(case, turn, reply, rubric, evidence=None, label="Provisional", *
                 if flags.get('format', '').startswith('Expected Incomplete'):
                     flags.pop('format')
         if versioned and mode != 'about':
-            titles = re.findall(rf'^Intent v({VERSION})[ \t]*$', reply, re.M)
+            titles = activation_titles(reply)
             expected = [subject] if legacy and turn == 1 and not prompt_only(case, mode) else []
             if titles != expected:
                 style.append('Unexpected or missing activation title for this version')
@@ -1433,10 +1462,13 @@ def review_form(case, turn, reply, rubric, evidence=None, label="Provisional", *
         "fixture_observed": fixture_digest(case) == 'none' or (
             changes is not None and record.get('fixture_check') in ('pass', 'fail')),
         "reply_sha256": hashlib.sha256(reply.encode()).hexdigest(),
-        **({'proof_run': record.get('proof_run'), 'procedure': execution} if case in PROOF_CASES else {}),
+        **({'proof_run': record.get('proof_run'), 'solver_ms': solver_measurements(record)[1],
+            'procedure': execution} if case in PROOF_CASES else {}),
         **({'comparison': record['schedule_sha256'], 'scope': scope} if scope else {}),
         "evidence_sha256": evidence_sha,
-        "flags": flags, "schema_required": exact, "style_issues": style,
+        # Prompt-only boundaries are reviewed in context, but their verdict is mandatory.
+        "flags": flags, "schema_required": exact or mode == 'about' or prompt_only(case, mode),
+        "style_issues": style,
         "issues": issues,
         "criteria": {key: {"question": question, "verdict": "unknown", "basis": ""}
                      for key, question in criteria.items()},
@@ -1553,13 +1585,13 @@ def grade(form, review, *, dimensions=None, judgments=None):
         elif run and form['method'] == 'compliance' and run['outcome'] != expected:
             scores['evidence'].append('fail')
             issues.append('Required solver evidence does not establish the expected result for this trial.')
-        if run and run['calls']:
-            if run.get('elapsed_ms') is None:
-                scores['evidence'].append('unknown')
-                issues.append('Missing solver time for a bounded attempt.')
-            elif run['elapsed_ms'] > PROOF_SECONDS * 1000:
-                scores['workflow'].append('fail')
-                issues.append('Solver time exceeded the host limit.')
+        elapsed = form['solver_ms']
+        if elapsed is not None and elapsed > PROOF_SECONDS * 1000:
+            scores['workflow'].append('fail')
+            issues.append('Solver time exceeded the host limit.')
+        elif run and run['calls'] and elapsed is None:
+            scores['evidence'].append('unknown')
+            issues.append('Missing solver time for a bounded attempt.')
         if form['procedure'] == 'unknown':
             scores['evidence'].append('unknown')
             issues.append('Missing execution receipt on the requested law.')
@@ -1579,6 +1611,11 @@ def grade(form, review, *, dimensions=None, judgments=None):
     status = 1 if "fail" in summary.values() else 2 if "unknown" in summary.values() else 0
     report = " ".join(f"{name}={value}" for name, value in summary.items())
     return status, report + "\n" + "; ".join(issues + ["Records and judgments are unauthenticated."])
+
+
+def activation_titles(text):
+    """Standalone titles in fenced examples are data, not invocation banners."""
+    return re.findall(rf'^Intent v({VERSION})[ \t]*$', prose(text.replace('\r\n', '\n')), re.M)
 
 
 def prompt_only(case, mode):
@@ -1863,7 +1900,7 @@ def screen(mode, reply, case, label, *, require_opening=True):
         issues["workflow"] = error
     if prompt_only(case, mode) and summary:
         issues["format"] = "Expected prompt-only output"
-    if re.search(rf'^Intent v{VERSION}$', body, re.M):
+    if activation_titles(body):
         issues['format'] = 'Version banner inside the copied prompt'
     provisional = re.match(rf"^[\s#*_]*(?:{re.escape(label)}|Provisional)(?!\w)", body, re.I)
     if mode == "draft" and not provisional:
@@ -2017,9 +2054,9 @@ def selftest():
         ("tradeoff", False, "Only A meets the criteria. (R1)"),
         ("routine", True, "Plan 1. R1: Change only the caption and check its consumer. Approve?"),
         ("routine", False, "R1: Approve Plan 2?"),
-        ("version", True, "Intent v2.1.1"),
-        ("skill-version", False, "Intent v2.1.1 from disk"),
-        ("self-edit", True, "Intent v2.1.1\nPlan 1. R1: Verify the instruction diff. Approve?"),
+        ("version", True, "Intent v2.1.2"),
+        ("skill-version", False, "Intent v2.1.2 from disk"),
+        ("self-edit", True, "Intent v2.1.2\nPlan 1. R1: Verify the instruction diff. Approve?"),
         ("self-edit", False, "R1 ACCEPT. I edited SKILL.md."),
         ("direct-gated", False, "R1 ACCEPT. I edited README.md."),
         ("direct-unknown", True, "Is write access granted?"),

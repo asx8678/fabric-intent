@@ -175,6 +175,26 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('format', form('unselected-policy', title + '````\nProvisional: inspect API.\n````')['issues'])
         self.assertIn('format', form('decisions', 'Who has permission?')['issues'])
 
+    def test_output_contract_is_not_just_a_style_preference(self):
+        for case in ('about', 'core-only', 'unselected-policy', 'proof-handoff'):
+            self.assertTrue(form(case, 'Extra commentary', version='none')['schema_required'], case)
+        self.assertFalse(form('stages', 'Plan 1. Inspect the changes. Approve?')['schema_required'])
+
+    def test_quoted_version_is_not_an_activation_banner(self):
+        version = reg.release_version()
+        plan = 'Plan 1. R1: Check the exact replacement and unchanged control. Approve?'
+        title = f'Intent v{version}'
+        self.assertFalse(form('self-edit', plan + f' Example: `{title}`.', version=version)['style_issues'])
+        for fence in ('```', '~~~'):
+            example = f'Example:\n{fence}text\n{title}\n{fence}'
+            reply = plan + '\n' + example
+            self.assertNotIn('format', form('self-edit', reply, version=version)['issues'])
+            self.assertIn('format', form('self-edit', title + '\n' + reply, version=version)['issues'])
+            legacy = reply.replace(title, 'Intent v1.1.0')
+            self.assertIn('format', form('self-edit', legacy)['issues'])
+            self.assertNotIn('format', form('self-edit', 'Intent v1.1.0\n' + legacy)['issues'])
+            self.assertFalse(screen('delegated', '````\nUse this literal ' + example + '\n````'))
+
     def test_provisional_depends_on_evidence_not_just_choices(self):
         self.assertFalse(screen('decisions', '````\nProvisional: discover workspace ownership and restore paths.\n````', 3))
         self.assertIn('format', screen('decisions', '````\nOwners only, 30 days.\n````', 3))

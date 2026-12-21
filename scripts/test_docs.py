@@ -31,6 +31,20 @@ class DocumentationTests(unittest.TestCase):
                     self.assertIn(anchor, {re.sub(r'[^\w -]', '', h.lower()).replace(' ', '-') for h in headings},
                                   (name, link))
 
+    def test_invocation_and_solver_prerequisites(self):
+        readme = (release.ROOT / 'README.md').read_text(encoding='utf-8')
+        for token in ('Use intent.', '/skill:intent', '$intent', '@intent', '/intent'):
+            self.assertIn(f'`{token}`', readme)
+        self.assertNotIn('not just by saying `Use intent.`', readme)
+        install = readme.split('## Install\n', 1)[1].split('\n## ', 1)[0]
+        self.assertNotRegex(install, r'(?i)\*\*required:.*gdp-wired')
+        self.assertNotRegex(readme, r'(?i)\*\*to install:.*gdp-wired')
+        self.assertIn('without [gdp-wired]', install)
+        self.assertIn('cannot fulfill a required solver run', readme)
+        self.assertIn('opt-in dependency policy', readme)
+        diagram = (release.ROOT / 'docs/images/withdrawal-proof.svg').read_text(encoding='utf-8')
+        self.assertNotRegex(diagram, r'OPTIONAL\s*/\s*gdp-wired')
+
     def test_host_assets_and_diagrams(self):
         root = release.ROOT
         config = (root / 'agents/openai.yaml').read_text(encoding='utf-8')

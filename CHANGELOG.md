@@ -6,6 +6,18 @@ and clarifications. For each release update `metadata.version` and the title in
 `SKILL.md`, then add the newest release first here. Don't reuse a version for
 different releases.
 
+## 2.1.2
+
+- Count required prompt-only formatting in study results. Distinguish fenced
+  version examples from activation banners.
+- Preserve measured solver overruns when a second timer is missing. Treat zero
+  tool calls as evidence that a required solver run did not happen. Accept
+  concise laws such as `spent <= cap` without relaxing receipt review.
+- Reject duplicate JSON keys in stock laws and check that paid, unshipped
+  orders can still be refunded after a reset.
+- Validate skill metadata before packaging. Clarify explicit invocation and
+  when a local solver is needed. Regenerate assessments with the new evaluator.
+
 ## 2.1.1
 
 - Verify fixes against the original failure and a valid control. Check both

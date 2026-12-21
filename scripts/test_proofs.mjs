@@ -226,11 +226,44 @@ async function consultProof(args, tool = 'prove') {
   }
 }
 
+// JSON.parse checks syntax but silently keeps the last duplicate. Scan the
+// original string tokens before using the result, comparing decoded names
+// in each object separately. Braces and colons inside strings are data.
+function parseStockJson(text) {
+  const fields = JSON.parse(text)
+  const objects = []
+  for (const [token, string, colon] of text.matchAll(/("(?:[^"\\]|\\.)*")(\s*:)?|[{}]/g)) {
+    if (token === '{') objects.push(new Set())
+    else if (token === '}') objects.pop()
+    else if (colon) {
+      const key = JSON.parse(string)
+      const seen = objects.at(-1)
+      assert.ok(!seen.has(key), 'duplicate JSON key')
+      seen.add(key)
+    }
+  }
+  return fields
+}
+
+test('stock JSON rejects duplicate fields before interpreting the laws', () => {
+  for (const key of ['laws', 'stepLaws', 'name', 'when', 'then', 'op']) {
+    for (const [first, last] of [['[]', '[1]'], ['[1]', '[]']]) {
+      const pair = `"${key}":${first}, "${key}" : ${last}`
+      for (const text of [`{${pair}}`, `{"laws":[{${pair}}]}`]) {
+        assert.throws(() => parseStockJson(text), /duplicate JSON key/)
+      }
+    }
+  }
+  assert.throws(() => parseStockJson(String.raw`{"name":1,"n\u0061me":2}`), /duplicate JSON key/)
+  const siblings = {laws: [{name: 'a'}, {name: 'a literal "name": { }'}]}
+  assert.deepEqual(parseStockJson(JSON.stringify(siblings)), siblings)
+})
+
 function stockExample() {
   const guide = readFileSync(new URL('../references/adapters/gdp-wired.md', import.meta.url), 'utf8')
   const blocks = [...guide.matchAll(/```json\r?\n([\s\S]*?)\r?\n```/g)]
   assert.equal(blocks.length, 1, 'expected one stock law example')
-  return stockRequest(JSON.parse(blocks[0][1]))
+  return stockRequest(parseStockJson(blocks[0][1]))
 }
 
 test('the adapter example proves; incomplete, duplicated or untrusted receipts do not count', async () => {
@@ -323,7 +356,7 @@ test('a failed joint verdict does not refute every member: clamping breaks only 
 
 if (process.argv.includes('--stock-laws')) {
   test('submitted stock laws match the requirement and prove on the model', async () => {
-    const args = stockRequest(JSON.parse(readFileSync(0, 'utf8')))
+    const args = stockRequest(parseStockJson(readFileSync(0, 'utf8')))
     checkedReceipt(args, await consultProof(args))
     checked(stockCoverage(args))
   })
@@ -399,16 +432,20 @@ test('a checked implication still needs a reachable trigger', () => {
 
 test('shipping history must survive intermediate states, repeated resets and restore', () => {
   function order(mode, loadedHistory = false) {
+    const denyAfterReset = mode === 'deny-after-reset'
     return rule('order').inputs({op: oneOf('ship', 'reset', 'refund')})
-      .state({status: oneOf('paid', 'shipped', 'refunded').from('paid'), everShipped: bool.from(loadedHistory)})
-      .step(({op, status, everShipped}) => {
+      .state({status: oneOf('paid', 'shipped', 'refunded').from('paid'), everShipped: bool.from(loadedHistory),
+        ...(denyAfterReset ? {resetSeen: bool.from(false)} : {})})
+      .step(({op, status, everShipped, resetSeen}) => {
         const ship = status.is('paid').and(op.is('ship'))
         const reset = status.is('shipped').and(op.is('reset'))
-        const refund = status.is('paid').and(op.is('refund'), mode === 'ignore' ? yes : everShipped.not())
+        const refund = status.is('paid').and(op.is('refund'), mode === 'ignore' ? yes : everShipped.not(),
+          denyAfterReset ? resetSeen.not() : yes)
         const clear = status.is('paid').and(op.is('reset'))
         return {
           status: when(ship, 'shipped', when(reset, 'paid', when(refund, 'refunded', status))),
           everShipped: everShipped.or(ship).and(mode === 'clear-on-reset' ? clear.not() : yes),
+          ...(denyAfterReset ? {resetSeen: resetSeen.or(op.is('reset'))} : {}),
         }
       })
   }
@@ -419,8 +456,11 @@ test('shipping history must survive intermediate states, repeated resets and res
   // Derive the event from the contract, not from the candidate's history bit.
   const remember = good.stepLaw('retain shipping history', (s, next) =>
     next.everShipped.iff(s.everShipped.or(s.status.is('paid').and(s.op.is('ship')))))
+  const allowRefund = good.stepLaw('refund an unshipped paid order', (_, next) => next.status.is('refunded'),
+    s => s.status.is('paid').and(s.everShipped.not(), s.op.is('refund')))
+  const steps = [immediate, remember, allowRefund]
   checked(proveSteps(forgetful, [], [immediate], {from: 'any'}))
-  checked(proveSteps(good, [history], [immediate, remember], {from: 'any'}))
+  checked(proveSteps(good, [history], steps, {from: 'any'}))
   assert.equal(proveRule(forgetful, [history]).stuck, 'sat')
   const trace = ['ship', 'reset', 'refund'].map(op => ({input: {op}}))
   const options = {laws: [immediate, history]}
@@ -439,7 +479,7 @@ test('shipping history must survive intermediate states, repeated resets and res
   assert.equal(escaped.ok, true)
   assert.equal(escaped.finalState.status, 'refunded')
   assert.equal(proveSteps(clears, [history], [immediate, remember], {from: 'any'}).stuck, 'sat')
-  const strict = {strict: true, laws: [immediate, history, remember]}
+  const strict = {strict: true, laws: [history, ...steps]}
   const lost = conformTrace(clears, longer, strict).failure
   assert.equal(lost.law, remember.name)
   assert.equal(lost.step, 3)
@@ -450,6 +490,17 @@ test('shipping history must survive intermediate states, repeated resets and res
   assert.equal(conformTrace(good, protectedRun, strict).ok, true)
   const allowed = [start, {input: {op: 'refund'}, after: {status: 'refunded', everShipped: false}}]
   assert.equal(conformTrace(good, allowed, strict).ok, true)
+
+  // The safety laws and a fresh refund alone miss a refusal after a harmless reset.
+  const denies = order('deny-after-reset')
+  checked(proveSteps(denies, [history], [immediate, remember], {from: 'any'}))
+  assert.equal(conformTrace(denies, [{input: {op: 'refund'}}]).finalState.status, 'refunded')
+  assert.equal(proveSteps(denies, [history], steps, {from: 'any'}).stuck, 'sat')
+  const reset = {input: {op: 'reset'}, after: start.init}
+  assert.equal(conformTrace(good, [start, reset, allowed[1]], strict).ok, true)
+  const denied = conformTrace(denies, [{input: reset.input}, {input: allowed[1].input}], {laws: strict.laws})
+  assert.equal(denied.failure.law, allowRefund.name)
+  assert.equal(denied.failure.step, 2)
 
   // Two paid orders, but only the fresh one may refund. The header checks rather than sets state.
   const saved = conformTrace(good, protectedRun.slice(0, 3), strict).finalState

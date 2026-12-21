@@ -1,6 +1,6 @@
 ![Intent 2.1 — From request to verified result](docs/images/intent-cover.svg)
 
-# Intent 2.1.1
+# Intent 2.1.2
 
 Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
@@ -10,7 +10,7 @@ Reach for Intent when an early edit, a shallow test, or a missed constraint woul
 
 ## One bug, three requests
 
-Intent activates only when you or your host select it—not just by saying `Use intent.`. Invoke it with `/intent`, `$intent` in Codex, `/skill:intent` in Pi, `@intent`, or `Use intent.` Direct follow-ups stay active; mentions and quoted examples do not activate it.
+Select Intent explicitly: say `Use intent.`, use `/skill:intent` in Pi or `$intent` in Codex, or use `@intent` or `/intent` where your host supports them. A governing host can also select the skill. Direct follow-ups stay active; mentions and quoted examples do not activate it.
 
 Three ways to ask about the same March 31 bug:
 
@@ -71,11 +71,13 @@ Choose **Project** when prompted. To install Intent across all your projects ins
 npx skills add asx8678/intent -g
 ```
 
-**Required:** also install [gdp-wired](https://gdpwired.dev) locally. Intent requires it and does not install it automatically.
+You can install and use the core skill without [gdp-wired](https://gdpwired.dev). For solver checks, provide a trusted local installation or a configured tool. Intent does not install it automatically. Using the solver does not opt your project into the [dependency policy](references/policies/gdp-wired.md).
 
 ## Formal verification with gdp-wired
 
-You don't have to ask for [gdp-wired](references/adapters/gdp-wired.md) by name. When a proof or counterexample would help, Intent checks for a trusted local installation and uses it within your existing permissions. For npm, it uses normal resolution from the calling project. It respects tool restrictions, stops at a suitable route and skips discovery for purely visual or wording changes. No GPU is required.
+You don't have to ask for [gdp-wired](references/adapters/gdp-wired.md) by name. When a proof or counterexample would help, or a task or project requires it, Intent uses the first capable, trusted route your permissions allow. For npm, it uses normal resolution from the calling project. Purely visual or wording changes don't trigger discovery. No GPU is required.
+
+Without tools, Intent skips discovery and uses the evidence available. A direct argument can settle a mathematical question, but it cannot fulfill a required solver run. Intent reports that gap separately.
 
 Take the [spending-cap example](scripts/test_proofs.mjs): starting from `$0`, the recorded total `spent` must never exceed `$100` across any sequence of nonnegative charges.
 
@@ -92,14 +94,14 @@ Both diagrams are illustrative, not live runs. A comparison with no new regressi
 ## Requirements and limits
 
 - **To use Intent:** a coding agent that loads skills, such as Codex, Pi, or Antigravity CLI. Intent itself is skill instructions with no background service.
-- **To install:** Node.js 22.20+ with `npx` and Git for the Skills CLI, plus [gdp-wired](https://gdpwired.dev) installed locally (see the [local adapter guide](references/adapters/gdp-wired.md); no GPU required).
+- **To install:** Node.js 22.20+ with `npx` and Git for the Skills CLI.
 - **Host and evidence limits:** Intent is a set of instructions, not a sandbox or permission system—it cannot guarantee compliance, correctness, or performance. Your host controls file permissions, tool access, sandboxing, skill loading, and stopping in-flight actions. Reported outcomes only cover the independent evidence actually observed.
 
 ## Migration and guide selection
 
 The [core skill](SKILL.md) works on its own. Intent loads specialized guides only when needed:
 
-- [What changed in 2.1.1](CHANGELOG.md#211) — `gdp-wired` troubleshooting, proof receipts and verification of fixes
+- [What changed in 2.1.2](CHANGELOG.md#212) — required output formats, solver evidence and release validation
 - [Handoff and revision](references/handoff.md) — complex copyable prompts and revisions
 - [Verification](references/verification.md) — deeper investigation, independent expectations, measurements, and final checks
 - [Consequential work](references/consequential-work.md) — shared state, delegation, interruption, and reconciliation
@@ -118,6 +120,6 @@ Use a disposable skills root and a [verified 1.2.0 source export](scripts/benchm
 python3 -B scripts/intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 2.1.1 into a fresh destination. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 2.1.2 into a fresh destination. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
 
 </details>

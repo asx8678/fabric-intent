@@ -18,7 +18,7 @@ else:
     from test_regression import HERE, cli, reg
 
 
-CURRENT_VERSION = '2.1.1'
+CURRENT_VERSION = '2.1.2'
 
 
 class VersionTests(unittest.TestCase):
@@ -139,6 +139,38 @@ class VersionTests(unittest.TestCase):
         self.assertIn('duplicate', cli(*self.args, status=1))
         skill.write_text('---\nname: intent\n---\n# Intent\n')
         self.assertIn('unversioned', cli(*self.args, status=1))
+
+    def test_package_rejects_host_invalid_frontmatter_before_writing(self):
+        self.install()
+        skill = self.installed / 'SKILL.md'
+        original = skill.read_text()
+        (self.installed / 'CHANGELOG.md').write_bytes((HERE.parent / 'CHANGELOG.md').read_bytes())
+        script = self.installed / 'scripts/intent_version.py'
+        script.parent.mkdir()
+        script.write_bytes((HERE / script.name).read_bytes())
+        version = f'  version: "{CURRENT_VERSION}"'
+        description = original.split('description: >-\n', 1)[1].split('metadata:\n', 1)[0]
+        for i, (old, new) in enumerate([
+            (version, version + '\n  "version": "9.9.9"'),
+            ('name: intent', 'name: intent\n"name": other'),
+            ('description: >-', 'described: >-'),
+            (description, '  \n'),
+            ('description: >-', 'description: >-\n  another\ndescription: >-'),
+            (description, '  ' + 'x' * 1025 + '\n'),
+            (description, '  ' + '🎯' * 512 + 'x\n'),
+        ]):
+            with self.subTest(new=new[:40]):
+                archive = self.root / f'invalid-{i}.zip'
+                skill.write_text(original.replace(old, new, 1))
+                cli(script, '--package', archive, status=2)
+                self.assertFalse(archive.exists())
+        skill.write_text(original.replace(description, '  ' + '🎯' * 512 + '\n'))
+        self.assertEqual(release.release_version(self.installed), CURRENT_VERSION)
+        skill.write_text(original)
+        archive = self.root / 'runtime.zip'
+        cli(script, '--package', archive)
+        with zipfile.ZipFile(archive) as saved:
+            self.assertEqual(saved.read('intent/SKILL.md'), original.encode())
 
     def test_isolated_upgrade_and_rollback_preserve_existing_files(self):
         export = self.root / 'export'

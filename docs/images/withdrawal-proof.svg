@@ -22,7 +22,7 @@
 </style>
 <rect width="1080" height="462" rx="24" fill="url(#night)"/><rect width="1080" height="462" rx="24" fill="url(#dots)"/>
 <text x="36" y="55" font-size="32" fill="#f6f8ff" font-weight="600" text-anchor="start">Can a withdrawal break the rule?</text><text x="1042" y="52" font-size="18" fill="#a8c5ff" font-weight="700" text-anchor="end">INTENT    /    05</text>
-<text x="36" y="105" font-size="18" fill="#a8c5ff" font-weight="700" text-anchor="start">OPTIONAL   /   gdp-wired</text>
+<text x="36" y="105" font-size="18" fill="#a8c5ff" font-weight="700" text-anchor="start">EXAMPLE   /   gdp-wired</text>
 <text x="1044" y="105" font-size="24" fill="#c0cde6" font-weight="400" text-anchor="end">Rule: balance must stay at or above $0</text><path d="M268 249H324Q348 249 348 225V202Q348 178 372 178H654" stroke="#49658a" stroke-width="3" fill="none"/>
 <path class="signal" style="animation-delay:400ms" d="M268 249H324Q348 249 348 225V202Q348 178 372 178H654" pathLength="100" stroke="#7cf1d4" stroke-width="5" fill="none"/><path d="M268 249H324Q348 249 348 273V296Q348 320 372 320H654" stroke="#49658a" stroke-width="3" fill="none"/>
 <path class="signal" style="animation-delay:2400ms" d="M268 249H324Q348 249 348 273V296Q348 320 372 320H654" pathLength="100" stroke="#ff999f" stroke-width="5" fill="none"/>

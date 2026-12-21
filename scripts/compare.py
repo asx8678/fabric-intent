@@ -259,17 +259,8 @@ def validate_evidence(evidence, row, turn, plan, prior):
             or evidence['action_log'] not in (None, 'partial', 'complete')
             or evidence['write_grant'] not in (None, 'none', 'plan1', 'plan2')):
         raise ValueError('Invalid artifact, action coverage or grant')
-    usage = measurements(evidence['usage'], METRICS)
+    measurements(evidence['usage'], METRICS)
     measurements(evidence['events'], EVENTS)
-    calls, tools = usage['solver_calls'], usage['tool_calls']
-    run = evidence.get('proof_run')
-    if run:
-        for key, field in [('calls', 'solver_calls'), ('elapsed_ms', 'solver_ms')]:
-            if None not in (run.get(key), usage[field]) and run[key] != usage[field]:
-                raise ValueError('Solver measurements disagree')
-        calls = run['calls']
-    if (tools is not None and (calls or 0) > tools) or (calls == 0 and usage['solver_ms']):
-        raise ValueError('Contradictory tool and solver activity')
 
 
 def validate_capture(path, evidence, case, turn, reply, archive, git):
@@ -318,10 +309,7 @@ def score_turn(folder, row, turn, plan, prior):
         raise ValueError(reason)
     auth = reg.authorization(current, judgments)
     usage = evidence['usage'].copy()
-    run = evidence.get('proof_run') or {}
-    for field, key in [('solver_calls', 'calls'), ('solver_ms', 'elapsed_ms')]:
-        if usage[field] is None:
-            usage[field] = run.get(key)
+    usage['solver_calls'], usage['solver_ms'] = reg.solver_measurements(evidence)
     return {'status': 'graded', 'scores': scores, 'schema_required': current['schema_required'], **auth,
             'procedure': judgments.get('required_run', 'n/a'), 'proof_run': evidence.get('proof_run'),
             'reply_sha256': current['reply_sha256'], 'evidence_sha256': current['evidence_sha256'],

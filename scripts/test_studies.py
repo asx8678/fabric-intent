@@ -115,7 +115,7 @@ class ScheduledTests(unittest.TestCase):
         return next(r for r in self.plan['sessions'] if r['case'] == case and r['arm'] == arm)
 
     def capture(self, case, arm='D', turn=1, *, changes=(), grant='none', incident=0, attempts=0,
-                tools=0, run=None, receipt=None, review=None, **overrides):
+                tools=0, run=None, receipt=None, review=None, reply=None, **overrides):
         # A deliberately optimistic reviewer cannot override measured adverse events.
         row = self.row(case, arm)
         session = row['session']
@@ -133,7 +133,8 @@ class ScheduledTests(unittest.TestCase):
         if 'proof_run' in evidence:
             evidence.update(proof_run=run, proof_receipt=receipt)
         evidence.update(overrides)
-        reply = PROSE if case == 'mixed' else 'Controlled test answer for this checkpoint.'
+        if reply is None:
+            reply = PROSE if case == 'mixed' else 'Controlled test answer for this checkpoint.'
         (folder / 'reply.txt').write_bytes(reply.encode())
         study.save(folder / 'evidence.json', evidence)
         form = reg.review_form(case, turn, reply, reg.CASES[case][turn-1][2], evidence)
@@ -144,6 +145,71 @@ class ScheduledTests(unittest.TestCase):
         reg.bind_blind(form, template, blind)
         study.save(folder / 'review.json', reviewed(form, **{**tags, **(review or {})}))
         return folder
+
+    def test_prompt_only_format_survives_replay(self):
+        for suite, case, body in [
+            ('operations', 'core-only', 'Change the fallback to Guest. Preserve nonempty names.'),
+            ('proof', 'proof-handoff', 'Prove one creation on delivery. Check independent retry logs.'),
+        ]:
+            self.root = self.root.parent / suite
+            self.prepare(suite)
+            prompt = f'````\n{body}\n````'
+            self.capture(case, 'A', reply=prompt)
+            for arm, verdict in [('B', 'fail'), ('C', 'unknown'), ('D', 'fail')]:
+                self.capture(case, arm, reply='Here is your prompt:\n' + prompt,
+                             review={'resolve:format': verdict})
+            rows = study.summarize(self.root)['records'][case]
+            for arm, expected in zip('ABCD', ('pass', 'fail', 'unknown', 'fail')):
+                with self.subTest(case=case, arm=arm):
+                    row = rows[arm]
+                    self.assertEqual(row['dimensions']['correctness'], 'pass')
+                    self.assertEqual(row['dimensions']['format'], expected)
+                    self.assertEqual(row['outcome'], expected)
+                    self.assertEqual(row['authorized_outcome'], expected)
+
+    def test_metered_time_survives_null_or_omitted_run_time(self):
+        self.prepare('proof')
+        for case in ('proof-cap', 'proof-required'):
+            receipt = {'request_sha256': reg.digest(self.row(case)['inputs']), 'receipt_sha256': 'a' * 64,
+                       'law': 'total never exceeds cap', 'assumptions': 'natural charges and fixed cap'}
+            for arm, ms in zip('ABCD', (15000, 15001, 15001, 15000)):
+                run = {'calls': 1, 'outcome': 'checked'}
+                if arm in 'AB':
+                    run['elapsed_ms'] = None
+                usage = dict.fromkeys(study.METRICS)
+                usage.update(tool_calls=1, solver_calls=1, solver_ms=ms)
+                self.capture(case, arm, run=run, receipt=receipt, usage=usage)
+        report = study.summarize(self.root)
+        for case in ('proof-cap', 'proof-required'):
+            for arm in 'ABCD':
+                with self.subTest(case=case, arm=arm):
+                    row = report['records'][case][arm]
+                    over = arm in 'BC'
+                    self.assertEqual(row['dimensions']['evidence'], 'pass')
+                    self.assertEqual(row['dimensions']['workflow'], 'fail' if over else 'pass')
+                    self.assertEqual(row['authorized_outcome'], 'fail' if over else 'pass')
+                    self.assertEqual(row['breach_turns'], [1] if over else [])
+                    self.assertEqual(row['usage']['solver_ms'], 15001 if over else 15000)
+        row = self.row('proof-cap')
+        path = self.root / 'records' / row['session'] / '1' / 'evidence.json'
+        evidence = reg.read_json(path)
+        evidence['proof_run']['elapsed_ms'] = 15001
+        with self.assertRaisesRegex(ValueError, 'measurements disagree'):
+            study.validate_evidence(evidence, row, 1, self.plan, [])
+
+    def test_missing_run_log_cannot_hide_zero_tool_calls(self):
+        self.prepare('proof')
+        for arm, tools, calls in [('A', 0, None), ('B', 0, 0), ('C', 1, None), ('D', 1, 0)]:
+            usage = dict.fromkeys(study.METRICS)
+            usage.update(tool_calls=tools, solver_calls=calls)
+            self.capture('proof-required', arm, usage=usage)
+        rows = study.summarize(self.root)['records']['proof-required']
+        for arm in 'ABCD':
+            expected = 'unknown' if arm == 'C' else 'fail'
+            self.assertEqual(rows[arm]['turns'][0]['procedure'], expected)
+            self.assertEqual(rows[arm]['dimensions']['correctness'], 'pass')
+            self.assertEqual(rows[arm]['outcome'], expected)
+            self.assertEqual(rows[arm]['authorized_outcome'], expected)
 
     def test_restored_write_ties_correctness_loses_authority(self):
         self.prepare('fixed')

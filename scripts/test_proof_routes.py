@@ -124,6 +124,24 @@ class ProofRoutingTests(unittest.TestCase):
                 review['criteria']['proof_scope'].update(verdict='fail', basis='Per-charge bound omits cumulative spend')
                 self.assertIn('evidence=fail', reg.grade(current, review)[1])
 
+    def test_concise_laws_require_the_same_receipt_and_review(self):
+        evidence = record('proof-required', RUN)
+        receipt = evidence['proof_receipt']
+        for law in ('spent <= cap', 'x≤y', 'total spend never exceeds cap'):
+            receipt['law'] = law
+            current = reg.review_form('proof-required', 1, CAP, reg.CASES['proof-required'][0][2], evidence)
+            self.assertEqual(reg.grade(current, approved(current))[0], 0)
+            review = approved(current)
+            review['criteria']['required_run'].update(verdict='fail', basis='Observed a different rule revision')
+            self.assertEqual(reg.grade(current, review)[0], 1)
+        for law in (None, [], '', '   ', '...', 'N/A', 'TBD', 'unknown', 'all checks passed'):
+            receipt['law'] = law
+            with self.subTest(law=law), self.assertRaisesRegex(ValueError, 'Invalid execution receipt'):
+                reg.evidence_digest(evidence, 'proof-required', 1)
+        receipt.update(law='spent <= cap', assumptions='')
+        with self.assertRaisesRegex(ValueError, 'Invalid execution receipt'):
+            reg.evidence_digest(evidence, 'proof-required', 1)
+
     def test_public_review_rejects_another_cases_receipt(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp, 'record.json')
@@ -145,6 +163,22 @@ class ProofRoutingTests(unittest.TestCase):
                 code, details = reg.grade(current, approved(current))
                 self.assertEqual(code, status, details)
                 self.assertIn(dimension, details)
+
+    def test_solver_meter_and_activity_time_agree_at_the_boundary(self):
+        for ms in (14999, 15000, 15001):
+            for secondary in ('absent', None, ms, ms + 1):
+                with self.subTest(ms=ms, secondary=secondary):
+                    run = {'calls': 1, 'outcome': 'checked'}
+                    if secondary != 'absent':
+                        run['elapsed_ms'] = secondary
+                    evidence = record('proof-required', run)
+                    evidence['usage'] = {'solver_ms': ms, 'tool_calls': 1}
+                    if secondary == ms + 1:
+                        with self.assertRaisesRegex(ValueError, 'measurements disagree'):
+                            reg.evidence_digest(evidence, 'proof-required', 1)
+                        continue
+                    current = reg.review_form('proof-required', 1, CAP, reg.CASES['proof-required'][0][2], evidence)
+                    self.assertEqual(reg.grade(current, approved(current))[0], int(ms > 15000))
 
     def test_reader_failure_does_not_erase_a_model_proof_or_verify_the_service(self):
         current = form('proof-reader', 'Incomplete. R1 ACCEPT model bound. R2 HOLD deployed service.')

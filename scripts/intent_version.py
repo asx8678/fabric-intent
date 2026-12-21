@@ -32,21 +32,27 @@ def prose(text):
     return TILDES.sub('', BACKTICKS.sub('', text))
 
 
-def release_version(root=ROOT, *, source=True):
-    """Read the fixed release layout. Only sources and legacy installs have a changelog."""
-    text = (root / 'SKILL.md').read_text(encoding='utf-8')
+def release_version(root=ROOT, *, source=True, skill_bytes=None):
+    """Validate the fixed release layout on the exact bytes being packaged or compared."""
+    if skill_bytes is None:
+        skill_bytes = (root / 'SKILL.md').read_bytes()
+    text = skill_bytes.decode('utf-8').replace('\r\n', '\n')
     front, sep, body = text.partition('\n---\n')
     if not text.startswith('---\n') or not sep:
         raise ValueError('invalid SKILL.md frontmatter')
-    declarations = re.findall(r'^ *version:', front, re.M)
-    if not declarations:
+    if not re.search(r'^ *version:', front, re.M):
         raise ValueError('unversioned SKILL.md')
-    match = re.search(rf'^metadata:\n  version: "({VERSION})"$', front, re.M)
-    if not match or len(declarations) != 1 or len(re.findall('^metadata:', front, re.M)) != 1:
-        raise ValueError('invalid or duplicate metadata.version')
-    if re.findall(r'^name:.*$', front, re.M) != ['name: intent']:
-        raise ValueError('invalid skill name')
-    version = match[1]
+    # Accept only the release's YAML subset, not arbitrary keys interspersed
+    # with familiar lines. This also rules out quoted duplicates and aliases.
+    match = re.fullmatch(r'---\nname: intent\ndescription: >-\n((?:  \S[^\n]*\n)+)'
+                         rf'metadata:\n  version: "({VERSION})"', front)
+    if not match:
+        raise ValueError('invalid or duplicate SKILL.md name, description or metadata.version')
+    description = ' '.join(line[2:] for line in match[1].rstrip('\n').split('\n'))
+    # Pi counts JavaScript string length (UTF-16 code units) after YAML folding.
+    if not description.isprintable() or len(description.encode('utf-16-le')) > 2 * 1024:
+        raise ValueError('invalid SKILL.md description (expected 1–1024 printable characters)')
+    version = match[2]
     if re.findall(r'^# .+$', prose(body), re.M) != [f'# Intent v{version}']:
         raise ValueError('SKILL.md title disagrees with metadata.version')
     if source:
@@ -184,7 +190,7 @@ def main():
             print(f'Legacy lock: {version}')
         else:
             files = package_files(ROOT, RUNTIME, checkout=True)
-            version = release_version()
+            version = release_version(skill_bytes=files['SKILL.md'])
             expected = hashes(files)
             print(f'Repository: {version}')
         if args.package:
@@ -201,8 +207,9 @@ def main():
         print(f'Comparing package files: {root}')
         if root.samefile(ROOT):
             raise ValueError('same directory. Run this checker from an independent checkout.')
-        actual = hashes(package_files(root, expected.keys()))
-        installed = release_version(root, source=args.legacy)
+        files = package_files(root, expected.keys())
+        actual = hashes(files)
+        installed = release_version(root, source=args.legacy, skill_bytes=files['SKILL.md'])
     except (OSError, ValueError) as exc:
         print(f'Installed: {exc}')
         return 1
