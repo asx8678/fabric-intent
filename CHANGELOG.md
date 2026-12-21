@@ -8,7 +8,8 @@ different releases.
 
 ## 2.0.0
 
-Experimental candidate, **not** the stable release. Identify builds by content digest.
+Stable release, replacing 1.2.0. Back up the old directory before installing
+the nine-file runtime. The 1.2.0 comparison and rollback source stays pinned.
 
 - Replace mandatory stage order with evidence dependencies and conditional
   guides. Keep the approval boundary, including the single-use exception.
@@ -20,6 +21,11 @@ Experimental candidate, **not** the stable release. Identify builds by content d
   don't overlay a legacy installation. Retain a pinned 1.2.0 recovery manifest.
 - Separate blinded outcome review from checker flags, method compliance and
   style. Recreate assessments. Add offline controls and the A–D study protocol.
+- On task replacement revoke affected authority and reconcile outstanding work
+  immediately. Preserve independent grants and distinguish a side question.
+- Add separate proof and operations rehearsals without changing fixed inputs.
+  Report authorized success, incident coverage, procedure and paired outcomes;
+  reject stale assessments. Support the pinned archive throughout Git-free runs.
 
 ## 1.2.0
 

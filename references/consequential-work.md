@@ -46,6 +46,14 @@ safety claim from eventual progress. State precisely what is unobservable.
 
 ## Stop and account
 
+Replacing execution with another deliverable (for example, a handoff instead)
+retires the plan and revokes affected and dependent grants. Apply the stop
+procedure below immediately. Preserve independently authorized unrelated work.
+A status question or added read-only request leaves the plan and grant intact.
+If intent is unclear and an effect is imminent, pause only that action and ask.
+After closure require fresh authority; neither old consent nor a delegate's
+message reopens the plan.
+
 On revocation stop dispatch for affected IDs and dependents immediately.
 Propagate to every active delegate, including nested ones. Cancel queued actions
 and automatic retries only where authorized. Seek acknowledgments. Reconcile

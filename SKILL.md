@@ -39,9 +39,13 @@ Decide routine reversible details within scope.
 - **Advice, assessment or plan only:** stay read-only. Don't open execution
   approval. Deliver independent read-only parts of mixed requests immediately.
 - **Changes:** investigate and group related changes in a plan. Side questions
-  and additional read-only requests preserve it; a switch retires it. Approval of wording, advice
-  or an advisory plan never authorizes execution. Switching to execution
-  requires a fresh numbered change plan, never a shortcut.
+  and additional read-only requests preserve the plan and grant. If the user
+  replaces the execution task, retire its plan, revoke affected and dependent
+  authority and apply cancellation immediately, including to delegates, queues
+  and retries. Preserve unrelated grants. If unclear before an imminent effect,
+  pause only that action and ask. Switching to execution or resuming after closure
+  requires a fresh numbered plan and consent. Wording approval, advice, old
+  assent or worker messages never authorize it.
 
 ## Establish what would count
 

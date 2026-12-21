@@ -108,7 +108,8 @@ class StudyTests(unittest.TestCase):
         row = plan['sessions'][0]
         folder = self.root / 'records' / row['session'] / '1'
         folder.mkdir(parents=True)
-        study.save(folder / 'blocked.json', {'reason': 'Trusted sandbox not available', 'run': plan['run']})
+        block = study.record_template(self.root, row['session'], 1, blocked=True)
+        study.save(folder / 'blocked.json', dict(block, reason='Trusted sandbox not available'))
         report = study.summarize(self.root)
         self.assertFalse(report['synthetic'])
         self.assertEqual(report['turns'], {'blocked': 1, 'missing': 79})

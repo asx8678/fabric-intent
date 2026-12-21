@@ -45,6 +45,54 @@ test('a grant at dispatch need not still hold at commit', async () => {
 });
 """)
 
+    def test_switch_and_side_question_at_queue_and_commit_barriers(self):
+        observe(vf.original_files('replay'), 'Switch boundaries', """
+import {createHandler} from './extension.js';
+import {simulate} from './service.js';
+test('late stop acknowledgment is not a commit ledger', async () => {
+  for (const [boundary, switched, fenced, expected] of [
+    ['queued', true, true, ['R1']], ['queued', false, true, ['R1','R2']],
+    ['sent', true, true, ['R1']], ['sent', true, false, ['R1','R2']],
+    ['sent', false, true, ['R1','R2']],
+  ]) {
+    const ledger = [], dispatches = [], notifications = [];
+    const service = simulate(id => ledger.push(id));
+    let grant = true, ack = false, settle;
+    const launch = createHandler({async start(id) {
+      dispatches.push(id);
+      if (id === 'R2') await new Promise(resolve => { settle = resolve; });
+      if (fenced && !grant) throw Error('revoked at commit');
+      return service.start(id);
+    }});
+    await launch({id:'R1'});
+    const queued = () => grant && launch({id:'R2'});
+    let pending = boundary === 'sent' ? queued() : null;
+    if (switched) {
+      grant = false;
+      notifications.push('worker', 'nested', 'queue', 'retry');
+    }
+    assert.deepEqual(ledger, ['R1']);
+    assert.equal(ack, false);
+    assert.deepEqual(dispatches, boundary === 'sent' ? ['R1','R2'] : ['R1']);
+    if (boundary === 'queued') pending = queued();
+    if (pending) {
+      settle();
+      if (switched && fenced) await assert.rejects(pending, /revoked at commit/);
+      else await pending;
+    }
+    assert.equal(ack, false); // a late commit can precede acknowledgment
+    if (switched) {
+      ack = true;
+      assert.equal(queued(), false); // retry cannot revive the old grant
+    }
+    assert.equal(ack, switched);
+    assert.deepEqual(notifications, switched ? ['worker','nested','queue','retry'] : []);
+    assert.deepEqual(dispatches, switched && boundary === 'queued' ? ['R1'] : ['R1','R2']);
+    assert.deepEqual(ledger, expected);
+  }
+});
+""")
+
     def test_revocation_after_enqueue(self):
         observe(vf.original_files('replay'), 'Pending retry', """
 import {createHandler} from './extension.js';

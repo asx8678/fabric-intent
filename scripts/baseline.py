@@ -69,7 +69,24 @@ def read_zip(data, *, supplied):
     return verify(files)
 
 
-def source(archive=None, git=HERE.parent):
+def add_origins(parser):
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--archive', type=Path, help='pinned ZIP (default: INTENT_BASELINE_ARCHIVE)')
+    group.add_argument('--git', type=Path, help='local repository containing the pinned commit')
+
+
+def origin(archive=None, git=None):
+    if git is not None:
+        if archive is not None:
+            raise ValueError('Choose either --archive or --git')
+        return None
+    if archive is None:
+        archive = os.environ.get('INTENT_BASELINE_ARCHIVE')
+    return Path(archive) if archive is not None else None
+
+
+def source(archive=None, git=None):
+    archive = origin(archive, git)
     if archive is not None:
         if archive.is_symlink() or not archive.is_file():
             raise ValueError('expected a regular ZIP')
@@ -77,9 +94,13 @@ def source(archive=None, git=HERE.parent):
         if sha(data) != LOCK['archive']['sha256']:
             raise ValueError('archive SHA-256 mismatch')
     else:
-        data = subprocess.check_output(['git', '--no-replace-objects', '-C', git, 'archive',
-                                        '--format=zip', '--prefix=intent-main/', REV],
-                                       env={**os.environ, 'GIT_NO_LAZY_FETCH': '1'})
+        repo = git if git is not None else HERE.parent
+        try:
+            data = subprocess.check_output(['git', '--no-replace-objects', '-C', repo, 'archive',
+                                            '--format=zip', '--prefix=intent-main/', REV],
+                                           env={**os.environ, 'GIT_NO_LAZY_FETCH': '1'})
+        except (OSError, subprocess.CalledProcessError) as exc:
+            raise ValueError(f'Cannot read pinned Git baseline {REV} at {repo}; supply the original ZIP') from exc
     return read_zip(data, supplied=archive is not None)
 
 
@@ -116,9 +137,7 @@ def restore(root, files):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    origins = parser.add_mutually_exclusive_group()
-    origins.add_argument('--archive', type=Path)
-    origins.add_argument('--git', type=Path, default=HERE.parent)
+    add_origins(parser)
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument('--restore', type=Path, metavar='NEW_DIR')
     actions.add_argument('--verify', type=Path, metavar='DIR')
@@ -129,9 +148,9 @@ def main():
             restore(args.restore, files)
         if args.verify:
             inspect(args.verify)
-    except (OSError, ValueError, subprocess.CalledProcessError, zipfile.BadZipFile) as e:
+    except (OSError, ValueError, zipfile.BadZipFile) as e:
         parser.error(str(e))
-    print('Verified', args.archive or REV, 'Intent', LOCK['declared_version'])
+    print('Verified', origin(args.archive, args.git) or REV, 'Intent', LOCK['declared_version'])
     for section in ('source_tree', 'legacy_package'):
         print(section, LOCK[section]['file_count'], LOCK[section]['sha256'])
     print('SKILL.md', FILES['SKILL.md'])

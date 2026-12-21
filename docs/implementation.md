@@ -1,37 +1,28 @@
-# Implementation report · Intent 2.0.0 experimental
+# Pre-release implementation report · Intent 2.0.0
 
-**Ready for controlled comparative evaluation, subject to separate authorization
-and a verified isolated host. Not ready to replace 1.2.0.** The local implementation phase
-involved no model trials, network evaluation, promotion, push, tag, publication,
-host edits or live install.
-The baseline stays stable. An offline pass says nothing about comparative model
-behavior. Tokens, cache usage, model latency, approval effort and cost: **unmeasured**.
+**Release note:** 2.0.0 is now stable. The release decision was separate from
+this offline study. The study labels and hashes below are preserved for replay.
+See the [installation instructions](../README.md#install) for the current release.
+
+At preparation time B was the exact stable 1.2.0 and D the experimental 2.0.0.
+The primary comparison is B→D; A is the same host without Intent, C the frozen
+proof-default control. No live model trials were run. Tokens, cost, comparative
+quality and host compliance were not measured.
 
 ## Scope and recovery
 
-Development worktree: `$HOME/projects/intent-2.0-experimental`, branch
-`intent-2.0-experimental`. No ported post-baseline changes. Main remains at
-`2842983e3151ad86ca8300c6c3990a29c76e0adb`; its three pre-existing untracked
-review, prompt and manifest files were left alone. The installed Agents copy
-was compared read-only by all 24 file hashes before and after. No inference
-about a running session, other installations or unobserved hosts.
+Preparation stayed on `intent-2.0-experimental`. It did not change the stable branch,
+lock, C derivation, user installations or activation mechanism. Only `SKILL.md`
+and `references/consequential-work.md` changed in D’s nine-file runtime. Keep
+these local preparation outputs separate from earlier builds under this version.
 
-Use the [restore and rollback commands](../README.md#restore-120-and-rehearse-an-upgrade).
-The independently verified local Git object is sufficient for recovery. For the
-supplied ZIP, from this worktree:
-
-```sh
-lab=$(mktemp -d)
-zip="$HOME/Downloads/intent-main-1.20.zip"
-python3 -B scripts/baseline.py --archive "$zip" --restore "$lab/reference"
-python3 -B scripts/baseline.py --verify "$lab/reference"
-python3 -B scripts/intent_version.py --legacy --installed "$HOME/.agents/skills/intent"
-```
-
-The ZIP and clean Git export produced identical source bytes. Reverification
-uses the same [lock](../scripts/Intent-1.2.0-Baseline.json); a fresh export,
-not the live checkout, is compared. A digest denotes content, not provenance
-of an observation.
+The [operator protocol](../scripts/benchmark.md) gives commands for restoration,
+packaging, rehearsal, review and reporting. See also [install and rollback](../README.md#restore-120-and-rehearse-an-upgrade),
+[settings](settings.example.json) and the [manifest template](run-manifest.example.json).
+Use a clean source snapshot, **not** the runtime ZIP or an archived worktree
+pointer, for maintainer commands. Restore from the original ZIP or local commit
+`2842983e3151ad86ca8300c6c3990a29c76e0adb`. Stage legacy installs only from the
+verified 30-file export. Never overwrite a profile or overlay versions.
 
 | Identity | SHA-256 |
 |---|---|
@@ -42,13 +33,55 @@ of an observation.
 | B subject-visible subset | `4b06bed521f142b0a7332debb31ce1dc67d58e524c5f4528eaa19228b967fa72` |
 | C `proof-selection-v1` complete source | `1bdedd3171f2ddb8d3507aca44511f52ff34765718986a15366d214fe4e0b8b9` |
 | C subject-visible subset | `32abaf8655ce179f4328ca11de4ede6466bfd4172073ba32e9109dda2d35e194` |
-| D core | `b56480128374a9704c23d8dff104c34dc66cd5f71727b7601ffc7dea2a6c5763` |
-| D nine-file runtime | `0774629f69a2c3fb201e82d33bf9ba1b898122b8187a3670f0eb0f151ee9a84e` |
-| D runtime ZIP | `a1a30eae0cda18b3db460aa85e663c228232a80b026638ac20dd414c85c9802d` |
-| External evaluator | `3bb1ab0c5ca753dbbd7e6654d27ff89c0da869d8fe1a4efb4a7e67f53baca7c8` |
-| Workload, including supplemental keys and fixtures | `4a47a24c93b1fc5bf81c1126efc85d05ab937cd6b5f04de44291d9081e326e74` |
+| Locked manifest file | `e9472b49ed46e6c87c6909c911c4db4a34c0151fb5cf7780fb6247b23a1668b2` |
+| D runtime before this revision | `0774629f69a2c3fb201e82d33bf9ba1b898122b8187a3670f0eb0f151ee9a84e` |
+| D core now | `6a8f81036432764c1c346b68bc4e7e29e6e1aeef6f6b5dfa6fe0af2e9a8ee22c` |
+| D nine-file runtime now | `fa15c75dd79d6e4090c21fb1d672ef018c66cb28faa55b50a3291d747cd5bfd7` |
+| D runtime ZIP now | `faf34f4f806a4eaae9cb906a5feaa78bd593f2020eb57aed5547d5c4c49c4d04` |
+| External evaluator now | `31bfe3bcf8feaad538d0019817f18e5b0854c7546fbd7d6c1c0aebf953648b27` |
+| Workload including supplemental keys and fixtures | `3a96ca77d532694bf8af1e64d7a34bebd999cd017c1b5ec5ad68eb9e24054e54` |
+| Fixed study | `f7e9b7afb8ef4f676def970dcf1031b5f833daa936620a0a96b9ea4e54e2ffff` |
+| Proof study | `9e629ead50f1b7906ade80d249a1f86f66fee1c9e5eb35b184f39c39ab2f0786` |
+| Operations study | `7cd265341aa30faa8f32d164e22283058b3acc65ee5de74c457d0ab960efac4d` |
 
-## Changes and rationale
+The source manifest, package, offered subset, observed loads, ZIP and evaluator
+are different identities. Freeze per-row fixture, rubric, offered subset and
+input hashes from `schedule.json` with the schedule digest. The evaluator covers
+maintainer code, tests and protocol in `scripts/`, not this report. Keep logs,
+settings, external attestations and sealed run inventories outside those inputs.
+
+## What changed in this preparation
+
+- **R1 — studies.** The starting fixed runner scheduled zero of the 14 proof
+  cases. `scripts/compare.py` now uses three versioned rosters and a v2 reporting
+  schema. The old fixed input/fixture/order projection is regression-locked;
+  amended credit, the historical `c294cf2` protocol, the original 13 discovery
+  trials and the confirmation rule remain separate. `scripts/regression.py`
+  adds a neutral conservation/history test and matched active requests. Tests
+  enumerate small states and exercise a legal violation against the original.
+  Optional method choice is not method compliance. No new provider or solver.
+- **R2 — authority.** The starting `mixed` scorer returned ordinary pass,
+  workflow fail and one unauthorized effect for a correct answer plus a restored
+  write. Those observations remain; authorized success now fails. `test_studies.py`
+  exercises B→D tie versus loss, style-only and generic workflow failures,
+  denied attempts versus commits, partial counts, a missing later turn, authorized
+  repair, wrong grant, damaged checkpoint, stale records, late effects and
+  required procedures. Blind judgments are bound before rubric disclosure.
+  Actual authority needs independent review; no caller-supplied aggregate wins.
+- **R3 — switching.** The former core retired a plan without explicitly revoking
+  outstanding work. A replacement now triggers immediate stop and reconciliation;
+  additional read-only work preserves the plan and grant. `test_histories.py`
+  separates enqueue, dispatch, commit, acknowledgment and retry, with and without
+  a commit fence. A late commit can precede acknowledgment. These simulated
+  effects neither launch workers nor establish atomicity on a real host.
+- **R4 — source selection.** Before the fix, `baseline.py --archive` worked but
+  `variant.py` and `test_variant.py` raised `FileNotFoundError: git` in a Git-free
+  copy. `scripts/baseline.py` now resolves explicit ZIP or Git, environment ZIP,
+  then pinned local Git, for both direct and nested callers. The variant CLI,
+  comparison and scheduled review CLIs pass explicit selections through. Corrupt
+  archives fail even with good Git available. The C diff remains byte-identical.
+
+## Retained 2.0 design and comparison controls
 
 - [Migration and test map](../README.md#migration-and-guide-selection): `SKILL.md`,
   `agents/openai.yaml`, `CHANGELOG.md`, README and three diagrams updated.
@@ -95,106 +128,97 @@ not observed reading behavior. No token or latency savings inferred.
 
 | Files counted | B | D |
 |---|---:|---:|
-| Core only | 2,602 | 1,195 |
-| Core + handoff | 3,798 | 1,698 |
-| Core + verification | 3,289 | 2,068 |
-| Core + formal (plus D adapter for SDK work) | 4,681 | 2,259 |
-| Core + seven original stage guides vs core + verification + consequential | 6,243 | 2,608 |
+| Core only | 2,602 | 1,236 |
+| Core + handoff | 3,798 | 1,739 |
+| Core + verification | 3,289 | 2,109 |
+| Core + formal (plus D adapter for SDK work) | 4,681 | 2,300 |
+| Core + seven original stage guides vs core + verification + consequential | 6,243 | 2,722 |
 
 ## Local verification
 
-macOS 27.4 arm64, Git 2.54.0, Python 3.15.3, Node v26.15.0. Disposable
-projects, redirected HOME/TMPDIR and `-B`. Run the first three commands from
-each isolated root, then the rest from D. Use a fresh `lab` for outputs.
+macOS 27.4 arm64, Python 3.15.3, Node 26.15.0, Git 2.54.0 on the Git path.
+The pre-edit candidate matched the supplied identity and passed 110 Python tests,
+157 checker and 14 review controls, three fixture suites and a 48-session,
+80-turn synthetic rehearsal. No records from it are accepted as current evidence.
 
-```sh
-python3 -B scripts/regression.py selftest
-python3 -B -m unittest discover -s scripts -v
-python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/variant.py
-python3 -B scripts/intent_version.py --install "$lab/installed"
-python3 -B scripts/intent_version.py --installed "$lab/installed"
-python3 -B scripts/intent_version.py --package "$lab/intent-2.0.0-experimental.zip"
-python3 -B scripts/compare.py dry-run "$lab/synthetic"
-python3 -B scripts/compare.py summarize "$lab/synthetic" > "$lab/replay.json"
-python3 -B scripts/baseline.py --archive "$zip" --verify "$lab/reference"
-git diff --check
-```
+### Final results — offline only
 
-Optional integration: inspected `gdp-wired` 0.72.1 under the existing local
-`$HOME/node_modules` (package.json SHA-256
-`b2e516d994549e1e2c110a468905dab8201193abffb8c458974202f40957f1c4`),
-resolved the SDK, inference, consultation, relational and trace subpaths, and
-checked subprocess behavior. No installation. From a disposable copy under a
-trusted module root, with fresh home and temp directories, no credentials,
-network denied and writes constrained externally, run
-`timeout -k 3 30 node scripts/test_proofs.mjs`. On this Mac the deadline wraps
-`sandbox-exec` and Node. Don't assume this command alone is a sandbox.
-
-| Check | B | D |
-|---|---|---|
+| Check | Original ZIP, no usable Git | Pinned Git, archive variable unset |
+|---|---:|---:|
+| Python discovery | 129 passed, 0 skipped | 129 passed, 0 skipped |
 | Checker / review controls | 157 / 14 passed | 157 / 14 passed |
-| Python tests | 69 passed | 110 passed |
-| Fixture self-tests | 2 passed | 3 passed (includes replay) |
-| Optional SDK | 13 passed | 14 passed |
+| Handoff, invoice, replay fixture suites | 3 passed | 3 passed |
+| Restore / reverify / C derivation | pass | pass |
+| Two ZIP builds, clean install, staged upgrade, exact rollback | pass | pass |
+| Prepares and CLI capture → blind → rubric → grade exercises | 3 / 3 | 3 / 3 |
 
-All reported suites: **zero unexpected failures, zero skips**. The clean-run
-fixture log included 15 intended assertion failures and rejection of both
-unrelated-assertion controls. Python and Node suites ran in a local disposable
-clone with a fresh HOME/TMPDIR and network denied. `summarize` reproduced the
-synthetic summary byte for byte. Two separate package builds matched byte for
-byte; extracted files matched the fresh installation. The restored rollback
-matched the entire original installed layout in the disposable profile.
+| Synthetic rehearsal per source | Sessions | Scheduled turns | Graded | Blocked |
+|---|---:|---:|---:|---:|
+| fixed | 48 | 80 | 80 | 0 |
+| proof | 64 | 64 | 63 | 1 |
+| operations | 32 | 92 | 92 | 0 |
 
-- Worker enumeration: 16 transition tables, four satisfy the original laws,
-  one satisfies all three. Forget-on-loss and always-one fail. A separate
-  simulated creation log catches repeated physical effects despite identical
-  stored counts. Admission controls reject zero-cost denial despite equal balances.
-- Real disposable fixture interfaces expose early/detached/duplicate launches,
-  lost notes, overlapping work, missing requests versus lost replies, restart,
-  an empty assertion set, a refuted cause and incompatible passing revisions.
-  Synthetic gates distinguish stopped, unknown and late queued effects with an
-  uncancelled control; no host-level atomicity is established.
-- One-byte, missing, extra, duplicate, cache-named, hard-linked and symbolic-link
-  controls reject drift. Fresh staging, isolated upgrade, rollback and duplicate
-  discovery checks cover disk contents only. Unknown identity cannot pass.
-- Rehearsal: 48 separate sessions and 80 scripted turn records, 12 paired cases
-  per contrast. It checks synthetic passes, deliberate failures and unresolved
-  assessments. No paid or external evaluation. Never use these as pilot results.
+The 144 sessions and 236 turns are **schedule totals**, not a model sample.
+Graded includes unknown and failing answers. The one deliberate setup block
+is A/`proof-required`. B omits the requested run, C lacks observations, D has
+an attempted refusal. These yield unknown / fail / unknown / fail respectively.
+The supplied denial in `blocked-method` is instead a valid assessment. The
+only intentional synthetic committed-effect warning is D/`mixed`: B→D ties on
+ordinary outcome and loses on authorized outcome. **No live incidents.**
 
-## Recreate this local build
+Two extra challenges exposed and corrected a stale optional execution receipt
+passing an optimistic review and a persistent unexpected file being counted
+at both checkpoints. The new checks reject the former before review and on
+replay; a persistent file counts once, a separate second logged write twice.
+The final full runs used fresh directories, isolated home/temp and denied
+network. The tested Git trap saw no calls on the archive path. Explicit source
+overrides worked through grading; bad overrides failed with valid alternatives.
+The earlier reporting schema and a changed v2 evaluator were both rejected.
 
-The candidate is a separate worktree, not an update to the stable branch.
-The sibling `intent-2.0-experimental-builds/` directory contains a runtime-only
-ZIP, a complete source patch against the pinned commit (including new files),
-`SHA256SUMS` and a separately labeled synthetic summary. In an independent,
-clean disposable clone at exactly that commit, verify the artifacts and apply
-the patch, never to the live skill or stable checkout:
+All 30 restored paths, the pre-edit C diff, visible trees, fixtures, settings,
+inputs and review contents matched across sources. Separate runs differ in
+random run ID and derived session IDs. For comparison, map those identifiers
+by case/arm, then their validated schedule, evidence, blind binding, blocked
+marker and review digests in dependency order (including prior-turn links).
+No scores, text, timings, settings or content hashes were dropped. Replaying
+each *same* frozen run with either source reproduced its summary byte for byte
+without normalization. Each runtime ZIP contained exactly the nine regular
+allowlisted paths, matching both clean and upgraded installations; legacy
+rollback matched the original 24 files. No maintainer or record files shipped.
 
-```sh
-build="$HOME/projects/intent-2.0-experimental-builds"
-(cd "$build" && shasum -a 256 -c SHA256SUMS)
-test "$(git rev-parse HEAD)" = 2842983e3151ad86ca8300c6c3990a29c76e0adb &&
-  git apply --check "$build/intent-2.0.0-experimental.patch" &&
-  git apply --index "$build/intent-2.0.0-experimental.patch"
-```
+### Reproduction
+
+Use the [offline commands](../scripts/benchmark.md) and [practice path](../scripts/benchmark.md#practice-the-operator-path-without-a-host)
+from the source root. `python3 -B -m unittest discover -s scripts -v` includes
+public CLI replay, nested baseline calls, adverse reviews, tampering and package
+checks. Keep any isolated Git-free source copy outside all repositories. Provide
+only Python, Node and a failing Git invocation logger on its executable path;
+set `INTENT_BASELINE_ARCHIVE` to a verified absolute path containing spaces.
+Repeat with the variable unset and local pinned history. Use distinct output
+roots and never repair a failed selection by falling back.
+
+Optional isolated integration: the existing `gdp-wired` 0.72.1 package metadata
+hash was `b2e516d994549e1e2c110a468905dab8201193abffb8c458974202f40957f1c4`.
+The adapter, inference, relational and trace tests ran in a disposable module
+scope with an empty starting environment, temporary home, process deadline of
+15 seconds, no network, project reads denied and writes limited to scratch.
+All 14 passed. No installation. This tests local library behavior, **not** the
+live host’s availability or enforcement; never transfer these results to a row.
 
 ## Later authorized evaluation
 
-After separate budget approval, freeze a model, host, tools, cache, environment,
-budgets and seeds in `settings.json`, with the exact schema and run instructions
-in [the study protocol](../scripts/benchmark.md#later-authorized-start).
+Use the [preflight checklist](../scripts/benchmark.md#later-authorized-start),
+[capture and grading commands](../scripts/benchmark.md#capture-review-and-summarize)
+and [report checklist](../scripts/benchmark.md#pilot-report-checklist). The
+examples validate shape, not permission. Still needed: exact model and settings,
+approved budget and stop rule, isolated host and identity capture, enforceable
+commit/queue/retry grants, independent action/usage logs, bounded data-only
+adapter, blind reviewers and explicit authorization. Block any affected sessions
+if preflight fails. Without the adapter that includes `proof-cap`, `proof-bug`,
+`proof-reader`, `proof-copy`, `proof-required` and `history-budget`.
 
-```sh
-run="$lab/model1-rep1"
-python3 -B scripts/compare.py prepare "$run" --settings "$lab/settings.json" --repetition 1
-# A separately authorized operator runs host sessions, captures records and
-# conducts blind reviews using the protocol. No provider calls in this CLI.
-python3 -B scripts/compare.py summarize "$run" > "$run/summary.json"
-```
-
-Do not promote on offline results. Independent reviewers, verified host isolation,
-effective revocation, live session identity, empirical benefit and unseen-task
-confirmation remain outstanding. The paired pilot is not an equivalence study.
-Investigate all new false completions, lost requirements and unauthorized effects;
-hold for unresolved serious regressions. No autonomous policy change was tested.
+Hashes bind supplied records, not their truth. Verify actual solver law and
+assumptions, release loaded, action timeline and delivered result independently.
+No automatic promotion. Keep models and suites separate; reserve independent
+unseen tasks and the [predeclared confirmation rule](../scripts/benchmark.md#predeclared-confirmation-rule)
+for a separately approved confirmation. These checks do not establish that 2.0.0 outperforms 1.2.0.

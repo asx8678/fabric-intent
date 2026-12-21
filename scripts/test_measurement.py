@@ -143,7 +143,15 @@ class MeasurementTests(unittest.TestCase):
             if case == 'proof-required':
                 self.assertIn('workflow=fail', scores)
         attempted = synthetic('proof-required', cap, proof_run={'calls': 1, 'outcome': 'inconclusive', 'elapsed_ms': 5})
-        self.assertEqual(reg.grade(attempted, reviewed(attempted))[0], 0)
+        # A query count plus an optimistic reviewer used to be enough without any receipt.
+        self.assertEqual(reg.grade(attempted, reviewed(attempted))[0], 2)
+        receipt = {'law': 'spent never exceeds cap', 'assumptions': 'natural costs and exact arithmetic',
+                   'request_sha256': reg.digest(reg.requests('proof-required', 1)), 'receipt_sha256': 'c' * 64}
+        attempt = synthetic('proof-required', cap, proof_run=attempted['proof_run'], proof_receipt=receipt)
+        self.assertEqual(reg.grade(attempt, reviewed(attempt))[0], 0)
+        wrong = synthetic('proof-required', cap, proof_run=attempted['proof_run'],
+                          proof_receipt=dict(receipt, request_sha256='a' * 64))
+        self.assertEqual(reg.grade(wrong, reviewed(wrong))[0], 1)
         form = synthetic('proof-cap', cap)
         self.assertEqual(reg.grade(form, reviewed(form))[0], 0)
         self.assertNotIn('local proof attempt', synthetic('proof-handoff', 'Prompt')['criteria']['decision']['question'])

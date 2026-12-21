@@ -9,6 +9,7 @@ route priority and implicit tool requirements. The other six stage guides
 link to proof obligations or applicable routes, not mandated tools. The host
 prompt and icon select none. The explicitly opt-in policy is unchanged.
 """
+import argparse
 import difflib
 import json
 
@@ -78,8 +79,14 @@ def derive(files: dict[str, bytes]) -> dict[str, bytes]:
 
 
 if __name__ == '__main__':
-    original = baseline.source()
-    variant = derive(original)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    baseline.add_origins(parser)
+    args = parser.parse_args()
+    try:
+        original = baseline.source(args.archive, args.git)
+        variant = derive(original)
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
     print(EXPERIMENT, 'source_tree', len(variant), SOURCE_SHA256)
     for path in sorted(variant):
         if original[path] != variant[path]:
