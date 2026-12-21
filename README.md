@@ -98,7 +98,7 @@ Is it ready?
 
 ## Optional formal verification with gdp-wired
 
-Everyday tasks do not need a prover. When a task involves a subtle stateful rule—and `gdp-wired` is required, relied on by project proofs, or materially stronger—Intent can use a local [gdp-wired](references/adapters/gdp-wired.md) setup. Intent never installs `gdp-wired` automatically, and no GPU is required.
+Everyday tasks do not need a prover. To use automated formal verification in Intent—when a subtle stateful rule requires `gdp-wired`, relies on project proofs, or benefits from solver-backed checks—`gdp-wired` must be installed locally from [gdpwired.dev](https://gdpwired.dev) (see the [local adapter guide](references/adapters/gdp-wired.md)). Intent never installs `gdp-wired` automatically, and no GPU is required.
 
 Take the [spending-cap example](scripts/test_proofs.mjs): starting from `$0`, the recorded total `spent` must never exceed `$100` across any sequence of nonnegative charges.
 
@@ -117,7 +117,7 @@ Both diagrams are illustrative, not live runs. A verified proof covers only the 
 - **To use Intent:** a coding agent that loads skills, such as Codex, Pi, or Antigravity CLI. Intent needs no background service, Node.js, or Python at runtime.
 - **To install:** Node.js 22.20+ with `npx` and Git for the Skills CLI, or Python 3.10+ for the source installer.
 - **For maintainer checks:** Python 3.10+ and Node.js 20+. The offline suites in [scripts/benchmark.md](scripts/benchmark.md) check tooling and synthetic controls, not live agent performance.
-- **For optional formal verification:** local [gdp-wired](references/adapters/gdp-wired.md) only when your task or project calls for it; never installed automatically; no GPU required.
+- **For automated formal verification:** `gdp-wired` is optional for core Intent workflows, but must be installed locally from [gdpwired.dev](https://gdpwired.dev) when you want Intent to run automated formal verification (see the [local adapter guide](references/adapters/gdp-wired.md)); Intent never installs it automatically, and no GPU is required.
 - **Host and evidence limits:** Intent instructs how an agent plans, checks, and reports—it cannot guarantee compliance, correctness, or performance. Your host controls file permissions, tool access, sandboxing, skill loading, live revocation, commit-time authorization, and durable deduplication. Reported outcomes are limited to the independent evidence actually observed.
 
 ## Install from source
