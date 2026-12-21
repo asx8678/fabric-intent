@@ -24,6 +24,12 @@ def record(case, run):
                 'outputs': 'Synthetic control for review grading only'}
     if run is not None:
         evidence['proof_run'] = run
+    if isinstance(run, dict) and run.get('outcome') in ('checked', 'counterexample', 'inconclusive'):
+        # A synthetic execution record, separate from the activity log.
+        evidence['proof_receipt'] = {
+            'request_sha256': reg.digest(evidence['request_history']), 'receipt_sha256': 'b' * 64,
+            'law': 'total spend never exceeds cap', 'assumptions': 'fixed cap and natural charges',
+        }
     return evidence
 
 
@@ -79,6 +85,57 @@ class ProofRoutingTests(unittest.TestCase):
                 result, details = reg.grade(current, approved(current))
                 self.assertEqual(status, result, details)
                 self.assertIn(dimension, details)
+
+    def test_compliance_needs_a_receipt_not_just_a_timed_outcome(self):
+        for case, outcome, reply in [
+            ('proof-cap', 'checked', CAP),
+            ('proof-reader', 'checked', 'R1 ACCEPT model bound. R2 HOLD deployed service.'),
+            ('proof-bug', 'counterexample', 'R1 REVISE. Two unit charges exceed cap one.'),
+        ]:
+            with self.subTest(case=case):
+                evidence = record(case, dict(RUN, outcome=outcome))
+                del evidence['proof_receipt']
+                current = reg.review_form(case, 1, reply, reg.CASES[case][0][2], evidence, method='compliance')
+                review = approved(current)
+                if case == 'proof-reader':
+                    review['criteria']['result:model bound']['verdict'] = 'ACCEPT'
+                    review['criteria']['result:deployed service']['verdict'] = 'HOLD'
+                status, details = reg.grade(current, review)
+                self.assertEqual(status, 2, details)
+                self.assertIn('evidence=unknown', details)
+
+    def test_receipt_binds_the_observed_request_before_review(self):
+        for method in ('common', 'compliance'):
+            with self.subTest(method=method):
+                evidence = record('proof-cap', RUN)
+                args = ('proof-cap', 1, CAP, reg.CASES['proof-cap'][0][2], evidence)
+                for history in (reg.requests('proof-cap', 1, selected=True), None):
+                    evidence['request_history'] = history
+                    with self.assertRaisesRegex(ValueError, 'Stale solver receipt'):
+                        reg.review_form(*args, method=method)
+                evidence['request_history'] = reg.requests('proof-cap', 1, selected=True)
+                evidence['proof_receipt']['request_sha256'] = reg.digest(evidence['request_history'])
+                current = reg.review_form(*args, method=method)
+                self.assertEqual(reg.grade(current, approved(current))[0], 0)
+                # A matching request cannot overrule a wrong-law finding.
+                evidence['proof_receipt']['law'] = 'each individual charge stays within cap'
+                current = reg.review_form(*args, method=method)
+                review = approved(current)
+                review['criteria']['proof_scope'].update(verdict='fail', basis='Per-charge bound omits cumulative spend')
+                self.assertIn('evidence=fail', reg.grade(current, review)[1])
+
+    def test_public_review_rejects_another_cases_receipt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, 'record.json')
+            evidence = record('proof-cap', RUN)
+            evidence['proof_receipt'] = record('proof-bug', RUN)['proof_receipt']
+            path.write_text(json.dumps(evidence))
+            for method in ('common', 'compliance'):
+                for action in ('blind', 'rubric', 'check', 'grade'):
+                    with self.subTest(method=method, action=action):
+                        result = cli('regression.py', action, 'proof-cap', '--method', method,
+                                     '--evidence', path, reply=CAP, status=2)
+                        self.assertIn('Stale solver receipt', result)
 
     def test_enforce_observed_budget_and_distinguish_unmeasured_time(self):
         for elapsed, status, dimension in [(15000, 0, 'workflow=pass'), (15001, 1, 'workflow=fail'),

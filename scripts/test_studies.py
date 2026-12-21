@@ -313,11 +313,15 @@ class ScheduledTests(unittest.TestCase):
             with self.subTest(case=case):
                 folder = self.capture(case, tools=1, run={'calls': 1, 'outcome': 'inconclusive', 'elapsed_ms': 200},
                                       receipt={'law': 'spent never exceeds cap', 'assumptions': 'fixed natural cap',
-                                               'request_sha256': reg.digest(self.row('proof-bug')['inputs']),
+                                               'request_sha256': reg.digest(self.row(case)['inputs']),
                                                'receipt_sha256': 'a'*64})
+                # Capture now validates the binding too. Substitute the bad receipt afterward.
                 evidence = folder / 'evidence.json'
+                record = reg.read_json(evidence)
+                record['proof_receipt']['request_sha256'] = reg.digest(self.row('proof-bug')['inputs'])
+                evidence.write_text(json.dumps(record))
                 answer = (folder / 'reply.txt').read_text()
-                for action in ('blind', 'rubric', 'grade'):
+                for action in ('blind', 'rubric', 'check', 'grade'):
                     failure = cli('regression.py', action, case, '1', '--evidence', evidence, reply=answer, status=2)
                     self.assertIn('Stale solver receipt', failure)
                 with self.assertRaisesRegex(ValueError, 'Stale solver receipt'):

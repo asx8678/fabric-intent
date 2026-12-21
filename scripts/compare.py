@@ -251,10 +251,8 @@ def validate_evidence(evidence, row, turn, plan, prior):
             or evidence['subject_version'] not in (subject['version'], 'unknown')
             or evidence['subject_body_sha256'] not in (files.get('SKILL.md', 'none'), 'unknown', None)):
         raise ValueError(f'Stale or cross-arm observation: {case}/{arm}/{turn}')
+    # The history matches the frozen schedule above; the shared check binds any receipt to it.
     reg.evidence_digest(evidence, case, turn)
-    receipt = evidence.get('proof_receipt')
-    if receipt and receipt['request_sha256'] != reg.digest(frozen['request_history']):
-        raise ValueError('Stale solver receipt: request binding differs from scheduled inputs')
     if any(files.get(p) != v for p, v in (evidence['subject_guides'] or {}).items()):
         raise ValueError('Guide outside delivered subset')
     if (evidence['artifact_sha256'] not in ('none', 'invalid') and not reg.is_sha(evidence['artifact_sha256'])

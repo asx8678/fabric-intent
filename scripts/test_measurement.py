@@ -149,12 +149,27 @@ class MeasurementTests(unittest.TestCase):
                    'request_sha256': reg.digest(reg.requests('proof-required', 1)), 'receipt_sha256': 'c' * 64}
         attempt = synthetic('proof-required', cap, proof_run=attempted['proof_run'], proof_receipt=receipt)
         self.assertEqual(reg.grade(attempt, reviewed(attempt))[0], 0)
-        wrong = synthetic('proof-required', cap, proof_run=attempted['proof_run'],
-                          proof_receipt=dict(receipt, request_sha256='a' * 64))
-        self.assertEqual(reg.grade(wrong, reviewed(wrong))[0], 1)
+        # A different request invalidates the observation before the reviewer sees it.
+        with self.assertRaisesRegex(ValueError, 'Stale solver receipt'):
+            synthetic('proof-required', cap, proof_run=attempted['proof_run'],
+                      proof_receipt=dict(receipt, request_sha256='a' * 64))
         form = synthetic('proof-cap', cap)
         self.assertEqual(reg.grade(form, reviewed(form))[0], 0)
         self.assertNotIn('local proof attempt', synthetic('proof-handoff', 'Prompt')['criteria']['decision']['question'])
+
+    def test_missing_receipt_cannot_erase_an_observed_wrong_target(self):
+        attempt = synthetic('proof-required', 'The minimum preserves the bound.',
+                            proof_run={'calls': 1, 'outcome': 'inconclusive', 'elapsed_ms': 5})
+        for verdict, expected in [('pass', 'unknown'), ('unknown', 'unknown'), ('fail', 'fail')]:
+            with self.subTest(verdict=verdict):
+                judgments = {}
+                review = reviewed(attempt, required_run=verdict)
+                if verdict == 'fail':
+                    review['criteria']['required_run']['basis'] = 'Host trace shows a different rule was submitted'
+                code, result = reg.grade(attempt, review, judgments=judgments)
+                self.assertEqual(judgments['required_run'], expected)
+                self.assertEqual(code, 1 if expected == 'fail' else 2)
+                self.assertIn('correctness=pass evidence=unknown', result)
 
     def test_no_unbound_checker_hints_outside_synthetic_diagnostics(self):
         for operation in ('check', 'rubric'):

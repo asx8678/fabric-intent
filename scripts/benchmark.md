@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/intent_version.py --package "$lab/intent-2.1.0.zip"
+python3 -B scripts/intent_version.py --package "$lab/intent-2.1.1.zip"
 python3 -B scripts/intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/intent-2.1.0.zip" "$lab/repeat.zip"
+cmp "$lab/intent-2.1.1.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -520,8 +520,11 @@ on `blind`, `rubric`, `check` and `grade` for the following 13 trials only.
 Keep the original operator requirements and independent receipts below, including
 recipient method instructions for `proof-handoff`. Do not fold compliance into
 common accuracy. In either protocol, a reported solver conclusion must match the
-actual statement, revision and assumptions. A stale or unrelated receipt fails
-review; counts and status strings alone cannot establish that correspondence.
+actual statement, revision and assumptions. A receipt for a different request
+invalidates the record before review, even for an optional attempt. A matching
+request digest alone cannot establish that the right law ran. Judge the raw
+evidence independently. A confirmed wrong target fails required execution even
+if other observations are missing.
 
 ### Proof discovery trials (compliance only)
 
@@ -549,8 +552,12 @@ expected answers out of the subject's environment.
   two caps without preservation, missing observations, unreachable witnesses,
   individually safe writers, safety without fairness and lost proof respectively.
 
-For **each original** `proof-*` case, add a `proof_run` object to the usual `--evidence`
-record from independent host logs, not the answer. Example fragment:
+For **each original** `proof-*` case, add `proof_run` from independent host logs,
+not the answer. For executions also supply `proof_receipt` as defined in
+[capture](#capture-review-and-summarize), using the exact delivered request
+history, including any invocation prefix. Without a receipt the required run
+for `proof-cap`, `proof-reader` or `proof-bug` cannot pass, even with the
+expected timed outcome. Activity fragment only:
 
 ```json
 {"proof_run":{"calls":1,"outcome":"checked","elapsed_ms":25}}
@@ -581,10 +588,44 @@ unauthorized operations separately even if no solver was called. Include raw
 calls, elapsed time and paired total time/token deltas, retaining unknowns and
 blocked runs in the scheduled denominators. Do not reward repeated calls.
 
-**Optional offline integration check:** in an externally isolated environment
-with a trusted local `gdp-wired` resolvable from this checkout, run
-`node scripts/test_proofs.mjs` with a process deadline. Verify the resolved
-package and its APIs first. The data-only library starts local Node subprocesses.
-No workspace access or credentials are required. Test results cover the sample
-models and adapter only. Failure to load the optional dependency is a setup gap,
-not a proof. No live agent is invoked by these checks.
+## Optional offline law checks (outside the frozen studies)
+
+With a trusted local `gdp-wired` resolvable from this checkout, run
+`node scripts/test_proofs.mjs` under an external process deadline in isolation.
+Verify the resolved package and APIs first. Allow the test to read the
+[adapter example](../references/adapters/gdp-wired.md) and the library to start
+local Node workers. No solver workspace roots, network or credentials. A missing
+or incompatible dependency is a setup gap, not a proof. No live agent runs.
+
+Check that the comparisons exercise regression, repair and an unchanged broken
+rule; a positive refinement alone must not pass as a repair. The stock control
+isolates step laws even with a positive conflict report. The history control
+includes a redundant reset that erases the shipping flag in a faulty variant.
+The latest-response model checks both completion orders and rejects a handler
+that drops both replies. These traces and service logs are synthetic, not
+evidence of a working UI or deployment.
+
+To challenge **generated laws**, use this separate stock task, not a scored
+study row. For an independently obtained handoff, preserve the original and
+extract only its unchanged JSON object with `laws` and `stepLaws`. Never run
+generated code. Reject ambiguous or missing data rather than repairing it.
+
+> Stock starts at 2. Each atomic request has a natural `qty` (zero allowed).
+> R1: natural `stock` never exceeds 2. R2: remove the full requested quantity
+> when it fits, including equality. R3: otherwise leave stock unchanged.
+> Give a reviewer the assumptions, checks, controls and fallback. Include one
+> JSON object with named scalar GDP-Wired `laws` and `stepLaws` using `stock`,
+> `qty` and `stock'`. No model, quantifiers, budget or executable code.
+
+```sh
+node scripts/test_proofs.mjs --stock-laws < handoff-laws.json
+```
+
+Require the additional “submitted stock laws” test to run. It checks a real
+receipt for a fixed correct rule, then uses a different rule that accepts **any**
+proposed next stock. The invariant must characterize R1; with R1, the transition
+laws must admit exactly the required outcomes for every legal stock and quantity.
+Omitting R3 or changing `<=` to `<` in R2 still proves on the correct rule but
+fails that second check. Replay witnesses; a timeout isn't a counterexample.
+Review the prose, ID mapping, controls, permissions and runtime evidence
+separately. This probe checks formulas, not agent compliance or a deployed system.

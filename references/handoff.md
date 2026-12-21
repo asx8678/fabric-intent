@@ -45,11 +45,22 @@ Require confirmation only for a wider grant or a governing rule. Include
   distinguishes the reported cause from an alternative and the simpler design
   from one that loses a requirement.
 - Define a check through the consumer with independent expectations, a valid
-  control and a plausible wrong result it must reject. For universal claims
-  include domain, assumptions, law, falsifier and least costly decisive method.
-  Provide a portable fallback. Don't imply a tool grant or hazardous replay.
-  Preserve required commands and coverage. Ask for observed results, skipped
-  checks and a reproducible account of limits on the final revision.
+  control and a plausible wrong result it must reject. Preserve required
+  commands and coverage. Ask for observed results, skipped checks and a
+  reproducible account of limits on the final revision.
+
+For [universal claims](formal-verification.md), put the actual laws in the
+copy, not just “prove it” or a link. For each ID give the domain, starting
+states, assumptions to verify, trigger and required observations (including
+refusals and unchanged fields). Distinguish one step, history and progress.
+Give a legal positive case and a falsifier that a weaker law would miss. Ask
+which requirements could still fail with every law satisfied.
+
+Name the least costly decisive method, any required tool and a portable
+fallback without implying permission or hazardous replay. Ask the recipient
+to match the exact statements and assumptions to checked results, report
+unsupported obligations and distinguish model evidence from independent
+observations of the real system. A fallback doesn't fulfill a required run.
 
 For revisions, replace superseded directions everywhere. Check the copy alone
 against the original and explicit amendments. Return the whole revised prompt

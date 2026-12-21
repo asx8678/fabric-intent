@@ -6,6 +6,19 @@ and clarifications. For each release update `metadata.version` and the title in
 `SKILL.md`, then add the newest release first here. Don't reuse a version for
 different releases.
 
+## 2.1.1
+
+- Verify fixes against the original failure and a valid control. Check both
+  revisions and every requested law. A positive comparison or conflict check
+  alone doesn't show that the bug is fixed.
+- Use normal npm resolution from the caller and respect discovery limits.
+  Check the TypeScript reader's capabilities before claiming source coverage.
+- Reject stale solver receipts before review. Require evidence for mandatory
+  runs and preserve confirmed failures when other observations are missing.
+  Regenerate assessments with the updated evaluator.
+- Expand offline checks for incomplete laws, shipping history across restarts,
+  duplicate service effects and stale responses.
+
 ## 2.1.0
 
 - Check whether local `gdp-wired` can help with each claim, without waiting

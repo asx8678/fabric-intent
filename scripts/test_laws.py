@@ -55,6 +55,30 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(replay(create_again), ([0, 1, 1, 1], [1, 3]))
 
 
+class GrantTests(unittest.TestCase):
+    def test_every_event_has_one_authorized_outcome(self):
+        # Independent event table: (next live, write increment) for the Boolean model.
+        bits = (False, True)
+        for live, cancel, request in product(bits, repeat=3):
+            with self.subTest(live=live, cancel=cancel, request=request):
+                if cancel or not live:
+                    expected = (False, 0)
+                elif request:
+                    expected = (True, 1)
+                else:
+                    expected = (True, 0)
+                # The old implications also allow an idle write or a lost grant.
+                weak = {(keep, delta) for keep, delta in product(bits, (0, 1))
+                        if ((live and not cancel) or (not keep and delta == 0))
+                        and (not live or cancel or not request or delta == 1)}
+                strong = {out for out in weak if out[0] == (live and not cancel)
+                          and out[1] == int(live and request and not cancel)}
+                self.assertEqual(strong, {expected})
+                if live and not cancel and not request:
+                    self.assertIn((True, 1), weak)
+                    self.assertIn((False, 0), weak)
+
+
 def charge(cap, spent, cost, *, reject_zero=False):
     admitted = cost <= cap - spent and not (reject_zero and cost == 0)
     return admitted, spent + cost if admitted else spent
