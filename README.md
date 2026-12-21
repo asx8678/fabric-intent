@@ -33,18 +33,23 @@ For the date filter, a useful check includes an order at 11:59 PM on the last da
 
 </details>
 
+## How gdp-wired checks a rule
+
+Intent can use gdp-wired to check whether a rule holds for every allowed input. Take the [spending-cap example](scripts/test_proofs.mjs): the recorded total must never exceed $100. What if we cap each charge instead?
+
+![Four parallel trials flag two $60 charges. Replaying them from zero confirms a $120 total, breaking the $100 cap.](docs/images/gdp-search.svg)
+
+The diagrams illustrate the idea, not a live run. A GPU can try several sequences in parallel. Replaying two $60 charges from zero confirms the bug: the total reaches $120. Even if every sample passed, that wouldn’t prove the rule.
+
+![Capping the running total keeps it at $100. The proof checks the starting value and every possible update.](docs/images/gdp-proof.svg)
+
+The fix caps the **running total**. It starts at zero, and every update takes the smaller of `spent + cost` and $100. A small independent checker (the *kernel*) verifies the proof. That covers the model; the running code still needs testing.
+
 ## Requirements
 
 - **To use Intent:** a coding agent that loads skills, such as Codex, Pi, or Antigravity CLI. Intent needs no background service. Your host controls permissions.
 - **To install from source:** Python 3.10 or newer. Node.js 20+ is for maintainer checks, not everyday use.
-- **For formal verification:** [gdp-wired](references/adapters/gdp-wired.md) is optional unless your task or project requires it. For example, it can help check whether a sequence of withdrawals could make a balance negative. Intent does not install it automatically.
-
-<details>
-<summary>See a counterexample to a withdrawal rule</summary>
-
-![A faulty withdrawal rule lets a $10 balance fall to negative $2. A guard rejects the $12 withdrawal.](docs/images/withdrawal-proof.svg)
-
-</details>
+- **For formal verification:** [gdp-wired](references/adapters/gdp-wired.md) is optional unless your task or project requires it. Intent does not install it automatically. A GPU is not required.
 
 ## Install
 

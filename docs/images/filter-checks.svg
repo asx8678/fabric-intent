@@ -1,41 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="394" viewBox="0 0 1080 394" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif" stroke-linecap="round" stroke-linejoin="round">
-<title id="title">Check both sides of midnight</title><desc id="desc">Example: March 1 to 31, local time. An order at the start and one at 23:59 on March 31 belong in the results. April 1 at midnight does not.</desc>
-<defs>
-  <linearGradient id="night" x2="1" y2="1"><stop stop-color="#0d1932"/><stop offset="1" stop-color="#162d53"/></linearGradient>
-  <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1" fill="#93b0ea" opacity=".17"/></pattern>
-</defs>
-<style>
-  .pulse, .signal { opacity: 0 }
-  @media (prefers-reduced-motion: no-preference) {
-    .signal { stroke-dasharray: 12 108; animation: travel 4800ms linear infinite }
-    .pulse { animation: highlight 4800ms ease-out infinite }
-  }
-  @keyframes travel {
-    0% { opacity: 0; stroke-dashoffset: 12 }
-    2%, 14% { opacity: 1 }
-    16.667%, 100% { opacity: 0; stroke-dashoffset: -100 }
-  }
-  @keyframes highlight {
-    0%, 24%, 100% { opacity: 0 }
-    5%, 16% { opacity: 1 }
-  }
-</style>
-<rect width="1080" height="394" rx="24" fill="url(#night)"/><rect width="1080" height="394" rx="24" fill="url(#dots)"/>
-<text x="36" y="55" font-size="32" fill="#f6f8ff" font-weight="600" text-anchor="start">Check both sides of midnight</text><text x="1042" y="52" font-size="18" fill="#a8c5ff" font-weight="700" text-anchor="end">INTENT    /    03</text>
-<text x="36" y="103" font-size="18" fill="#a8c5ff" font-weight="700" text-anchor="start">REQUESTED RANGE   /   MARCH 1 – 31   ·   LOCAL TIME</text>
-<rect x="176" y="164" width="548" height="58" fill="#7cf1d4" opacity=".09"/><path d="M36 193H1044" stroke="#547198" stroke-width="3" fill="none"/><path d="M176 193H540" stroke="#49658a" stroke-width="3" fill="none"/>
-<path class="signal" style="animation-delay:400ms" d="M176 193H540" pathLength="100" stroke="#7cf1d4" stroke-width="5" fill="none"/><path d="M540 193H724" stroke="#49658a" stroke-width="3" fill="none"/>
-<path class="signal" style="animation-delay:2000ms" d="M540 193H724" pathLength="100" stroke="#7cf1d4" stroke-width="5" fill="none"/><path d="M724 193H904" stroke="#49658a" stroke-width="3" fill="none"/>
-<path class="signal" style="animation-delay:3200ms" d="M724 193H904" pathLength="100" stroke="#ffcf82" stroke-width="5" fill="none"/><path d="M724 142V238" stroke="#ffcf82" stroke-width="3" fill="none"/>
-<text x="176" y="152" font-size="24" fill="#f6f8ff" font-weight="600" text-anchor="middle">Mar 1 · 00:00</text><circle cx="176" cy="193" r="10" fill="#7cf1d4"/>
-<g class="pulse" style="animation-delay:0ms"><circle cx="176" cy="193" r="22" fill="none" stroke="#7cf1d4" stroke-width="3"/></g>
-<text x="176" y="266" font-size="24" fill="#7cf1d4" font-weight="600" text-anchor="middle">Keep start</text>
-<text x="540" y="152" font-size="24" fill="#f6f8ff" font-weight="600" text-anchor="middle">Mar 31 · 23:59</text><circle cx="540" cy="193" r="10" fill="#7cf1d4"/>
-<g class="pulse" style="animation-delay:1600ms"><circle cx="540" cy="193" r="22" fill="none" stroke="#7cf1d4" stroke-width="3"/></g>
-<text x="540" y="266" font-size="24" fill="#7cf1d4" font-weight="600" text-anchor="middle">Include last minute</text>
-<text x="904" y="152" font-size="24" fill="#f6f8ff" font-weight="600" text-anchor="middle">Apr 1 · 00:00</text><circle cx="904" cy="193" r="10" fill="#ffcf82"/>
-<g class="pulse" style="animation-delay:3200ms"><circle cx="904" cy="193" r="22" fill="none" stroke="#ffcf82" stroke-width="3"/></g>
-<text x="904" y="266" font-size="24" fill="#ffcf82" font-weight="600" text-anchor="middle">Exclude next day</text>
-<rect x="36" y="302" width="1008" height="60" rx="16" fill="#162844" stroke="#405877" stroke-width="2"/>
-<text x="540" y="340" font-size="23" fill="#c0cde6" font-weight="400" text-anchor="middle">Compare the returned order IDs with the expected set for all three cases.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="328" viewBox="0 0 1080 328" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif">
+  <title id="title">Which orders belong in March?</title>
+  <desc id="desc">Local times. Include order A at the start of March and B at 23:59 on March 31. Exclude C at midnight on April 1. The right endpoint is open.</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2=".2"><stop stop-color="#0a152d"/><stop offset="1" stop-color="#0d2439"/></linearGradient>
+    <linearGradient id="range"><stop stop-color="#1e4c6e"/><stop offset="1" stop-color="#15494d"/></linearGradient>
+    <pattern id="ticks" width="28" height="32" patternUnits="userSpaceOnUse"><path d="M0 0v12" stroke="#8dcad2" stroke-width="3"/></pattern>
+  </defs>
+  <style>
+    .cursor { opacity: 0 }
+    @media (prefers-reduced-motion: no-preference) {
+      .cursor { animation: test 4800ms cubic-bezier(.77,0,.175,1) infinite }
+    }
+    /* Pause at each order; the last sample is exactly on the excluded boundary. */
+    @keyframes test {
+      0%, 100% { opacity: 0 }
+      5%, 90% { opacity: 1 }
+      0%, 19% { transform: translateX(0) }
+      37%, 56% { transform: translateX(370px) }
+      74%, 100% { transform: translateX(740px) }
+    }
+  </style>
+  <rect width="1080" height="328" rx="24" fill="url(#night)"/>
+  <text x="40" y="56" font-weight="bold" font-size="34" fill="#f4f8ff">Which orders belong in March?</text>
+  <text x="1040" y="54" font-size="24" text-anchor="end" fill="#c9daf5">Local time</text>
+  <g font-size="27" text-anchor="middle" fill="#d7e9ff">
+    <text x="170" y="122">Mar 1 · 00:00</text>
+    <text x="540" y="122">Mar 31 · 23:59</text>
+    <text x="910" y="122">Apr 1 · 00:00</text>
+  </g>
+  <rect x="40" y="164" width="1000" height="52" rx="9" fill="#192e4b"/>
+  <rect x="170" y="164" width="740" height="52" fill="url(#range)"/>
+  <rect x="48" y="164" width="984" height="50" fill="url(#ticks)" opacity=".55"/>
+  <path d="M170 152v76m0-38H910" stroke="#6bdec8" stroke-width="3"/>
+  <path d="M910 146v88" stroke="#ffce85" stroke-width="3" stroke-dasharray="5 4"/>
+  <g fill="#80f3da" stroke="#0b223b" stroke-width="4">
+    <circle cx="170" cy="190" r="21"/><circle cx="540" cy="190" r="21"/>
+    <circle cx="910" cy="190" r="19" fill="#0b223b" stroke="#ffce85"/>
+  </g>
+  <g fill="#0b223b" font-size="23" font-weight="bold" text-anchor="middle">
+    <text x="170" y="198">A</text><text x="540" y="198">B</text><text x="910" y="198" fill="#ffce85">C</text>
+  </g>
+  <g class="cursor" fill="none" stroke="#effaff" stroke-width="3">
+    <circle cx="170" cy="190" r="30"/>
+    <path d="M160 136h20l-10 11Z" fill="#effaff" stroke="none"/>
+  </g>
+  <g fill="#80f3da" font-size="26" font-weight="bold" text-anchor="middle">
+    <text x="170" y="279">Include the start</text>
+    <text x="540" y="279">Include the last minute</text>
+    <text x="910" y="279" fill="#ffce85">Exclude midnight</text>
+  </g>
 </svg>

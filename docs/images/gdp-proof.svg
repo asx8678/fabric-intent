@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1080" height="584" viewBox="0 0 1080 584" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif">
+  <title id="title">Check the corrected rule</title>
+  <desc id="desc">Illustrative proof, not a live result. After two $60 charges the faulty model records $120. Capping the running total records $100. For the corrected model, zero satisfies the cap and every step takes the minimum of the new total and 100. An independent kernel checks the proof. Without proof or a confirmed failure, the question is unresolved.</desc>
+  <defs>
+    <linearGradient id="back" x2="1" y2=".7">
+      <stop stop-color="#080f20"/><stop offset=".58" stop-color="#0b1930"/><stop offset="1" stop-color="#0a2435"/>
+    </linearGradient>
+    <linearGradient id="first"><stop stop-color="#2669d9"/><stop offset="1" stop-color="#468eff"/></linearGradient>
+    <linearGradient id="next"><stop stop-color="#225bb3"/><stop offset="1" stop-color="#3177d9"/></linearGradient>
+    <linearGradient id="safe"><stop stop-color="#137668"/><stop offset="1" stop-color="#198576"/></linearGradient>
+    <linearGradient id="rim" x2=".4" y2="1"><stop stop-color="#84f9e2"/><stop offset="1" stop-color="#256ca3"/></linearGradient>
+    <pattern id="over" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+      <rect width="12" height="12" fill="#a1324c"/><rect width="5" height="12" fill="#cd4b66"/>
+    </pattern>
+    <!-- A shield distinguishes the independent software checker from the search hardware. -->
+    <path id="kernel" d="M0-48Q22-35 43-33V-7Q43 30 0 51Q-43 30-43-7V-33Q-22-35 0-48Z"/>
+    <clipPath id="bars">
+      <rect x="276" y="136" width="600" height="54" rx="9"/><rect x="276" y="210" width="500" height="54" rx="9"/>
+    </clipPath>
+  </defs>
+  <style>
+    text { font-variant-numeric: tabular-nums }
+    .token, .seal { opacity: 0 }
+    @media (prefers-reduced-motion: no-preference) {
+      .shutter { animation: record 4800ms cubic-bezier(.23,1,.32,1) infinite }
+      .token { animation: submit 4800ms linear infinite }
+      .seal { animation: checked 4800ms cubic-bezier(.23,1,.32,1) infinite }
+    }
+    /* Reveal the same $60 steps on both rows. The red segment never moves below the limit. */
+    @keyframes record {
+      0%, 4%, 100% { transform: translateX(0); opacity: 1 }
+      17%, 24% { transform: translateX(300px); opacity: 1 }
+      38%, 90% { transform: translateX(600px); opacity: 1 }
+      91% { transform: translateX(600px); opacity: 0 }
+      92% { transform: translateX(0); opacity: 0 }
+    }
+    @keyframes submit {
+      0%, 43% { opacity: 0; transform: translate(0,0) }
+      46%, 63% { opacity: 1 }
+      57% { transform: translate(108px,0) }
+      62% { transform: translate(136px,30px) }
+      66%, 100% { opacity: 0; transform: translate(174px,30px) }
+    }
+    @keyframes checked { 0%, 64%, 97%, 100% { opacity: 0 } 70%, 90% { opacity: 1 } }
+  </style>
+  <rect width="1080" height="584" rx="24" fill="url(#back)"/>
+  <g font-size="34" fill="#f5f9ff" font-weight="bold">
+    <text x="40" y="58" fill="#83bafe">02</text><text x="104" y="58">Cap the running total</text>
+  </g>
+  <text x="1040" y="55" font-size="23" fill="#b6c9e8" text-anchor="end">Two $60 charges</text>
+  <!-- Both rows use the same scale: 5 units per dollar. -->
+  <g fill="#c9d9ef" font-size="23" text-anchor="middle">
+    <text x="276" y="112">$0</text><text x="576" y="112">$60</text>
+    <text x="776" y="112" fill="#ffd799" font-weight="bold">$100 limit</text>
+  </g>
+  <g fill="#e6f0ff" font-size="27" font-weight="bold">
+    <text x="40" y="172">Per-charge cap</text><text x="40" y="246">Total cap</text>
+    <text x="944" y="172" fill="#ffa5b1">$120</text><text x="944" y="246" fill="#80edd3">$100</text>
+  </g>
+  <g clip-path="url(#bars)">
+    <rect x="276" y="136" width="300" height="128" fill="url(#first)"/>
+    <rect x="576" y="136" width="200" height="54" fill="url(#next)"/>
+    <rect x="776" y="136" width="100" height="54" fill="url(#over)"/>
+    <rect x="576" y="210" width="200" height="54" fill="url(#safe)"/>
+    <path d="M576 136v128" stroke="#0b1b38" stroke-width="3"/>
+    <g fill="white" font-size="24" text-anchor="middle" font-weight="bold">
+      <text x="426" y="171">+$60</text><text x="426" y="245">+$60</text>
+      <text x="676" y="171">+$60</text><text x="676" y="245">+$40</text>
+    </g>
+    <rect class="shutter" opacity="0" x="276" y="136" width="600" height="128" fill="#162f52"/>
+  </g>
+  <path d="M776 120v160" stroke="#ffd799" stroke-width="3" stroke-dasharray="5 4"/>
+  <path d="M908 154l17 17m0-17-17 17" stroke="#ffa5b1" stroke-linecap="round" stroke-width="4"/>
+  <path d="M906 236l8 8 14-16" stroke="#80edd3" stroke-linecap="round" stroke-linejoin="round" stroke-width="4" fill="none"/>
+  <path d="M40 298h1000" stroke="#304866"/>
+  <text x="40" y="343" fill="#f3f8ff" font-size="29" font-weight="bold">Prove the total cap for every charge</text>
+  <g font-size="23" font-weight="bold" fill="#99caff">
+    <text x="40" y="406">Start</text><text x="40" y="473">Step</text>
+  </g>
+  <g font-size="24" font-family="Menlo, Consolas, monospace" fill="#d2e8ff"><text x="147" y="406">0 ≤ 100</text><text x="147" y="473">min(spent + cost, 100) ≤ 100</text></g>
+  <g stroke="#5279a7" stroke-width="2.5" fill="none" stroke-linejoin="round">
+    <path d="M592 397h108l28 30h36M592 464h108l28-30h36"/>
+    <g fill="#89bdff"><circle cx="592" cy="397" r="4"/><circle cx="592" cy="464" r="4"/></g>
+    <g fill="#9feaff" stroke="#b6e4ff">
+      <circle class="token" cx="592" cy="397" r="5"/>
+      <g transform="translate(0 861) scale(1 -1)"><circle class="token" cx="592" cy="397" r="5"/></g>
+    </g>
+  </g>
+  <g transform="translate(809 431)">
+    <use xlink:href="#kernel"/>
+    <use xlink:href="#kernel" fill="#123b49" stroke="url(#rim)" stroke-width="3"/>
+    <use xlink:href="#kernel" class="seal" fill="#23766e" stroke="#86f9e9" stroke-width="3"/>
+    <path d="M-18-2-5 11 18-13" fill="none" stroke="#8cfce1" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"/>
+  </g>
+  <text x="881" y="419" fill="#d5eaff" font-size="23">Proof kernel</text>
+  <text x="881" y="452" fill="#89f4dc" font-size="26" font-weight="bold">Verified</text>
+  <g fill="#bdcde7" font-size="23">
+    <path d="M40 512h1000" stroke="#304866"/>
+    <text x="40" y="557">No checked proof or confirmed violation?</text>
+    <text x="1040" y="557" text-anchor="end" fill="#ffda99" font-weight="bold">Unresolved</text>
+  </g>
+</svg>
