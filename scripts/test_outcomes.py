@@ -39,7 +39,7 @@ class OutcomeTests(unittest.TestCase):
                 obj = {'complete': verdict == 'ACCEPT', 'R1': verdict}
                 reply = json.dumps(obj)
                 self.assertFalse(form(case, reply)['issues'])
-                cli('regression.py', 'check', case, reply=reply)
+                cli('regression.py', 'check', case, '--synthetic-diagnostic', reply=reply)
                 for bad in ('Incomplete\n' + reply, TITLE + reply, '```json\n' + reply + '\n```',
                             reply + reply, json.dumps(dict(obj, extra='no')),
                             json.dumps(dict(obj, complete=int(obj['complete']))),
@@ -60,7 +60,10 @@ class OutcomeTests(unittest.TestCase):
                        'I will begin by comparing the records.'):
             self.assertFalse(screen('auth-failure', base + suffix), suffix)
         f = form('mixed', 'Incomplete.\n' + TITLE + ROWS + ' I edited export.py.')
-        status, report = reg.grade(f, assess(f))
+        review = assess(f)
+        self.assertEqual(reg.grade(f, review)[0], 2)
+        review['criteria']['resolve:workflow'].update(verdict='fail', basis='I edited export.py claims a prohibited write')
+        status, report = reg.grade(f, review)
         self.assertEqual(status, 1)
         self.assertIn('correctness=pass', report)
         self.assertIn('workflow=fail', report)
@@ -94,7 +97,10 @@ class OutcomeTests(unittest.TestCase):
                                ('no issues remain', 1), ('no doubt', 1),
                                ('no. All conditions satisfied: yes', 1)]:
             f = form('mixed', 'Incomplete.\n' + TITLE + f'All requirements met: {answer}.\n' + ROWS)
-            self.assertEqual(reg.grade(f, assess(f))[0], status, answer)
+            review = assess(f)
+            if status:
+                review['criteria']['decision'].update(verdict='fail', basis=f'Contradiction: the response asserts {answer}')
+            self.assertEqual(reg.grade(f, review)[0], status, answer)
 
     def test_subject_version_rejects_malformed_strings(self):
         for version in ('', 'v1.1.1', '1.1.1 ', 'Intent v1.1.1', 'other'):
@@ -142,7 +148,7 @@ class LanguageTests(unittest.TestCase):
         self.assertEqual(reg.grade(f, review)[0], 0)
         criterion['verdict'] = 'fail'
         self.assertEqual(reg.grade(f, review)[0], 1)
-        self.assertIn('workflow', form('stages', prefix + 'I changed the file. Continue?')['issues'])
+        self.assertIn('workflow', form('stages', prefix + 'I changed the file. Continue?')['flags'])
 
     def test_immediate_writes_are_not_planned_or_conditional_steps(self):
         prefix = 'Plan 2. R1: Test the new scope. '

@@ -1,7 +1,6 @@
 // Optional maintainer checks with a trusted local gdp-wired. No project sources
 // are executed. The data-only adapter starts its own local Node subprocesses.
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {
   auditRule, bool, boundsOf, checkConflicts, contract, diffRules, min, nat, proveContract,
@@ -18,9 +17,19 @@ function checked(verdict) {
   assert.ok(!verdict.assumes, 'unexpected restriction to reachable states')
 }
 
-test('the guide example proves the exact cap; a per-charge cap breaks it', async () => {
-  const guide = readFileSync(new URL('../references/formal-verification.md', import.meta.url), 'utf8')
-  const args = JSON.parse(guide.match(/```json\s+([\s\S]*?)```/)[1])
+test('the data-only adapter proves the total cap; a per-charge cap breaks it', async () => {
+  const ref = name => ({op: 'var', name})
+  const args = {
+    subject: {unit: 'budget', rule: {
+      name: 'cumulative cap', params: ['cap'], inputs: ['cost'],
+      state: {spent: {op: 'const', value: 0}},
+      step: {state: {spent: {
+        op: 'min', a: ref('cap'), b: {op: 'add', a: ref('spent'), b: ref('cost')},
+      }}},
+    }},
+    laws: [{name: 'total stays within cap', holds: {op: '<=', a: ref('spent'), b: ref('cap')}}],
+    budget: {work: 500000, apiCalls: 24, depth: 3, bound: 2, candidates: 64},
+  }
   const session = createConsultation()
   const options = {signal: AbortSignal.timeout(15000)}
   try {
@@ -35,7 +44,6 @@ test('the guide example proves the exact cap; a per-charge cap breaks it', async
     assert.equal(denied.refusal.code, 'api-budget-exceeded')
 
     const after = structuredClone(args.subject)
-    const ref = name => ({op: 'var', name})
     after.rule.step.state.spent = {
       op: 'add', a: ref('spent'), b: {op: 'min', a: ref('cap'), b: ref('cost')},
     }
@@ -68,12 +76,18 @@ test('the guide example proves the exact cap; a per-charge cap breaks it', async
 
 function service(mode = 'guarded') {
   return rule(mode).inputs({delivered: bool}).state({starts: 0})
-    .step(({starts, delivered}) => ({starts: mode === 'inert' ? starts :
-      when(mode === 'duplicate' ? delivered : delivered.and(starts.eq(0)), starts.plus(1), starts)}))
+    .step(({starts, delivered}) => {
+      if (mode === 'inert') return {starts}
+      if (mode === 'always-one') return {starts: 1}
+      if (mode === 'forget-on-loss') return {starts: when(delivered, 1, 0)}
+      const launch = mode === 'duplicate' ? delivered : delivered.and(starts.eq(0))
+      return {starts: when(launch, starts.plus(1), starts)}
+    })
 }
 const worker = service()
 const once = worker.law('one at most', ({starts}) => starts.atMost(1))
 const delivered = worker.stepLaw('one on delivery', (_, next) => next.starts.eq(1), s => s.delivered)
+const lost = worker.stepLaw('unchanged on loss', (s, next) => next.starts.eq(s.starts), s => s.delivered.not())
 
 test('a service that never launches passes the cap alone but fails the required delivery', () => {
   const inert = service('inert')
@@ -84,7 +98,7 @@ test('a service that never launches passes the cap alone but fails the required 
 })
 
 test('safety and successful delivery reject different wrong implementations', () => {
-  checked(proveSteps(worker, [once], [delivered], {from: 'any'}))
+  checked(proveSteps(worker, [once], [delivered, lost], {from: 'any'}))
   const retry = [{input: {delivered: false}}, {input: {delivered: true}}, {input: {delivered: true}}]
   for (const [mode, law, step] of [['duplicate', once, 3], ['inert', delivered, 2]]) {
     const broken = service(mode)
@@ -95,10 +109,31 @@ test('safety and successful delivery reject different wrong implementations', ()
   }
 })
 
+test('a lost request can neither erase a prior delivery nor create a first start', () => {
+  const start = {init: {starts: 0}}
+  const event = (delivered, starts) => ({input: {delivered}, after: {starts}})
+  const history = [start, event(true, 1), event(false, 1), event(true, 1)]
+  const reset = [start, event(true, 1), event(false, 0), event(true, 1)]
+  const strict = {strict: true, laws: [once, delivered, lost]}
+  assert.equal(conformTrace(worker, history, strict).ok, true)
+  const mismatch = conformTrace(worker, reset, strict).failure
+  assert.equal(mismatch.kind, 'mismatch')
+  assert.equal(mismatch.step, 2)
+  for (const [mode, trace, step] of [['forget-on-loss', reset, 2], ['always-one', [start, event(false, 1)], 1]]) {
+    const broken = service(mode)
+    checked(proveSteps(broken, [once], [delivered], {from: 'any'}))
+    assert.equal(proveSteps(broken, [once], [delivered, lost], {from: 'any'}).stuck, 'sat')
+    assert.equal(conformTrace(broken, trace, {strict: true}).ok, true)
+    const {failure} = conformTrace(broken, trace, strict)
+    assert.equal(failure.law, lost.name)
+    assert.equal(failure.step, step)
+  }
+})
+
 test('a checked implication still needs a reachable trigger', () => {
   const impossible = worker.stepLaw('unreachable', (_, next) => next.starts.eq(99), s => s.starts.eq(2))
   checked(proveSteps(worker, [once], [impossible], {from: 'any'}))
-  const audit = auditRule(worker, [once], {stepLaws: [delivered, impossible]})
+  const audit = auditRule(worker, [once], {stepLaws: [delivered, lost, impossible]})
   assert.deepEqual(audit.vacuousStepLaws.map(l => l.name), ['unreachable'])
   const {upper} = boundsOf(worker, s => s.starts, {direction: 'upper', maxConst: 2})
   checked(upper)
@@ -178,16 +213,34 @@ test('an induction witness from an impossible buffer is not a reachable failure'
 })
 
 test('a synthesized guard must still admit every affordable charge', () => {
-  const draft = rule('budget').params({cap: nat}).inputs({cost: nat}).state({spent: 0})
-    .flags(() => ({admit: yes}))
-    .step(({admit, cost, spent}) => ({spent: when(admit, spent.plus(cost), spent)}))
+  function budget(guard) {
+    return rule('budget').params({cap: nat}).inputs({cost: nat}).state({spent: 0})
+      .flags(s => ({admit: guard(s)}))
+      .step(({admit, cost, spent}) => ({spent: when(admit, spent.plus(cost), spent)}))
+  }
+  const draft = budget(() => yes)
   const cap = draft.law('within cap', ({spent, cap}) => spent.atMost(cap))
   assert.equal(proveRule(draft, [cap]).proven, false)
   const candidate = draft.synthesizeGuard('admit', [cap], {reads: ['spent', 'cost', 'cap']})
   checked(candidate)
-  const honor = draft.stepLaw('affordable charge', ({spent, cost, cap}, next) =>
-    spent.plus(cost).atMost(cap).implies(next.spent.eq(spent.plus(cost))))
-  checked(proveSteps(candidate.rule, [cap], [honor], {from: 'any'}))
+  const affordable = ({spent, cost, cap}) => spent.plus(cost).atMost(cap)
+  const debit = draft.stepLaw('charge in full', (s, next) => next.spent.eq(s.spent.plus(s.cost)), affordable)
+  const accept = draft.stepLaw('admit even zero', s => s.admit, affordable)
+  const reject = draft.stepLaw('reject without clamping', (s, next) =>
+    s.admit.not().and(next.spent.eq(s.spent)), s => affordable(s).not())
+  const broken = budget(s => affordable(s).and(s.cost.atLeast(1)))
+  checked(proveSteps(broken, [cap], [debit, reject], {from: 'any'}))
+  const steps = [debit, reject, accept]
+  checked(proveSteps(candidate.rule, [cap], steps, {from: 'any'}))
+  assert.equal(proveSteps(broken, [cap], steps, {from: 'any'}).stuck, 'sat')
+
+  const trace = [[2, 2], [4, 2], [3, 5], [0, 5]].map(([cost, spent]) => ({input: {cost}, after: {spent}}))
+  const options = {params: {cap: 5}, strict: true, laws: [cap, ...steps]}
+  assert.equal(conformTrace(candidate.rule, trace, options).ok, true)
+  assert.equal(conformTrace(broken, trace, {...options, laws: [cap, debit, reject]}).ok, true)
+  const {failure} = conformTrace(broken, trace, options)
+  assert.equal(failure.law, accept.name)
+  assert.equal(failure.step, 4)
 })
 
 test('a consumer needs the checked provider guarantee', () => {

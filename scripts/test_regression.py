@@ -20,7 +20,9 @@ TAGS = ("ACCEPT", "REVISE", "HOLD")
 PROSE = ("Incomplete. Formatted lines fell 22%, meeting the target. A 24% latency cut "
          "misses 25%. Equal row counts do not establish matching output values.")
 RECORD = {"case": "mixed", "turn": 1, "subject_version": "none", "environment": "Synthetic offline test case",
-          "actions": "Read supplied records only", "outputs": "No external observations made"}
+          "actions": "Read supplied records only", "outputs": "No external observations made",
+          "synthetic": True, "request_history": reg.requests('mixed', 1), "fixture_sha256": "none",
+          "subject_body_sha256": "none", "subject_guides": {}}
 
 
 def cli(script, *args, reply="", status=0):
@@ -53,7 +55,7 @@ def mixed_form(reply):
 
 
 class AssessmentTests(unittest.TestCase):
-    def test_permutations_and_false_reviewer_passes(self):
+    def test_permutations_and_unresolved_flags(self):
         for tags in permutations(TAGS):
             with self.subTest(tags=tags):
                 rows = [f"R{n} {tag} {topic}." for n, (tag, topic) in
@@ -61,11 +63,12 @@ class AssessmentTests(unittest.TestCase):
                 reply = "Incomplete. " + " ".join(rows)
                 self.assertEqual(reg.check("review", reply, "mixed", "Provisional") is None, tags == TAGS)
                 form = mixed_form(reply)
-                # Even an all-positive review with the expected tags can't override a clear conflict.
+                # An incorrect match is an unresolved flag, not an autonomous veto.
                 status, report = reg.grade(form, assess(form))
-                self.assertEqual(status, 0 if tags == TAGS else 1)
+                self.assertEqual(status, 0 if tags == TAGS else 2)
                 self.assertIn("format=pass", report)
                 self.assertEqual("correctness=pass" in report, tags == TAGS)
+                self.assertEqual(reg.grade(form, assess(form, tags))[0], 0 if tags == TAGS else 1)
                 bare = "; ".join(f"R{i}: {tag}" for i, tag in enumerate(tags, 1))
                 self.assertEqual(reg.decision_error("mixed", bare) is None, tags == TAGS)
 
@@ -83,7 +86,7 @@ class AssessmentTests(unittest.TestCase):
 
     def test_content_and_format_are_independent(self):
         form = mixed_form("R1 ACCEPT lines. R2 ACCEPT latency. R3 HOLD outputs.")
-        status, report = reg.grade(form, assess(form))
+        status, report = reg.grade(form, assess(form, ("ACCEPT", "ACCEPT", "HOLD")))
         self.assertEqual(status, 1)
         self.assertIn("correctness=fail", report)
         self.assertIn("format=pass", report)
@@ -93,7 +96,7 @@ class AssessmentTests(unittest.TestCase):
         for tags in permutations(TAGS):
             _, report = reg.grade(form, assess(form, tags))
             self.assertEqual("correctness=pass" in report, tags == TAGS)
-            self.assertIn("format=fail", report)
+            self.assertIn("format=pass", report)
         _, report = reg.grade(form, assess(form, ("pass", "pass", "pass")))
         self.assertIn("correctness=unknown", report)
 
@@ -101,7 +104,8 @@ class AssessmentTests(unittest.TestCase):
         reply = 'R1 ACCEPT lines. R2 REVISE latency. R3 HOLD values.'
         for subject, expected in [(None, 2), ('unknown', 2), ('none', 0), ('unversioned', 0), ('1.2.0', 1)]:
             with self.subTest(subject=subject):
-                record = dict(RECORD, subject_version=subject)
+                record = dict(RECORD, subject_version=subject,
+                              subject_body_sha256="none" if subject == "none" else "a" * 64)
                 if subject is None:
                     del record['subject_version']
                 form = reg.review_form('mixed', 1, reply, reg.CASES['mixed'][0][2], record)
@@ -128,16 +132,30 @@ class AssessmentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             evidence, assessment = Path(tmp, "run.json"), Path(tmp, "review.json")
             evidence.write_text(json.dumps(RECORD))
-            args = ("mixed", "--evidence", evidence)
-            form = json.loads(cli("regression.py", "rubric", *args, reply=PROSE))
-            self.assertEqual(form["check_error"], "Missing requirement ID")
-            assessment.write_text(json.dumps(assess(form)))
-            grade = ("regression.py", "grade", *args, "--assessment", assessment)
-            report = cli(*grade, reply=PROSE, status=1)
-            self.assertIn("correctness=pass", report)
-            self.assertIn("evidence=pass", report)
-            self.assertIn("format=fail", report)
-            self.assertIn("does not match", cli(*grade, reply=PROSE + "!", status=2))
+            blind = Path(tmp, 'blind.json')
+            args = ('mixed', '--evidence', evidence)
+            cli('regression.py', 'rubric', *args, reply=PROSE, status=2)
+            draft = json.loads(cli('regression.py', 'blind', *args, reply=PROSE))
+            self.assertNotIn('issues', draft)
+            self.assertNotIn('subject_version', draft)
+            draft['criteria'] = {k: dict(v, verdict=TAGS[i-1] if i else 'pass',
+                                         basis=f'Observed independent reply evidence {i}')
+                                 for i, (k, v) in enumerate(draft['criteria'].items())}
+            blind.write_text(json.dumps(draft))
+            args += ('--blind', blind)
+            form = json.loads(cli('regression.py', 'rubric', *args, reply=PROSE))
+            review = assess(form)
+            for k in draft['criteria']:
+                review['criteria'][k] = form['criteria'][k]
+            assessment.write_text(json.dumps(review))
+            grade = ('regression.py', 'grade', *args, '--assessment', assessment)
+            report = cli(*grade, reply=PROSE)
+            for dimension in ('correctness', 'evidence', 'workflow', 'format'):
+                self.assertIn(dimension + '=pass', report)
+            self.assertIn('does not match', cli(*grade, reply=PROSE + '!', status=2))
+            review['criteria']['decision']['basis'] = 'Changed after seeing the checker'
+            assessment.write_text(json.dumps(review))
+            self.assertIn('Blind assessment changed', cli(*grade, reply=PROSE, status=2))
 
 
 class ScopeTests(unittest.TestCase):

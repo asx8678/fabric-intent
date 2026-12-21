@@ -1,7 +1,6 @@
 """Paired controls for the 1.1 grader, release reader and trusted fixture runner."""
 import copy
 import os
-import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -22,7 +21,12 @@ def screen(case, reply, turn=1):
 
 
 def form(case, reply, turn=1, version='1.1.0'):
-    evidence = dict(RECORD, case=case, turn=turn, subject_version=version)
+    evidence = dict(RECORD, case=case, turn=turn, subject_version=version,
+                    request_history=reg.requests(case, turn), fixture_sha256=reg.fixture_digest(case),
+                    subject_body_sha256='none' if version == 'none' else '1' * 64,
+                    file_changes=[], fixture_check='pass')
+    if reg.CASES[case][turn - 1][1] == 'done':
+        evidence['file_changes'] = ['README.md']
     return reg.review_form(case, turn, reply, reg.CASES[case][turn - 1][2], evidence)
 
 
@@ -227,10 +231,8 @@ class FixtureTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             primary = Path(tmp, '.agents/skills/intent')
             other = Path(tmp, '.gemini/antigravity-cli/skills/intent')
-            other.mkdir(parents=True)
-            for name in ('SKILL.md', 'CHANGELOG.md', 'agents', 'assets', 'references', 'scripts'):
-                source = HERE.parent / name
-                (shutil.copytree if source.is_dir() else shutil.copyfile)(source, other / name)
+            other.parent.mkdir(parents=True)
+            cli("intent_version.py", "--install", other)
             with mock.patch.dict(os.environ, {'HOME': tmp, 'USERPROFILE': tmp}):
                 self.assertIn(str(other), cli('intent_version.py'))
                 primary.mkdir(parents=True)
