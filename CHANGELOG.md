@@ -6,6 +6,16 @@ and clarifications. For each release update `metadata.version` and the title in
 `SKILL.md`, then add the newest release first here. Don't reuse a version for
 different releases.
 
+## 2.1.0
+
+- Check whether local `gdp-wired` can help with each claim, without waiting
+  for an explicit request. Use it when useful and permitted, including to
+  diagnose bugs and verify fixes. Skip probes for purely visual or wording changes.
+- Look beyond PATH and npm: check local and ancestor modules, Bun and pnpm.
+  Distinguish missing, blocked and unsupported tools without installing anything.
+- Show how to check stale search responses against both completion orders.
+  A model proof still needs independent verification in the actual UI.
+
 ## 2.0.0
 
 Stable release, replacing 1.2.0. Back up the old directory before installing

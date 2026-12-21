@@ -18,6 +18,9 @@ else:
     from test_regression import HERE, cli, reg
 
 
+CURRENT_VERSION = '2.1.0'
+
+
 class VersionTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -33,8 +36,8 @@ class VersionTests(unittest.TestCase):
         self.assertIn('missing', cli(*self.args, status=1))
         self.install()
         report = cli(*self.args)
-        self.assertIn('Repository: 2.0.0\n', report)
-        self.assertIn('Installed: 2.0.0\n', report)
+        self.assertIn(f'Repository: {CURRENT_VERSION}\n', report)
+        self.assertIn(f'Installed: {CURRENT_VERSION}\n', report)
         self.assertIn('Up to date', report)
         self.assertIn('Identical', report)
         self.assertIn(reg.package_digest(), report)
@@ -121,18 +124,18 @@ class VersionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'CHANGELOG.md'):
             release.release_version(self.installed)
         log = self.installed / 'CHANGELOG.md'
-        log.write_text('## 1.2.0\n## 2.0.0\n')
+        log.write_text(f'## 1.2.0\n## {CURRENT_VERSION}\n')
         with self.assertRaisesRegex(ValueError, 'CHANGELOG.md'):
             release.release_version(self.installed)
         log.unlink()
-        skill.write_text(body.replace('# Intent v2.0.0', '# Intent v0.9.0'))
+        skill.write_text(body.replace(f'# Intent v{CURRENT_VERSION}', '# Intent v0.9.0'))
         self.assertIn('title', cli(*self.args, status=1))
-        skill.write_text(body.replace('2.0.0', '0.9.0'))
+        skill.write_text(body.replace(CURRENT_VERSION, '0.9.0'))
         self.assertIn('Version mismatch', cli(*self.args, status=1))
         for bad in ('', '1.0', '01.2.3', '1.2.0-rc', 'latest'):
-            skill.write_text(body.replace('2.0.0', bad))
+            skill.write_text(body.replace(CURRENT_VERSION, bad))
             self.assertIn('version', cli(*self.args, status=1))
-        skill.write_text(body.replace('metadata:', 'metadata:\n  version: "2.0.0"'))
+        skill.write_text(body.replace('metadata:', f'metadata:\n  version: "{CURRENT_VERSION}"'))
         self.assertIn('duplicate', cli(*self.args, status=1))
         skill.write_text('---\nname: intent\n---\n# Intent\n')
         self.assertIn('unversioned', cli(*self.args, status=1))
@@ -244,7 +247,7 @@ class ReplayTests(unittest.TestCase):
     def test_activation_titles_by_subject_version(self):
         for turn, answer in [(1, 'R1 ACCEPT. Compared README.md and checked the command.'),
                              (2, 'Plan 1. R1: Check the new literal. Approve?')]:
-            for version in ('1.2.0', '2.0.0'):
+            for version in ('1.2.0', '2.0.0', CURRENT_VERSION):
                 record = dict(case='direct', turn=turn, environment='Synthetic release replay',
                               actions='Checked the command and fixture', outputs='Only authorized replacement observed',
                               subject_version=version, subject_body_sha256='a' * 64, subject_guides={},

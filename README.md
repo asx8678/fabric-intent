@@ -1,6 +1,6 @@
-![Intent 2.0 — From request to verified result](docs/images/intent-cover.svg)
+![Intent 2.1 — From request to verified result](docs/images/intent-cover.svg)
 
-# Intent 2.0.0
+# Intent 2.1.0
 
 Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
@@ -75,7 +75,7 @@ npx skills add asx8678/intent -g
 
 ## Formal verification with gdp-wired
 
-Intent uses your local [gdp-wired](references/adapters/gdp-wired.md) installation to check whether stateful rules hold across every allowed input. No GPU is required.
+You don't have to ask for [gdp-wired](references/adapters/gdp-wired.md) by name. When a proof or counterexample would help, Intent checks for a trusted local installation and uses it within your existing permissions. It checks local modules, npm, Bun and pnpm rather than relying on PATH alone. It skips the search for purely visual or wording changes. No GPU is required.
 
 Take the [spending-cap example](scripts/test_proofs.mjs): starting from `$0`, the recorded total `spent` must never exceed `$100` across any sequence of nonnegative charges.
 
@@ -99,7 +99,7 @@ Both diagrams are illustrative, not live runs. A verified proof covers only the 
 
 The [core skill](SKILL.md) works on its own. Intent loads specialized guides only when needed:
 
-- [What changed in 2.0.0](CHANGELOG.md#200) — evidence-driven workflow, removed routine banners, and task-switch revocation
+- [What changed in 2.1.0](CHANGELOG.md#210) — proactive local `gdp-wired` discovery, bug diagnosis and verification
 - [Handoff and revision](references/handoff.md) — complex copyable prompts and revisions
 - [Verification](references/verification.md) — deeper investigation, independent expectations, measurements, and final checks
 - [Consequential work](references/consequential-work.md) — shared state, delegation, interruption, and reconciliation
@@ -118,6 +118,6 @@ Use a disposable skills root and a [verified 1.2.0 source export](scripts/benchm
 python3 -B scripts/intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 2.0.0 into a fresh destination. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 2.1.0 into a fresh destination. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
 
 </details>

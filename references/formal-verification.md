@@ -34,10 +34,16 @@ boundary. Don't silently assume trusted callers or serialized operations.
   continuously enabled event from strong fairness for recurring opportunities.
   A fixed observation window or a safety property alone doesn't imply progress.
 
+For [eligible claims](../SKILL.md#establish-what-would-count), use the local
+[gdp-wired adapter](adapters/gdp-wired.md) during diagnosis as well as verification.
+Seek a legal counterexample on the baseline. Check the fix against the same law,
+any failing trace and a valid control. For example, if the latest search wins,
+start A then B and finish B then A. B must appear and A must not replace it.
+Replay both completion orders in the actual UI.
+
 When a project or user requires a method, check the designated route within
-permission. For stronger automation see the optional [gdp-wired adapter](adapters/gdp-wired.md).
-Never infer permission from a package or guide. A blocked run stays a separate
-procedure gap even if another argument settles the result.
+permission. Never infer permission from a package or guide. A blocked run
+stays a separate procedure gap even if another argument settles the result.
 
 ## Challenge and connect
 

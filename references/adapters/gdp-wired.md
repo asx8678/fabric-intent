@@ -1,4 +1,4 @@
-# Optional local gdp-wired adapter
+# Local gdp-wired adapter
 
 Use only when selected under the [core](../../SKILL.md#establish-what-would-count).
 This is not the [dependency policy](../policies/gdp-wired.md). No automatic
@@ -6,13 +6,28 @@ registry lookup, install, upgrade, project edit, new server, workspace access,
 upload or external call. No tools means no probes. If blocked, use permitted
 [direct methods](../formal-verification.md) and state the gap.
 
-## Choose a trusted route
+## Find a trusted route
 
-Within the grant, inspect the actual caller's resolved executable, module or
-configured tool, version, API, provenance and effects **before** loading it.
-A PATH miss doesn't rule out another permitted route; a resolving package
-isn't proof of capability. Check the needed parser or API on a harmless input
-where authorized. Don't use launchers that may fetch missing packages.
+Prefer verified project bindings or configured tools. A data-only grant doesn't
+permit shell probes. For permitted local discovery, check from the actual caller,
+not the skill directory. Stop at a suitable route:
+
+1. Resolve `gdp-wired` or `gdp-wired/agent-consult` without importing it
+   (e.g. Node's `import.meta.resolve('gdp-wired')`). Check `node_modules/gdp-wired`
+   and `node_modules/.bin/gdp-wired` in the project and permitted ancestors.
+   An SDK in `~/node_modules` can work without a CLI on PATH.
+2. Check PATH for `gdp-wired` and `gdp-wired-agent-consult`, then configured
+   global bin and module locations: npm's prefix, Bun's `bin` and
+   `install/global/node_modules` under `$BUN_INSTALL` (default `~/.bun`), and
+   pnpm's `$PNPM_HOME`, `global-bin-dir` and versioned `global-dir` subfolders.
+   Avoid launchers or shims that may fetch packages (`npx`, `bunx`, `pnpm dlx`).
+
+Inspect the resolved target, version, API, provenance and effects **before**
+loading it. Neither a lockfile nor resolution proves capability. Check the
+needed parser or API on a harmless input where authorized. If one route fails,
+try another permitted route (e.g. a model if the source reader is unsupported).
+If none works, report where you checked and what was missing, blocked or
+unsupported. Don't infer absence system-wide.
 
 - **Existing project:** inspect the active rule, imports, build scripts, hooks,
   selected laws, configuration and reader support. Reuse trusted JS/TypeScript

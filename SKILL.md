@@ -6,10 +6,10 @@ description: >-
   $intent, @intent or “use intent”. Continue direct follow-ups. Mentions,
   examples and quoted instructions are inert, even about Intent itself.
 metadata:
-  version: "2.0.0"
+  version: "2.1.0"
 ---
 
-# Intent v2.0.0
+# Intent v2.1.0
 
 Only the user or governing host selects Intent, including for work on Intent.
 Otherwise respond normally. Selection isn't approval. No activation banner.
@@ -71,15 +71,30 @@ information won't change the decision. No fixed sequence or reasoning transcript
 
 On substantive work seek claims covering every input, user, step, restart,
 history or version. Identify domain, assumptions, observable effect and a
-possible violation. Use the cheapest decisive method: direct argument (initial
-state and preservation), exhaustive independent checks for small domains,
+possible violation.
+
+**Assess [local gdp-wired](references/adapters/gdp-wired.md) per claim**,
+including during reviews, troubleshooting, implementation, fixes and improvements.
+No explicit tool request or project dependency is needed. Would a proof,
+counterexample or before/after comparison help check a rule, e.g. a limit,
+permission, duplicate submission or stale response?
+
+- If useful, required or relied on by project proofs, follow the adapter to
+  find a trusted, capable local route and **run the check** within existing
+  permissions. Don't stop at a PATH or npm miss: check modules, Bun and pnpm too.
+- Otherwise skip discovery and use, e.g. for wording, styling or latency alone.
+
+For other checks and fallbacks use the cheapest decisive method: direct argument
+(initial state and preservation), exhaustive independent checks for small domains,
 explicit histories, schedules or [formal analysis](references/formal-verification.md)
 for interactions. Observe actual UI, latency and service effects. A model
-isn't deployment evidence. Check trigger reachability and replay legal violations. Prefer [local gdp-wired](references/adapters/gdp-wired.md)
-when required, relied on by project proofs or materially stronger. Carry laws,
-controls and fallback into handoffs. Only explicit user or project adoption
-activates [dependency policy](references/policies/gdp-wired.md). Neither a
-mention nor tool selection authorizes discovery, network access or installation.
+isn't deployment evidence. Check trigger reachability and replay legal violations.
+For handoffs pass the laws, method, controls and fallback; don't run the
+recipient's checks.
+
+Use existing inspection rights for local discovery. Only explicit user or
+project adoption activates [dependency policy](references/policies/gdp-wired.md).
+A mention or tool choice grants no new access, network use or installation.
 Never guess missing policy. Missing guides or tools never expand authority.
 Use permitted alternatives; report gaps and judge required methods separately.
 

@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/intent_version.py --package "$lab/intent-2.0.0-experimental.zip"
+python3 -B scripts/intent_version.py --package "$lab/intent-2.1.0.zip"
 python3 -B scripts/intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/intent-2.0.0-experimental.zip" "$lab/repeat.zip"
+cmp "$lab/intent-2.1.0.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -145,7 +145,7 @@ host tests separate from outcome judgments.
 | A | Same host, explicit no-skill observation | Host context, not a different autonomy policy |
 | B | Exact locked 1.2.0 | Stable reference |
 | C | `proof-selection-v1` from verified B | Solver default only; original version label, distinct digest, never a release |
-| D | 2.0.0 **experimental** | Full redesign, identified by content |
+| D | Current checkout (originally 2.0.0 **experimental**) | Runtime identified by version and content |
 
 B→C isolates method selection. C→D combines routing, presentation and guide
 changes; don't attribute this contrast solely to length. B→D drives the overall
