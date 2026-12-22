@@ -8,6 +8,10 @@ in `scripts/benchmark.md` and `CURRENT_VERSION` in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 2.2.1
+
+- Version-only release. Skill instructions and behavior are unchanged from 2.2.0.
+
 ## 2.2.0
 
 - In Pi, check the session’s skills and tools at task start. When Fabric is

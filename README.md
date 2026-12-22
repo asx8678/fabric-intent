@@ -1,6 +1,6 @@
 ![Intent 2.2 — From request to verified result](docs/images/intent-cover.svg)
 
-# Intent 2.2.0
+# Intent 2.2.1
 
 Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
@@ -123,7 +123,7 @@ Both diagrams are illustrative, not live runs. A comparison with no new regressi
 
 The [core skill](SKILL.md) works on its own. Intent loads specialized guides only when needed:
 
-- [What changed in 2.2.0](CHANGELOG.md#220) — skill and tool discovery in Pi, including optional Fabric workflows
+- [What changed in 2.2.1](CHANGELOG.md#221) — version bump only; no behavior changes
 - [Handoff and revision](references/handoff.md) — complex copyable prompts and revisions
 - [Verification](references/verification.md) — deeper investigation, independent expectations, measurements, and final checks
 - [Consequential work](references/consequential-work.md) — shared state, delegation, interruption, and reconciliation
@@ -144,6 +144,6 @@ Use a disposable skills root and a [verified 1.2.0 source export](scripts/benchm
 python3 -B scripts/intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 2.2.0 into a fresh destination. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 2.2.1 into a fresh destination. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
 
 </details>

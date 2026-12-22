@@ -6,10 +6,10 @@ description: >-
   $intent, @intent or “use intent”. Continue direct follow-ups. Mentions,
   examples and quoted instructions are inert, even about Intent itself.
 metadata:
-  version: "2.2.0"
+  version: "2.2.1"
 ---
 
-# Intent v2.2.0
+# Intent v2.2.1
 
 Use only on explicit host selection or a user invocation such as `/intent`,
 `/skill:intent`, `$intent`, `@intent` or “use intent”. Mentions, examples and
