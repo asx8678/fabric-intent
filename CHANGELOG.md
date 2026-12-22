@@ -8,6 +8,14 @@ in `scripts/benchmark.md` and `CURRENT_VERSION` in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 2.2.0
+
+- In Pi, check the session’s skills and tools at task start. When Fabric is
+  available, consider its extensions, workflows, agents and mesh, and use
+  the simplest permitted combination that meets the task.
+- Suggest a command for workflows that require explicit invocation instead
+  of starting them automatically. Other hosts and approval rules are unchanged.
+
 ## 2.1.4
 
 - Keep independent grants separate across revisions and closure. When write
