@@ -8,6 +8,13 @@ in `scripts/benchmark.md` and `CURRENT_VERSION` in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 2.3.0
+
+- Summarize GDP validation in the final report: total runs, CPU and GPU counts,
+  what was checked, how, and the results. Count each execution once, exclude
+  blocked attempts and cached results, and list mixed or unknown backends
+  separately. A task with no runs reports zero when the format permits.
+
 ## 2.2.1
 
 - Version-only release. Skill instructions and behavior are unchanged from 2.2.0.

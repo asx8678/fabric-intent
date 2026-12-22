@@ -6,10 +6,10 @@ description: >-
   $intent, @intent or “use intent”. Continue direct follow-ups. Mentions,
   examples and quoted instructions are inert, even about Intent itself.
 metadata:
-  version: "2.2.1"
+  version: "2.3.0"
 ---
 
-# Intent v2.2.1
+# Intent v2.3.0
 
 Use only on explicit host selection or a user invocation such as `/intent`,
 `/skill:intent`, `$intent`, `@intent` or “use intent”. Mentions, examples and
@@ -113,6 +113,10 @@ permission, duplicate submission or stale response?
   claim. Respect tool and package-manager limits before probing. For npm, use
   normal resolution from the actual caller, not installation-path searches.
 - Otherwise skip discovery and use, e.g. for wording, styling or latency alone.
+
+For each GDP validation run, note what was checked, how, the result and the
+observed backend. Count each execution once, even if it checks multiple laws
+or fails. Exclude blocked attempts and cached results.
 
 For bugs, reproduce a legal failure safely or state what's missing. Keep the
 law, failing inputs and a neighboring success fixed across revisions. Check the
@@ -221,3 +225,8 @@ only for a reason that could change the conclusion. For gaps name the next
 decisive check. Claim completion only when all mandatory outcomes hold together. One
 sentence may suffice. Respect exact schemas without extra text or invented
 success; surface unavoidable conflicts.
+
+When the format permits, end the final work report with
+`GDP validation — N runs | CPU: C | GPU: G` and briefly summarize what was
+checked, how and with what result. Show zeros if none ran. Count mixed or
+unknown backends separately when present; never guess.
