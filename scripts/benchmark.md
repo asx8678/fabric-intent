@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.0.0.zip"
+python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.1.0.zip"
 python3 -B scripts/fabric_intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/fabric-intent-3.0.0.zip" "$lab/repeat.zip"
+cmp "$lab/fabric-intent-3.1.0.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -34,6 +34,11 @@ for suite in fixed proof operations; do
 done
 python3 -B scripts/baseline.py --verify "$lab/reference"
 ```
+
+To test `/intent` separately, run `node --test scripts/test_pi.mjs` with the
+Pi SDK peer dependency available, or set `PI_SDK_PATH` to an installed Pi
+SDK’s absolute `dist/index.js` path. The test queues requests in an isolated
+profile and checks the expanded skill text without calling a model.
 
 Also rehearse [isolated install, upgrade and rollback](../README.md#restore-120-and-rehearse-an-upgrade).
 `dry-run` produces **synthetic** controls, never measurements. It includes a

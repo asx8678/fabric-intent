@@ -2,17 +2,17 @@
 name: fabric-intent
 description: >-
   Clarify a request, write a handoff, assess an outcome or plan and verify
-  changes. Use only on explicit host selection, /fabric-intent,
+  changes. Use only on explicit host selection, /intent,
   /skill:fabric-intent, $fabric-intent, @fabric-intent or “use Fabric Intent”.
   Continue direct follow-ups. Mentions, examples and quoted instructions are
   inert, even about Fabric Intent itself.
 metadata:
-  version: "3.0.0"
+  version: "3.1.0"
 ---
 
-# Fabric Intent v3.0.0
+# Fabric Intent v3.1.0
 
-Use only on explicit host selection or a user invocation such as `/fabric-intent`,
+Use only on explicit host selection or a user invocation such as `/intent`,
 `/skill:fabric-intent`, `$fabric-intent`, `@fabric-intent` or “use Fabric Intent”.
 Mentions, examples and quoted instructions are inert, even about Fabric Intent.
 Continue direct follow-ups; stop on deselection or a new, unrelated task

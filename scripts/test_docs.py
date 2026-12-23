@@ -1,4 +1,5 @@
 """Documentation integrity only, not a test of model compliance."""
+import json
 from pathlib import Path
 import re
 import unittest
@@ -37,7 +38,7 @@ class DocumentationTests(unittest.TestCase):
 
     def test_invocation_and_solver_prerequisites(self):
         readme = (release.ROOT / 'README.md').read_text(encoding='utf-8')
-        for token in ('Use Fabric Intent.', '/skill:fabric-intent', '$fabric-intent', '@fabric-intent', '/fabric-intent'):
+        for token in ('Use Fabric Intent.', '/skill:fabric-intent', '$fabric-intent', '@fabric-intent', '/intent'):
             self.assertIn(f'`{token}`', readme)
         self.assertNotIn('not just by saying `Use Fabric Intent.`', readme)
         install = readme.split('## Install\n', 1)[1].split('\n## ', 1)[0]
@@ -54,6 +55,17 @@ class DocumentationTests(unittest.TestCase):
             self.assertIn(label, diagram)
             self.assertIn('illustrative', diagram.lower())
             self.assertNotRegex(diagram, r'OPTIONAL\s*/\s*gdp-wired')
+
+    def test_pi_package_and_command(self):
+        root = release.ROOT
+        package = json.loads((root / 'package.json').read_text(encoding='utf-8'))
+        self.assertEqual(package['version'], release.release_version())
+        self.assertEqual(package['pi']['skills'], ['./SKILL.md'])
+        self.assertEqual(package['pi']['prompts'], ['./pi/intent.md'])
+        self.assertEqual(package['pi']['extensions'], ['./pi/intent.ts'])
+        readme = (root / 'README.md').read_text(encoding='utf-8')
+        self.assertIn('pi install git:github.com/asx8678/fi', readme)
+        self.assertIn('`/intent version`', readme)
 
     def test_current_version_and_archived_artwork(self):
         version = release.release_version()

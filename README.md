@@ -1,6 +1,6 @@
-![Fabric Intent 3.0 — From request to verified result](docs/images/fabric-intent-cover.svg)
+![Fabric Intent 3.1 — From request to verified result](docs/images/fabric-intent-cover.svg)
 
-# Fabric Intent 3.0.0
+# Fabric Intent 3.1.0
 
 Fabric Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
@@ -10,7 +10,7 @@ Reach for Fabric Intent when an early edit, a shallow test, or a missed constrai
 
 ## One bug, three requests
 
-Select Fabric Intent explicitly: say `Use Fabric Intent.`, use `/skill:fabric-intent` in Pi or `$fabric-intent` in Codex, or use `@fabric-intent` or `/fabric-intent` where your host supports them. A governing host can also select the skill. Direct follow-ups stay active; mentions and quoted examples do not activate it.
+In Pi, start a request with **`/intent`**. Direct follow-ups stay active. Mentions and quoted examples don’t activate the skill.
 
 In Pi, Fabric Intent checks which skills and tools the session offers. If Fabric is available, Fabric Intent also considers its workflows, agents and mesh. When a workflow requires you to start it, Fabric Intent suggests the command rather than running it for you.
 
@@ -18,9 +18,9 @@ Three ways to ask about the same March 31 bug:
 
 | What you ask | Illustrative sample reply |
 | --- | --- |
-| `/fabric-intent Write a prompt for another agent to fix the date filter skipping March 31 orders.` | Copyable prompt: “Fix the date filter to include March 31 23:59, exclude April 1 00:00, and preserve March 1 00:00.” *(No local edits.)* |
-| `$fabric-intent Review why the March report skips March 31 orders without editing anything.` | Observed: the end-date check excludes March 31; time-zone handling is unverified. No files were edited. |
-| `Use Fabric Intent. Fix the March report filter to include March 31 without changing the March 1 start date.` | Plan 1: update the end-date check, preserve the March 1 start date, and verify all three boundaries. Approve Plan 1? |
+| `/intent Write a prompt for another agent to fix the date filter skipping March 31 orders.` | Copyable prompt: “Fix the date filter to include March 31 23:59, exclude April 1 00:00, and preserve March 1 00:00.” *(No local edits.)* |
+| `/intent Review why the March report skips March 31 orders without editing anything.` | Observed: the end-date check excludes March 31; time-zone handling is unverified. No files were edited. |
+| `/intent Fix the March report filter to include March 31 without changing the March 1 start date.` | Plan 1: update the end-date check, preserve the March 1 start date, and verify all three boundaries. Approve Plan 1? |
 
 The difference between **"write a prompt to fix this"** and **"fix this"** is deliberate. Asking for a prompt prepares a handoff for another agent or session: your current agent writes self-contained instructions without editing local files or passing along approval. Asking to fix it starts a read-only investigation, proposes a numbered plan, and waits for your consent.
 
@@ -63,7 +63,20 @@ The `ACCEPT`, `REVISE`, and `HOLD` labels summarize what the evidence shows (dem
 
 ## Install
 
-With Node.js 22.20+ and Git installed, run [Vercel’s Skills CLI](https://github.com/vercel-labs/skills) from your project directory:
+Install the Pi package from a terminal:
+
+```sh
+pi install git:github.com/asx8678/fi
+```
+
+Or run `pi install .` from a trusted checkout instead. In an open Pi session, run `/reload`, then `/intent version`. Expect `Fabric Intent v3.1.0`.
+
+The package includes the [skill](SKILL.md), a [command menu entry](pi/intent.md), and a [small Pi extension](pi/intent.ts) that loads the skill before Pi passes your request to the model.
+
+<details>
+<summary>Standalone skill installation and verification (without the Pi shortcut)</summary>
+
+The standalone installation supports `/skill:fabric-intent` in Pi, `$fabric-intent` in Codex, `@fabric-intent` on compatible hosts, or `Use Fabric Intent.`. It does not register `/intent`. With Node.js 22.20+ and Git installed, run [Vercel’s Skills CLI](https://github.com/vercel-labs/skills) from your project directory:
 
 ```sh
 npx skills add asx8678/fi
@@ -93,6 +106,8 @@ python3 -B scripts/fabric_intent_version.py
 
 The checker accepts only an exact runtime or, in a recognized Skills CLI layout, the complete release inventory. It recognizes `.gemini/config/skills/fabric-intent` and `.gemini/antigravity-cli/skills/fabric-intent` aliases pointing directly to the same `.agents/skills/fabric-intent` under that project or home. Separate copies, unrecognized links, missing files, extra files and changed bytes fail verification. Use `--installed` to select one independent copy. A disk match doesn't establish what a host loaded.
 
+</details>
+
 You can install and use the core skill without [gdp-wired](https://gdpwired.dev). For solver checks, provide a trusted local installation or a configured tool. Fabric Intent does not install it automatically. Using the solver does not opt your project into the [dependency policy](references/policies/gdp-wired.md).
 
 ## Formal verification with gdp-wired
@@ -118,16 +133,16 @@ Both diagrams are illustrative, not live runs. A comparison with no new regressi
 ## Requirements and limits
 
 - **To use Fabric Intent:** a coding agent that loads skills, such as Codex, Pi, or Antigravity CLI. Fabric Intent itself is skill instructions with no background service.
-- **To install:** Node.js 22.20+ with `npx` and Git for the Skills CLI.
+- **To install:** Pi and Git for the Pi package, or Node.js 22.20+ with `npx` and Git for the standalone Skills CLI route.
 - **Host and evidence limits:** Fabric Intent is a set of instructions, not a sandbox or permission system—it cannot guarantee compliance, correctness, or performance. Your host controls file permissions, tool access, sandboxing, skill loading, and stopping in-flight actions. Reported outcomes only cover the independent evidence actually observed.
 
 ## Migration and guide selection
 
-If you used Intent, install Fabric Intent in its own `fabric-intent` directory and update saved prompts and shortcuts. The old `intent` name does not select this skill. Reload your host and ask `/skill:fabric-intent version` in Pi to confirm it returns `Fabric Intent v3.0.0`.
+If you used the original Intent, the new Pi command `/intent` loads **Fabric Intent**. It doesn’t replace the old `intent` skill. Avoid installing multiple copies of `fabric-intent` in the same Pi profile.
 
 The [core skill](SKILL.md) works on its own. Fabric Intent loads specialized guides only when needed:
 
-- [What changed in 3.0.0](CHANGELOG.md#300) — new skill name, commands, and installation paths
+- [What changed in 3.1.0](CHANGELOG.md#310) — the `/intent` command for Pi
 - [Handoff and revision](references/handoff.md) — complex copyable prompts and revisions
 - [Verification](references/verification.md) — deeper investigation, independent expectations, measurements, and final checks
 - [Consequential work](references/consequential-work.md) — shared state, delegation, interruption, and reconciliation
@@ -148,6 +163,6 @@ Use a disposable skills root and a [verified Intent 1.2.0 source export](scripts
 python3 -B scripts/fabric_intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 3.0.0 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 3.1.0 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
 
 </details>

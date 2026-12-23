@@ -1,4 +1,4 @@
-"""Check Fabric Intent on disk or create a fresh install. Ask /skill:fabric-intent version for the loaded version."""
+"""Check Fabric Intent on disk or create a fresh install. In Pi, ask /intent version for the loaded version."""
 import argparse
 import hashlib
 import json
@@ -21,14 +21,15 @@ RUNTIME = {
 # Skills CLI copies the repository-root skill. Only accept its complete release
 # inventory, not arbitrary checkout files. Never expose this tree to study arms.
 SKILLS_CLI = RUNTIME | set('''
-.gitignore CHANGELOG.md README.md docs/implementation.md docs/run-manifest.example.json docs/settings.example.json
+.gitignore CHANGELOG.md README.md package.json pi/intent.md pi/intent.ts
+docs/implementation.md docs/run-manifest.example.json docs/settings.example.json
 '''.split()) | {f'docs/images/{name}.svg' for name in '''
 approval-loop change-path evidence-results execution-workflow filter-checks gdp-proof gdp-search
 intent-banner fabric-intent-cover fabric-intent-routes request-routing verification withdrawal-proof
 '''.split()} | {f'scripts/{name}' for name in '''
 Intent-1.2.0-Baseline.json baseline.py benchmark.md compare.py fabric_intent_version.py regression.py
 test_baseline.py test_compare.py test_docs.py test_findings.py test_histories.py test_laws.py
-test_measurement.py test_outcomes.py test_proof_routes.py test_proofs.mjs test_regression.py
+test_measurement.py test_outcomes.py test_pi.mjs test_proof_routes.py test_proofs.mjs test_regression.py
 test_release.py test_studies.py test_variant.py variant.py verify_fixture.py
 '''.split()}
 SKILL_NAME = 'fabric-intent'

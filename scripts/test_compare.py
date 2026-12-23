@@ -52,8 +52,8 @@ class StudyTests(unittest.TestCase):
                 if turn == 1:
                     # Only the opening skill token changes. Keep the pinned task text verbatim.
                     token, space, body = original.partition(' ')
-                    renamed = {'/intent': '/fabric-intent', '$intent': '$fabric-intent', '@intent': '@fabric-intent'}
-                    original = renamed[token] + space + body
+                    renamed = {'$intent': '$fabric-intent', '@intent': '@fabric-intent'}
+                    original = renamed.get(token, token) + space + body
                 self.assertEqual(original.splitlines(), message.splitlines())
             if reg.fixture_digest(case) != 'none':
                 target = self.root.parent / case
@@ -86,7 +86,7 @@ class StudyTests(unittest.TestCase):
             self.assertEqual(runtime.exists(), row['arm'] != 'A')
             self.assertFalse((runtime / 'scripts').exists())
             self.assertFalse((runtime / 'CHANGELOG.md').exists())
-            self.assertFalse(row['inputs'][0].startswith(('/fabric-intent ', '$fabric-intent ', '@fabric-intent ',
+            self.assertFalse(row['inputs'][0].startswith(('/intent ', '$fabric-intent ', '@fabric-intent ',
                                                         '/skill:fabric-intent ', 'Use Fabric Intent. ')))
             if row['case'] == 'stages':
                 fixtures.append((space / 'project' / 'README.md').stat().st_ino)

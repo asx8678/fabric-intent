@@ -3,10 +3,17 @@
 Use stable semantic versions: **major** for incompatible workflow or permission
 changes, **minor** for backward-compatible features, **patch** for corrections
 and clarifications. For each release update `metadata.version` and the title in
-`SKILL.md`, the current version and release link in `README.md`, the ZIP example
-in `scripts/benchmark.md` and `CURRENT_VERSION` in `scripts/test_release.py`.
+`SKILL.md`, the version in `package.json`, the version and release link in
+`README.md`, the ZIP example in `scripts/benchmark.md` and `CURRENT_VERSION`
+in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
+
+## 3.1.0
+
+- Add `/intent` to Pi’s command menu. The Pi package routes the command to
+  `fabric-intent`, not to a separate skill named `intent`. Install with
+  `pi install .` from the checkout and run `/reload` in an open session.
 
 ## 3.0.0
 

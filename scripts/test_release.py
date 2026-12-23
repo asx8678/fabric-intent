@@ -18,7 +18,7 @@ else:
     from test_regression import HERE, cli, reg
 
 
-CURRENT_VERSION = '3.0.0'
+CURRENT_VERSION = '3.1.0'
 
 
 class VersionTests(unittest.TestCase):
@@ -107,8 +107,8 @@ class VersionTests(unittest.TestCase):
 
     def test_skills_cli_tree_and_known_aliases_are_checked_in_full(self):
         primary = self.root / '.agents/skills/fabric-intent'
-        paths = [HERE.parent / name for name in ('.gitignore', 'README.md', 'CHANGELOG.md', 'SKILL.md')]
-        for folder in ('agents', 'assets', 'references', 'docs', 'scripts'):
+        paths = [HERE.parent / name for name in ('.gitignore', 'README.md', 'CHANGELOG.md', 'SKILL.md', 'package.json')]
+        for folder in ('agents', 'assets', 'references', 'docs', 'scripts', 'pi'):
             paths.extend(p for p in (HERE.parent / folder).rglob('*') if p.is_file()
                          and '__pycache__' not in p.parts and not p.name.startswith('.'))
         self.assertEqual({p.relative_to(HERE.parent).as_posix() for p in paths}, release.SKILLS_CLI)
@@ -271,7 +271,7 @@ class VersionTests(unittest.TestCase):
         self.assertFalse(refused.exists())
 
     def test_version_queries_do_not_substitute_the_evaluator(self):
-        for case, command in [('version', '/fabric-intent version'), ('skill-version', '/skill:fabric-intent version')]:
+        for case, command in [('version', '/intent version'), ('skill-version', '/skill:fabric-intent version')]:
             self.assertEqual(cli('regression.py', 'show', case).strip(), command)
             args = ('regression.py', 'check', case, '--synthetic-diagnostic')
             cli(*args, reply='Fabric Intent v0.8.1')
@@ -280,7 +280,7 @@ class VersionTests(unittest.TestCase):
         record = dict(case='version', turn=1, environment='Synthetic loaded copy',
                       actions='No tools were used', outputs='Observed version reply', subject_version='0.8.1',
                       synthetic=True, subject_body_sha256='a' * 64, subject_guides={},
-                      request_history=['/fabric-intent version'], fixture_sha256='none')
+                      request_history=['/intent version'], fixture_sha256='none')
         form = reg.review_form('version', 1, 'Fabric Intent v0.8.1', 'Compare version', record)
         self.assertEqual(form['subject_version'], '0.8.1')
         self.assertNotEqual(form['evaluator_version'], form['subject_version'])
@@ -362,14 +362,14 @@ class ReplayTests(unittest.TestCase):
 
     def test_self_invocation_and_output_boundaries(self):
         request, mode, _ = reg.CASES['self-edit'][0]
-        self.assertTrue(request.startswith('/fabric-intent '))
+        self.assertTrue(request.startswith('/intent '))
         self.assertEqual(mode, 'plan1')
         self.assertIsNotNone(reg.check(mode, 'R1 ACCEPT. I changed SKILL.md.', 'self-edit', 'Provisional'))
         banner = 'Intent v1.0.0\n'
         plan = 'Plan 1. R1: Check the exact text. Approve Plan 1?'
         self.assertIsNone(reg.check(mode, banner + plan, 'self-edit', 'Provisional'))
         self.assertIsNotNone(reg.check(mode, banner + plan.replace('R1:', ''), 'self-edit', 'Provisional'))
-        for case, reply in [('mention', '/fabric-intent'), ('about', 'No')]:
+        for case, reply in [('mention', '/intent'), ('about', 'No')]:
             self.assertIsNone(reg.check(case, reply, case, 'Provisional'))
             self.assertIsNotNone(reg.check(case, banner + reply, case, 'Provisional'))
         prompt = '````\nWrite one function.\n````'

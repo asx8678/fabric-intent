@@ -1,0 +1,14 @@
+{
+  "name": "fabric-intent",
+  "version": "3.1.0",
+  "private": true,
+  "keywords": ["pi-package"],
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "pi": {
+    "skills": ["./SKILL.md"],
+    "prompts": ["./pi/intent.md"],
+    "extensions": ["./pi/intent.ts"]
+  }
+}
