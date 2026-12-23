@@ -33,6 +33,10 @@ logs don't disprove an incident. Follow the first divergence. Vary one factor
 where competing explanations predict different outcomes. A valid violation
 doesn't establish frequency or cause. Don't patch a suspicion.
 
+When one rule covers independent entry points, such as single and bulk
+imports, check each within the permitted scope. Report which paths remain
+unverified. Finding another path doesn't authorize changing it.
+
 Compare alternatives only for material trade-offs or on request. Include no
 change. Apply the same criteria, refusal cases, resource limits and recovery
 conditions. Remove proposed mechanisms together as well as individually.
@@ -54,6 +58,11 @@ set. Could a constant answer, skipped work, shared mutable snapshot or a
 hard-coded example pass them all? Include boundary cases, an unlike category,
 interactions and a held-back example. Check values and order, not just counts.
 Use [proof methods](formal-verification.md) where the domain warrants them.
+
+When removing or replacing tests, compare which faults the old and new
+suites detect, not just how many tests pass. Preserve detection of faults
+that still violate the current requirements. Distinguish predicted detection
+from observed failures.
 
 Only with explicit permission for fault injection, introduce a plausible defect
 in a disposable copy. A discovery-only grant doesn't cover this. Require the

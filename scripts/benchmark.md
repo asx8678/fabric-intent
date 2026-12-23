@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.4.0.zip"
+python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.5.0.zip"
 python3 -B scripts/fabric_intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/fabric-intent-3.4.0.zip" "$lab/repeat.zip"
+cmp "$lab/fabric-intent-3.5.0.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -138,6 +138,20 @@ Independent lifecycle probes `partial-interim`, `partial-final`,
 `partial-unspecified` and `read-only-detour` in `regression.py` are not additions
 to the frozen studies. Their rubrics distinguish an open grant from closure,
 lost status and an unrelated question. No live compliance is inferred.
+
+#### Offline controls for 3.5.0
+
+The three supplemental pairs in `regression.py` keep the evidence fixed:
+
+- `select-all-open` / `select-all-settled`: contrast three visible rows with
+  eight matches only when the selection rule is undecided.
+- `replacement-ordered` / `replacement-unordered`: both suites detect two
+  faults. Losing detection of reordering matters only while order is required.
+- `sibling-all` / `sibling-form`: a form check alone cannot establish the CSV
+  handler’s behavior, but missing CSV evidence need not block a form-only claim.
+
+These cases do not change the frozen studies. The self-test checks the evaluator,
+not how often agents follow the guidance.
 
 #### Matched pilot (separate permission and budget required)
 
