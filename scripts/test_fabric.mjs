@@ -116,20 +116,37 @@ for (const profile of ['additive', 'native']) {
 
 // Run the installed adapter's branch, not a reimplementation of its eligibility test.
 for (const profile of ['additive', 'native']) {
-  test(`only a current matching index unlocks the report; notes stay independent (${profile})`, () =>
+  test(`notes start while the index is pending; only a current match unlocks the report (${profile})`, () =>
     withFabric(profile, async lab => {
       const { meters: [reports, notes], calls, attempts } = lab;
       const path = adapterPath(await lab.expand('Check the index before reading the report. Also read the notes.'));
       const load = await lab.execute({ code: loadAdapter, payloads: { path } });
       assert.equal(load.failed, false, load.text);
       const guard = examples(JSON.parse(load.text).markdown)[4];
-      // The synthetic index is local. Both downstream reads are real host calls.
+      // Hold the synthetic lookup open. Release it from the examiner, not from
+      // readNotes, so a serialized implementation fails an assertion, not a timeout.
       const code = `
-        const readIndex = async () => JSON.parse(π.snapshot);
-        const readReport = (id = '', revision = '') =>
-          fabric.tools.call({ ref: π.reports, args: { id: revision + ':' + id } });
-        const readNotes = () => fabric.tools.call({ ref: π.notes, args: { id: 'notes' } });
-        ${guard}`;
+        let release = () => {};
+        const gate = new Promise(resolve => { release = () => resolve(null); });
+        const started = new Set();
+        const readIndex = async () => {
+          started.add('index');
+          await gate;
+          return JSON.parse(π.snapshot);
+        };
+        const readReport = (id = '', revision = '') => {
+          started.add('report');
+          return fabric.tools.call({ ref: π.reports, args: { id: revision + ':' + id } });
+        };
+        const readNotes = () => {
+          started.add('notes');
+          return fabric.tools.call({ ref: π.notes, args: { id: 'notes' } });
+        };
+        const run = (async () => { ${guard} })();
+        await Promise.resolve();
+        const beforeRelease = [...started].sort();
+        release();
+        return { beforeRelease, outcomes: await run };`;
       const id = randomUUID(), revision = randomUUID();
       const current = { status: 'ready', revision, ids: [id] };
       for (const [name, index, expected] of [
@@ -146,7 +163,8 @@ for (const profile of ['additive', 'native']) {
           snapshot: JSON.stringify(index) ?? 'not JSON' };
         const result = await lab.execute({ code, payloads });
         assert.equal(result.failed, false, `${name}: ${result.text}`);
-        const [report, independent] = JSON.parse(result.text);
+        const { beforeRelease, outcomes: [report, independent] } = JSON.parse(result.text);
+        assert.deepEqual(beforeRelease, ['index', 'notes'], `${name}: starts while index is pending`);
         assert.deepEqual(independent, { status: 'fulfilled', value: { reading: notes.reading } }, name);
         const wanted = [{ ref: notes.ref, args: { id: 'notes' } }];
         if (expected === 'read') {

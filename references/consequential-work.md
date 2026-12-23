@@ -60,7 +60,16 @@ Distinguish a requested stop from a confirmed stop. Account for each delegate,
 queue, late commit, partial write and retry, including work whose owner hasn't
 acknowledged the stop. Reversing a completed action needs a separate grant.
 
-After interruption, compare authoritative status and effect logs with outstanding
+## Resume or hand off
+
+For each affected ID, record the result or blocker, evidence and revision,
+and next safe step. State who may do what now; flag revoked, closed or unknown
+permissions explicitly. A handoff neither transfers nor renews permission.
+Keep independent results. Recheck changed prerequisites and reuse dependent
+results only if their inputs and assumptions still hold.
+
+Recheck the target and live grant against the original approval and any
+changes. Compare authoritative status and effect logs with outstanding
 attempts. Verify completed work; monitor running work. Resume only confirmed
 unfinished, still-authorized steps after excluding pending effects and retries.
 A timeout can hide either a lost request or a lost response. When the difference

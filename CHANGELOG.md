@@ -9,6 +9,12 @@ in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 3.6.1
+
+- State who may resume each step in a recovery handoff. Permission to recheck evidence does not authorize a repair.
+- Assess the recommended action separately from the verdict in blind reviews of retries, dependencies and revoked permissions. Automated warnings are advisory.
+- Test that independent reads start while the index is still pending in both Fabric profiles.
+
 ## 3.6.0
 
 - Choose the next step from current evidence. Keep simple checks direct and let independent, authorized work continue when another branch is blocked.

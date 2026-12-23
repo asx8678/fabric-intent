@@ -127,8 +127,5 @@ or a controlled repeat to quantify noise. Respect budgets. Stop when no useful
 permitted check remains. Report enough setup, inputs, commands, evidence and
 limits to reproduce the decision. Keep release advice separate from acceptance.
 
-For an interruption or handoff, summarize by affected ID: what failed or is
-unknown, the evidence and revision, what still holds, and the next safe action
-within scope. Preserve independent results. Recheck changed prerequisites and
-only reuse dependent results whose inputs and assumptions still hold. Reconcile
-uncertain effects before continuing; a missing reply isn't a failed action.
+When [resuming or handing off](consequential-work.md#resume-or-hand-off),
+report current authority separately from what the evidence establishes.

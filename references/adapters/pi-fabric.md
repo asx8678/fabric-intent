@@ -87,19 +87,17 @@ version or prompt-only replies.
 Direct checks need no orchestration. A callable helper isn't opt-in; never
 simulate a user-only workflow to bypass invocation.
 
-- **Choose the next steps.** For multi-step work, track each R-ID's
-  prerequisites, expected result and check. Use `display` and, where
-  supported, `workflow.phase` and `workflow.item` for progress, not proof.
-  Batch independent, nonconflicting work with bounded concurrency. After
-  each result, update affected IDs with the decision, evidence revision and
-  any blocker. Reconsider what's ready within scope; keep independent,
-  authorized work moving. Material drift requires a revised plan.
+- **Choose the next steps.** Batch independent, nonconflicting work with
+  bounded concurrency. Track each R-ID's prerequisites, expected result and
+  check. Update decisions and blockers as evidence changes, then reconsider
+  what's ready within scope. Use `display` and, where supported, `workflow.phase`
+  and `workflow.item` for progress, not proof.
 - **Guard dependent calls.** Check current evidence and permission **before**
   dispatch, not after queuing the next step. `workflow.pipeline` passes normal
   returns to the next stage, even `{status: "blocked"}` or `{status: "failed"}`.
-  Branch explicitly: on missing, stale or contradictory evidence, stop that
-  branch and identify the next check. Repair only within existing authority,
-  then recheck before continuing.
+  On missing, stale or contradictory evidence, pause only dependent calls.
+  A read-only grant can cover a recheck, not a cache write or a repair.
+  After an authorized repair, verify again before continuing.
   Runtime helpers such as `workflow`, `council` and `rlm` need not appear in
   the provider catalog.
 - **Independent judgment.** Use `agents.run` with `seed: "task"` for a
@@ -128,11 +126,10 @@ simulate a user-only workflow to bypass invocation.
 - **Shared work.** Use actors for repeated messages, mesh for authorized
   shared facts or claims. Keep progress local unless shared or durable
   coordination is needed and authorized. Keep private context out. Key each
-  checkpoint by run and R-ID; share only the needed handoff details, revision
-  and evidence references. Check ownership; use `mesh.put` with `ifVersion` (zero for
-  create-only) and re-read on conflict. On resume, recheck the target, live
-  authority and actual effects. A checkpoint proves neither permission nor
-  completion. Never replay an uncertain effect.
+  checkpoint by run and R-ID; share only necessary handoff details, revision
+  and evidence references. Check ownership; use `mesh.put` with `ifVersion`
+  (zero for create-only) and re-read on conflict. A checkpoint proves neither
+  permission nor completion. [Recheck before resuming](../consequential-work.md#resume-or-hand-off).
   Route human questions through `decisions`
   when appropriate; a tool approval isn't consent to a plan. Use `prewalk.plan`
   only when the host explicitly requests an armed executor handoff.
