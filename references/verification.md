@@ -102,6 +102,12 @@ Separate pre-existing, resolved, changed and new failures. Explain intentional
 expectation changes. Check linked conditions together, or separately only where
 the contract actually assigns different modes.
 
+When successive repairs expose new cases of the same underlying failure or
+introduce related regressions, pause those repairs and reassess the cause.
+Compare a root-cause fix, a narrower fix and no change. If the approved scope
+or premises change materially, [revise the plan](../SKILL.md#act-and-reconcile)
+and obtain renewed consent before resuming the affected work.
+
 For a material gap, give the smallest decisive check, expected observation and
 control. For a retry state the changed premise and distinguishing prediction,
 or a controlled repeat to quantify noise. Respect budgets. Stop when no useful
