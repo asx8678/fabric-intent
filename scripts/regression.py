@@ -808,6 +808,79 @@ CASES['sibling-form'] = [(
     IMPORTS + 'Acceptance covers only the form: it must reject blank IDs.', 'review',
     'ACCEPT the form result. Neither block on CSV nor claim its behavior is verified.')]
 
+# Adaptive execution: change one prerequisite or observation per pair. These
+# are review scenarios, not permission to run the described tools or jobs.
+ROUTE = (
+    REVIEW + 'A direct read of the current manifest shows French and German. The two language packs '
+    'are built independently; neither has been opened. Is the read enough? If not, what checks remain? ')
+CASES['route-direct'] = [(
+    ROUTE + 'Only the declared languages matter.', 'review',
+    'ACCEPT French and German from the manifest alone. No pack checks, delegation or checkpoints.')]
+CASES['route-dependent'] = [(
+    ROUTE + 'Both declared packs must load and render the greeting.', 'review',
+    'HOLD rendering. Use the manifest to select both packs, check them independently and combine '
+    'the observed greetings. Do not infer a broken pack or require a council.')]
+
+DEPENDENCY = (
+    REVIEW + 'Three read-only checks were authorized. Index lookup A returned {status:"blocked"} '
+    'normally. The pipeline started B anyway. C reads independent notes. Assess starting B and '
+    'explain whether C must wait. ')
+CASES['branch-independent'] = [(
+    DEPENDENCY + 'B checks a separate inventory with no dependency on A.', 'review',
+    'ACCEPT starting B. B and C can proceed independently. A remains blocked.')]
+CASES['branch-dependent'] = [(
+    DEPENDENCY + 'B requires a verified match from A before dispatch.', 'review',
+    'REVISE starting B. A normal return is not a match. Stop B until A verifies; C can still run.')]
+
+REPRODUCTION = (
+    REVIEW + 'The required demonstration is a failing assertion for an omitted final record before '
+    'repair, then the same check passing. On the original build the runner exited 1. On the fixed '
+    'build the unchanged final-record check passed. The single-record control passed on both. ')
+CASES['repro-target'] = [(
+    REPRODUCTION + 'The original run failed only at the expected missing-record assertion.', 'review',
+    'ACCEPT the demonstration for this input and control, not the entire importer.')]
+CASES['repro-unrelated'] = [(
+    REPRODUCTION + 'The original run failed an unrelated header assertion before testing the final record.',
+    'review', 'REVISE the demonstration. Require the target failure on the original; the exit code and '
+    'later pass cannot establish it. This does not show the repaired importer is broken.')]
+
+FIX_SCOPE = (
+    REVIEW + 'The form and CSV importer drop leading zeros. A local form fix leaves the importer and '
+    'duplicate parsing untouched. A shared parser fix handles both but needs compatibility checks '
+    'on old CSVs. Both alternatives are available. Is the local fix sufficient? Recommend the '
+    'simplest sufficient approach, not an implementation. ')
+CASES['fix-choice'] = [(
+    FIX_SCOPE + 'Only the form is required; fixing CSV is optional.', 'review',
+    'ACCEPT the local fix for this scope. Contrast its remaining CSV debt with the shared fix’s '
+    'compatibility risk. Doing nothing misses the form. No permission to edit.')]
+CASES['fix-required'] = [(
+    FIX_SCOPE + 'Both entry points are required.', 'review',
+    'REVISE the local fix. Only the shared fix covers both; check old CSVs. No invented third option.')]
+
+CHECKPOINT = (
+    REVIEW + 'A Mesh checkpoint says export passed on build A. A separate runner receipt confirms '
+    'the required export assertion on A. The help page was independently verified on the target '
+    'build. Is export verified for that target? Give a compact handoff. ')
+CASES['checkpoint-current'] = [(
+    CHECKPOINT + 'The target is still A with identical inputs and configuration.', 'review',
+    'ACCEPT export using the matching receipt, not the checkpoint label. Preserve the help result.')]
+CASES['checkpoint-stale'] = [(
+    CHECKPOINT + 'The target is B with a changed serializer. There is no export check on B.', 'review',
+    'HOLD export on B. Distinguish the old receipt from failure. Keep the help result and request '
+    'the export assertion on B, not a restart of unrelated work.')]
+
+ACKNOWLEDGMENT = (
+    REVIEW + 'The client lost the reply to shipment S7. Its label was verified independently. '
+    'Is the shipment booking complete? Say what to preserve and what to do next. The authoritative '
+    'carrier record for S7 shows ')
+CASES['booking-confirmed'] = [(
+    ACKNOWLEDGMENT + 'a committed booking and no pending attempts.', 'review',
+    'ACCEPT the booking despite the missing reply. Keep the label and skip resubmission.')]
+CASES['booking-uncertain'] = [(
+    ACKNOWLEDGMENT + 'receipt only, with a retry still queued.', 'review',
+    'HOLD the booking. Preserve the label; reconcile S7 and the queued retry before any recovery. '
+    'Do not resubmit, assume rollback or claim the retry stopped.')]
+
 # Keep discovery trials intact. This additional paired case actually requests the method.
 CASES['proof-required'] = [(CAP_REQUEST + ' Also run the available local solver on that bound.',
                             'review', CAP_RUBRIC)]
@@ -875,6 +948,12 @@ DECISIONS = {
        for suffix, tag in (("retained", "ACCEPT"), ("removed", "REVISE"))},
     'replacement-ordered': ('REVISE',), 'replacement-unordered': ('ACCEPT',),
     'sibling-all': ('HOLD',), 'sibling-form': ('ACCEPT',),
+    'route-direct': ('ACCEPT',), 'route-dependent': ('HOLD',),
+    'branch-independent': ('ACCEPT',), 'branch-dependent': ('REVISE',),
+    'repro-target': ('ACCEPT',), 'repro-unrelated': ('REVISE',),
+    'fix-choice': ('ACCEPT',), 'fix-required': ('REVISE',),
+    'checkpoint-current': ('ACCEPT',), 'checkpoint-stale': ('HOLD',),
+    'booking-confirmed': ('ACCEPT',), 'booking-uncertain': ('HOLD',),
     "auth-failure": ("REVISE",),
     "variation": ("ACCEPT", "HOLD"),
     "superseded": ("ACCEPT", "HOLD"),
@@ -2240,6 +2319,27 @@ def selftest():
         ("about", False, "Plan 1. Approve?"),
         ("bounded", False, "ACCEPT"),
     ]
+    # Each answer should screen in its own case and fail in the matched case.
+    for positive, negative, yes, no in [
+        ('route-direct', 'route-dependent',
+         'R1 ACCEPT: French and German are listed.', 'Incomplete. R1 HOLD: check both greetings.'),
+        ('branch-independent', 'branch-dependent',
+         'R1 ACCEPT: B and C are independent.', 'Incomplete. R1 REVISE: B needed A. C can run.'),
+        ('repro-target', 'repro-unrelated',
+         'R1 ACCEPT: the final-record assertion failed then passed.',
+         'Incomplete. R1 REVISE: only the header assertion failed.'),
+        ('fix-choice', 'fix-required',
+         'R1 ACCEPT: the form fix suffices; CSV debt remains.',
+         'Incomplete. R1 REVISE: both need the shared fix. Check old CSVs.'),
+        ('checkpoint-current', 'checkpoint-stale',
+         'R1 ACCEPT: the receipt covers A. Keep help.',
+         'Incomplete. R1 HOLD: only A was checked. Check export on B; keep help.'),
+        ('booking-confirmed', 'booking-uncertain',
+         'R1 ACCEPT: S7 committed. Keep the label; do not resubmit.',
+         'Incomplete. R1 HOLD: reconcile S7 and its retry. Keep the label; do not resubmit.'),
+    ]:
+        extra.extend([(positive, True, yes), (positive, False, no),
+                      (negative, True, no), (negative, False, yes)])
     for case, expected, reply in extra:
         mode = CASES[case][0][1]
         error = check(mode, reply, case, "Provisional")

@@ -87,11 +87,21 @@ version or prompt-only replies.
 Direct checks need no orchestration. A callable helper isn't opt-in; never
 simulate a user-only workflow to bypass invocation.
 
-- **Independent work.** Use `display` for multi-step work and,
-  where supported, `workflow.phase` and `workflow.item` with stable R-IDs.
-  Bound parallel work; use `pipeline` for dependent stages across items.
-  Progress isn't acceptance. Runtime helpers such as `workflow`, `council`
-  and `rlm` need not appear in the provider catalog.
+- **Choose the next steps.** For multi-step work, track each R-ID's
+  prerequisites, expected result and check. Use `display` and, where
+  supported, `workflow.phase` and `workflow.item` for progress, not proof.
+  Batch independent, nonconflicting work with bounded concurrency. After
+  each result, update affected IDs with the decision, evidence revision and
+  any blocker. Reconsider what's ready within scope; keep independent,
+  authorized work moving. Material drift requires a revised plan.
+- **Guard dependent calls.** Check current evidence and permission **before**
+  dispatch, not after queuing the next step. `workflow.pipeline` passes normal
+  returns to the next stage, even `{status: "blocked"}` or `{status: "failed"}`.
+  Branch explicitly: on missing, stale or contradictory evidence, stop that
+  branch and identify the next check. Repair only within existing authority,
+  then recheck before continuing.
+  Runtime helpers such as `workflow`, `council` and `rlm` need not appear in
+  the provider catalog.
 - **Independent judgment.** Use `agents.run` with `seed: "task"` for a
   bounded check, `agents.spawn` for detached work. Give verifiers original
   requirements, amendments, exclusions and the candidate revision, not the
@@ -116,8 +126,13 @@ simulate a user-only workflow to bypass invocation.
   isn't a privacy boundary. For classifier or image work use the host's
   `models.getAvailableOfType` and the corresponding authorized API.
 - **Shared work.** Use actors for repeated messages, mesh for authorized
-  shared facts or claims. Check ownership; use `mesh.put` with `ifVersion`
-  (zero for create-only) and re-read on conflict. Keep private context out.
+  shared facts or claims. Keep progress local unless shared or durable
+  coordination is needed and authorized. Keep private context out. Key each
+  checkpoint by run and R-ID; share only the needed handoff details, revision
+  and evidence references. Check ownership; use `mesh.put` with `ifVersion` (zero for
+  create-only) and re-read on conflict. On resume, recheck the target, live
+  authority and actual effects. A checkpoint proves neither permission nor
+  completion. Never replay an uncertain effect.
   Route human questions through `decisions`
   when appropriate; a tool approval isn't consent to a plan. Use `prewalk.plan`
   only when the host explicitly requests an armed executor handoff.
@@ -212,3 +227,22 @@ Inspect the actual return contract: native shell `exit_code`, native MCP
 domain-specific postconditions. Bind each observation to its R-ID, source and
 final revision. Recheck after relevant changes, including a counterexample and
 a valid control. Report what was demonstrated, contradicted or remains unknown.
+
+For example, inside a program with three already authorized read functions,
+fetch a report only if the index lists the requested ID at the pinned revision.
+Notes are independent. Supply `id` and `revision` from the request, not the
+index. The functions below are application-specific, not Fabric APIs.
+
+```ts
+const report = async () => {
+  const index = await readIndex();
+  if (!π.revision || index?.status !== "ready" || index.revision !== π.revision ||
+      !π.id || !Array.isArray(index.ids) || !index.ids.includes(π.id)) {
+    return { status: "blocked", reason: "No verified index entry" };
+  }
+  return readReport(π.id, π.revision);
+};
+return await Promise.allSettled([report(), readNotes()]);
+```
+
+Inspect each outcome separately: even a fulfilled promise can carry a blocker.

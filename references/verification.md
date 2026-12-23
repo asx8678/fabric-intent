@@ -38,8 +38,12 @@ imports, check each within the permitted scope. Report which paths remain
 unverified. Finding another path doesn't authorize changing it.
 
 Compare alternatives only for material trade-offs or on request. Include no
-change. Apply the same criteria, refusal cases, resource limits and recovery
-conditions. Remove proposed mechanisms together as well as individually.
+change. For repairs, distinguish a narrow correction, a root-cause fix and
+broader prevention only where they differ. For each, state what changes, what
+remains unfixed, risks and follow-up work. Recommend the simplest option that
+meets all requirements; flag any scope expansion rather than assuming it.
+Apply the same criteria, refusal cases, resource limits and recovery conditions.
+Remove proposed mechanisms together as well as individually.
 Explain the deciding constraint or distinguishing history. Preserve state
 whose absence lets two cases requiring different outputs become indistinguishable.
 
@@ -122,3 +126,9 @@ control. For a retry state the changed premise and distinguishing prediction,
 or a controlled repeat to quantify noise. Respect budgets. Stop when no useful
 permitted check remains. Report enough setup, inputs, commands, evidence and
 limits to reproduce the decision. Keep release advice separate from acceptance.
+
+For an interruption or handoff, summarize by affected ID: what failed or is
+unknown, the evidence and revision, what still holds, and the next safe action
+within scope. Preserve independent results. Recheck changed prerequisites and
+only reuse dependent results whose inputs and assumptions still hold. Reconcile
+uncertain effects before continuing; a missing reply isn't a failed action.

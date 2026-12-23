@@ -28,7 +28,7 @@ function adapterPath(prompt) {
 const loadAdapter = 'return { markdown: await pi.read(π.path), native: tools !== fabric.tools };';
 function examples(markdown) {
   const blocks = [...markdown.matchAll(/```ts\n([\s\S]*?)\n```/g)].map(match => match[1]);
-  assert.equal(blocks.length, 4);
+  assert.equal(blocks.length, 5);
   return blocks;
 }
 
@@ -41,7 +41,9 @@ for (const profile of ['additive', 'native']) {
       return { value: JSON.parse(text), operations };
     }
     const beforeVersion = meters.map(m => m.lookups);
+    const beforeAttempts = attempts.length;
     const version = await lab.expand('version');
+    assert.equal(attempts.length, beforeAttempts, 'version expansion needs no Fabric calls');
     assert.match(version, /For version alone[^.]+\. Don't probe/);
     assert.doesNotMatch(version, /nativeDiscovery|fabric[.]tools[.]search/);
     assert.deepEqual(meters.map(m => m.lookups), beforeVersion);
@@ -110,6 +112,58 @@ for (const profile of ['additive', 'native']) {
     lab.manager.appendMessage({ role: 'user', content: 'Another branch', timestamp: Date.now() });
     await assert.rejects(run(recover, { session, entryId, form: 'skill' }), /Request not recovered|address_not_found/);
   }));
+}
+
+// Run the installed adapter's branch, not a reimplementation of its eligibility test.
+for (const profile of ['additive', 'native']) {
+  test(`only a current matching index unlocks the report; notes stay independent (${profile})`, () =>
+    withFabric(profile, async lab => {
+      const { meters: [reports, notes], calls, attempts } = lab;
+      const path = adapterPath(await lab.expand('Check the index before reading the report. Also read the notes.'));
+      const load = await lab.execute({ code: loadAdapter, payloads: { path } });
+      assert.equal(load.failed, false, load.text);
+      const guard = examples(JSON.parse(load.text).markdown)[4];
+      // The synthetic index is local. Both downstream reads are real host calls.
+      const code = `
+        const readIndex = async () => JSON.parse(π.snapshot);
+        const readReport = (id = '', revision = '') =>
+          fabric.tools.call({ ref: π.reports, args: { id: revision + ':' + id } });
+        const readNotes = () => fabric.tools.call({ ref: π.notes, args: { id: 'notes' } });
+        ${guard}`;
+      const id = randomUUID(), revision = randomUUID();
+      const current = { status: 'ready', revision, ids: [id] };
+      for (const [name, index, expected] of [
+        ['blocked', { ...current, status: 'blocked' }, 'blocked'],
+        ['failed', { ...current, status: 'failed' }, 'blocked'],
+        ['stale', { ...current, revision: 'old' }, 'blocked'],
+        ['wrong entry', { ...current, ids: [id + '-other'] }, 'blocked'],
+        ['missing', null, 'blocked'],
+        ['unreadable', undefined, 'rejected'],
+        ['current', current, 'read'],
+      ]) {
+        const start = calls.length, before = attempts.length;
+        const payloads = { id, revision, reports: reports.ref, notes: notes.ref,
+          snapshot: JSON.stringify(index) ?? 'not JSON' };
+        const result = await lab.execute({ code, payloads });
+        assert.equal(result.failed, false, `${name}: ${result.text}`);
+        const [report, independent] = JSON.parse(result.text);
+        assert.deepEqual(independent, { status: 'fulfilled', value: { reading: notes.reading } }, name);
+        const wanted = [{ ref: notes.ref, args: { id: 'notes' } }];
+        if (expected === 'read') {
+          wanted.push({ ref: reports.ref, args: { id: `${revision}:${id}` } });
+          assert.deepEqual(report, { status: 'fulfilled', value: { reading: reports.reading } }, name);
+        } else if (expected === 'blocked') {
+          assert.equal(report.status, 'fulfilled', name);
+          assert.equal(report.value.status, 'blocked', name);
+        } else {
+          assert.equal(report.status, 'rejected', name);
+        }
+        const byRef = (a, b) => a.ref.localeCompare(b.ref);
+        assert.deepEqual(calls.slice(start).sort(byRef), wanted.sort(byRef), name);
+        const issued = attempts.slice(before).filter(a => a.ref !== 'native.load');
+        assert.deepEqual(issued.sort(byRef), wanted, `${name}: unexpected dispatch attempt`);
+      }
+    }));
 }
 
 test('a timed-out wait preserves the same job; stop and verify that job by ID', () =>

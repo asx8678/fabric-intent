@@ -9,6 +9,14 @@ in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 3.6.0
+
+- Choose the next step from current evidence. Keep simple checks direct and let independent, authorized work continue when another branch is blocked.
+- Check prerequisites before dispatch. A Fabric pipeline can pass a blocked or failed result to the next stage without throwing.
+- Compare repair options when the trade-offs matter. Recommend the simplest fix that meets all requirements and identify any remaining risks.
+- Preserve valid results across interruptions. Recheck changed inputs and uncertain effects before resuming. Keep checkpoints local unless Mesh coordination is needed and authorized.
+- Add six paired regression scenarios outside the frozen studies and exercise the dependency guard under both Fabric profiles.
+
 ## 3.5.0
 
 - Clarify a hard-to-compare choice by showing what each option does to the same example.
