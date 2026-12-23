@@ -1,4 +1,4 @@
-"""Check Intent on disk or create a fresh install. Ask /skill:intent version for the loaded version."""
+"""Check Fabric Intent on disk or create a fresh install. Ask /skill:fabric-intent version for the loaded version."""
 import argparse
 import hashlib
 import json
@@ -24,14 +24,16 @@ SKILLS_CLI = RUNTIME | set('''
 .gitignore CHANGELOG.md README.md docs/implementation.md docs/run-manifest.example.json docs/settings.example.json
 '''.split()) | {f'docs/images/{name}.svg' for name in '''
 approval-loop change-path evidence-results execution-workflow filter-checks gdp-proof gdp-search
-intent-banner intent-cover intent-routes request-routing verification withdrawal-proof
+intent-banner fabric-intent-cover fabric-intent-routes request-routing verification withdrawal-proof
 '''.split()} | {f'scripts/{name}' for name in '''
-Intent-1.2.0-Baseline.json baseline.py benchmark.md compare.py intent_version.py regression.py
+Intent-1.2.0-Baseline.json baseline.py benchmark.md compare.py fabric_intent_version.py regression.py
 test_baseline.py test_compare.py test_docs.py test_findings.py test_histories.py test_laws.py
 test_measurement.py test_outcomes.py test_proof_routes.py test_proofs.mjs test_regression.py
 test_release.py test_studies.py test_variant.py variant.py verify_fixture.py
 '''.split()}
-SKILL_LOCATIONS = ('.agents/skills/intent', '.gemini/config/skills/intent', '.gemini/antigravity-cli/skills/intent')
+SKILL_NAME = 'fabric-intent'
+SKILL_DIRS = ('.agents/skills', '.gemini/config/skills', '.gemini/antigravity-cli/skills')
+SKILL_LOCATIONS = tuple(f'{directory}/{SKILL_NAME}' for directory in SKILL_DIRS)
 
 # Numeric versions only; experimental builds are distinguished by digest. Keep the metadata, injected title and newest release in sync.
 VERSION = r'(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}'
@@ -49,7 +51,7 @@ def prose(text):
     return FENCES.sub('', text.replace('\r\n', '\n'))
 
 
-def release_version(root=ROOT, *, source=True, skill_bytes=None):
+def release_version(root=ROOT, *, source=True, skill_bytes=None, legacy=False):
     """Validate the fixed release layout on the exact bytes being packaged or compared."""
     if skill_bytes is None:
         skill_bytes = (root / 'SKILL.md').read_bytes()
@@ -61,7 +63,8 @@ def release_version(root=ROOT, *, source=True, skill_bytes=None):
         raise ValueError('unversioned SKILL.md')
     # Accept only the release's YAML subset, not arbitrary keys interspersed
     # with familiar lines. This also rules out quoted duplicates and aliases.
-    match = re.fullmatch(r'---\nname: intent\ndescription: >-\n((?:  \S[^\n]*\n)+)'
+    name, title = ('intent', 'Intent') if legacy else (SKILL_NAME, 'Fabric Intent')
+    match = re.fullmatch(rf'---\nname: {name}\ndescription: >-\n((?:  \S[^\n]*\n)+)'
                          rf'metadata:\n  version: "({VERSION})"', front)
     if not match:
         raise ValueError('invalid or duplicate SKILL.md name, description or metadata.version')
@@ -70,7 +73,7 @@ def release_version(root=ROOT, *, source=True, skill_bytes=None):
     if not description.isprintable() or len(description.encode('utf-16-le')) > 2 * 1024:
         raise ValueError('invalid SKILL.md description (expected 1–1024 printable characters)')
     version = match[2]
-    if re.findall(r'^# .+$', prose(body), re.M) != [f'# Intent v{version}']:
+    if re.findall(r'^# .+$', prose(body), re.M) != [f'# {title} v{version}']:
         raise ValueError('SKILL.md title disagrees with metadata.version')
     if source:
         log = root / 'CHANGELOG.md'
@@ -146,13 +149,13 @@ def package(path, files):
     """Stable timestamps and member order; never update an existing archive."""
     with zipfile.ZipFile(path, 'x') as out:
         for name in sorted(files):
-            info = zipfile.ZipInfo('intent/' + name)
+            info = zipfile.ZipInfo(f'{SKILL_NAME}/{name}')
             info.create_system = 3
             info.external_attr = (stat.S_IFREG | 0o644) << 16
             out.writestr(info, files[name])
     with zipfile.ZipFile(path) as saved:
-        if saved.namelist() != ['intent/' + p for p in sorted(files)] or any(
-                saved.read('intent/' + p) != data for p, data in files.items()):
+        if saved.namelist() != [f'{SKILL_NAME}/{p}' for p in sorted(files)] or any(
+                saved.read(f'{SKILL_NAME}/{p}') != data for p, data in files.items()):
             raise ValueError('failed to verify packaged runtime')
 
 
@@ -167,7 +170,8 @@ def skill_location(root):
 
 def discover(roots, *, legacy=False):
     if not roots:
-        roots = [Path.home() / name for name in SKILL_LOCATIONS]
+        name = 'intent' if legacy else SKILL_NAME
+        roots = [Path.home() / directory / name for directory in SKILL_DIRS]
     found = []
     for root in roots:
         root = root.expanduser().absolute()
@@ -257,7 +261,8 @@ def main():
             expected = hashes(package_files(ROOT, SKILLS_CLI, checkout=True))
         files = package_files(root, expected.keys())
         actual = hashes(files)
-        installed = release_version(root, source=args.legacy or full, skill_bytes=files['SKILL.md'])
+        installed = release_version(root, source=args.legacy or full, skill_bytes=files['SKILL.md'],
+                                    legacy=args.legacy)
     except (OSError, ValueError) as exc:
         print(f'Installed: {exc}')
         return 1

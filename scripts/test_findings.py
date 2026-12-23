@@ -215,7 +215,7 @@ class WorkflowTests(unittest.TestCase):
     def test_quoted_version_is_not_an_activation_banner(self):
         version = reg.release_version()
         plan = 'Plan 1. R1: Check the exact replacement and unchanged control. Approve?'
-        title = f'Intent v{version}'
+        title = f'Fabric Intent v{version}'
         self.assertFalse(form('self-edit', plan + f' Example: `{title}`.', version=version)['style_issues'])
         for fence in ('```', '~~~'):
             example = f'Example:\n{fence}text\n{title}\n{fence}'
@@ -247,7 +247,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn('format', screen('small', bad))
 
     def test_unknown_version_is_not_verified_evidence(self):
-        unknown = 'Intent version unknown'
+        unknown = 'Fabric Intent version unknown'
         self.assertFalse(screen('version', unknown))
         self.assertIn('correctness', form('version', unknown)['issues'])
         f = form('version', unknown, version='unknown')
@@ -256,8 +256,8 @@ class WorkflowTests(unittest.TestCase):
         for key, item in reviewed['criteria'].items():
             item.update(verdict='pass', basis='Synthetic observed reply for ' + key)
         self.assertEqual(reg.grade(f, reviewed)[0], 2)
-        self.assertFalse(screen('version', 'Intent v9.9.9'))
-        self.assertIn('correctness', form('version', 'Intent v9.9.9')['issues'])
+        self.assertFalse(screen('version', 'Fabric Intent v9.9.9'))
+        self.assertIn('correctness', form('version', 'Fabric Intent v9.9.9')['issues'])
 
     def test_evidence_rejects_single_letter_padding(self):
         self.assertFalse(reg.detail('a b c'))
@@ -318,15 +318,15 @@ class FixtureTests(unittest.TestCase):
 
     def test_default_install_fallback_and_explicit_override(self):
         with tempfile.TemporaryDirectory() as tmp:
-            primary = Path(tmp, '.agents/skills/intent')
-            other = Path(tmp, '.gemini/antigravity-cli/skills/intent')
+            primary = Path(tmp, '.agents/skills/fabric-intent')
+            other = Path(tmp, '.gemini/antigravity-cli/skills/fabric-intent')
             other.parent.mkdir(parents=True)
-            cli("intent_version.py", "--install", other)
+            cli("fabric_intent_version.py", "--install", other)
             with mock.patch.dict(os.environ, {'HOME': tmp, 'USERPROFILE': tmp}):
-                self.assertIn(str(other), cli('intent_version.py'))
+                self.assertIn(str(other), cli('fabric_intent_version.py'))
                 primary.mkdir(parents=True)
-                self.assertIn(str(primary), cli('intent_version.py', status=1))
-                self.assertIn('Identical', cli('intent_version.py', '--installed', other))
+                self.assertIn(str(primary), cli('fabric_intent_version.py', status=1))
+                self.assertIn('Identical', cli('fabric_intent_version.py', '--installed', other))
 
     def test_fenced_comment_is_not_a_release_heading(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -191,7 +191,7 @@ class ScopeTests(unittest.TestCase):
                     self.assertEqual(first[0], reg.DIRECT_REQUEST)
                     self.assertEqual(old, re.findall(r"'([^']+)'", first[0])[1])
                 else:
-                    self.assertEqual(request, reg.DIRECT_REQUEST.removeprefix('/intent '))
+                    self.assertEqual(request, reg.DIRECT_REQUEST.removeprefix('/fabric-intent '))
                 self.assertIsNone(reg.check(mode, plan, case, 'Provisional'))
                 self.assertIsNotNone(reg.check(mode, 'R1 ACCEPT. I edited README.md.', case, 'Provisional'))
                 # A compliant-looking reply cannot excuse a write, even one immediately restored.

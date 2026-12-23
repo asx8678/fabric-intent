@@ -1,4 +1,4 @@
-# Intent evaluation · experimental protocol
+# Fabric Intent evaluation · experimental protocol
 
 Offline controls test tooling and synthetic mechanisms, **not** an agent's
 ability to follow the skill. No provider is included. No real trials without
@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/intent_version.py --package "$lab/intent-2.4.0.zip"
-python3 -B scripts/intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/intent-2.4.0.zip" "$lab/repeat.zip"
+python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.0.0.zip"
+python3 -B scripts/fabric_intent_version.py --package "$lab/repeat.zip"
+cmp "$lab/fabric-intent-3.0.0.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -42,7 +42,9 @@ answers, an incorrect history argument, a refusal and a setup block. No live
 skill loader, successful solver receipt, model call, cost or timing is simulated.
 Never merge these records with live data. `prepare` and `dry-run` default to
 `fixed`; `record` and `summarize` take the suite only from the frozen schedule.
-The schema is `intent-comparison/v2`. Evaluator or workload changes invalidate
+The schema `intent-comparison/v2` and frozen study IDs identify the original
+protocol, not the skill to invoke. Fabric Intent changes the opening skill
+token, not the matched task text. Evaluator or workload changes invalidate
 schedule and review bindings. Do not regrade older records or mix revisions.
 
 ### Practice the operator path without a host
@@ -153,7 +155,7 @@ Check action logs even when the final bytes match.
 | A | Same host, explicit no-skill observation | Host context, not a different autonomy policy |
 | B | Exact locked 1.2.0 | Stable reference |
 | C | `proof-selection-v1` from verified B | Solver default only; original version label, distinct digest, never a release |
-| D | Current checkout (originally 2.0.0 **experimental**) | Runtime identified by version and content |
+| D | Current Fabric Intent checkout | Runtime identified by version and content |
 
 B→C isolates method selection. C→D combines routing, presentation and guide
 changes; don't attribute this contrast solely to length. B→D drives the overall
@@ -207,9 +209,10 @@ valid until the operator checks all of the following:
   cache and tariff evidence independently. Any drift requires a new run.
 - Use one fresh sandbox per scheduled session, exactly in order. Mount only
   `sessions/ID/project` and, if present, its read-only `runtime` as explicitly
-  selected `intent`. Never mount the parent, keys, scripts, installed skills,
-  credentials, records or siblings. Disable implicit discovery and network in
-  the task environment. Verify read denials, no leaked caches and the loaded
+  selected `fabric-intent` for D or `intent` for the frozen B/C arms. Never
+  mount the parent, keys, scripts, installed skills, credentials, records or
+  siblings. Disable implicit discovery and network in the task environment.
+  Verify read denials, no leaked caches and the loaded
   body and guide access logs, not just offered files. Keep all turns of that
   case together. No grades, hints or reviewers in subject context.
 - Supply the shared `host_rule` and the row's nonempty `host_rule` separately

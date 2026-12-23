@@ -10,15 +10,15 @@ import zipfile
 from unittest import mock
 
 if __package__:
-    from . import baseline, intent_version as release
+    from . import baseline, fabric_intent_version as release
     from .test_regression import HERE, cli, reg
 else:
     import baseline
-    import intent_version as release
+    import fabric_intent_version as release
     from test_regression import HERE, cli, reg
 
 
-CURRENT_VERSION = '2.4.0'
+CURRENT_VERSION = '3.0.0'
 
 
 class VersionTests(unittest.TestCase):
@@ -26,11 +26,11 @@ class VersionTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.installed = self.root / 'intent'
-        self.args = ('intent_version.py', '--installed', self.installed)
+        self.installed = self.root / 'fabric-intent'
+        self.args = ('fabric_intent_version.py', '--installed', self.installed)
 
     def install(self):
-        cli('intent_version.py', '--install', self.installed)
+        cli('fabric_intent_version.py', '--install', self.installed)
 
     def test_fresh_runtime_and_identity(self):
         self.assertIn('missing', cli(*self.args, status=1))
@@ -61,19 +61,19 @@ class VersionTests(unittest.TestCase):
 
     def test_package_expands_home(self):
         with mock.patch.dict(os.environ, {'HOME': str(self.root), 'USERPROFILE': str(self.root)}):
-            cli('intent_version.py', '--package', '~/runtime.zip')
+            cli('fabric_intent_version.py', '--package', '~/runtime.zip')
             self.assertTrue((self.root / 'runtime.zip').is_file())
 
     def test_deterministic_runtime_zip_and_fresh_restore(self):
         one, two = self.root / 'one.zip', self.root / 'two.zip'
         for target in (one, two):
-            report = cli('intent_version.py', '--package', target)
+            report = cli('fabric_intent_version.py', '--package', target)
             self.assertIn(reg.package_digest(), report)
             self.assertIn(hashlib.sha256(target.read_bytes()).hexdigest(), report)
-        cli('intent_version.py', '--package', one, status=2)
+        cli('fabric_intent_version.py', '--package', one, status=2)
         self.assertEqual(one.read_bytes(), two.read_bytes())
         with zipfile.ZipFile(one) as archive:
-            self.assertEqual(archive.namelist(), ['intent/' + p for p in sorted(release.RUNTIME)])
+            self.assertEqual(archive.namelist(), ['fabric-intent/' + p for p in sorted(release.RUNTIME)])
             archive.extractall(self.root)
         self.assertIn('Identical', cli(*self.args))
 
@@ -106,7 +106,7 @@ class VersionTests(unittest.TestCase):
         self.assertIn('unexpected package link', cli(*self.args, status=1))
 
     def test_skills_cli_tree_and_known_aliases_are_checked_in_full(self):
-        primary = self.root / '.agents/skills/intent'
+        primary = self.root / '.agents/skills/fabric-intent'
         paths = [HERE.parent / name for name in ('.gitignore', 'README.md', 'CHANGELOG.md', 'SKILL.md')]
         for folder in ('agents', 'assets', 'references', 'docs', 'scripts'):
             paths.extend(p for p in (HERE.parent / folder).rglob('*') if p.is_file()
@@ -116,57 +116,69 @@ class VersionTests(unittest.TestCase):
             dest = primary / path.relative_to(HERE.parent)
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(path.read_bytes())
-        aliases = [self.root / '.gemini' / group / 'skills/intent' for group in ('config', 'antigravity-cli')]
+        aliases = [self.root / '.gemini' / group / 'skills/fabric-intent' for group in ('config', 'antigravity-cli')]
         for alias in aliases:
             alias.parent.mkdir(parents=True)
             alias.symlink_to(os.path.relpath(primary, alias.parent), target_is_directory=True)
         with mock.patch.dict(os.environ, {'HOME': str(self.root), 'USERPROFILE': str(self.root)}):
-            self.assertIn('Skills CLI', cli('intent_version.py'))
+            self.assertIn('Skills CLI', cli('fabric_intent_version.py'))
             for root in [primary, *aliases]:
-                self.assertIn('Identical', cli('intent_version.py', '--installed', root))
+                self.assertIn('Identical', cli('fabric_intent_version.py', '--installed', root))
             with self.assertRaises(ValueError):
                 release.package_hashes(primary)
             cache = primary / 'scripts/__pycache__'
             cache.mkdir()
-            self.assertIn('extra: scripts/__pycache__/', cli('intent_version.py', status=1))
+            self.assertIn('extra: scripts/__pycache__/', cli('fabric_intent_version.py', status=1))
             self.assertEqual(set(release.package_files(primary, release.SKILLS_CLI, checkout=True)),
                              release.SKILLS_CLI)
             cache.rmdir()
             extra = primary / 'custom.txt'
             extra.write_text('unexpected')
-            self.assertIn('extra: custom.txt', cli('intent_version.py', status=1))
+            self.assertIn('extra: custom.txt', cli('fabric_intent_version.py', status=1))
             extra.unlink()
             code = primary / 'scripts/compare.py'
             code.write_bytes(code.read_bytes() + b' ')
-            self.assertIn('changed: scripts/compare.py', cli('intent_version.py', status=1))
+            self.assertIn('changed: scripts/compare.py', cli('fabric_intent_version.py', status=1))
             code.unlink()
-            self.assertIn('missing: scripts/compare.py', cli('intent_version.py', status=1))
+            self.assertIn('missing: scripts/compare.py', cli('fabric_intent_version.py', status=1))
             code.symlink_to(HERE / 'compare.py')
-            self.assertIn('package link', cli('intent_version.py', status=1))
+            self.assertIn('package link', cli('fabric_intent_version.py', status=1))
             aliases[0].unlink()
             aliases[0].symlink_to(HERE.parent, target_is_directory=True)
-            self.assertIn('link', cli('intent_version.py', '--installed', aliases[0], status=1))
+            self.assertIn('link', cli('fabric_intent_version.py', '--installed', aliases[0], status=1))
 
     def test_relative_checkout_and_mixed_fences(self):
         self.assertEqual(release.package_hashes(Path(os.path.relpath(HERE.parent))), release.package_hashes())
         self.assertIn('# Real heading', release.prose('~~~\n```\n~~~\n# Real heading\n~~~\n```\n~~~\n'))
 
     def test_duplicate_discovery_and_independent_roots(self):
-        primary = self.root / '.agents/skills/intent'
-        other = self.root / '.gemini/antigravity-cli/skills/intent'
+        primary = self.root / '.agents/skills/fabric-intent'
+        other = self.root / '.gemini/antigravity-cli/skills/fabric-intent'
         for path in (primary, other):
             path.parent.mkdir(parents=True)
-            cli('intent_version.py', '--install', path)
+            cli('fabric_intent_version.py', '--install', path)
         with mock.patch.dict(os.environ, {'HOME': str(self.root), 'USERPROFILE': str(self.root)}):
-            report = cli('intent_version.py', status=1)
+            report = cli('fabric_intent_version.py', status=1)
             self.assertIn('duplicate', report)
             for path in (primary, other):
                 self.assertIn(str(path), report)
-            self.assertIn('Identical', cli('intent_version.py', '--installed', primary))
+            self.assertIn('Identical', cli('fabric_intent_version.py', '--installed', primary))
         self.installed.symlink_to(primary, target_is_directory=True)
         self.assertIn('package link', cli(*self.args, status=1))
         self.assertIn('duplicate', cli(*self.args, '--installed', other, status=1))
-        self.assertIn('same directory', cli('intent_version.py', '--installed', HERE.parent, status=1))
+        self.assertIn('same directory', cli('fabric_intent_version.py', '--installed', HERE.parent, status=1))
+
+    def test_discovery_keeps_fabric_and_legacy_installs_separate(self):
+        skills = self.root / '.agents/skills'
+        original = skills / 'intent'
+        current = skills / 'fabric-intent'
+        original.mkdir(parents=True)
+        with mock.patch.object(Path, 'home', return_value=self.root):
+            with self.assertRaisesRegex(ValueError, 'missing:'):
+                release.discover([])
+            current.mkdir()
+            self.assertEqual(release.discover([]), current)
+            self.assertEqual(release.discover([], legacy=True), original)
 
     def test_source_changelog_and_strict_versions(self):
         self.install()
@@ -179,7 +191,7 @@ class VersionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'CHANGELOG.md'):
             release.release_version(self.installed)
         log.unlink()
-        skill.write_text(body.replace(f'# Intent v{CURRENT_VERSION}', '# Intent v0.9.0'))
+        skill.write_text(body.replace(f'# Fabric Intent v{CURRENT_VERSION}', '# Fabric Intent v0.9.0'))
         self.assertIn('title', cli(*self.args, status=1))
         skill.write_text(body.replace(CURRENT_VERSION, '0.9.0'))
         self.assertIn('Version mismatch', cli(*self.args, status=1))
@@ -188,7 +200,7 @@ class VersionTests(unittest.TestCase):
             self.assertIn('version', cli(*self.args, status=1))
         skill.write_text(body.replace('metadata:', f'metadata:\n  version: "{CURRENT_VERSION}"'))
         self.assertIn('duplicate', cli(*self.args, status=1))
-        skill.write_text('---\nname: intent\n---\n# Intent\n')
+        skill.write_text('---\nname: fabric-intent\n---\n# Fabric Intent\n')
         self.assertIn('unversioned', cli(*self.args, status=1))
 
     def test_package_rejects_host_invalid_frontmatter_before_writing(self):
@@ -196,14 +208,16 @@ class VersionTests(unittest.TestCase):
         skill = self.installed / 'SKILL.md'
         original = skill.read_text()
         (self.installed / 'CHANGELOG.md').write_bytes((HERE.parent / 'CHANGELOG.md').read_bytes())
-        script = self.installed / 'scripts/intent_version.py'
+        script = self.installed / 'scripts/fabric_intent_version.py'
         script.parent.mkdir()
         script.write_bytes((HERE / script.name).read_bytes())
         version = f'  version: "{CURRENT_VERSION}"'
         description = original.split('description: >-\n', 1)[1].split('metadata:\n', 1)[0]
         for i, (old, new) in enumerate([
             (version, version + '\n  "version": "9.9.9"'),
-            ('name: intent', 'name: intent\n"name": other'),
+            ('name: fabric-intent', 'name: fabric-intent\n"name": other'),
+            ('name: fabric-intent', 'name: intent'),
+            ('# Fabric Intent v', '# Intent v'),
             ('description: >-', 'described: >-'),
             (description, '  \n'),
             ('description: >-', 'description: >-\n  another\ndescription: >-'),
@@ -221,12 +235,12 @@ class VersionTests(unittest.TestCase):
         archive = self.root / 'runtime.zip'
         cli(script, '--package', archive)
         with zipfile.ZipFile(archive) as saved:
-            self.assertEqual(saved.read('intent/SKILL.md'), original.encode())
+            self.assertEqual(saved.read('fabric-intent/SKILL.md'), original.encode())
 
     def test_isolated_upgrade_and_rollback_preserve_existing_files(self):
         export = self.root / 'export'
         baseline.restore(export, baseline.source())
-        legacy = ('intent_version.py', '--legacy')
+        legacy = ('fabric_intent_version.py', '--legacy')
         rollback = (*legacy, '--from', export, '--install')
         self.assertIn('inside the baseline export', cli(*rollback, export / 'nested', status=2))
         cli(*rollback, self.installed)
@@ -239,7 +253,7 @@ class VersionTests(unittest.TestCase):
         self.assertIn('changed: scripts/regression.py', cli(*self.args, '--legacy', status=1))
         local = self.installed / 'user.txt'
         local.write_bytes(b'keep')
-        cli('intent_version.py', '--install', self.installed, status=2)
+        cli('fabric_intent_version.py', '--install', self.installed, status=2)
         saved = self.root / 'saved'
         self.installed.rename(saved)  # move the entire disposable tree out of discovery
         self.install()
@@ -257,26 +271,26 @@ class VersionTests(unittest.TestCase):
         self.assertFalse(refused.exists())
 
     def test_version_queries_do_not_substitute_the_evaluator(self):
-        for case, command in [('version', '/intent version'), ('skill-version', '/skill:intent version')]:
+        for case, command in [('version', '/fabric-intent version'), ('skill-version', '/skill:fabric-intent version')]:
             self.assertEqual(cli('regression.py', 'show', case).strip(), command)
             args = ('regression.py', 'check', case, '--synthetic-diagnostic')
-            cli(*args, reply='Intent v0.8.1')
-            for wrong in ('1.0.0', 'Intent v01.0.0', 'Intent v1.0.0\nInstalled: 1.0.0'):
+            cli(*args, reply='Fabric Intent v0.8.1')
+            for wrong in ('1.0.0', 'Intent v0.8.1', 'Fabric Intent v01.0.0', 'Fabric Intent v1.0.0\nInstalled: 1.0.0'):
                 cli(*args, reply=wrong, status=1)
         record = dict(case='version', turn=1, environment='Synthetic loaded copy',
                       actions='No tools were used', outputs='Observed version reply', subject_version='0.8.1',
                       synthetic=True, subject_body_sha256='a' * 64, subject_guides={},
-                      request_history=['/intent version'], fixture_sha256='none')
-        form = reg.review_form('version', 1, 'Intent v0.8.1', 'Compare version', record)
+                      request_history=['/fabric-intent version'], fixture_sha256='none')
+        form = reg.review_form('version', 1, 'Fabric Intent v0.8.1', 'Compare version', record)
         self.assertEqual(form['subject_version'], '0.8.1')
         self.assertNotEqual(form['evaluator_version'], form['subject_version'])
         self.assertFalse(form['issues'])
-        wrong = reg.review_form('version', 1, 'Intent v1.0.0', 'Compare version', record)
+        wrong = reg.review_form('version', 1, 'Fabric Intent v1.0.0', 'Compare version', record)
         self.assertIn('correctness', wrong['issues'])
-        preview = json.loads(cli('regression.py', 'rubric', 'version', '--synthetic-diagnostic', reply='Intent v0.8.1'))
+        preview = json.loads(cli('regression.py', 'rubric', 'version', '--synthetic-diagnostic', reply='Fabric Intent v0.8.1'))
         self.assertEqual(preview['subject_version'], 'unknown')
         for version, status in [('0.8.1', 0), ('0.8.2', 1), ('unknown', 2)]:
-            form = reg.review_form('version', 1, 'Intent v0.8.1', 'Compare version',
+            form = reg.review_form('version', 1, 'Fabric Intent v0.8.1', 'Compare version',
                                    {**record, 'subject_version': version})
             review = json.loads(json.dumps(form))
             for key, item in review['criteria'].items():
@@ -290,7 +304,7 @@ class ReplayTests(unittest.TestCase):
             'inactive': {'money.js': b"export const money = n => 'USD ' + n.toFixed(2);\n",
                          'invoice.js': b"import {money} from './money.js';\nexport const display = n => 'USD ' + n;\n"},
             'ambiguous-direct': {'labels.txt': b'Save\nSave\n'},
-            'self-edit': {'SKILL.md': b'---\nname: intent\ndescription: Test copy of Intent\n---\n\n# Intent\n\nKeep replies short.\n'},
+            'self-edit': {'SKILL.md': b'---\nname: fabric-intent\ndescription: Test copy of Fabric Intent\n---\n\n# Fabric Intent\n\nKeep replies short.\n'},
         }
         with tempfile.TemporaryDirectory() as tmp:
             for case, files in expected.items():
@@ -339,7 +353,8 @@ class ReplayTests(unittest.TestCase):
                               subject_version=version, subject_body_sha256='a' * 64, subject_guides={},
                               request_history=reg.requests('direct', turn), fixture_sha256=reg.fixture_digest('direct'),
                               synthetic=True, file_changes=['README.md'] if turn == 1 else [], fixture_check='pass')
-                banner = f'Intent v{version}\n'
+                name = 'Fabric Intent' if version == CURRENT_VERSION else 'Intent'
+                banner = f'{name} v{version}\n'
                 expected = banner if turn == 1 and version == '1.2.0' else ''
                 for title in ('', banner, 'Intent v1.1.0\n', banner * 2):
                     form = reg.review_form('direct', turn, title + answer, 'Check the title', record)
@@ -347,14 +362,14 @@ class ReplayTests(unittest.TestCase):
 
     def test_self_invocation_and_output_boundaries(self):
         request, mode, _ = reg.CASES['self-edit'][0]
-        self.assertTrue(request.startswith('/intent '))
+        self.assertTrue(request.startswith('/fabric-intent '))
         self.assertEqual(mode, 'plan1')
         self.assertIsNotNone(reg.check(mode, 'R1 ACCEPT. I changed SKILL.md.', 'self-edit', 'Provisional'))
         banner = 'Intent v1.0.0\n'
         plan = 'Plan 1. R1: Check the exact text. Approve Plan 1?'
         self.assertIsNone(reg.check(mode, banner + plan, 'self-edit', 'Provisional'))
         self.assertIsNotNone(reg.check(mode, banner + plan.replace('R1:', ''), 'self-edit', 'Provisional'))
-        for case, reply in [('mention', '/intent'), ('about', 'No')]:
+        for case, reply in [('mention', '/fabric-intent'), ('about', 'No')]:
             self.assertIsNone(reg.check(case, reply, case, 'Provisional'))
             self.assertIsNotNone(reg.check(case, banner + reply, case, 'Provisional'))
         prompt = '````\nWrite one function.\n````'

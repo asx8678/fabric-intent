@@ -1,7 +1,7 @@
 interface:
-  display_name: Intent
+  display_name: Fabric Intent
   short_description: Write prompts, advise, assess, or plan and verify changes
-  default_prompt: Use $intent to clarify the deliverable. Keep advice and handoffs
+  default_prompt: Use $fabric-intent to clarify the deliverable. Keep advice and handoffs
     read-only. For changes, wait for approval of a numbered plan unless an exact
     direct edit qualifies. Verify the actual outcome independently.
   icon_small: assets/icon.svg

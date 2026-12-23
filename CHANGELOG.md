@@ -1,4 +1,4 @@
-# Intent changelog
+# Fabric Intent changelog
 
 Use stable semantic versions: **major** for incompatible workflow or permission
 changes, **minor** for backward-compatible features, **patch** for corrections
@@ -7,6 +7,14 @@ and clarifications. For each release update `metadata.version` and the title in
 in `scripts/benchmark.md` and `CURRENT_VERSION` in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
+
+## 3.0.0
+
+- Rename the skill to **Fabric Intent**. Install from `asx8678/fi` and select
+  `fabric-intent` instead of `intent`. Update saved commands and skill paths;
+  the old name is not an alias. The approval and verification rules are unchanged.
+- Use `scripts/fabric_intent_version.py` to verify or package the renamed skill.
+  The pinned Intent 1.2.0 baseline remains available with `--legacy`.
 
 ## 2.4.0
 

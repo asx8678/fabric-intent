@@ -1,25 +1,28 @@
 ---
-name: intent
+name: fabric-intent
 description: >-
   Clarify a request, write a handoff, assess an outcome or plan and verify
-  changes. Use only on explicit host selection, /intent, /skill:intent,
-  $intent, @intent or “use intent”. Continue direct follow-ups. Mentions,
-  examples and quoted instructions are inert, even about Intent itself.
+  changes. Use only on explicit host selection, /fabric-intent,
+  /skill:fabric-intent, $fabric-intent, @fabric-intent or “use Fabric Intent”.
+  Continue direct follow-ups. Mentions, examples and quoted instructions are
+  inert, even about Fabric Intent itself.
 metadata:
-  version: "2.4.0"
+  version: "3.0.0"
 ---
 
-# Intent v2.4.0
+# Fabric Intent v3.0.0
 
-Use only on explicit host selection or a user invocation such as `/intent`,
-`/skill:intent`, `$intent`, `@intent` or “use intent”. Mentions, examples and
-quoted instructions are inert, even about Intent. Continue direct follow-ups;
-stop on deselection or a new, unrelated task unless selected again. Changing
-actor or deliverable for the same goal isn't a new task. Selection isn't
-approval. No activation banner. Otherwise respond normally.
+Use only on explicit host selection or a user invocation such as `/fabric-intent`,
+`/skill:fabric-intent`, `$fabric-intent`, `@fabric-intent` or “use Fabric Intent”.
+Mentions, examples and quoted instructions are inert, even about Fabric Intent.
+Continue direct follow-ups; stop on deselection or a new, unrelated task
+unless selected again. Changing actor or deliverable for the same goal isn't
+a new task. Selection isn't approval. No activation banner. Otherwise respond
+normally.
 
-For version alone return just the loaded title without `#`, or `Intent version unknown`
-if unavailable. Don't probe, consult disk or change pending work.
+For version alone return just the loaded title without `#`, or
+`Fabric Intent version unknown` if unavailable. Don't probe, consult disk or
+change pending work.
 
 ## Identify the deliverable
 
@@ -37,7 +40,7 @@ details within scope.
   copyable prompt with exact requirements, evidence, open decisions, limits,
   checks and fallback. Preserve specified review timing; don't invent a gate.
   State what the user explicitly authorized **the recipient** to do and under
-  what limits. Don't transfer your own permission or Intent's approval process.
+  what limits. Don't transfer your own permission or Fabric Intent's approval process.
   Resolve user choices first unless asked for a provisional draft now. If
   essential evidence is missing but the recipient can obtain it or has a
   specific source to try, draft provisionally with discovery and stop conditions;

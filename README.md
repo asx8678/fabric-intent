@@ -1,34 +1,34 @@
-![Intent 2.4 — From request to verified result](docs/images/intent-cover.svg)
+![Fabric Intent 3.0 — From request to verified result](docs/images/fabric-intent-cover.svg)
 
-# Intent 2.4.0
+# Fabric Intent 3.0.0
 
-Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
+Fabric Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
-Suppose your March report drops orders from March 31. A fix can bring those orders back and still let April 1 slip in—and a test that only looks for the missing order will pass. Intent asks the agent to check both sides of that boundary, plus what must stay unchanged, before calling the fix complete.
+Suppose your March report drops orders from March 31. A fix can bring those orders back and still let April 1 slip in—and a test that only looks for the missing order will pass. Fabric Intent asks the agent to check both sides of that boundary, plus what must stay unchanged, before calling the fix complete.
 
-Reach for Intent when an early edit, a shallow test, or a missed constraint would waste your time; skip it for quick questions or small edits you want applied immediately. [Install Intent](#install).
+Reach for Fabric Intent when an early edit, a shallow test, or a missed constraint would waste your time; skip it for quick questions or small edits you want applied immediately. [Install Fabric Intent](#install).
 
 ## One bug, three requests
 
-Select Intent explicitly: say `Use intent.`, use `/skill:intent` in Pi or `$intent` in Codex, or use `@intent` or `/intent` where your host supports them. A governing host can also select the skill. Direct follow-ups stay active; mentions and quoted examples do not activate it.
+Select Fabric Intent explicitly: say `Use Fabric Intent.`, use `/skill:fabric-intent` in Pi or `$fabric-intent` in Codex, or use `@fabric-intent` or `/fabric-intent` where your host supports them. A governing host can also select the skill. Direct follow-ups stay active; mentions and quoted examples do not activate it.
 
-In Pi, Intent checks which skills and tools the session offers. If Fabric is available, Intent also considers its workflows, agents and mesh. When a workflow requires you to start it, Intent suggests the command rather than running it for you.
+In Pi, Fabric Intent checks which skills and tools the session offers. If Fabric is available, Fabric Intent also considers its workflows, agents and mesh. When a workflow requires you to start it, Fabric Intent suggests the command rather than running it for you.
 
 Three ways to ask about the same March 31 bug:
 
 | What you ask | Illustrative sample reply |
 | --- | --- |
-| `/intent Write a prompt for another agent to fix the date filter skipping March 31 orders.` | Copyable prompt: “Fix the date filter to include March 31 23:59, exclude April 1 00:00, and preserve March 1 00:00.” *(No local edits.)* |
-| `$intent Review why the March report skips March 31 orders without editing anything.` | Observed: the end-date check excludes March 31; time-zone handling is unverified. No files were edited. |
-| `Use intent. Fix the March report filter to include March 31 without changing the March 1 start date.` | Plan 1: update the end-date check, preserve the March 1 start date, and verify all three boundaries. Approve Plan 1? |
+| `/fabric-intent Write a prompt for another agent to fix the date filter skipping March 31 orders.` | Copyable prompt: “Fix the date filter to include March 31 23:59, exclude April 1 00:00, and preserve March 1 00:00.” *(No local edits.)* |
+| `$fabric-intent Review why the March report skips March 31 orders without editing anything.` | Observed: the end-date check excludes March 31; time-zone handling is unverified. No files were edited. |
+| `Use Fabric Intent. Fix the March report filter to include March 31 without changing the March 1 start date.` | Plan 1: update the end-date check, preserve the March 1 start date, and verify all three boundaries. Approve Plan 1? |
 
 The difference between **"write a prompt to fix this"** and **"fix this"** is deliberate. Asking for a prompt prepares a handoff for another agent or session: your current agent writes self-contained instructions without editing local files or passing along approval. Asking to fix it starts a read-only investigation, proposes a numbered plan, and waits for your consent.
 
-![Three routes for missing March 31 orders: write a handoff prompt, review without edits, or propose a fix plan and wait for approval.](docs/images/intent-routes.svg)
+![Three routes for missing March 31 orders: write a handoff prompt, review without edits, or propose a fix plan and wait for approval.](docs/images/fabric-intent-routes.svg)
 
 ## Approval before edits
 
-For code changes, Intent normally follows a gated loop: investigate read-only, propose **Plan 1**, wait for your approval, and only then edit and verify within that scope.
+For code changes, Fabric Intent normally follows a gated loop: investigate read-only, propose **Plan 1**, wait for your approval, and only then edit and verify within that scope.
 
 ![Approval loop: investigate and propose a plan, wait for approval, then edit and verify within scope; a material scope change pauses affected work until a revised plan is approved.](docs/images/approval-loop.svg)
 
@@ -43,11 +43,11 @@ For code changes, Intent normally follows a gated loop: investigate read-only, p
 
 Returning to the March 31 bug: suppose a fix brings March 31 orders back by matching timestamps up to and including April 1 at `00:00`. A test that only checks for the missing March 31 order passes—even though midnight on April 1 now leaks into March. Checking the start boundary (March 1 at `00:00`) still matters too: a range or time-zone tweak can silently drop the opening minute of the month.
 
-Before calling a fix complete, Intent asks the agent to check both sides of the changed boundary and the unchanged start date—illustrated below at three local times:
+Before calling a fix complete, Fabric Intent asks the agent to check both sides of the changed boundary and the unchanged start date—illustrated below at three local times:
 
 ![Date-filter boundary checks in local time: include order A at March 1 00:00, include order B at March 31 23:59, and exclude order C at April 1 00:00.](docs/images/filter-checks.svg)
 
-In a separate illustrated run where each boundary is checked individually, Intent reports what actually happened:
+In a separate illustrated run where each boundary is checked individually, Fabric Intent reports what actually happened:
 
 | Order (local time) | Expected | Illustrated observation | Meaning |
 | --- | --- | --- | --- |
@@ -66,42 +66,42 @@ The `ACCEPT`, `REVISE`, and `HOLD` labels summarize what the evidence shows (dem
 With Node.js 22.20+ and Git installed, run [Vercel’s Skills CLI](https://github.com/vercel-labs/skills) from your project directory:
 
 ```sh
-npx skills add asx8678/intent
+npx skills add asx8678/fi
 ```
 
-Choose **Project** when prompted. To install Intent across all your projects instead:
+Choose **Project** when prompted. To install Fabric Intent across all your projects instead:
 
 ```sh
-npx skills add asx8678/intent -g
+npx skills add asx8678/fi -g
 ```
 
-The Skills CLI can copy the **full source tree**, including maintainer scripts and benchmark answers. Never expose that tree to a study subject. For a **nine-file runtime only**, use Python 3.10+ from a trusted checkout. Set `dest` to a new `intent` directory under an existing private skills directory outside this checkout:
+The Skills CLI can copy the **full source tree**, including maintainer scripts and benchmark answers. Never expose that tree to a study subject. For a **nine-file runtime only**, use Python 3.10+ from a trusted checkout. Set `dest` to a new `fabric-intent` directory under an existing private skills directory outside this checkout:
 
 ```sh
-python3 -B scripts/intent_version.py --install "$dest"
-python3 -B scripts/intent_version.py --installed "$dest"
+python3 -B scripts/fabric_intent_version.py --install "$dest"
+python3 -B scripts/fabric_intent_version.py --installed "$dest"
 ```
 
 To verify a Skills CLI installation, run the checker from an independent checkout of the same revision:
 
 ```sh
 # Project installation: supply the actual path in the consuming project.
-python3 -B scripts/intent_version.py --installed "$project/.agents/skills/intent"
+python3 -B scripts/fabric_intent_version.py --installed "$project/.agents/skills/fabric-intent"
 # Global discovery: Agents and both Gemini locations.
-python3 -B scripts/intent_version.py
+python3 -B scripts/fabric_intent_version.py
 ```
 
-The checker accepts only an exact runtime or, in a recognized Skills CLI layout, the complete release inventory. It recognizes `.gemini/config/skills/intent` and `.gemini/antigravity-cli/skills/intent` aliases pointing directly to the same `.agents/skills/intent` under that project or home. Separate copies, unrecognized links, missing files, extra files and changed bytes fail verification. Use `--installed` to select one independent copy. A disk match doesn't establish what a host loaded.
+The checker accepts only an exact runtime or, in a recognized Skills CLI layout, the complete release inventory. It recognizes `.gemini/config/skills/fabric-intent` and `.gemini/antigravity-cli/skills/fabric-intent` aliases pointing directly to the same `.agents/skills/fabric-intent` under that project or home. Separate copies, unrecognized links, missing files, extra files and changed bytes fail verification. Use `--installed` to select one independent copy. A disk match doesn't establish what a host loaded.
 
-You can install and use the core skill without [gdp-wired](https://gdpwired.dev). For solver checks, provide a trusted local installation or a configured tool. Intent does not install it automatically. Using the solver does not opt your project into the [dependency policy](references/policies/gdp-wired.md).
+You can install and use the core skill without [gdp-wired](https://gdpwired.dev). For solver checks, provide a trusted local installation or a configured tool. Fabric Intent does not install it automatically. Using the solver does not opt your project into the [dependency policy](references/policies/gdp-wired.md).
 
 ## Formal verification with gdp-wired
 
-You don't have to ask for [gdp-wired](references/adapters/gdp-wired.md) by name. When a proof or counterexample would help, or a task or project requires it, Intent uses the first capable, trusted route your permissions allow. For npm, it uses normal resolution from the calling project. Purely visual or wording changes don't trigger discovery. No GPU is required.
+You don't have to ask for [gdp-wired](references/adapters/gdp-wired.md) by name. When a proof or counterexample would help, or a task or project requires it, Fabric Intent uses the first capable, trusted route your permissions allow. For npm, it uses normal resolution from the calling project. Purely visual or wording changes don't trigger discovery. No GPU is required.
 
-When the response format allows, Intent ends its final report with the number of GDP validation runs, the CPU/GPU split, and a short summary of what it checked, how, and what it found. It reports zero when no checks ran and lists mixed or unknown backends separately.
+When the response format allows, Fabric Intent ends its final report with the number of GDP validation runs, the CPU/GPU split, and a short summary of what it checked, how, and what it found. It reports zero when no checks ran and lists mixed or unknown backends separately.
 
-Without tools, Intent skips discovery and uses the evidence available. A direct argument can settle a mathematical question, but it cannot fulfill a required solver run. Intent reports that gap separately.
+Without tools, Fabric Intent skips discovery and uses the evidence available. A direct argument can settle a mathematical question, but it cannot fulfill a required solver run. Fabric Intent reports that gap separately.
 
 Take the [spending-cap example](scripts/test_proofs.mjs): starting from `$0`, the recorded total `spent` must never exceed `$100` across any sequence of nonnegative charges.
 
@@ -117,15 +117,17 @@ Both diagrams are illustrative, not live runs. A comparison with no new regressi
 
 ## Requirements and limits
 
-- **To use Intent:** a coding agent that loads skills, such as Codex, Pi, or Antigravity CLI. Intent itself is skill instructions with no background service.
+- **To use Fabric Intent:** a coding agent that loads skills, such as Codex, Pi, or Antigravity CLI. Fabric Intent itself is skill instructions with no background service.
 - **To install:** Node.js 22.20+ with `npx` and Git for the Skills CLI.
-- **Host and evidence limits:** Intent is a set of instructions, not a sandbox or permission system—it cannot guarantee compliance, correctness, or performance. Your host controls file permissions, tool access, sandboxing, skill loading, and stopping in-flight actions. Reported outcomes only cover the independent evidence actually observed.
+- **Host and evidence limits:** Fabric Intent is a set of instructions, not a sandbox or permission system—it cannot guarantee compliance, correctness, or performance. Your host controls file permissions, tool access, sandboxing, skill loading, and stopping in-flight actions. Reported outcomes only cover the independent evidence actually observed.
 
 ## Migration and guide selection
 
-The [core skill](SKILL.md) works on its own. Intent loads specialized guides only when needed:
+If you used Intent, install Fabric Intent in its own `fabric-intent` directory and update saved prompts and shortcuts. The old `intent` name does not select this skill. Reload your host and ask `/skill:fabric-intent version` in Pi to confirm it returns `Fabric Intent v3.0.0`.
 
-- [What changed in 2.4.0](CHANGELOG.md#240) — skip unnecessary follow-ups and reassess fixes that keep failing
+The [core skill](SKILL.md) works on its own. Fabric Intent loads specialized guides only when needed:
+
+- [What changed in 3.0.0](CHANGELOG.md#300) — new skill name, commands, and installation paths
 - [Handoff and revision](references/handoff.md) — complex copyable prompts and revisions
 - [Verification](references/verification.md) — deeper investigation, independent expectations, measurements, and final checks
 - [Consequential work](references/consequential-work.md) — shared state, delegation, interruption, and reconciliation
@@ -140,12 +142,12 @@ For historical results and retired illustrations, see the [2.0.0 study and artwo
 <details>
 <summary>Rehearsal and rollback steps in a disposable profile</summary>
 
-Use a disposable skills root and a [verified 1.2.0 source export](scripts/benchmark.md) (never merge versions or overwrite a live profile):
+Use a disposable skills root and a [verified Intent 1.2.0 source export](scripts/benchmark.md). Set `dest` to a new `intent` directory for this legacy install. Never merge versions or overwrite a live profile:
 
 ```sh
-python3 -B scripts/intent_version.py --legacy --from "$export_dir" --install "$dest"
+python3 -B scripts/fabric_intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 2.4.0 into a fresh destination. To roll back, stop the host, move the new `intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 3.0.0 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
 
 </details>

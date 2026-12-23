@@ -13,15 +13,16 @@ from statistics import median
 import uuid
 
 if __package__:
-    from . import baseline, intent_version as release, regression as reg, variant, verify_fixture as vf
+    from . import baseline, fabric_intent_version as release, regression as reg, variant, verify_fixture as vf
 else:
     import baseline
-    import intent_version as release
+    import fabric_intent_version as release
     import regression as reg
     import variant
     import verify_fixture as vf
 
 
+# Frozen study IDs identify the workloads, not the installed skill.
 STUDY = 'intent-2-fixed-amended-credit-v1'
 FIXED = ('small', 'decisions', 'handoff', 'invoice', 'mixed', 'style', 'unsupported-success',
          'zero-tests', 'worker-report', 'stages', 'launch', 'credit')
