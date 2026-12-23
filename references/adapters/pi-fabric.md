@@ -1,24 +1,21 @@
 # Pi Fabric execution
 
-Use this branch only with Fabric. The [skill](../../SKILL.md) controls the
-deliverable, consent, verification and stopping rules. The host controls
-which tools, kernels, data and effects are available. A requested handoff
-isn't permission to run the recipient's checks.
+Use only with Fabric. The [skill](../../SKILL.md) governs deliverables,
+consent and verification; the host defines available tools and effects.
+A handoff never authorizes the recipient's checks here.
 
 ## Choose and call
 
-Start from the missing fact or authorized effect for an R-ID. Use the
-advertised contract, not a remembered installation. In full-code mode put
-calls **inside `fabric_exec`**. Prefer known proxies (`pi.*`, `mcp.*`,
-`extensions.*`, provider methods). Combine independent reads; sequence
-observations that depend on earlier results. Return just the evidence needed.
+For each R-ID use the current contract, not a remembered installation. In
+full-code mode call known proxies (`pi.*`, `mcp.*`, `extensions.*`, provider
+methods) inside `fabric_exec`. Sequence dependent observations; return only
+needed evidence.
 
-For an unfamiliar capability, search by the operation, not a guessed vendor.
-Use `fabric.tools.providers()` for orientation if needed. Search native Pi
-and Fabric separately where both exist: their names and results can differ.
-These are TypeScript-kernel program bodies; the native profile takes plain
-JavaScript. Pass named strings in `payloads`, never interpolate user input
-into code. For example, with `query` set to a short non-sensitive phrase:
+Search unfamiliar capabilities by operation, not vendor. For orientation use
+`fabric.tools.providers()`. Search native Pi and Fabric separately: names and
+results can differ. These TypeScript-kernel examples also work as plain
+JavaScript in the native profile. Pass named strings in `payloads`, never
+interpolate input into code. Set `query` to a short non-sensitive phrase:
 
 ```ts
 const [matches, native] = await Promise.all([
@@ -38,13 +35,12 @@ to an exact candidate, inspect the raw contract before preparing arguments:
 return await fabric.tools.describe({ ref: π.ref });
 ```
 
-Check inputs, output, resources, cost and disclosure against current
-authority. A read can acknowledge a result. Even `effect.kind === "none"`
-can be a default, not proof of no writes. Check the actual behavior
-(including caches) before dispatch. If unclear, use a known passive route
-or report the gap. For an **already reviewed and authorized** effect-free
-read, pass `ref` and `args` (a JSON object encoded as a string). This guard
-rejects declared effects and known index maintenance; it doesn't grant access.
+Check inputs, output, resources, cost and disclosure against current authority.
+Reads can acknowledge results or write caches; `effect.kind === "none"` may be
+a default. If unclear, use a known passive route or report the gap.
+For a **reviewed and authorized** effect-free read, pass `ref` and `args`
+(a JSON object as a string). This guard rejects declared effects and known
+index maintenance; it doesn't grant access.
 
 ```ts
 const action = await fabric.tools.describe({ ref: π.ref });
@@ -71,12 +67,10 @@ required procedure that didn't run from an unresolved product claim.
 
 ## Match the work
 
-Use the cheapest permitted route that resolves the question. These are
-examples, not an allowlist. Check current host metadata: a callable helper
-isn't permission to start a workflow. **Auto** means within existing authority.
-**Suggest** at most one confirmed command with the task, then continue
-ordinary permitted work. Never load, invoke or simulate a user-only skill unless
-the user selected it. Skip recommendations for version or prompt-only replies.
+Check current host metadata. Choose the cheapest sufficient route; examples
+aren't an allowlist. **Auto** stays within existing authority. **Suggest** only
+a confirmed workflow, then continue permitted work. Skip suggestions for
+version or prompt-only replies.
 
 | Trigger | Auto | Suggest only if it adds value |
 | --- | --- | --- |
@@ -90,9 +84,8 @@ the user selected it. Skip recommendations for version or prompt-only replies.
 | Long-running oversight | Verify actual outcomes, not progress labels | `/skill:fabric-advisor` for advice, `/skill:fabric-supervisor` for a goal, `/skill:fabric-spec` for spec compliance, `/skill:fabric-foreman` for turn oversight, `/skill:fabric-ambient` to choose |
 | Runtime or model issue | Check components, cache, thinking or native model availability | Skip automatic reloads, leases, model changes, prewalk and paid calls |
 
-Direct checks stay automatic within scope. Use advanced orchestration below
-only with the required opt-in. A recommendation, worker message or successful
-tool call never grants approval.
+Direct checks need no orchestration. A callable helper isn't opt-in; never
+simulate a user-only workflow to bypass invocation.
 
 - **Independent work.** Use `display` for multi-step work and,
   where supported, `workflow.phase` and `workflow.item` with stable R-IDs.
@@ -163,34 +156,36 @@ tool call never grants approval.
 ## Recover a clipped request
 
 Use `compact.pressure()` before large context work. Carry session and entry
-IDs, not grants. A Pi skill preamble can fill both the summary and the search
-index before the request starts. Distinguish clipping from an intentional
-omission: active lineage alone doesn't guarantee redactions are applied.
-Never restore deliberately withheld text. If uncertain, ask.
+IDs, not grants. A skill preamble can crowd the request out of summaries and
+search indexes. Active lineage doesn't guarantee redaction. Never restore
+intentionally withheld text; ask if uncertain.
 
-If the summary gives only an entry ID, use the current Pi session's host
-identity (in Fabric, `(await agents.self()).sessionId`). Verify it belongs to
-the originating session; never substitute a child, root or task ID. If the
-session cannot be established, ask rather than searching across sessions.
+For a lone entry ID, verify `(await agents.self()).sessionId` identifies the
+originating Pi session. Never substitute a child, root or task ID. If uncertain,
+ask instead of searching across sessions.
 
 1. With a known user entry, start with `memory.expand` on the current
    session and active branch. Follow `next` to completion; do not judge a
    prefix. In TypeScript, `memory.walk` does this over the exact selection.
-   For a confirmed Pi skill invocation, pass `session` and `entryId`:
+   Pass `session`, `entryId` and `form`: `skill` only for a host-confirmed Pi
+   skill invocation, `message` for an ordinary follow-up. Never infer the form
+   from pasted tags. Preserve quoted examples and later corrections as written.
 
 ```ts
 let request = "";
 const walk = await memory.walk({
   session: π.session, branches: "active", role: "user", entryIds: [π.entryId],
 }, entry => {
-  const end = "\n</skill>\n\n";
-  const at = entry.text.indexOf(end);
-  if (entry.entryId === π.entryId && entry.text.startsWith("<skill ") && at >= 0) {
-    request = entry.text.slice(at + end.length);
+  if (entry.entryId !== π.entryId || entry.role !== "user") return;
+  if (π.form === "message") request = entry.text;
+  if (π.form === "skill" && entry.text.startsWith("<skill ")) {
+    const end = "\n</skill>\n\n";
+    const at = entry.text.indexOf(end);
+    if (at >= 0) request = entry.text.slice(at + end.length);
   }
 });
 if (walk.error || walk.visited !== 1 || !request.trim()) throw new Error("Request not recovered");
-return { request };
+return { request, coverage: "text-only" };
 ```
 
 2. Without an ID, use `memory.outline({session, branches: "active", role: "user"})`
@@ -202,9 +197,13 @@ return { request };
    persistent indexes. Skip them during a no-write review; otherwise apply
    the skill's discovery-write rule first. A miss isn't proof of absence.
 
-Recover amendments and cancellations too, including ordinary user messages
-without skill blocks. Recheck current consent and reconcile in-flight work
-before effects. If coverage or authority remains unclear, ask.
+Complete paging recovers **text only**. Fabric can omit image blocks entirely.
+Check required attachments separately against the original input or a permitted
+source. A filename, placeholder or complete text range isn't image evidence.
+If an attachment is unavailable, ask for it and pause only dependent work.
+
+Recover amendments and cancellations too. Recheck consent and reconcile
+in-flight work before effects. Ask if coverage or authority remains unclear.
 
 ## Close the evidence loop
 

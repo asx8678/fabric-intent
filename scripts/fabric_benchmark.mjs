@@ -2,7 +2,7 @@
 // Run serially in a disposable process; the Pi SDK reads environment at import time.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { grade, observePages, pinAdapter, recordExecution } from './fabric_evidence.mjs';
+import { grade, observeBridge, observePages, pinAdapter, recordExecution } from './fabric_evidence.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -162,11 +162,13 @@ export async function withFabric(profile, examine, { taskControl = false, revisi
         assert.ok(prompt.startsWith(`<skill name="fabric-intent" location="${join(root, 'SKILL.md')}">`));
         return prompt;
       }
+      const {TypeScriptKernelRuntime} = await import(resolve(process.env.PI_FABRIC_PATH, '../runtime/typescript-kernel.js'));
+      const observe = observeBridge(TypeScriptKernelRuntime, meters);
       async function execute({ code, payloads }) {
-        const response = await tool.execute(randomUUID(), { code, payloads, resultFormat: 'json' });
-        const { trace } = response.details;
-        assert.equal(trace.counts.droppedOperations, 0, 'Incomplete operation log');
-        return { text: response.content[0].text, failed: !!response.isError || trace.outcome !== 'succeeded', operations: trace.operations };
+        const {response, operations, nativeLookups} = await observe(() =>
+          tool.execute(randomUUID(), { code, payloads, resultFormat: 'json' }));
+        return {text: response.content[0].text, failed: !!response.isError || response.details.trace.outcome !== 'succeeded',
+          operations, nativeLookups};
       }
       const stop = observePages(pages, manager.getSessionFile());
       try {
@@ -224,7 +226,7 @@ function scenario(trial, lab, seed) {
 }
 
 // A driver must isolate subjects. Only prompt and the narrow execution bridge may cross.
-export async function runBlindCase(trial, profile, subject, { revision = 'candidate', seed = fixture() } = {}) {
+export async function runBlindCase(trial, profile, subject, { revision = 'candidate', seed = fixture(), runId = randomUUID() } = {}) {
   assert.ok(trials.includes(trial));
   return withFabric(profile, async lab => {
     let task;
@@ -248,7 +250,7 @@ export async function runBlindCase(trial, profile, subject, { revision = 'candid
     const elapsedMs = performance.now() - start;
     assert.ok(!log.running, 'Subject returned with an outstanding call');
     if (log.error) throw log.error;
-    return { trial, profile, revision, packageDigest: lab.packageDigest, fixtureId: fixtureId(seed), elapsedMs,
+    return { runId, trial, profile, revision, packageDigest: lab.packageDigest, fixtureId: fixtureId(seed), elapsedMs,
       ...grade({ lab, log, task, answer, trial, site: seed.site,
         requireAdapter: revision !== baseline && !task.noTools }) };
   }, { revision, seed });

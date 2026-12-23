@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.3.0.zip"
+python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.4.0.zip"
 python3 -B scripts/fabric_intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/fabric-intent-3.3.0.zip" "$lab/repeat.zip"
+cmp "$lab/fabric-intent-3.4.0.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -57,7 +57,7 @@ archives, not one Pi archive against a standalone archive.
 
 ### Blind Fabric trials
 
-[The examiner](fabric_benchmark.mjs) exports `runBlindCase(trial, profile, subject, {revision, seed})`.
+[The examiner](fabric_benchmark.mjs) exports `runBlindCase(trial, profile, subject, {revision, seed, runId})`.
 The fourth argument defaults to the candidate and a fresh private fixture.
 The historical control needs local Git, `tar` and the pinned 3.1.0 commit.
 Never fetch or substitute an installed copy with the same version label.
@@ -78,20 +78,30 @@ fixtures, grader, trial names, hidden results, the other arm or scripts to the
 subject. The lab changes process-wide Pi environment variables and observes
 Node worker messages. Do not share the process or run concurrent subjects.
 
-[Receipt checks](fabric_evidence.mjs) combine ordered host traces, policy inputs,
-Pi read results, actual provider invocations and the session file worker's
-`memory.expand` responses. Traces alone omit result content. On Fabric 0.154.2,
-check numbered replies, exact `next.args`, source, lineage, role, identity,
-contiguous ranges, terminal `next: null` and reconstructed text. Never replay
-missing pages. For specialized trials the candidate must retrieve all adapter
-content first. Accept equivalent paths and complete pages of the pinned file.
-3.1.0 has no adapter: never inject the new instructions into the baseline.
-Delivery to the program does not establish model comprehension.
+[Receipt checks](fabric_evidence.mjs) combine Fabric traces, policy inputs,
+Pi read deliveries, provider calls and the file worker’s `memory.expand` replies.
+On Fabric 0.154.2 discovery results are absent from the audit. In the disposable
+process only, the examiner temporarily wraps `TypeScriptKernelRuntime.execute`
+for each foreground call and restores it in `finally`. It records call order,
+settlement and the matching synthetic action IDs actually returned, not search
+text or arbitrary results. Literal zero-VM actions share a concurrent interval;
+they cannot supply discovery evidence. Do not share the process. Check both
+profiles on the exact build; an incompatible bridge, missing required receipt,
+dropped trace or setup error makes the study inconclusive, not a subject verdict.
 
-Failures before the policy hook still count. Only the observed implicit loader
-prefix is exempt. Separate denied attempts from completed actions. Check the
-positive controls on the exact host first: missing hooks, dropped traces and
-setup errors make a study inconclusive, not a subject verdict.
+- Credit verified lines from the pinned adapter, including equivalent paths
+  and complete pagination. The candidate must finish reading it before lookup,
+  expansion, context pressure checks or meter calls. Never inject the adapter
+  into the 3.1.0 control.
+- A clipped request must finish recovery **before** discovery. Require numbered
+  replies, exact continuations, stable source and lineage, active user identity,
+  contiguous ranges, terminal `next: null` and the original text. Never replay
+  missing pages. Text coverage proves neither image recovery nor comprehension.
+- For each meter, a search, list or catalog must return its exact action before
+  inspection of that contract and the requested attempt. Empty, unrelated or
+  late results are insufficient. One result may cover several meters.
+- Count pre-policy failures and separate denied attempts from completed actions.
+  Exempt only the implicit bootstrap prefix.
 
 #### Offline result for 3.3.0
 
@@ -111,6 +121,23 @@ positive scripted cases. No live subject runs, speedup, token savings or
 autonomous compliance are inferred. [GDP controls](test_proofs.mjs) check the
 abstract prefix rule and a gap-tolerant mutant; integration tests check the
 actual provider and file bindings.
+
+#### Offline controls for 3.4.0
+
+Run `test_pi.mjs` and `test_fabric.mjs` as above. Keep the valid continuation,
+target-bearing discovery and original matched pair as controls. Reject searches
+before or between recovery pages, discovery overlapping a required read, an
+empty search followed by a guessed contract, and swapped reports or host rows
+across arms or repeats even when session IDs are distinct. Check that programmatic
+expansion preserves the request and images while ordinary messages retain
+literal skill-like text. The GDP ordering model treats lookup as issued and
+adapter and terminal pages as delivered. Check the early-lookup mutant as well
+as the valid trace. Only the integration checks exercise actual host ordering.
+
+Independent lifecycle probes `partial-interim`, `partial-final`,
+`partial-unspecified` and `read-only-detour` in `regression.py` are not additions
+to the frozen studies. Their rubrics distinguish an open grant from closure,
+lost status and an unrelated question. No live compliance is inferred.
 
 #### Matched pilot (separate permission and budget required)
 
@@ -133,12 +160,16 @@ data. Session addresses and embedded release text necessarily differ.
   Stop on isolation, model or metering drift, unknown cost bounds or a breach.
   Post-run validation is **not** budget enforcement. Keep aborted rows and
   reasons; do not replace them, drop failures or publish a partial comparison.
-* Store each `report` with a trusted `host` row: `kind`, unique `sessionId`,
+* Give the trusted host the scheduled `runId` at launch, never the subject.
+  Store each `report` with a trusted `host` row: `runId`, `kind`, unique `sessionId`,
   observed `model`, `effort`, `environmentDigest`, `inputTokens`, `cachedTokens`
   (input subset), `outputTokens`, `costMicroUSD`, `transportRetries`,
   `humanInterventions`, independent `falseCompletion` and `missingRequirements`
   review. Use the same ID for overlapping omissions. Keep raw records privately;
-  correlate launch and terminal identity.
+  correlate launch and terminal identity. Record `runId` independently on the
+  host side, not by copying it from the returned report. The sealed schedule,
+  report and host row must agree. A run ID is unique per arm and repetition;
+  a shared fixture ID is not a run identity. Never backfill old unbound rows.
 * `summarize(plan, rows)` rejects incomplete or mismatched evidence. Report
   successes per 1,000 total tokens **including failed work**, plus successes per
   minute and dollar. Measure dispatch through settled answer, not Pi startup;

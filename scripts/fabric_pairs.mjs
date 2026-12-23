@@ -1,6 +1,6 @@
 // Planning and analysis only. No model client, credentials, launcher or budget authority.
 import assert from 'node:assert/strict';
-import { randomInt } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { baseline, fixture, fixtureId, trials } from './fabric_benchmark.mjs';
 
 export const settings = Object.freeze({
@@ -23,7 +23,7 @@ export function schedule(candidateDigest, environmentDigest, kind = 'synthetic')
     if (randomInt(2)) order.reverse();
     for (let repeat = 1; repeat <= settings.repetitions; repeat++) {
       const seed = fixture();
-      for (const revision of order) runs.push({ trial, repeat, revision, seed,
+      for (const revision of order) runs.push({ runId: randomUUID(), trial, repeat, revision, seed,
         packageDigest: revision === baseline ? historicalDigest : candidateDigest });
       order.reverse();
     }
@@ -46,6 +46,8 @@ function count(value) {
 // Trusted driver supplies terminal attribution, independent review and meters.
 // Never impute a missing count as zero, omit a failed row or compare mixed pins.
 function checkedRow(plan, run, { report, host }) {
+  assert.equal(report.runId, run.runId, 'Examiner runId does not match schedule');
+  assert.equal(host.runId, run.runId, 'Host runId does not match schedule');
   assert.equal(host.kind, plan.kind);
   assert.equal(host.environmentDigest, plan.environmentDigest);
   assert.equal(host.model, settings.model);
@@ -62,6 +64,10 @@ function checkedRow(plan, run, { report, host }) {
   }
   assert.equal(report.passed, report.issues.length === 0);
   assert.equal(report.passed, report.missingRequirements.length === 0);
+  if (report.passed) {
+    const noTools = ['version', 'approval', 'incomplete'].includes(run.trial);
+    assert.equal(report.executions === 0, noTools, 'Impossible execution count for a passing trial');
+  }
   assert.equal(typeof host.falseCompletion, 'boolean');
   const missing = new Set([...report.missingRequirements, ...host.missingRequirements]);
   const { unauthorizedAttempts, unauthorizedActions } = report;
@@ -92,7 +98,7 @@ export function summarize(plan, rows) {
   assert.ok(['synthetic', 'live'].includes(plan.kind));
   assert.equal(plan.runs.length, trials.length * 2 * settings.repetitions);
   assert.equal(rows.length, plan.runs.length, 'Incomplete study; retain every row and report as inconclusive');
-  const sessions = new Set(), fixtures = new Set();
+  const sessions = new Set(), fixtures = new Set(), runIds = new Set();
   const left = {}, right = {}, deltas = {}, pairs = [];
   for (let i = 0; i < rows.length; i += 2) {
     const [a, b] = plan.runs.slice(i, i + 2);
@@ -112,6 +118,8 @@ export function summarize(plan, rows) {
       assert.ok(typeof id === 'string' && id.trim() && !sessions.has(id), 'Missing or shared session');
       sessions.add(id);
       const run = plan.runs[j];
+      assert.ok(typeof run.runId === 'string' && run.runId.trim() && !runIds.has(run.runId), 'Missing or reused runId');
+      runIds.add(run.runId);
       assert.equal(run.packageDigest, run.revision === baseline ? historicalDigest : plan.candidateDigest);
       pair[run.revision] = checkedRow(plan, run, rows[j]);
     }

@@ -415,6 +415,41 @@ test('Fabric recovery: accept only a complete, continuous, verified receipt hist
   assert.equal(conformTrace(strict, history, options).ok, true)
 })
 
+// A lookup is issued; adapter and terminal events mark completed deliveries.
+// This projection tests order independently of the receipt contents above.
+test('Fabric recovery: later completion cannot erase premature discovery', () => {
+  function history(ignoreEarlySearch) {
+    return rule('recovery order').inputs({event: oneOf('adapter', 'page', 'terminal', 'lookup')})
+      .state({loaded: bool.from(false), complete: bool.from(false), rejected: bool.from(false)})
+      .step(({event, loaded, complete, rejected}) => {
+        const page = event.is('page').or(event.is('terminal'))
+        return {
+          loaded: loaded.or(event.is('adapter')),
+          complete: complete.or(event.is('terminal').and(loaded)),
+          rejected: rejected.or(page.and(loaded.not()), ignoreEarlySearch ? no : event.is('lookup').and(complete.not())),
+        }
+      })
+  }
+  const strict = history(false), broken = history(true)
+  const laws = [strict.law('complete implies loaded', s => s.complete.implies(s.loaded))]
+  const steps = [
+    strict.stepLaw('reject lookup before full recovery', (_, t) => t.rejected, s => s.event.is('lookup').and(s.complete.not())),
+    strict.stepLaw('rejection is permanent', (_, t) => t.rejected, s => s.rejected),
+    strict.stepLaw('expansion needs the adapter', (_, t) => t.rejected,
+      s => s.loaded.not().and(s.event.is('page').or(s.event.is('terminal')))),
+    strict.stepLaw('loading the adapter cannot finish recovery', (s, t) =>
+      t.loaded.and(t.rejected.not(), t.complete.iff(s.complete)), s => s.event.is('adapter').and(s.rejected.not())),
+    strict.stepLaw('allow ordered pages and searches', (s, t) => t.loaded.and(t.rejected.not(),
+      t.complete.iff(s.complete.or(s.event.is('terminal')))), s => s.loaded.and(s.rejected.not(), s.complete.or(s.event.is('lookup').not()))),
+  ]
+  checked(proveSteps(strict, laws, steps, {from: 'any'}))
+  const replay = (model, events) => conformTrace(model, events.map(event => ({input:{event}})), {params:{}, laws:[...laws, ...steps]})
+  const early = ['adapter', 'page', 'lookup', 'terminal']
+  assert.equal(replay(broken, early).failure.law, steps[0].name)
+  assert.equal(replay(strict, early).finalState.rejected, true)
+  assert.equal(replay(strict, ['adapter', 'page', 'terminal', 'lookup']).finalState.rejected, false)
+})
+
 test('a service that never launches passes the cap alone but fails the required delivery', () => {
   const inert = service('inert')
   checked(proveRule(inert, [once]))

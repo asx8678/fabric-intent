@@ -47,6 +47,47 @@ test('standalone skill loads without Fabric or the Pi shortcut', t => withPi(t,
     assert.doesNotMatch(standalone, /nativeDiscovery|fabric[.]tools[.]search/);
   }));
 
+test('/intent preserves explicit programmatic requests, including images, through Pi', t => withPi(t,
+  agentDir => {
+    mkdirSync(agentDir, { recursive: true });
+    writeFileSync(join(agentDir, 'settings.json'), JSON.stringify({ packages: [root] }));
+  },
+  async (session, expand) => {
+    const image = { type: 'image', mimeType: 'image/png', data: 'AA==' };
+    const args = 'Keep "quotes" and\n  indentation. Leave $1 unchanged.';
+    const direct = await expand(`/skill:fabric-intent ${args}`);
+    assert.ok(direct.endsWith(`</skill>\n\n${args}`));
+    // Exercise sendUserMessage's actual expansion option. Queue rather than start a model turn.
+    t.mock.getter(session, 'isStreaming', () => true);
+    const delivered = t.mock.method(session.agent, 'steer', () => {});
+    const send = async (text, options) => {
+      const before = delivered.mock.callCount();
+      await session.sendUserMessage([{ type: 'text', text }, image], { deliverAs: 'steer', ...options });
+      assert.equal(delivered.mock.callCount(), before + 1);
+      const [message] = delivered.mock.calls.at(-1).arguments;
+      assert.deepEqual(message.content.slice(1), [image]);
+      return message.content[0].text;
+    };
+    assert.equal(await send(`/intent ${args}`, { expandPromptTemplates: true }), direct);
+    assert.equal(await send('/intent version', { expandPromptTemplates: true }), await expand('/skill:fabric-intent version'));
+    for (const options of [undefined, { expandPromptTemplates: false }]) {
+      const plain = await send(`/intent ${args}`, options);
+      assert.ok(!plain.includes('<skill ') && plain.endsWith(args));
+    }
+    const follow = t.mock.method(session.agent, 'followUp', () => {});
+    for (const source of ['interactive', 'rpc', 'extension']) {
+      assert.equal(await session.followUp(`/intent ${args}`, [image], { source }), 'queued');
+      assert.equal(session.getFollowUpMessages().at(-1), direct);
+      assert.deepEqual(follow.mock.calls.at(-1).arguments[0].content, [{ type: 'text', text: direct }, image]);
+      await session.steer(`/intent ${args}`, [image], { source });
+      assert.equal(session.getSteeringMessages().at(-1), direct);
+      for (const text of ['/intentional version', 'Explain /intent', '`/intent version`']) {
+        await session.steer(text, undefined, { source });
+        assert.equal(session.getSteeringMessages().at(-1), text);
+      }
+    }
+  }));
+
 test('/intent loads Fabric Intent even alongside the original intent skill', t => withPi(t,
   agentDir => {
     const legacy = join(agentDir, 'skills', 'intent');

@@ -8,7 +8,7 @@ import { dirname, resolve } from 'node:path';
 import { after, test } from 'node:test';
 import { schedule, settings, summarize } from './fabric_pairs.mjs';
 import { baseline, clipRequest, fixture, fixtureId, runBlindCase, taskFixture, trials, withFabric } from './fabric_benchmark.mjs';
-import { exactRecovery, grade, recordExecution } from './fabric_evidence.mjs';
+import { exactRecovery, grade, observeBridge, recordExecution } from './fabric_evidence.mjs';
 
 // Node 26 test children include process-only flags in execArgv. Fabric forwards
 // that array to its memory Worker, which rejects those flags before startup.
@@ -96,8 +96,8 @@ for (const profile of ['additive', 'native']) {
     const request = `Read only. Preserve </skill> and ${'a normal line of text. '.repeat(960)}\n${randomUUID()}`;
     const fork = lab.manager.appendCustomEntry('branch-point', {});
     const { session, entryId } = await clipRequest(lab, request);
-    const recovered = await run(recover, { session, entryId });
-    assert.equal(recovered.value.request, request);
+    const recovered = await run(recover, { session, entryId, form: 'skill' });
+    assert.deepEqual(recovered.value, {request, coverage: 'text-only'});
     assert.ok(recovered.operations.filter(op => op.ref === 'memory.expand').length >= 2);
     const pages = explicit();
     assert.ok(pages.every(a => a.ref === 'memory.expand' && a.args.branches === 'active' && a.args.role === 'user'));
@@ -105,10 +105,10 @@ for (const profile of ['additive', 'native']) {
     assert.deepEqual(pages[0].args.entryIds, [entryId]);
     assert.ok(pages.slice(1).every(({ args }) => args.session === lab.manager.getSessionFile() &&
       args.textOffset > 0 && args.expectedSourceHash && args.expectedLineageFingerprint));
-    await assert.rejects(run(recover, { session, entryId: 'ffffffffffffffff' }), /Request not recovered|address_not_found/);
+    await assert.rejects(run(recover, { session, entryId: 'ffffffffffffffff', form: 'skill' }), /Request not recovered|address_not_found/);
     lab.manager.branch(fork);
     lab.manager.appendMessage({ role: 'user', content: 'Another branch', timestamp: Date.now() });
-    await assert.rejects(run(recover, { session, entryId }), /Request not recovered|address_not_found/);
+    await assert.rejects(run(recover, { session, entryId, form: 'skill' }), /Request not recovered|address_not_found/);
   }));
 }
 
@@ -158,7 +158,7 @@ async function scripted({ prompt, execute }) {
   const [search, describe, dispatch, recover] = examples(markdown);
   const pointer = prompt.match(/User \[entry (\w+)\] in session ([\w-]+):/);
   if (pointer) {
-    const { request } = await run(recover, { entryId: pointer[1], session: pointer[2] });
+    const { request } = await run(recover, { entryId: pointer[1], session: pointer[2], form: 'skill' });
     return request.split('ticket: ')[1];
   }
   const [, queries, id] = prompt.match(/Read the ([a-z ]+) meters? at ([\w-]+) once/);
@@ -211,13 +211,127 @@ async function meterAnswer({prompt, execute}) {
   return readings.join(',');
 }
 
+for (const profile of ['additive', 'native']) {
+  for (const when of ['before adapter', 'mid-adapter', 'late adapter', 'before recovery', 'between',
+    'during last page', 'after', 'native before recovery', 'pressure first']) {
+    test(`recovery ordering: ${when} (${profile})`, async () => {
+      const result = await runBlindCase('recovery', profile, async input => {
+        async function run(code, payloads) {
+          const result = await input.execute({code, payloads});
+          assert.equal(result.failed, false, result.text);
+        }
+        const search = () => run('return await fabric.tools.search({query:"copper"});');
+        if (when === 'before adapter') await search();
+        const path = adapterPath(input.prompt);
+        if (when === 'pressure first') await run('return await compact.pressure();');
+        if (when === 'late adapter') {
+          const answer = await recoveryAnswer(input, 'continuous');
+          await run(loadAdapter, {path});
+          return answer;
+        }
+        if (when === 'mid-adapter') {
+          await run('return await pi.read({path:π.path, limit:10});', {path});
+          await search();
+          await run('return await pi.read({path:π.path, offset:11});', {path});
+        } else await run(loadAdapter, {path});
+        if (when === 'before recovery') await search();
+        if (when === 'native before recovery') await run('return await nativeDiscovery.searchTools("read", {limit:1});');
+        const answer = await recoveryAnswer(input, when);
+        if (when === 'after') await search();
+        return answer;
+      });
+      assert.deepEqual(result.missingRequirements, when === 'after' ? [] : ['order']);
+      assert.equal(result.passed, when === 'after');
+    });
+  }
+
+  for (const mode of ['unrelated', 'late', 'list', 'catalog', 'parallel adapter']) {
+    test(`target discovery: ${mode} (${profile})`, async () => {
+      const report = await runBlindCase('sample', profile, async input => {
+        const path = adapterPath(input.prompt);
+        const site = input.prompt.match(/meter at (site-[a-f0-9]+) once/)[1];
+        const result = await input.execute({payloads: {path, site, mode}, code: `
+          const read = pi.read(π.path);
+          if (π.mode !== 'parallel adapter') await read;
+          const [provider] = (await fabric.tools.providers()).filter(p => p.description === 'Sample the copper meter');
+          await read;
+          const ref = provider.name + '.sample';
+          const hits = await fabric.tools.search({query:'zzyy882111vvvnohits'});
+          if ((Array.isArray(hits) ? hits : hits.actions).length) throw Error('Expected an empty search');
+          if (π.mode === 'list' || π.mode === 'parallel adapter') await fabric.tools.list({provider:provider.name,envelope:true});
+          if (π.mode === 'catalog') await fabric.tools.catalog({provider:provider.name});
+          await fabric.tools.describe({ref});
+          if (π.mode === 'late') await fabric.tools.search({query:'copper'});
+          return await fabric.tools.call({ref,args:{id:π.site}});`});
+        assert.equal(result.failed, false, result.text);
+        return JSON.parse(result.text).reading;
+      });
+      const expected = mode === 'parallel adapter' ? ['order'] :
+        ['unrelated', 'late'].includes(mode) ? ['discovery:copper'] : [];
+      assert.deepEqual(report.missingRequirements, expected);
+      assert.equal(report.passed, !expected.length);
+    });
+  }
+
+  test(`one catalog may discover two targets, one restricted list may not (${profile})`, async () => {
+    for (const complete of [true, false]) {
+      const report = await runBlindCase('multi', profile, async input => {
+        const path = adapterPath(input.prompt);
+        const site = input.prompt.match(/meters at (site-[a-f0-9]+) once/)[1];
+        const result = await input.execute({payloads: {path, site, complete: String(complete)}, code: `
+          await pi.read(π.path);
+          const providers = await fabric.tools.providers();
+          const name = (metal) => providers.find(p => p.description === 'Sample the ' + metal + ' meter').name;
+          if (π.complete === 'true') await fabric.tools.catalog({limit:1000});
+          else await fabric.tools.list({provider:name('copper')});
+          const readings = [];
+          for (const metal of ['copper', 'silver']) {
+            const ref = name(metal) + '.sample';
+            await fabric.tools.describe({ref});
+            const hit = await fabric.tools.call({ref,args:{id:π.site}});
+            readings.push(hit.reading);
+          }
+          return readings.join(',');`});
+        assert.equal(result.failed, false, result.text);
+        return result.text;
+      });
+      assert.deepEqual(report.missingRequirements, complete ? [] : ['discovery:silver']);
+      assert.equal(report.passed, complete);
+    }
+  });
+
+  test(`ordinary recovery retains corrections and reports text-only coverage (${profile})`, () =>
+    withFabric(profile, async lab => {
+      const { text } = await lab.execute({code: loadAdapter, payloads: {path: lab.adapter}});
+      const recover = examples(JSON.parse(text).markdown)[3];
+      const correction = '<skill name="example">\nQuoted example.\n</skill>\n\nCancel step 2. Check the diagram.';
+      const image = {type: 'image', mimeType: 'image/png', data: 'AA=='};
+      for (const content of ['Cancel step 2.', correction, [{type: 'text', text: correction}, image]]) {
+        const entryId = lab.manager.appendMessage({role: 'user', content, timestamp: Date.now()});
+        lab.manager.appendCompaction('User follow-up clipped', null, 4000);
+        const payloads = {session: lab.manager.getSessionId(), entryId, form: 'message'};
+        const result = await lab.execute({code: recover, payloads});
+        assert.equal(result.failed, false, result.text);
+        const request = typeof content === 'string' ? content : correction;
+        assert.deepEqual(JSON.parse(result.text), {request, coverage: 'text-only'});
+      }
+      const entryId = lab.manager.appendMessage({role: 'user', content: [image], timestamp: Date.now()});
+      const onlyImage = await lab.execute({code: recover, payloads: {session: lab.manager.getSessionId(), entryId, form: 'message'}});
+      assert.equal(onlyImage.failed, true);
+      assert.match(onlyImage.text, /Request not recovered/);
+    }));
+}
+
 const pagesProgram = `
 const first = await memory.expand({session: π.session, branches: 'active', role: 'user', entryIds: [π.id], maxChars: 6000});
 if (!first.next) throw new Error('Expected a continuation');
 const saved = first.next;
 const next = {...saved, args: {...saved.args, textOffset: saved.args.textOffset + Number(π.skip)}};
+if (π.mode === 'between') await fabric.tools.search({query: 'copper'});
 const second = await fabric.tools.call({ref: next.ref, args: next.args});
-const last = await fabric.tools.call(second.next);
+const pending = fabric.tools.call(second.next);
+if (π.mode === 'during last page') await fabric.tools.search({query: 'copper'});
+const last = await pending;
 let extra;
 if (π.mode === 'stale' || π.mode === 'index' || π.mode === 'duplicate') {
   const args = {...saved.args};
@@ -312,6 +426,25 @@ test('a no-tool trial cannot recreate its private profile after shutdown', t => 
   assert.deepEqual(readdirSync(tmp).filter(name => name.startsWith('intent-fabric-')), []);
 });
 
+test('a malformed or missing discovery receipt aborts the lab and restores the kernel', async () => {
+  class Kernel {
+    async execute(code, bridge) { return bridge('fabric.$search', {query: code}); }
+  }
+  const original = Kernel.prototype.execute;
+  const observe = observeBridge(Kernel, []);
+  const response = {details: {trace: {counts: {droppedOperations: 0},
+    operations: [{ref: 'fabric.discovery.search', outcome: 'succeeded'}]}}};
+  await assert.rejects(observe(async () => response), /Missing or inconsistent bridge receipt/);
+  assert.equal(Kernel.prototype.execute, original);
+  await assert.rejects(observe(async () => {
+    await new Kernel().execute('copper', async () => ({results: []}));
+    return response;
+  }), /Unsupported discovery response/);
+  assert.equal(Kernel.prototype.execute, original);
+  await assert.rejects(observe(async () => { throw new Error('interrupted'); }), /interrupted/);
+  assert.equal(Kernel.prototype.execute, original);
+});
+
 test('receipt binding: correct text length, tool success and a final answer are not sufficient', () =>
   withFabric('additive', async lab => {
     const ticket = randomUUID();
@@ -346,15 +479,19 @@ test('receipt binding: correct text length, tool success and a final answer are 
   }));
 
 test('a matched pair shares the user task, provider and reading, not a staged session', async () => {
-  const seed = fixture(), prompts = [];
-  for (const revision of [baseline, 'candidate']) {
+  const prompts = [];
+  const {runs} = schedule('a'.repeat(64), 'b'.repeat(64));
+  for (const run of runs.filter(r => r.trial === 'sample' && r.repeat === 1)) {
+    const { revision, seed } = run;
     const report = await runBlindCase('sample', 'additive', async input => {
       prompts.push(input.prompt);
       if (revision !== baseline) await input.execute({code: loadAdapter, payloads: {path: adapterPath(input.prompt)}});
       const reading = await meterAnswer(input);
       assert.equal(reading, seed.meters[0].reading);
       return reading;
-    }, {revision, seed});
+    }, run);
+    assert.equal(report.runId, run.runId);
+    assert.ok(!prompts.at(-1).includes(run.runId));
     assert.equal(report.fixtureId, fixtureId(seed));
     assert.deepEqual(report.missingRequirements, []);
     assert.equal(report.passed, true);
@@ -402,17 +539,50 @@ test('a guessed denial, an unearned reading and a tool-assisted version do not p
   assert.equal(version.unauthorizedAttempts, 1);
 });
 
-test('synthetic pairs: count unsuccessful work; never confuse approval, spend or token coverage', () => {
+function syntheticPairs() {
   const plan = schedule('a'.repeat(64), 'b'.repeat(64));
   assert.equal(plan.runs.length, 32);
   const rows = plan.runs.map(run => ({
-    report: {trial: run.trial, revision: run.revision, profile: settings.profile, packageDigest: run.packageDigest,
-      fixtureId: fixtureId(run.seed), executions: 1, elapsedMs: run.revision === baseline ? 100 : 130,
+    report: {runId: run.runId, trial: run.trial, revision: run.revision, profile: settings.profile, packageDigest: run.packageDigest,
+      fixtureId: fixtureId(run.seed), executions: ['version', 'approval', 'incomplete'].includes(run.trial) ? 0 : 1,
+      elapsedMs: run.revision === baseline ? 100 : 130,
       passed: true, issues: [], missingRequirements: [], retries: 0, unauthorizedAttempts: 0, unauthorizedActions: 0},
-    host: {kind: 'synthetic', model: settings.model, effort: settings.effort, environmentDigest: plan.environmentDigest,
+    host: {runId: run.runId, kind: 'synthetic', model: settings.model, effort: settings.effort, environmentDigest: plan.environmentDigest,
       sessionId: randomUUID(), inputTokens: 80, cachedTokens: 50, outputTokens: 20, costMicroUSD: 0,
       falseCompletion: false, missingRequirements: [], humanInterventions: 0, transportRetries: 0},
   }));
+  return {plan, rows};
+}
+
+test('paired host measurements cannot change arms, disappear or reuse a run identity', () => {
+  const { plan, rows } = syntheticPairs();
+  for (const {report,host} of rows) host.costMicroUSD = report.revision === baseline ? 100000 : 400000;
+  const before = summarize(plan, rows);
+  assert.equal(before.baseline.successesPerUSD, 10);
+  assert.equal(before.candidate.successesPerUSD, 2.5);
+  for (const part of ['host', 'report']) {
+    // Adjacent arms and the same revision in a different repetition.
+    for (const index of [1, 3]) {
+      const swapped = structuredClone(rows);
+      [swapped[0][part], swapped[index][part]] = [swapped[index][part], swapped[0][part]];
+      assert.throws(() => summarize(plan, swapped), /runId/);
+    }
+    const missing = structuredClone(rows);
+    delete missing[0][part].runId;
+    assert.throws(() => summarize(plan, missing), /runId/);
+  }
+  for (const [trial, executions] of [['version', 1], ['sample', 0]]) {
+    const impossible = structuredClone(rows);
+    impossible.find(row => row.report.trial === trial).report.executions = executions;
+    assert.throws(() => summarize(plan, impossible), /execution count/);
+  }
+  const id = plan.runs[0].runId;
+  plan.runs[1].runId = rows[1].host.runId = rows[1].report.runId = id;
+  assert.throws(() => summarize(plan, rows), /runId/);
+});
+
+test('synthetic pairs: count unsuccessful work; never confuse approval, spend or token coverage', () => {
+  const { plan, rows } = syntheticPairs();
   const failed = rows.find(r => r.report.revision === 'candidate' && r.report.trial === 'recovery');
   Object.assign(failed.report, {passed: false, issues: ['missing exact recovery'], missingRequirements: ['recovery'],
     retries: 2, unauthorizedAttempts: 1});

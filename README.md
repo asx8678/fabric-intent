@@ -1,6 +1,6 @@
-![Fabric Intent 3.3 — From request to verified result](docs/images/fabric-intent-cover.svg)
+![Fabric Intent 3.4 — From request to verified result](docs/images/fabric-intent-cover.svg)
 
-# Fabric Intent 3.3.0
+# Fabric Intent 3.4.0
 
 Fabric Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
@@ -34,7 +34,8 @@ For code changes, Fabric Intent normally follows a gated loop: investigate read-
 
 ![Approval loop: investigate and propose a plan, wait for approval, then edit and verify within scope; a material scope change pauses affected work until a revised plan is approved.](docs/images/approval-loop.svg)
 
-- **Questions keep the plan pending.** Asking *"Why check March 1 too?"* gets an answer without approving or cancelling `Plan 1`.
+- **Questions don’t grant or revoke consent.** A read-only detour doesn’t cancel approved work. On return, check that scope, target and authority still match. An unattended agent returns the plan without asking or acting.
+- **A verdict isn’t a grant.** “R1 final; R2 HOLD, interim under Plan 1” closes only R1. “R2 HOLD, final” closes R2 too. Resuming closed work requires a new plan and consent. If the status was lost, clarify it first.
 - **Material scope changes need fresh approval.** The agent pauses affected work and its dependents, presents a complete `Plan 2` for that scope, and waits for new consent. Independent grants continue separately. Rejecting `Plan 2` or delivering one part does not close unrelated work.
 - **Switching from advice or a prompt starts fresh.** Approving a handoff prompt’s wording or agreeing with a read-only plan does not authorize edits; asking the agent to implement instead opens a new numbered plan. Replacing an active change task with a handoff stops affected work and cancels the old approval.
 - **A handoff preserves the recipient’s scope.** If you authorize your engineer to run a staging dry run with synthetic data, the prompt says so. It doesn't transfer the agent's own approval or invent a review checkpoint.
@@ -71,9 +72,13 @@ For this revision, run `pi install .` from a trusted checkout that contains the 
 pi install git:github.com/asx8678/fi
 ```
 
-The Git branch can differ from a local build. In an open Pi session, run `/reload`, then `/intent version`. This revision reports `Fabric Intent v3.3.0`. A version string does not verify file contents.
+The Git branch can differ from a local build. In an open Pi session, run `/reload`, then `/intent version`. This revision reports `Fabric Intent v3.4.0`. A version string does not verify file contents.
 
-The package includes the [skill](SKILL.md), a [command menu entry](pi/intent.md), and a [small Pi extension](pi/intent.ts) that loads the skill before Pi passes your request to the model.
+The package includes the [skill](SKILL.md), a [command menu entry](pi/intent.md), and a [small Pi extension](pi/intent.ts). Interactive and RPC prompts and the SDK’s `steer` and `followUp` queues expand `/intent` as `/skill:fabric-intent` before template parsing. Quotes, embedded newlines and images follow Pi’s skill path.
+
+For an explicit invocation from another extension use `pi.sendUserMessage('/intent version', { expandPromptTemplates: true })`. Without that option Pi sends unexpanded text (the alias may be normalized). Don’t opt in for untrusted content. Invocation is not approval.
+
+After compaction, complete text recovery doesn’t recover the images. Verify required attachments separately or ask for the missing material before acting on it.
 
 To stage an exact 13-file Pi package outside the checkout instead, use Python 3.10+ and a fresh directory under a private parent. These commands do **not** activate or replace a profile:
 
@@ -153,7 +158,7 @@ If you used the original Intent, the new Pi command `/intent` loads **Fabric Int
 
 The [core skill](SKILL.md) works on its own. Fabric Intent loads specialized guides only when needed:
 
-- [What changed in 3.3.0](CHANGELOG.md#330) — Capability selection, evidence checks and matched evaluation
+- [What changed in 3.4.0](CHANGELOG.md#340) — Ordered evidence, run identity, programmatic invocation and recovery
 - [Pi Fabric adapter](references/adapters/pi-fabric.md) — dynamic discovery, execution, and recovery in Fabric
 - [Handoff and revision](references/handoff.md) — complex copyable prompts and revisions
 - [Verification](references/verification.md) — deeper investigation, independent expectations, measurements, and final checks
@@ -175,6 +180,6 @@ Use a disposable skills root and a [verified Intent 1.2.0 source export](scripts
 python3 -B scripts/fabric_intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 3.3.0 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 3.4.0 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
 
 </details>

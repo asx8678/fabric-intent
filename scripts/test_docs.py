@@ -70,6 +70,15 @@ class DocumentationTests(unittest.TestCase):
         for cue in ('(await agents.self()).sessionId', 'agents.stop', 'sessions.stop', 'jev.stop', 'tasks.stop'):
             self.assertIn(cue, adapter)
 
+    def test_recovery_and_closure_limits_are_visible(self):
+        core = ' '.join((release.ROOT / 'SKILL.md').read_text(encoding='utf-8').split())
+        adapter = ' '.join((release.ROOT / 'references/adapters/pi-fabric.md').read_text(encoding='utf-8').split())
+        self.assertIn('distinguish interim from final by ID', core)
+        self.assertIn('without asking, waiting or acting', core)
+        self.assertIn("doesn't itself cancel running work", core)
+        self.assertIn('Check required attachments separately', adapter)
+        self.assertIn('pause only dependent work', adapter)
+
     def test_pi_package_and_command(self):
         root = release.ROOT
         package = json.loads((root / 'package.json').read_text(encoding='utf-8'))

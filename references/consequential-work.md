@@ -46,24 +46,19 @@ safety claim from eventual progress. State precisely what is unobservable.
 
 ## Stop and account
 
-Replacing execution with another deliverable (for example, a handoff instead)
-retires the plan and revokes affected and dependent grants. Apply the stop
-procedure below immediately. Preserve independently authorized unrelated work.
-A status question or added read-only request leaves the plan and grant intact.
-If intent is unclear and an effect is imminent, pause only that action and ask.
-After closure require fresh authority for that scope; neither old consent
-nor a delegate's message reopens it. For example, if R1 drifts while R2 has
-an independent grant, stop R1 and its dependents. Plan 2 covers that stopped
-scope. List R2 separately as continuing under Plan 1. Rejecting Plan 2 doesn't
-stop R2; delivering R2 doesn't approve or close Plan 2.
+Apply [the stop procedure](../SKILL.md#act-and-reconcile) to replacement,
+revocation or drift, not to unrelated questions. If R1 drifts while R2 has an
+independent grant, stop R1 and its dependents. Plan 2 covers that stopped
+scope. List R2 as continuing under Plan 1. Rejecting Plan 2 doesn't stop R2;
+delivering R2 doesn't approve or close Plan 2.
 
-On revocation stop dispatch for affected IDs and dependents immediately.
-Propagate to every active delegate, including nested ones. Cancel queued actions
-and automatic retries only where authorized. Seek acknowledgments. Reconcile
-in-flight requests, late commits, partial writes, attempted retries and uncertain
-outcomes now, even if the task never resumes. Report them immediately to the
-user, distinguishing a requested stop from a confirmed stop. Never assume rollback or reverse a completed action without
-a separate grant.
+“R2 HOLD — interim, Plan 1 active” permits only still-authorized checks after
+revalidation. “R2 HOLD — final” closes R2: a later “finish it” requires a new
+plan. A bare verdict alone can't resolve a lost grant history.
+
+Distinguish a requested stop from a confirmed stop. Account for each delegate,
+queue, late commit, partial write and retry, including work whose owner hasn't
+acknowledged the stop. Reversing a completed action needs a separate grant.
 
 After interruption, compare authoritative status and effect logs with outstanding
 attempts. Verify completed work; monitor running work. Resume only confirmed

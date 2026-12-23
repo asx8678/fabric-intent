@@ -9,6 +9,13 @@ in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 3.4.0
+
+- Require completed adapter and recovery reads before discovery. Bind each target to a real returned action, a later contract and a single matching attempt.
+- Correlate each paired run, examiner report and independently captured host record by a unique run ID. Reject switched measurements and impossible passing call counts.
+- Route programmatic `/intent` through Pi's skill expander when enabled. Recover ordinary follow-ups without stripping quoted tags and distinguish text from attachment coverage.
+- Clarify interim versus final outcomes, read-only detours and unattended plans. Keep stop and reauthorization rules in the core.
+
 ## 3.3.0
 
 - Distinguish automatic reads from user-only Fabric workflows, identify the current session and reconcile nested cancellation by owner and ID.

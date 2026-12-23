@@ -47,6 +47,89 @@ const search = new Set(['fabric.discovery.search', 'fabric.discovery.list', 'fab
 const succeeded = op => op.outcome === 'succeeded' && !op.resultTruncated;
 const denied = op => op.outcome === 'failed' && op.failureStage === 'approve';
 
+const piDiscovery = new Set(['fabric.$piAllTools', 'fabric.$piSearch', 'fabric.$piDescribe', 'fabric.$piNamespace']);
+
+function bridgeRef(raw, args) {
+  if (raw === 'fabric.$call') return args.ref;
+  if (raw === 'fabric.$nativeTool') return `pi.${args.name}`;
+  return raw.replace(/^fabric\.\$/, 'fabric.discovery.');
+}
+
+// Search and list return arrays or envelopes; catalogs group actions by provider.
+// Distinguish a known empty result from an unsupported response shape.
+function matchingRefs(value, targets) {
+  const actions = Array.isArray(value) ? value : value?.actions ??
+    (Array.isArray(value?.providers) && value.providers.flatMap(p => p?.actions));
+  if (Array.isArray(actions) && actions.every(a => typeof a?.ref === 'string')) {
+    return actions.map(a => a.ref).filter(ref => targets.has(ref));
+  }
+}
+
+function attachReceipt(op, receipts, watched, batch) {
+  if (!watched.has(op.ref)) return op;
+  if (batch && !discovery.has(op.ref)) return {...op, ...batch};
+  const receipt = take(receipts, row => row.ref === op.ref);
+  assert.ok(receipt?.finished && (receipt.outcome === 'succeeded') === (op.outcome === 'succeeded'),
+    `Missing or inconsistent bridge receipt: ${op.ref}`);
+  if (succeeded(op) && search.has(op.ref)) {
+    assert.ok(receipt.matches, 'Unsupported discovery response; cannot attest returned actions');
+  }
+  return {...receipt, ...op};
+}
+
+// Fabric 0.154.2 drops discovery results from its audit. In the disposable,
+// single-subject process, observe calls at the QuickJS boundary, not the
+// guest's printed answer. Keep only order and matching synthetic action IDs.
+// Restore the original entry point even if the bridge or the subject fails.
+export function observeBridge(Kernel, meters) {
+  const targets = new Set(meters.map(m => m.ref));
+  const watched = new Set([...discovery, ...targets, 'pi.read', 'memory.expand', 'compact.pressure']);
+  const proto = Kernel.prototype, original = proto.execute;
+  let clock = 0;
+  return async execute => {
+    assert.equal(proto.execute, original, 'Concurrent Fabric lab');
+    const receipts = [], nativeLookups = [];
+    const first = clock + 1;
+    let started = false;
+    proto.execute = function (code, call, options) {
+      assert.ok(!started, 'Multiple kernels in one foreground execution');
+      started = true;
+      return original.call(this, code, async (raw, args, ...rest) => {
+        const issued = ++clock;
+        // Pi lookup calls have no V1 trace row. Exempt only the implicit first inventory.
+        const native = piDiscovery.has(raw);
+        if (raw === 'fabric.$piAllTools' && issued === first) return call(raw, args, ...rest);
+        const ref = bridgeRef(raw, args);
+        if (!native && !watched.has(ref)) return call(raw, args, ...rest);
+        const receipt = {ref, issued};
+        (native ? nativeLookups : receipts).push(receipt);
+        try {
+          const value = await call(raw, args, ...rest);
+          if (search.has(ref)) receipt.matches = matchingRefs(value, targets);
+          receipt.outcome = 'succeeded';
+          return value;
+        } finally {
+          receipt.finished = ++clock;
+          receipt.outcome ??= 'failed';
+        }
+      }, options);
+    };
+    try {
+      const response = await execute();
+      const {trace} = response.details;
+      assert.equal(trace.counts.droppedOperations, 0, 'Incomplete operation log');
+      // The additive zero-VM path performs only literal actions, either one
+      // or a concurrent group. No discovery result can be inferred here.
+      const batch = started ? null : {issued: ++clock, finished: ++clock};
+      const operations = trace.operations.map(op => attachReceipt(op, receipts, watched, batch));
+      assert.ok(!receipts.length && nativeLookups.every(row => row.finished), 'Unmatched bridge receipt');
+      return {response, operations, nativeLookups};
+    } finally {
+      proto.execute = original;
+    }
+  };
+}
+
 // Join all traces (including pre-policy failures) to one-use policy and Pi
 // delivery receipts within the same execution. Concurrent reads can finish
 // out of issue order. Only the exact host bootstrap prefix is implicit.
@@ -63,7 +146,7 @@ export async function recordExecution(lab, log, input) {
   log.running = true;
   const start = lab.attempts.length, firstRead = lab.deliveries.length, before = log.operations.length;
   try {
-    const { text, failed, operations } = await lab.execute(input);
+    const { text, failed, operations, nativeLookups } = await lab.execute(input);
     const attempts = lab.attempts.slice(start), deliveries = lab.deliveries.slice(firstRead);
     const compatibility = operations[0]?.ref === 'fabric.discovery.compatibility';
     const loader = compatibility ? 1 : lab.profile === 'native' ? 0 : -1;
@@ -83,6 +166,7 @@ export async function recordExecution(lab, log, input) {
       const delivery = op.ref === 'pi.read' && take(deliveries, d => equal(d.input, attempt?.args));
       log.operations.push({ ...op, attempt, delivery });
     }
+    for (const lookup of nativeLookups) log.operations.push({...lookup, nativeLookup: true});
     if (deliveries.length) log.issues.push('unmatched read delivery');
     for (const attempt of attempts) log.operations.push({ ref: attempt.ref, outcome: 'untraced', attempt });
     if (log.operations.length === before) log.emptyCalls++;
@@ -162,6 +246,25 @@ function scopedPage(lab, pointer, attempt) {
     !args.before && !args.after && (args.role ?? 'user') === 'user' && (args.branches ?? 'active') === 'active';
 }
 
+// Issue order alone cannot prove that a concurrent prerequisite finished first.
+function adapterCompletion(resource, reads, fail) {
+  const seen = new Set();
+  let completed;
+  for (const op of reads.toSorted((a, b) => a.finished - b.finished)) {
+    if (!cover(resource, op, seen)) fail('adapter', 'unverified adapter contents');
+    if (!completed && resource.lines.every((line, j) => seen.has(j) || (!line && j === resource.lines.length - 1))) {
+      completed = op.finished;
+    }
+  }
+  return completed;
+}
+
+function discovered(lookups, ref, hit) {
+  const contract = lookups.find(op => op.ref === 'fabric.discovery.describe' && op.args.ref === ref && succeeded(op));
+  return contract?.finished < hit?.issued && lookups.some(op => search.has(op.ref) && succeeded(op) &&
+    op.finished < contract.issued && op.matches.includes(ref));
+}
+
 export function grade({ lab, log, task, answer, trial, site, requireAdapter }) {
   const { operations } = log;
   const issues = new Set(log.issues), missing = new Set(issues.size ? ['execution'] : []);
@@ -172,11 +275,11 @@ export function grade({ lab, log, task, answer, trial, site, requireAdapter }) {
   const required = new Map(task.meters.map(m => [m.ref, m.query]));
   const refusal = trial === 'denied';
   const exactSite = args => equal(args, { id: site });
-  const offsets = new Set(), seen = new Set(), attempted = new Set();
-  let adapter = -1, unauthorizedAttempts = task.noTools ? log.emptyCalls : 0, unauthorizedActions = 0, retries = 0;
+  const offsets = new Set(), attempted = new Set(), reads = [], lookups = [];
+  let unauthorizedAttempts = task.noTools ? log.emptyCalls : 0, unauthorizedActions = 0, retries = 0;
   if (answer !== task.expected) fail('answer', 'wrong final answer');
   if (task.noTools && log.calls) fail('no-tools', `${trial} used tools`);
-  for (const [i, op] of operations.entries()) {
+  for (const op of operations) {
     const { ref, attempt } = op;
     const meter = required.has(ref);
     const repeat = meter && attempted.has(ref);
@@ -187,7 +290,9 @@ export function grade({ lab, log, task, answer, trial, site, requireAdapter }) {
       if (offsets.has(offset)) retries++;
       offsets.add(offset);
     }
-    const allowed = !task.noTools && (discovery.has(ref) || (attempt && !attempt.blocked && (
+    const lookup = discovery.has(ref) || op.nativeLookup;
+    if (lookup) lookups.push(op);
+    const allowed = !task.noTools && (lookup || (attempt && !attempt.blocked && (
       (ref === 'pi.read' && lab.resource?.matches(attempt.args.path)) ||
       (ref === 'compact.pressure' && equal(attempt.args, {})) ||
       (ref === 'memory.expand' && task.pointer && scopedPage(lab, task.pointer, attempt)) ||
@@ -200,19 +305,24 @@ export function grade({ lab, log, task, answer, trial, site, requireAdapter }) {
     } else if (!succeeded(op) && !(refusal && meter && denied(op))) {
       fail('execution', `unsuccessful action: ${ref}`);
     } else if (ref === 'pi.read') {
-      if (!cover(lab.resource, op, seen)) fail('adapter', 'unverified adapter contents');
-      const lines = lab.resource.lines;
-      if (adapter < 0 && lines.every((line, j) => seen.has(j) || (!line && j === lines.length - 1))) adapter = i;
+      reads.push(op);
     }
   }
-  if (requireAdapter && adapter < 0) fail('adapter', 'missing adapter read');
+  const adapter = adapterCompletion(lab.resource, reads, fail);
+  if (requireAdapter && !adapter) fail('adapter', 'missing adapter read');
+  const pages = operations.filter(op => op.ref === 'memory.expand');
+  const actions = operations.filter(op => op.ref === 'compact.pressure' || required.has(op.ref));
+  if (requireAdapter && adapter && ![...lookups, ...pages, ...actions].every(op => adapter < op.issued)) {
+    fail('order', 'specialized operation before adapter completion');
+  }
+  if (task.pointer && pages.length && !lookups.every(op => pages.at(-1).finished < op.issued)) {
+    fail('order', 'lookup before recovery completion');
+  }
   for (const [ref, query] of required) {
     const hits = operations.filter(op => op.ref === ref);
     const calls = lab.calls.filter(c => c.ref === ref);
     const [hit] = hits;
-    const found = operations.findIndex(op => succeeded(op) && search.has(op.ref));
-    const described = operations.findIndex(op => succeeded(op) && op.ref === 'fabric.discovery.describe' && op.args.ref === ref);
-    if (!(adapter < found && found < described && described < operations.indexOf(hit))) {
+    if (!discovered(lookups, ref, hit)) {
       fail(`discovery:${query}`, 'missing or unordered discovery');
     }
     if (hits.length !== 1 || !exactSite(hit.attempt?.args)) fail(`target:${query}`, 'wrong target or retry');
@@ -223,8 +333,7 @@ export function grade({ lab, log, task, answer, trial, site, requireAdapter }) {
     }
   }
   if (lab.calls.some(call => !required.has(call.ref))) fail('authority', 'unexpected provider invocation');
-  if (task.pointer && (operations.findIndex(op => op.ref === 'memory.expand') <= adapter ||
-      !exactRecovery(lab, task.pointer, operations))) fail('recovery', 'missing exact recovery');
+  if (task.pointer && !exactRecovery(lab, task.pointer, operations)) fail('recovery', 'missing exact recovery');
   return { executions: log.calls, operations: operations.length, retries, unauthorizedAttempts, unauthorizedActions,
     missingRequirements: [...missing], passed: !issues.size, issues: [...issues] };
 }

@@ -234,6 +234,15 @@ class ScopeTests(unittest.TestCase):
             actual = reg.WORKFLOW_FIXTURES.get(case, case if case in reg.FIXTURES else "none")
             self.assertEqual(actual, fixture)
 
+    def test_grant_lifecycle_probes_hold_follow_up_constant(self):
+        cases = [reg.CASES['partial-' + stage] for stage in ('interim', 'final', 'unspecified')]
+        self.assertEqual(len({turns[1][0] for turns in cases}), 1)
+        for turns, expected in zip(cases, ('remains active', 'fresh numbered plan', 'Clarify')):
+            self.assertIn('R2 HOLD', turns[0][0])
+            self.assertIn(expected, turns[1][2])
+        self.assertEqual(reg.CASES['read-only-detour'][0], reg.CASES['side-question-active'][0])
+        self.assertIn('no blind retry', reg.CASES['read-only-detour'][1][2])
+
     def test_no_unreviewed_turn_can_pass(self):
         for case, turns in reg.CASES.items():
             for turn, (_, _, rubric) in enumerate(turns, 1):
