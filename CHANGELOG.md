@@ -9,6 +9,12 @@ in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 3.3.0
+
+- Distinguish automatic reads from user-only Fabric workflows, identify the current session and reconcile nested cancellation by owner and ID.
+- Check adapter contents and file identity, attempted operations and exact recovery continuations in the blind examiner. Add regression controls for false passes and false failures.
+- Prepare an offline matched comparison against committed 3.1.0. Synthetic controls are not evidence of live model performance.
+
 ## 3.2.0
 
 - Use the [Pi Fabric adapter](references/adapters/pi-fabric.md) to discover and call tools on demand. Recover clipped requests by active entry ID before searching; distinguish passive reads from index writes and acknowledgments.

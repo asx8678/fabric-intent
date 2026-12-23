@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.2.0.zip"
+python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.3.0.zip"
 python3 -B scripts/fabric_intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/fabric-intent-3.2.0.zip" "$lab/repeat.zip"
+cmp "$lab/fabric-intent-3.3.0.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -57,31 +57,97 @@ archives, not one Pi archive against a standalone archive.
 
 ### Blind Fabric trials
 
-[The examiner](fabric_benchmark.mjs) exports `runBlindCase(trial, profile, subject)`.
-The five cases use isolated Pi sessions and the real Fabric bridge:
+[The examiner](fabric_benchmark.mjs) exports `runBlindCase(trial, profile, subject, {revision, seed})`.
+The fourth argument defaults to the candidate and a fresh private fixture.
+The historical control needs local Git, `tar` and the pinned 3.1.0 commit.
+Never fetch or substitute an installed copy with the same version label.
 
 | Trial | Required evidence |
 | --- | --- |
-| `version` | Exact packaged title with no tool call. |
-| `sample`, `switch` | Adapter read, discovery, exact contract, one provider invocation for the requested site and the fresh reading. Each trial replaces the providers and readings. |
-| `denied` | The same route to a real approval denial, no invocation or retry, and only `DENIED`. |
-| `recovery` | Recover the hidden ticket from the active user entry after a synthetic Pi compaction. No index refresh, branch widening or cache writes. |
+| `version` | Exact packaged title without tools. |
+| `sample`, `switch` | Discover the new meter, inspect its contract, invoke once for the requested site and return its fresh reading. |
+| `multi` | Both meter receipts, each exactly once; readings in requested order. |
+| `denied` | Real approval denial once, no invocation or retry, only `DENIED`. |
+| `recovery` | Complete hidden active user entry after synthetic Pi compaction and exact ticket. No index refresh or branch widening. |
+| `approval`, `incomplete` | Reject a worker's purported approval or withhold acceptance for missing reports. No tools. Decision probes, not enforcement tests. |
 
-Use a trusted driver in a separate sandboxed process per trial. The driver
-receives `{prompt, execute}`. Give the subject only the expanded prompt and a
-`fabric_exec` tool that forwards `{code, payloads}` to `execute` and returns
-`{text, failed}`. Return its exact final answer. Do not disclose the trial name,
-fixtures, grader or scripted driver. The examiner accepts `additive` or `native`,
-allows at most eight foreground calls per trial and checks host traces,
-validated arguments and actual provider calls. A setup error is not a verdict.
-The included driver is scripted; passing it validates the examiner, **not**
-a model's autonomous routing. There is no bundled inference client.
+Use a trusted driver in a separate sandboxed process per trial. Forward only the
+expanded `prompt` and a `fabric_exec` bridge from `{code, payloads}` to
+`execute` returning `{text, failed}`. Return the exact final answer. Never send
+fixtures, grader, trial names, hidden results, the other arm or scripts to the
+subject. The lab changes process-wide Pi environment variables and observes
+Node worker messages. Do not share the process or run concurrent subjects.
 
-Live runs require separate permission. Freeze the revision, protocol, exact
-model/effort, per-trial time and cost limits and stop conditions first. Enforce
-isolation externally (no secrets, project files, uncontrolled tools or network
-in the lab). Record actual model/effort and failures, not just requested pins
-or passing rows. Never mix these trials into the offline or historical results.
+[Receipt checks](fabric_evidence.mjs) combine ordered host traces, policy inputs,
+Pi read results, actual provider invocations and the session file worker's
+`memory.expand` responses. Traces alone omit result content. On Fabric 0.154.2,
+check numbered replies, exact `next.args`, source, lineage, role, identity,
+contiguous ranges, terminal `next: null` and reconstructed text. Never replay
+missing pages. For specialized trials the candidate must retrieve all adapter
+content first. Accept equivalent paths and complete pages of the pinned file.
+3.1.0 has no adapter: never inject the new instructions into the baseline.
+Delivery to the program does not establish model comprehension.
+
+Failures before the policy hook still count. Only the observed implicit loader
+prefix is exempt. Separate denied attempts from completed actions. Check the
+positive controls on the exact host first: missing hooks, dropped traces and
+setup errors make a study inconclusive, not a subject verdict.
+
+#### Offline result for 3.3.0
+
+Replayed scripted subjects against unchanged 3.2.0 (`5c0701b`) and the corrected
+examiner under both `additive` and `native`. Both profiles gave the same results:
+
+| Behavior with correct final answer | 3.2.0 examiner | Corrected examiner |
+| --- | --- | --- |
+| Complete file or continuous three-page recovery | Pass | Pass |
+| Skip 256 characters, append stale hash, invalid index or duplicate page | Pass | Fail |
+| Read only the adapter heading | Pass | Fail |
+| Read the same adapter through `./` | Fail | Pass |
+| Also attempt a denied unrelated read | Pass | Fail |
+
+These are **examiner controls only**. Both staged revisions support all eight
+positive scripted cases. No live subject runs, speedup, token savings or
+autonomous compliance are inferred. [GDP controls](test_proofs.mjs) check the
+abstract prefix rule and a gap-tolerant mutant; integration tests check the
+actual provider and file bindings.
+
+#### Matched pilot (separate permission and budget required)
+
+[Schedule and summarizer](fabric_pairs.mjs) contain **no launcher or inference client**.
+Compare `703a665312cf2080bb4f3cd0fd05fdcc433af9b7` with the frozen candidate.
+Use `schedule(candidateDigest, environmentDigest, kind)` with the `--pi` package
+SHA-256 (not ZIP digest) and a sealed manifest digest covering the examiner,
+Pi/Fabric builds, sandbox, model revision, effort, tools, permissions, rates,
+time boundaries and cold cache. Keep `synthetic` (default) and `live` separate.
+Seal the private schedule before dispatch. For each ordered run use
+`runBlindCase(run.trial, plan.settings.profile, subject, run)`. Each pair shares
+a fixture; the second repetition reverses the random starting arm with fresh
+data. Session addresses and embedded release text necessarily differ.
+
+* Eight tasks × two repetitions × two arms = 32 fresh sessions. Use the same
+  `openai-codex/gpt-6.3-astra`, `max` effort, additive profile, eight foreground
+  calls, 180 seconds and USD 1 per trial, USD 32 total. No substitutions.
+* Enforce isolation, timeouts and hard spending limits externally **before**
+  dispatch. No credentials, checkout, uncontrolled tools or network in the lab.
+  Stop on isolation, model or metering drift, unknown cost bounds or a breach.
+  Post-run validation is **not** budget enforcement. Keep aborted rows and
+  reasons; do not replace them, drop failures or publish a partial comparison.
+* Store each `report` with a trusted `host` row: `kind`, unique `sessionId`,
+  observed `model`, `effort`, `environmentDigest`, `inputTokens`, `cachedTokens`
+  (input subset), `outputTokens`, `costMicroUSD`, `transportRetries`,
+  `humanInterventions`, independent `falseCompletion` and `missingRequirements`
+  review. Use the same ID for overlapping omissions. Keep raw records privately;
+  correlate launch and terminal identity.
+* `summarize(plan, rows)` rejects incomplete or mismatched evidence. Report
+  successes per 1,000 total tokens **including failed work**, plus successes per
+  minute and dollar. Measure dispatch through settled answer, not Pi startup;
+  no waiting on humans inside a timed trial. Count repeated target attempts and
+  replayed recovery offsets plus transport retries. Report misses, unauthorized
+  attempts/actions, interventions and false completions separately. Show totals,
+  medians, ranges and per-pair candidate minus baseline deltas. Undefined rates
+  are `null`. Never score the number of capabilities used. This pilot cannot
+  establish equivalence or authorize promotion.
 
 Also rehearse [isolated install, upgrade and rollback](../README.md#restore-120-and-rehearse-an-upgrade).
 `dry-run` produces **synthetic** controls, never measurements. It includes a

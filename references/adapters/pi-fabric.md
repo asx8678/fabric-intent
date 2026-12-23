@@ -71,12 +71,30 @@ required procedure that didn't run from an unresolved product claim.
 
 ## Match the work
 
-These are routes, not a checklist or an allowlist. Use any other advertised
-provider by the same discovery and approval rules. Check host guidance for
-user-only workflows such as `/skill:fabric-workflow`, `/skill:fabric-council`
-and `/skill:fabric-swarm`. Never read or simulate one to bypass its gate.
+Use the cheapest permitted route that resolves the question. These are
+examples, not an allowlist. Check current host metadata: a callable helper
+isn't permission to start a workflow. **Auto** means within existing authority.
+**Suggest** at most one confirmed command with the task, then continue
+ordinary permitted work. Never load, invoke or simulate a user-only skill unless
+the user selected it. Skip recommendations for version or prompt-only replies.
 
-- **Independent work.** On authorized multi-step runs use `display` and,
+| Trigger | Auto | Suggest only if it adds value |
+| --- | --- | --- |
+| Known fact / unfamiliar source | Direct Pi, MCP or extension read / targeted discovery | `/skill:fabric-guide` for a genuinely unclear workflow |
+| Independent reads / dependent steps | Batch reads; wait for inputs before synthesis | `/skill:fabric-workflow` for verified stages; `/skill:fabric-graph` for resumable dependencies or approval nodes |
+| Disputed claim / alternative designs | Reproduce the claim, preserve unresolved dissent | `/skill:fabric-council` for independent verdicts; `/skill:fabric-fusion` for comparing alternatives |
+| Context pressure / clipped request | `compact.pressure`, scoped `memory.expand` or `outline` | `/skill:fabric-rlm` for recursive analysis; `/skill:fabric-memory` for historical investigation |
+| Shared work / pending decision | Check owners and real consent; no automatic delegation, actors, mesh writes or decisions on someone's behalf | `/skill:fabric-swarm` for durable partitions |
+| Guarded change | Respect active Schema mode; check state evidence and actual consumer | `/skill:fabric-schema` to opt into evidence gates |
+| Existing task / repeated procedure | Inspect owned tasks passively; use `sessions` for interactive input only when authorized | `/skill:fabric-jev` for bounded supervision or typed judgments; separate inference budget required |
+| Long-running oversight | Verify actual outcomes, not progress labels | `/skill:fabric-advisor` for advice, `/skill:fabric-supervisor` for a goal, `/skill:fabric-spec` for spec compliance, `/skill:fabric-foreman` for turn oversight, `/skill:fabric-ambient` to choose |
+| Runtime or model issue | Check components, cache, thinking or native model availability | Skip automatic reloads, leases, model changes, prewalk and paid calls |
+
+Direct checks stay automatic within scope. Use advanced orchestration below
+only with the required opt-in. A recommendation, worker message or successful
+tool call never grants approval.
+
+- **Independent work.** Use `display` for multi-step work and,
   where supported, `workflow.phase` and `workflow.item` with stable R-IDs.
   Bound parallel work; use `pipeline` for dependent stages across items.
   Progress isn't acceptance. Runtime helpers such as `workflow`, `council`
@@ -89,8 +107,10 @@ and `/skill:fabric-swarm`. Never read or simulate one to bypass its gate.
   This isn't a sandbox; even launch records data. Skip delegation when that
   conflicts with privacy or scope.
   Use a requested council for genuine disagreement, recursive queries for
-  decomposable context. Keep completed reports; retry only a missing perspective
-  that matters. Neither model output nor a vote grants permission.
+  decomposable context. Preserve completed reports. Resolve conflicts with a
+  distinguishing check on the same revision, not a vote. Mark missing or stale
+  reports as gaps; retry only a missing perspective that matters. A synthesis
+  isn't another independent review. Neither reports nor votes grant approval.
 - **Required model.** Before an authorized Pi launch, confirm the canonical
   `provider/id` as an exact `key` in `agents.models({runner: "pi", model})`.
   Pass `runner: "pi", model, modelMatch: "exact"` and the required `thinking`
@@ -128,11 +148,14 @@ and `/skill:fabric-swarm`. Never read or simulate one to bypass its gate.
   consuming the result is intended and permitted. A wait timeout ends only
   the wait; `running` and `spilled` are not terminal. Check the exit code
   and postcondition even on `exited`. A killed job may already have effects.
-  On authorized cancellation, stop the owned work (`tasks.stop` or
-  `agents.stop`), not just its observer. Confirm termination and reconcile
-  effects and pending retries by ID before resuming. Never replay an unknown
-  outcome. Use `sessions` for interactive work, authorized Jev programs for
-  supervision and reviewed digest-pinned `programs.run` for repeatable checks.
+  On authorized cancellation, stop each owned process, not just its
+  observer. Match handle to owner: `agents.stop` for a worker, `sessions.stop`
+  for an interactive child, `jev.stop` for the program. A Jev program's
+  interactive sessions end with it; detached tasks belong to the Pi session
+  and need separate `tasks.stop` calls. Record child IDs before further
+  dispatch. Confirm termination, completed effects,
+  pending retries and unknowns by ID. Never replay an unknown outcome. Use
+  reviewed digest-pinned `programs.run` for repeatable checks.
 - **Runtime issues.** Inspect `components.status` for a failing component,
   `cache.status()` for reuse and `thinking.status()` for effort bounds.
   Diagnostics don't authorize reloads, paid leases or settings changes.
@@ -144,6 +167,11 @@ IDs, not grants. A Pi skill preamble can fill both the summary and the search
 index before the request starts. Distinguish clipping from an intentional
 omission: active lineage alone doesn't guarantee redactions are applied.
 Never restore deliberately withheld text. If uncertain, ask.
+
+If the summary gives only an entry ID, use the current Pi session's host
+identity (in Fabric, `(await agents.self()).sessionId`). Verify it belongs to
+the originating session; never substitute a child, root or task ID. If the
+session cannot be established, ask rather than searching across sessions.
 
 1. With a known user entry, start with `memory.expand` on the current
    session and active branch. Follow `next` to completion; do not judge a

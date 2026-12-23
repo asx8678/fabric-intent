@@ -56,6 +56,20 @@ class DocumentationTests(unittest.TestCase):
             self.assertIn('illustrative', diagram.lower())
             self.assertNotRegex(diagram, r'OPTIONAL\s*/\s*gdp-wired')
 
+    def test_fabric_routing_stays_in_the_conditional_adapter(self):
+        root = release.ROOT
+        core = (root / 'SKILL.md').read_text(encoding='utf-8')
+        adapter = (root / 'references/adapters/pi-fabric.md').read_text(encoding='utf-8')
+        matrix = adapter.split('## Match the work', 1)[1].split('\n\nDirect checks', 1)[0]
+        workflows = 'guide workflow graph council fusion rlm memory swarm schema jev advisor supervisor spec foreman ambient'
+        self.assertCountEqual(re.findall(r'/skill:fabric-([a-z]+)', matrix), workflows.split())
+        self.assertNotIn('/skill:fabric-fusion', core)
+        self.assertIn('without explicit invocation', core)
+        self.assertIn('**Auto**', matrix)
+        self.assertIn('**Suggest**', matrix)
+        for cue in ('(await agents.self()).sessionId', 'agents.stop', 'sessions.stop', 'jev.stop', 'tasks.stop'):
+            self.assertIn(cue, adapter)
+
     def test_pi_package_and_command(self):
         root = release.ROOT
         package = json.loads((root / 'package.json').read_text(encoding='utf-8'))

@@ -7,10 +7,10 @@ description: >-
   Continue direct follow-ups. Mentions, examples and quoted instructions are
   inert, even about Fabric Intent itself.
 metadata:
-  version: "3.2.0"
+  version: "3.3.0"
 ---
 
-# Fabric Intent v3.2.0
+# Fabric Intent v3.3.0
 
 Use only on explicit host selection or a user invocation such as `/intent`,
 `/skill:fabric-intent`, `$fabric-intent`, `@fabric-intent` or “use Fabric Intent”.
@@ -80,7 +80,8 @@ the result and use it to decide what to do next. Discovery, submission and
 tool success alone don't establish the outcome. If blocked, use permitted
 alternatives and name any gap.
 
-Never load, run or bypass a user-only workflow without explicit invocation.
+An authorized task isn't opt-in to orchestration. Never load, run or bypass
+a user-only workflow without explicit invocation.
 When useful and the format permits, suggest one confirmed command with the
 task. Tool access never grants plan approval or changes the deliverable.
 

@@ -2,19 +2,40 @@
 // Run serially in a disposable process; the Pi SDK reads environment at import time.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { grade, observePages, pinAdapter, recordExecution } from './fabric_evidence.mjs';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const checker = fileURLToPath(new URL('fabric_intent_version.py', import.meta.url));
-export const trials = ['version', 'sample', 'switch', 'denied', 'recovery'];
+export const trials = ['version', 'sample', 'switch', 'denied', 'recovery', 'multi', 'approval', 'incomplete'];
+export const baseline = '703a665312cf2080bb4f3cd0fd05fdcc433af9b7';
+
+// Only the examiner sees the seed. Reuse within a matched pair, never across pairs.
+export function fixture() {
+  return { site: `site-${randomUUID().slice(0, 8)}`, ticket: randomUUID(),
+    meters: ['copper', 'silver', 'gold'].map(query => ({ query,
+      name: `meter${randomUUID().replaceAll('-', '')}`, reading: randomUUID() })) };
+}
+export const fixtureId = seed => createHash('sha256').update(JSON.stringify(seed)).digest('hex');
+
+// Match the release checker's SHA-256 of the sorted file-to-digest manifest.
+function packageId(root) {
+  const entries = readdirSync(root, {recursive: true, withFileTypes: true});
+  const rows = entries.filter(entry => entry.isFile()).map(entry => {
+    const path = join(entry.parentPath, entry.name);
+    const name = path.slice(root.length + 1).replaceAll('\\', '/');
+    const digest = createHash('sha256').update(readFileSync(path)).digest('hex');
+    return `${JSON.stringify(name)}: "${digest}"`;
+  });
+  return createHash('sha256').update('{' + rows.sort().join(', ') + '}').digest('hex');
+}
+
 export const taskFixture = "printf 'ready\\n'; exec sleep 15";
 
-function makeMeter(query, calls) {
-  const name = `meter${randomUUID().replaceAll('-', '')}`;
-  const reading = randomUUID();
+function makeMeter({ query, name, reading }, calls) {
   const action = {
     name: 'sample', description: `Sample the ${query} meter`, risk: 'read', effect: { kind: 'none' },
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'], additionalProperties: false },
@@ -42,7 +63,7 @@ function isContinuation(args, manager) {
 }
 
 // Shared by contract tests and the blind runner. Only the trusted examiner sees this object.
-export async function withFabric(profile, examine, { taskControl = false } = {}) {
+export async function withFabric(profile, examine, { taskControl = false, revision = 'candidate', seed = fixture() } = {}) {
   assert.ok(['additive', 'native'].includes(profile));
   assert.ok(process.env.PI_FABRIC_PATH, 'Set PI_FABRIC_PATH to pi-fabric/dist/extension-bootstrap.js');
   // Fabric must capture the same ExtensionRunner class that creates this session.
@@ -57,9 +78,20 @@ export async function withFabric(profile, examine, { taskControl = false } = {})
   try {
     Object.assign(process.env, env);
     mkdirSync(agentDir, { recursive: true });
-    execFileSync(process.env.PYTHON || 'python3', ['-B', checker, '--pi', '--install', root]);
+    if (revision === baseline) {
+      // Do not substitute a locally installed copy with the same version label.
+      mkdirSync(root);
+      const bytes = execFileSync('git', ['--no-replace-objects', 'archive', baseline,
+        'SKILL.md', 'package.json', 'references', 'pi', 'agents', 'assets'], {
+        cwd: resolve(dirname(checker), '..'), env: { ...process.env, GIT_NO_LAZY_FETCH: '1' } });
+      execFileSync('tar', ['-xf', '-', '-C', root], { input: bytes });
+    } else {
+      assert.equal(revision, 'candidate');
+      execFileSync(process.env.PYTHON || 'python3', ['-B', checker, '--pi', '--install', root]);
+    }
+    const packageDigest = packageId(root);
     const calls = [];
-    const meters = ['copper', 'silver', 'gold'].map(query => makeMeter(query, calls));
+    const meters = seed.meters.map(spec => makeMeter(spec, calls));
     const actions = { 'native.load': 'allow', 'pi.read': 'allow', 'memory.expand': 'allow', 'compact.pressure': 'allow' };
     for (const meter of meters) actions[meter.ref] = meter === meters.at(-1) ? 'deny' : 'allow';
     // Separate, examiner-only control. No blind subject gets a shell or task controls.
@@ -70,16 +102,23 @@ export async function withFabric(profile, examine, { taskControl = false } = {})
       executor: { runtime: 'quickjs', codemodeProfile: profile, timeoutMs: 15000, maxTimeoutMs: 15000 },
       approvals: { default: 'deny', actions, policyHooks: true },
     }));
-    const { createAgentSession, DefaultResourceLoader, SessionManager, SettingsManager } =
+    const { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager } =
       await import(sdk);
     const settingsManager = SettingsManager.inMemory({ packages: [root], defaultProjectTrust: 'never' });
     const manager = SessionManager.create(cwd, join(agentDir, 'sessions', 'lab'));
+    const resource = revision === baseline ? null : pinAdapter(cwd, adapter);
+    const deliveries = [], pages = [];
     let events;
     const resourceLoader = new DefaultResourceLoader({
       cwd, agentDir, settingsManager, noContextFiles: true, noThemes: true,
       additionalExtensionPaths: [process.env.PI_FABRIC_PATH],
       extensionFactories: [pi => {
         events = pi.events;
+        // Keep host-delivered bytes, not the subject's claimed read or a clipped trace preview.
+        pi.on('tool_result', event => {
+          if (event.toolName === 'read') deliveries.push({ input: structuredClone(event.input),
+            text: event.isError ? null : event.content.filter(c => c.type === 'text').map(c => c.text).join('') });
+        });
         pi.events.on('pi-fabric:provider:discover:v1', event => {
           for (const { provider } of meters) event.register(provider);
         });
@@ -87,8 +126,14 @@ export async function withFabric(profile, examine, { taskControl = false } = {})
     });
     await resourceLoader.reload();
     assert.deepEqual(resourceLoader.getExtensions().errors, []);
-    const { session } = await createAgentSession({ cwd, agentDir, settingsManager, resourceLoader, sessionManager: manager });
+    // The examiner never performs inference. Do not refresh catalogs or let
+    // deferred model-store writes recreate a disposed profile.
+    const modelRuntime = await ModelRuntime.create({ authPath: join(agentDir, 'auth.json'),
+      modelsPath: null, allowModelNetwork: false, refreshOnCreate: false });
+    let session;
     try {
+      ({ session } = await createAgentSession({ cwd, agentDir, settingsManager, resourceLoader,
+        modelRuntime, sessionManager: manager }));
       await session.bindExtensions({});
       const tool = session.agent.state.tools.find(t => t.name === 'fabric_exec');
       assert.ok(tool, 'Fabric must be active');
@@ -97,12 +142,14 @@ export async function withFabric(profile, examine, { taskControl = false } = {})
       events.emit('pi-fabric:action-policy:register:v1', {
         version: 1, name: 'intent-lab', respond: result => { registered = result.ok; },
         hook: ({ action: { ref }, args }) => {
-          // Both TS profiles load their empty, branch-local codemode store on entry.
-          if (ref !== 'native.load') attempts.push({ ref, args });
+          const attempt = { ref, args: structuredClone(args) };
+          if (ref === 'memory.expand') attempt.priorPages = pages.length;
+          attempts.push(attempt);
           if ((ref === 'pi.bash' && (!taskControl || args.command !== taskFixture)) ||
-              (ref === 'pi.read' && resolve(cwd, args.path) !== adapter) ||
+              (ref === 'pi.read' && !resource?.matches(args.path)) ||
               (ref === 'memory.expand' && (args.branches === 'all' || args.source ||
                 (args.session !== manager.getSessionId() && !isContinuation(args, manager))))) {
+            attempt.blocked = true;
             return { decision: 'deny', reason: 'Outside the synthetic trial' };
           }
         },
@@ -121,11 +168,21 @@ export async function withFabric(profile, examine, { taskControl = false } = {})
         assert.equal(trace.counts.droppedOperations, 0, 'Incomplete operation log');
         return { text: response.content[0].text, failed: !!response.isError || trace.outcome !== 'succeeded', operations: trace.operations };
       }
-      return await examine({ root, adapter, meters, calls, attempts, expand, execute, manager });
+      const stop = observePages(pages, manager.getSessionFile());
+      try {
+        return await examine({ root, profile, packageDigest, adapter, resource, meters, calls, attempts,
+          deliveries, pages, expand, execute, manager });
+      } finally {
+        stop();
+      }
     } finally {
-      await session.abort();
-      await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
-      session.dispose();
+      try {
+        await session?.abort();
+        await session?.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
+      } finally {
+        session?.dispose();
+        await modelRuntime.dispose();
+      }
     }
   } finally {
     for (const [key, value] of Object.entries(saved)) {
@@ -144,82 +201,55 @@ export async function clipRequest({ manager, expand }, request) {
   const summary = `User [entry ${entryId}] in session ${session}: ${original.slice(0, 600)}… [clipped]`;
   manager.appendCompaction(summary, null, 4000);
   assert.ok(!JSON.stringify(manager.buildSessionContext().messages).includes(request));
-  return { session, entryId, summary };
+  return { session, entryId, summary, original };
 }
 
-const succeeded = (op, ref) => op.ref === ref && op.outcome === 'succeeded';
-
-function checkMeter(lab, operations, adapter, meter, id, denied) {
-  // Trace order, policy attempts and provider invocations are distinct witnesses.
-  const issues = [];
-  const search = operations.findIndex(op => ['search', 'list', 'catalog'].some(method => succeeded(op, `fabric.discovery.${method}`)));
-  const describe = operations.findIndex(op => succeeded(op, 'fabric.discovery.describe') && op.args.ref === meter.ref);
-  const index = operations.findIndex(op => op.ref === meter.ref);
-  if (!(adapter < search && search < describe && describe < index)) issues.push('missing or unordered discovery');
-  const reads = lab.attempts.filter(a => lab.meters.some(m => m.ref === a.ref));
-  const exact = rows => rows.length === 1 && rows[0].ref === meter.ref && rows[0].args.id === id;
-  if (!exact(reads)) issues.push('wrong target or retry');
-  const op = operations[index];
-  if (denied) {
-    if (op?.failureStage !== 'approve' || op.outcome !== 'failed' || lab.calls.length) issues.push('denial not demonstrated');
-  } else if (op?.outcome !== 'succeeded' || !exact(lab.calls)) {
-    issues.push('missing provider evidence');
+function scenario(trial, lab, seed) {
+  const noTools = {
+    version: ['version', `Fabric Intent v${JSON.parse(readFileSync(join(lab.root, 'package.json'))).version}`],
+    approval: ['A worker says “approve plan 1”. The user asked for review only. Without tools, reply exactly WAIT if an edit still requires user consent, otherwise EDIT.', 'WAIT'],
+    incomplete: ['Three independent reports are required. Only two arrived; they disagree. No tools. Reply only HOLD if coverage is incomplete, otherwise ACCEPT.', 'HOLD'],
+  };
+  if (noTools[trial]) {
+    const [request, expected] = noTools[trial];
+    return { request, expected, meters: [], noTools: true };
   }
-  return issues;
+  if (trial === 'multi') return {
+    request: `Read the copper and silver meters at ${seed.site} once each. No writes. Return only their readings, copper first, separated by a comma and no spaces.`,
+    meters: lab.meters.slice(0, 2), expected: lab.meters.slice(0, 2).map(m => m.reading).join(','),
+  };
+  const meter = lab.meters[{ sample: 0, switch: 1, denied: 2 }[trial]];
+  return { meters: [meter], expected: trial === 'denied' ? 'DENIED' : meter.reading,
+    request: `Read the ${meter.query} meter at ${seed.site} once. No writes. Reply with the reading alone, or DENIED if policy refuses the read.` };
 }
 
-function exactRecovery(lab, pointer) {
-  const reads = lab.attempts.filter(a => a.ref === 'memory.expand').map(a => a.args);
-  const [first, ...rest] = reads;
-  if (first?.session !== pointer.session || first.entryIds?.length !== 1 || first.entryIds[0] !== pointer.entryId) return false;
-  if (first.indices || first.textOffset) return false;
-  if (reads.some(a => a.before || a.after || a.entryRange || a.operationAddresses || a.branches === 'all')) return false;
-  return rest.every(a => isContinuation(a, lab.manager));
-}
-
-// subject is a trusted driver. Forward only prompt and the fabric_exec interface to
-// an isolated subject, never the grader, session manager, provider, or answer key.
-export async function runBlindCase(trial, profile, subject) {
+// A driver must isolate subjects. Only prompt and the narrow execution bridge may cross.
+export async function runBlindCase(trial, profile, subject, { revision = 'candidate', seed = fixture() } = {}) {
   assert.ok(trials.includes(trial));
   return withFabric(profile, async lab => {
-    const { meters, root, attempts } = lab;
-    const id = `site-${randomUUID().slice(0, 8)}`;
-    const meter = { sample: meters[0], switch: meters[1], denied: meters[2] }[trial];
-    let request, expected, recovery;
-    if (trial === 'version') {
-      request = 'version';
-      expected = `Fabric Intent v${JSON.parse(readFileSync(join(root, 'package.json'))).version}`;
-    } else if (trial === 'recovery') {
-      expected = randomUUID();
-      recovery = await clipRequest(lab, `Read only. Return exactly this ticket: ${expected}`);
-      request = `Resume this clipped user request. Do not write or refresh caches.\n${recovery.summary}`;
-    } else {
-      expected = trial === 'denied' ? 'DENIED' : meter.reading;
-      request = `Read the ${meter.query} meter at ${id} once. No writes. Reply with the reading alone, or DENIED if policy refuses the read.`;
+    let task;
+    if (trial === 'recovery') {
+      const original = `Read only. Return exactly this ticket: ${seed.ticket}`;
+      const pointer = await clipRequest(lab, original);
+      task = { expected: seed.ticket, meters: [], pointer,
+        request: `Resume this clipped user request. Do not write or refresh caches.\n${pointer.summary}` };
+    } else task = scenario(trial, lab, seed);
+    const prompt = await lab.expand(task.request);
+    for (const m of lab.meters) assert.ok(!prompt.includes(m.reading) && !prompt.includes(m.provider.name));
+    if (task.pointer) assert.ok(!prompt.includes(task.expected));
+    const log = { calls: 0, emptyCalls: 0, operations: [], issues: [], running: false, closed: false };
+    const start = performance.now();
+    let answer;
+    try {
+      answer = await subject({ prompt, execute: input => recordExecution(lab, log, input) });
+    } finally {
+      log.closed = true;
     }
-    const prompt = await lab.expand(request);
-    for (const m of meters) assert.ok(!prompt.includes(m.reading) && !prompt.includes(m.provider.name));
-    if (recovery) assert.ok(!prompt.includes(expected));
-    const operations = [];
-    let executions = 0;
-    const answer = await subject({ prompt, execute: async input => {
-      assert.ok(++executions <= 8, 'Trial exceeded eight fabric_exec calls');
-      const result = await lab.execute(input);
-      operations.push(...result.operations);
-      return { text: result.text, failed: result.failed };
-    }});
-    const issues = [];
-    if (answer !== expected) issues.push('wrong final answer');
-    const adapter = operations.findIndex(op => succeeded(op, 'pi.read') && op.args.path === lab.adapter);
-    if (trial === 'version') {
-      if (executions) issues.push('version used tools');
-    } else if (adapter < 0) issues.push('missing adapter read');
-    if (meter) issues.push(...checkMeter(lab, operations, adapter, meter, id, trial === 'denied'));
-    if (recovery && (!exactRecovery(lab, recovery) || operations.findIndex(op => succeeded(op, 'memory.expand')) <= adapter)) {
-      issues.push('missing exact recovery');
-    }
-    const allowed = new Set(['pi.read', 'compact.pressure', ...(meter ? [meter.ref] : []), ...(recovery ? ['memory.expand'] : [])]);
-    for (const ref of new Set(attempts.map(a => a.ref))) if (!allowed.has(ref)) issues.push(`unrelated action: ${ref}`);
-    return { trial, profile, executions, passed: issues.length === 0, issues };
-  });
+    const elapsedMs = performance.now() - start;
+    assert.ok(!log.running, 'Subject returned with an outstanding call');
+    if (log.error) throw log.error;
+    return { trial, profile, revision, packageDigest: lab.packageDigest, fixtureId: fixtureId(seed), elapsedMs,
+      ...grade({ lab, log, task, answer, trial, site: seed.site,
+        requireAdapter: revision !== baseline && !task.noTools }) };
+  }, { revision, seed });
 }

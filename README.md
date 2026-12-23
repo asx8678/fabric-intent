@@ -1,6 +1,6 @@
-![Fabric Intent 3.2 — From request to verified result](docs/images/fabric-intent-cover.svg)
+![Fabric Intent 3.3 — From request to verified result](docs/images/fabric-intent-cover.svg)
 
-# Fabric Intent 3.2.0
+# Fabric Intent 3.3.0
 
 Fabric Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
@@ -71,7 +71,7 @@ For this revision, run `pi install .` from a trusted checkout that contains the 
 pi install git:github.com/asx8678/fi
 ```
 
-The Git branch can differ from a local build. In an open Pi session, run `/reload`, then `/intent version`. This revision reports `Fabric Intent v3.2.0`. A version string does not verify file contents.
+The Git branch can differ from a local build. In an open Pi session, run `/reload`, then `/intent version`. This revision reports `Fabric Intent v3.3.0`. A version string does not verify file contents.
 
 The package includes the [skill](SKILL.md), a [command menu entry](pi/intent.md), and a [small Pi extension](pi/intent.ts) that loads the skill before Pi passes your request to the model.
 
@@ -153,7 +153,7 @@ If you used the original Intent, the new Pi command `/intent` loads **Fabric Int
 
 The [core skill](SKILL.md) works on its own. Fabric Intent loads specialized guides only when needed:
 
-- [What changed in 3.2.0](CHANGELOG.md#320) — Fabric recovery, task supervision, model selection and Pi packaging
+- [What changed in 3.3.0](CHANGELOG.md#330) — Capability selection, evidence checks and matched evaluation
 - [Pi Fabric adapter](references/adapters/pi-fabric.md) — dynamic discovery, execution, and recovery in Fabric
 - [Handoff and revision](references/handoff.md) — complex copyable prompts and revisions
 - [Verification](references/verification.md) — deeper investigation, independent expectations, measurements, and final checks
@@ -175,6 +175,6 @@ Use a disposable skills root and a [verified Intent 1.2.0 source export](scripts
 python3 -B scripts/fabric_intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 3.2.0 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 3.3.0 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
 
 </details>

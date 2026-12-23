@@ -31,7 +31,7 @@ docs/implementation.md docs/run-manifest.example.json docs/settings.example.json
 approval-loop change-path evidence-results execution-workflow filter-checks gdp-proof gdp-search
 intent-banner fabric-intent-cover fabric-intent-routes request-routing verification withdrawal-proof
 '''.split()} | {f'scripts/{name}' for name in '''
-Intent-1.2.0-Baseline.json baseline.py benchmark.md compare.py fabric_benchmark.mjs fabric_intent_version.py regression.py
+Intent-1.2.0-Baseline.json baseline.py benchmark.md compare.py fabric_benchmark.mjs fabric_evidence.mjs fabric_pairs.mjs fabric_intent_version.py regression.py
 test_baseline.py test_compare.py test_docs.py test_fabric.mjs test_findings.py test_histories.py test_laws.py
 test_measurement.py test_outcomes.py test_pi.mjs test_proof_routes.py test_proofs.mjs test_regression.py
 test_release.py test_studies.py test_variant.py variant.py verify_fixture.py

@@ -377,6 +377,44 @@ const once = worker.law('one at most', ({starts}) => starts.atMost(1))
 const delivered = worker.stepLaw('one on delivery', (_, next) => next.starts.eq(1), s => s.delivered)
 const lost = worker.stepLaw('unchanged on loss', (s, next) => next.starts.eq(s.starts), s => s.delivered.not())
 
+// Model the receipt fold, not the file reader or the policy hook. 'bound'
+// abstracts matching identity, payload and preceding next pointer. Real receipts
+// and errors on both profiles are checked separately in test_fabric.mjs.
+test('Fabric recovery: accept only a complete, continuous, verified receipt history', () => {
+  function chain(loose) {
+    return rule('receipt chain').params({total: nat})
+      .inputs({start: nat, end: nat, bound: bool, terminal: bool})
+      .state({cursor: 0, rejected: bool.from(false), accepted: bool.from(false)})
+      .flags(({cursor, start, end, total, rejected, terminal, bound}) => ({
+        advance: rejected.not().and(loose ? yes : start.eq(cursor), bound, cursor.lt(end),
+          end.atMost(total), terminal.iff(end.eq(total))),
+      }))
+      .step(({cursor, end, advance, terminal}) => ({
+        cursor: when(advance, end, cursor), rejected: advance.not(), accepted: advance.and(terminal),
+      }))
+  }
+  const strict = chain(false), broken = chain(true)
+  const bounds = strict.law('never past the entry', ({cursor, total}) => cursor.atMost(total))
+  const complete = strict.law('no success on a prefix or after an error', ({accepted, rejected, cursor, total}) =>
+    accepted.implies(rejected.not().and(cursor.eq(total), cursor.atLeast(1))))
+  const invalid = strict.stepLaw('reject gaps, stale pages, failed bindings and replays', (s, t) =>
+    t.rejected.and(t.accepted.not(), t.cursor.eq(s.cursor)), s => s.rejected.or(s.bound.not(),
+      s.start.eq(s.cursor).not(), s.end.atMost(s.cursor), s.total.lt(s.end), s.terminal.iff(s.end.eq(s.total)).not()))
+  const valid = strict.stepLaw('advance exactly, accepting at the last character', (s, t) =>
+    t.rejected.not().and(t.cursor.eq(s.end), t.accepted.iff(s.end.eq(s.total))), s =>
+    s.rejected.not().and(s.bound, s.start.eq(s.cursor), s.start.lt(s.end), s.end.atMost(s.total), s.terminal.iff(s.end.eq(s.total))))
+  const laws = [bounds, complete], steps = [invalid, valid]
+  checked(proveSteps(strict, laws, steps, {from: 'any'}))
+  assert.equal(proveSteps(broken, laws, steps, {from: 'any'}).stuck, 'sat')
+  const history = [
+    {input: {start: 0, end: 6000, bound: true, terminal: false}},
+    {input: {start: 6256, end: 12000, bound: true, terminal: true}},
+  ]
+  const options = {params: {total: 12000}, laws: [...laws, ...steps]}
+  assert.equal(conformTrace(broken, history, options).failure.law, invalid.name)
+  assert.equal(conformTrace(strict, history, options).ok, true)
+})
+
 test('a service that never launches passes the cap alone but fails the required delivery', () => {
   const inert = service('inert')
   checked(proveRule(inert, [once]))
