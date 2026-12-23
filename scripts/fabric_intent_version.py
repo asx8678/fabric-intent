@@ -15,20 +15,24 @@ RUNTIME = {
     'SKILL.md', 'agents/openai.yaml', 'assets/icon.svg',
     'references/handoff.md', 'references/verification.md',
     'references/consequential-work.md', 'references/formal-verification.md',
+    'references/adapters/pi-fabric.md',
     'references/adapters/gdp-wired.md', 'references/policies/gdp-wired.md',
 }
 
+# The standalone skill must not install executable Pi resources implicitly.
+PI_RUNTIME = RUNTIME | {'package.json', 'pi/intent.md', 'pi/intent.ts'}
+
 # Skills CLI copies the repository-root skill. Only accept its complete release
 # inventory, not arbitrary checkout files. Never expose this tree to study arms.
-SKILLS_CLI = RUNTIME | set('''
-.gitignore CHANGELOG.md README.md package.json pi/intent.md pi/intent.ts
+SKILLS_CLI = PI_RUNTIME | set('''
+.gitignore CHANGELOG.md README.md
 docs/implementation.md docs/run-manifest.example.json docs/settings.example.json
 '''.split()) | {f'docs/images/{name}.svg' for name in '''
 approval-loop change-path evidence-results execution-workflow filter-checks gdp-proof gdp-search
 intent-banner fabric-intent-cover fabric-intent-routes request-routing verification withdrawal-proof
 '''.split()} | {f'scripts/{name}' for name in '''
-Intent-1.2.0-Baseline.json baseline.py benchmark.md compare.py fabric_intent_version.py regression.py
-test_baseline.py test_compare.py test_docs.py test_findings.py test_histories.py test_laws.py
+Intent-1.2.0-Baseline.json baseline.py benchmark.md compare.py fabric_benchmark.mjs fabric_intent_version.py regression.py
+test_baseline.py test_compare.py test_docs.py test_fabric.mjs test_findings.py test_histories.py test_laws.py
 test_measurement.py test_outcomes.py test_pi.mjs test_proof_routes.py test_proofs.mjs test_regression.py
 test_release.py test_studies.py test_variant.py variant.py verify_fixture.py
 '''.split()}
@@ -133,6 +137,15 @@ def package_hashes(root=ROOT):
     return hashes(package_files(root, RUNTIME, checkout=root.resolve() == ROOT))
 
 
+def validate_pi_manifest(files, version):
+    manifest = json.loads(files['package.json'])
+    if not isinstance(manifest, dict) or manifest.get('name') != SKILL_NAME or manifest.get('version') != version:
+        raise ValueError('package.json name or version disagrees with SKILL.md')
+    if manifest.get('pi') != {'skills': ['./SKILL.md'], 'prompts': ['./pi/intent.md'],
+                              'extensions': ['./pi/intent.ts']}:
+        raise ValueError('unexpected Pi resources in package.json')
+
+
 def install(root, files):
     """Use a fresh path in a trusted, private staging area. Never merge or clean up."""
     if root.resolve().is_relative_to(ROOT) or root.parent.is_symlink():
@@ -208,11 +221,14 @@ def main():
     action.add_argument('--installed', type=Path, action='append', metavar='DIR',
                         help='skill directory to check; repeat to detect duplicates (default: Agents and Gemini)')
     action.add_argument('--install', type=Path, metavar='NEW_DIR', help='create a new directory; never overwrite')
-    action.add_argument('--package', type=Path, metavar='NEW_ZIP', help='write a deterministic runtime-only ZIP')
+    action.add_argument('--package', type=Path, metavar='NEW_ZIP', help='write a deterministic standalone or Pi ZIP')
+    parser.add_argument('--pi', action='store_true', help='include and verify the Pi command and extension; explicit target required')
     parser.add_argument('--legacy', action='store_true', help='use the locked 1.2.0 package instead of the checkout')
     parser.add_argument('--from', dest='export', type=Path, metavar='EXPORT',
                         help='verified baseline.py export required for --legacy --install')
     args = parser.parse_args()
+    if args.pi and (args.legacy or not (args.installed or args.package or args.install)):
+        parser.error('use --pi with an explicit --installed, --install or --package target, not --legacy')
     if args.package and args.legacy:
         parser.error('the experimental ZIP route never repackages the legacy release')
     if bool(args.export) != bool(args.install and args.legacy):
@@ -236,14 +252,18 @@ def main():
                 files = {k: original[k] for k in expected}
             print(f'Legacy lock: {version}')
         else:
-            files = package_files(ROOT, RUNTIME, checkout=True)
+            files = package_files(ROOT, PI_RUNTIME if args.pi else RUNTIME, checkout=True)
             version = release_version(skill_bytes=files['SKILL.md'])
+            if args.pi:
+                validate_pi_manifest(files, version)
+                print('Layout: Pi package')
             expected = hashes(files)
             print(f'Repository: {version}')
         if args.package:
             args.package = args.package.expanduser()
             package(args.package, files)
-            print('Runtime package SHA-256:', hashlib.sha256(json.dumps(expected, sort_keys=True).encode()).hexdigest())
+            label = 'Pi package' if args.pi else 'Runtime package'
+            print(label + ' SHA-256:', hashlib.sha256(json.dumps(expected, sort_keys=True).encode()).hexdigest())
             print('ZIP SHA-256:', hashlib.sha256(args.package.read_bytes()).hexdigest())
             return 0
         if dest:
@@ -255,7 +275,7 @@ def main():
         print(f'Comparing package files: {root}')
         if root.samefile(ROOT):
             raise ValueError('same directory. Run this checker from an independent checkout.')
-        full = (not args.legacy and not dest and skill_location(root) is not None and not root.is_symlink()
+        full = (not args.pi and not args.legacy and not dest and skill_location(root) is not None and not root.is_symlink()
                 and (root / 'README.md').is_file())
         if full:
             print('Layout: Skills CLI (full source, not a runtime-only package)')

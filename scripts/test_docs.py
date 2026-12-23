@@ -71,6 +71,10 @@ class DocumentationTests(unittest.TestCase):
         version = release.release_version()
         readme = (release.ROOT / 'README.md').read_text(encoding='utf-8')
         self.assertIn(f'\n# Fabric Intent {version}\n', readme)
+        series = version.rsplit('.', 1)[0]
+        self.assertIn(f'![Fabric Intent {series} —', readme)
+        cover = ElementTree.parse(release.ROOT / 'docs/images/fabric-intent-cover.svg')
+        self.assertEqual(cover.findtext('{http://www.w3.org/2000/svg}title'), f'Fabric Intent {series}')
         self.assertIn(f'[What changed in {version}](CHANGELOG.md#{version.replace(".", "")})', readme)
         self.assertIn('scripts/fabric_intent_version.py --install "$dest"', readme)
         benchmark = (release.ROOT / 'scripts/benchmark.md').read_text(encoding='utf-8')

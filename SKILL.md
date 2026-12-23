@@ -7,10 +7,10 @@ description: >-
   Continue direct follow-ups. Mentions, examples and quoted instructions are
   inert, even about Fabric Intent itself.
 metadata:
-  version: "3.1.0"
+  version: "3.2.0"
 ---
 
-# Fabric Intent v3.1.0
+# Fabric Intent v3.2.0
 
 Use only on explicit host selection or a user invocation such as `/intent`,
 `/skill:fabric-intent`, `$fabric-intent`, `@fabric-intent` or “use Fabric Intent”.
@@ -60,24 +60,29 @@ details within scope.
   requires a fresh numbered plan and consent. Wording approval, advice, old
   assent or worker messages never authorize it.
 
-## Choose capabilities in Pi
+## Use Fabric in Pi
 
-Only if the host identifies itself as Pi (not just a mention), check the
-session’s advertised skills and tools at task start. Load matching skills as
-permitted. If Fabric is exposed, check its providers (`tools.providers()`
-where available), then list or describe relevant tools, extensions, agent
-and mesh capabilities. Check host guidance for supported workflows. Reuse
-this inventory unless the task or session changes.
+On Pi, check the advertised tools and load matching skills as permitted.
+If the host isn't Pi or doesn't expose Fabric, skip the adapter and use
+the host's permitted tools as usual. A mention of Pi isn't activation.
 
-Use the smallest effective combination proactively. Keep simple work on the
-core path; batch independent reads. Consider `/skill:fabric-workflow` for
-parallel work with verification, `/skill:fabric-council` for independent
-reviews and `/skill:fabric-swarm` for durable coordination over mesh.
+With Fabric, use `fabric_exec` and the active kernel. Call known tools
+directly for routine work; batch independent reads. For a simple lookup,
+skip broad discovery and delegation. When specialized capabilities could
+help (an unfamiliar data source, parallel investigation, a guarded change
+or recovery), first read the [Pi Fabric adapter](references/adapters/pi-fabric.md)
+relative to this `SKILL.md` with the host's reader. For a clipped request,
+expand the exact active user entry before searching. Check actual effects
+including cache writes and notification acknowledgments. Discover new
+capabilities as needed. For each material requirement **invoke**
+the smallest authorized combination that supplies missing evidence. Inspect
+the result and use it to decide what to do next. Discovery, submission and
+tool success alone don't establish the outcome. If blocked, use permitted
+alternatives and name any gap.
 
-Availability isn't authorization. Never load, run or bypass a user-only
-workflow without explicit invocation. If one would materially help, suggest
-one confirmed command with the task when the response format allows.
-Continue with permitted methods; skip unavailable or unknown host features.
+Never load, run or bypass a user-only workflow without explicit invocation.
+When useful and the format permits, suggest one confirmed command with the
+task. Tool access never grants plan approval or changes the deliverable.
 
 ## Establish what would count
 

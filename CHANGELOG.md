@@ -9,6 +9,13 @@ in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 3.2.0
+
+- Use the [Pi Fabric adapter](references/adapters/pi-fabric.md) to discover and call tools on demand. Recover clipped requests by active entry ID before searching; distinguish passive reads from index writes and acknowledgments.
+- Require exact Pi worker selection for pinned models. Verify effective effort and terminal results, including after timeouts or cancellation.
+- Add blind Fabric benchmark cases and offline controls for both TypeScript profiles. Synthetic controls are not live model results.
+- Add `--pi` to the release checker to build and verify a minimal Pi package with `/intent`. The default standalone package stays free of Pi executable resources.
+
 ## 3.1.0
 
 - Add `/intent` to Pi’s command menu. The Pi package routes the command to

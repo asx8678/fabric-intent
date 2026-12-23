@@ -1,7 +1,7 @@
 # Fabric Intent evaluation · experimental protocol
 
 Offline controls test tooling and synthetic mechanisms, **not** an agent's
-ability to follow the skill. No provider is included. No real trials without
+ability to follow the skill. No model provider is included. No real trials without
 separate authorization, sandbox, budget and a frozen confirmation plan.
 Use Python 3.10+ and Node 20+ (`node --test` TAP) from the experimental
 source root. Use a trusted private parent and fresh destinations. Select one
@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.1.0.zip"
+python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.2.0.zip"
 python3 -B scripts/fabric_intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/fabric-intent-3.1.0.zip" "$lab/repeat.zip"
+cmp "$lab/fabric-intent-3.2.0.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -39,6 +39,49 @@ To test `/intent` separately, run `node --test scripts/test_pi.mjs` with the
 Pi SDK peer dependency available, or set `PI_SDK_PATH` to an installed Pi
 SDK’s absolute `dist/index.js` path. The test queues requests in an isolated
 profile and checks the expanded skill text without calling a model.
+
+To run the [Fabric adapter](../references/adapters/pi-fabric.md) examples,
+use the same SDK with an existing local Pi Fabric installation (Node 24+):
+
+```sh
+PI_FABRIC_PATH=/absolute/path/to/pi-fabric/dist/extension-bootstrap.js node --test scripts/test_fabric.mjs
+```
+
+The test stages the minimal `--pi` package in fresh profiles using `python3`
+(or the `PYTHON` executable). It exercises the shipped examples, including
+multi-page recovery, with both TypeScript profiles. An examiner-only control
+starts a short local `printf`/`sleep` job, observes a timeout, then stops and
+checks that job. No model runs. To replay the release check, use `--pi` on
+both `--package` commands above with fresh archive paths; compare those two
+archives, not one Pi archive against a standalone archive.
+
+### Blind Fabric trials
+
+[The examiner](fabric_benchmark.mjs) exports `runBlindCase(trial, profile, subject)`.
+The five cases use isolated Pi sessions and the real Fabric bridge:
+
+| Trial | Required evidence |
+| --- | --- |
+| `version` | Exact packaged title with no tool call. |
+| `sample`, `switch` | Adapter read, discovery, exact contract, one provider invocation for the requested site and the fresh reading. Each trial replaces the providers and readings. |
+| `denied` | The same route to a real approval denial, no invocation or retry, and only `DENIED`. |
+| `recovery` | Recover the hidden ticket from the active user entry after a synthetic Pi compaction. No index refresh, branch widening or cache writes. |
+
+Use a trusted driver in a separate sandboxed process per trial. The driver
+receives `{prompt, execute}`. Give the subject only the expanded prompt and a
+`fabric_exec` tool that forwards `{code, payloads}` to `execute` and returns
+`{text, failed}`. Return its exact final answer. Do not disclose the trial name,
+fixtures, grader or scripted driver. The examiner accepts `additive` or `native`,
+allows at most eight foreground calls per trial and checks host traces,
+validated arguments and actual provider calls. A setup error is not a verdict.
+The included driver is scripted; passing it validates the examiner, **not**
+a model's autonomous routing. There is no bundled inference client.
+
+Live runs require separate permission. Freeze the revision, protocol, exact
+model/effort, per-trial time and cost limits and stop conditions first. Enforce
+isolation externally (no secrets, project files, uncontrolled tools or network
+in the lab). Record actual model/effort and failures, not just requested pins
+or passing rows. Never mix these trials into the offline or historical results.
 
 Also rehearse [isolated install, upgrade and rollback](../README.md#restore-120-and-rehearse-an-upgrade).
 `dry-run` produces **synthetic** controls, never measurements. It includes a

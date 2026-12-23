@@ -18,7 +18,7 @@ else:
     from test_regression import HERE, cli, reg
 
 
-CURRENT_VERSION = '3.1.0'
+CURRENT_VERSION = '3.2.0'
 
 
 class VersionTests(unittest.TestCase):
@@ -46,7 +46,8 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(files.keys(), {
             'SKILL.md', 'agents/openai.yaml', 'assets/icon.svg',
             'references/handoff.md', 'references/verification.md', 'references/consequential-work.md',
-            'references/formal-verification.md', 'references/adapters/gdp-wired.md',
+            'references/formal-verification.md', 'references/adapters/pi-fabric.md',
+            'references/adapters/gdp-wired.md',
             'references/policies/gdp-wired.md',
         })
         self.assertEqual(files, release.package_hashes())
@@ -76,6 +77,50 @@ class VersionTests(unittest.TestCase):
             self.assertEqual(archive.namelist(), ['fabric-intent/' + p for p in sorted(release.RUNTIME)])
             archive.extractall(self.root)
         self.assertIn('Identical', cli(*self.args))
+
+    def test_pi_package_is_explicit_reproducible_and_exact(self):
+        pi = ('fabric_intent_version.py', '--pi')
+        cli(*pi, status=2)
+        cli(*pi, '--legacy', '--installed', self.installed, status=2)
+        self.install()
+        self.assertIn('missing: package.json', cli(*pi, '--installed', self.installed, status=1))
+        staged = self.root / 'pi package'
+        check = (*pi, '--installed', staged)
+        cli(*pi, '--install', staged)
+        cli(*pi, '--install', staged, status=2)
+        self.assertIn('Identical', cli(*check))
+        self.assertIn('extra: package.json', cli('fabric_intent_version.py', '--installed', staged, status=1))
+        expected = release.RUNTIME | {'pi/intent.md', 'pi/intent.ts', 'package.json'}
+        one, two = self.root / 'one.zip', self.root / 'two.zip'
+        for target in (one, two):
+            cli(*pi, '--package', target)
+        self.assertEqual(one.read_bytes(), two.read_bytes())
+        with zipfile.ZipFile(one) as archive:
+            self.assertEqual(archive.namelist(), ['fabric-intent/' + p for p in sorted(expected)])
+            for name in expected:
+                self.assertEqual(archive.read('fabric-intent/' + name), (HERE.parent / name).read_bytes())
+        for name in ('pi/intent.md', 'pi/intent.ts', 'package.json', 'references/adapters/pi-fabric.md'):
+            path = staged / name
+            data = path.read_bytes()
+            path.write_bytes(data + b' ')
+            self.assertIn('changed: ' + name, cli(*check, status=1))
+            path.write_bytes(data)
+        (staged / 'pi/other.ts').touch()
+        self.assertIn('extra: pi/other.ts', cli(*check, status=1))
+
+    def test_pi_manifest_drift_blocks_creation(self):
+        cli('fabric_intent_version.py', '--pi', '--install', self.installed)
+        (self.installed / 'CHANGELOG.md').write_bytes((HERE.parent / 'CHANGELOG.md').read_bytes())
+        script = self.installed / 'scripts/fabric_intent_version.py'
+        script.parent.mkdir()
+        script.write_bytes((HERE / script.name).read_bytes())
+        manifest = self.installed / 'package.json'
+        original = json.loads(manifest.read_bytes())
+        for change in ({'version': '3.0.0'}, {'pi': {**original['pi'], 'extensions': ['./other.ts']}}):
+            manifest.write_text(json.dumps({**original, **change}))
+            target = self.root / 'invalid.zip'
+            self.assertIn('package.json', cli(script, '--pi', '--package', target, status=2))
+            self.assertFalse(target.exists())
 
     def test_changed_missing_extra_and_linked(self):
         self.install()

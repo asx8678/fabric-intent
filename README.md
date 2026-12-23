@@ -1,6 +1,6 @@
-![Fabric Intent 3.1 — From request to verified result](docs/images/fabric-intent-cover.svg)
+![Fabric Intent 3.2 — From request to verified result](docs/images/fabric-intent-cover.svg)
 
-# Fabric Intent 3.1.0
+# Fabric Intent 3.2.0
 
 Fabric Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
@@ -12,7 +12,9 @@ Reach for Fabric Intent when an early edit, a shallow test, or a missed constrai
 
 In Pi, start a request with **`/intent`**. Direct follow-ups stay active. Mentions and quoted examples don’t activate the skill.
 
-In Pi, Fabric Intent checks which skills and tools the session offers. If Fabric is available, Fabric Intent also considers its workflows, agents and mesh. When a workflow requires you to start it, Fabric Intent suggests the command rather than running it for you.
+In Pi with Fabric, the skill directs the agent to **call the tools that can answer your question** and check the results. Simple lookups use known tools directly. For specialized work, the [Fabric adapter](references/adapters/pi-fabric.md) explains how to find and use live providers, including ones installed after the skill. For example, to check a job, inspect its terminal result rather than reporting success when it enters the queue.
+
+Fabric enforces tool permissions. Intent still waits for plan approval before ordinary changes and suggests user-only workflows rather than starting them for you. Without Fabric, the same skill works with the host's available tools.
 
 Three ways to ask about the same March 31 bug:
 
@@ -63,15 +65,24 @@ The `ACCEPT`, `REVISE`, and `HOLD` labels summarize what the evidence shows (dem
 
 ## Install
 
-Install the Pi package from a terminal:
+For this revision, run `pi install .` from a trusted checkout that contains the [Fabric adapter](references/adapters/pi-fabric.md). To install the published Git branch instead, use:
 
 ```sh
 pi install git:github.com/asx8678/fi
 ```
 
-Or run `pi install .` from a trusted checkout instead. In an open Pi session, run `/reload`, then `/intent version`. Expect `Fabric Intent v3.1.0`.
+The Git branch can differ from a local build. In an open Pi session, run `/reload`, then `/intent version`. This revision reports `Fabric Intent v3.2.0`. A version string does not verify file contents.
 
 The package includes the [skill](SKILL.md), a [command menu entry](pi/intent.md), and a [small Pi extension](pi/intent.ts) that loads the skill before Pi passes your request to the model.
+
+To stage an exact 13-file Pi package outside the checkout instead, use Python 3.10+ and a fresh directory under a private parent. These commands do **not** activate or replace a profile:
+
+```sh
+python3 -B scripts/fabric_intent_version.py --pi --install "$dest"
+python3 -B scripts/fabric_intent_version.py --pi --installed "$dest"
+```
+
+Use `--pi --package NEW_ZIP` for a reproducible archive of the same files. `--pi` requires an explicit target. It checks the extension, prompt and manifest as well as the skill, and rejects extra files. Use `--installed` without `--pi` for the standalone layouts below.
 
 <details>
 <summary>Standalone skill installation and verification (without the Pi shortcut)</summary>
@@ -88,7 +99,7 @@ Choose **Project** when prompted. To install Fabric Intent across all your proje
 npx skills add asx8678/fi -g
 ```
 
-The Skills CLI can copy the **full source tree**, including maintainer scripts and benchmark answers. Never expose that tree to a study subject. For a **nine-file runtime only**, use Python 3.10+ from a trusted checkout. Set `dest` to a new `fabric-intent` directory under an existing private skills directory outside this checkout:
+The Skills CLI can copy the **full source tree**, including maintainer scripts and benchmark answers. Never expose that tree to a study subject. For a **ten-file runtime only**, use Python 3.10+ from a trusted checkout. Set `dest` to a new `fabric-intent` directory under an existing private skills directory outside this checkout:
 
 ```sh
 python3 -B scripts/fabric_intent_version.py --install "$dest"
@@ -142,7 +153,8 @@ If you used the original Intent, the new Pi command `/intent` loads **Fabric Int
 
 The [core skill](SKILL.md) works on its own. Fabric Intent loads specialized guides only when needed:
 
-- [What changed in 3.1.0](CHANGELOG.md#310) — the `/intent` command for Pi
+- [What changed in 3.2.0](CHANGELOG.md#320) — Fabric recovery, task supervision, model selection and Pi packaging
+- [Pi Fabric adapter](references/adapters/pi-fabric.md) — dynamic discovery, execution, and recovery in Fabric
 - [Handoff and revision](references/handoff.md) — complex copyable prompts and revisions
 - [Verification](references/verification.md) — deeper investigation, independent expectations, measurements, and final checks
 - [Consequential work](references/consequential-work.md) — shared state, delegation, interruption, and reconciliation
@@ -163,6 +175,6 @@ Use a disposable skills root and a [verified Intent 1.2.0 source export](scripts
 python3 -B scripts/fabric_intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 3.1.0 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 3.2.0 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
 
 </details>
