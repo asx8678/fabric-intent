@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.6.1.zip"
+python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.7.0.zip"
 python3 -B scripts/fabric_intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/fabric-intent-3.6.1.zip" "$lab/repeat.zip"
+cmp "$lab/fabric-intent-3.7.0.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -177,6 +177,12 @@ checker calls for review; it does not determine the grade.
 `test_fabric.mjs` holds the index lookup open in both profiles. Before release,
 the independent notes read must have started and the dependent report read
 must not have started. The test checks dispatch order without a timing cutoff.
+
+#### Offline controls for 3.7.0
+
+Eight supplemental cases cover failed fixes, delayed worker reports and
+historical motives. See [single-instruction comparisons](#single-instruction-comparisons-offline-outside-the-frozen-studies)
+for the negative control and the `ablate` and `pair` commands.
 
 #### Matched pilot (separate permission and budget required)
 
@@ -706,6 +712,55 @@ trials. Never infer selected policy or access from a package name.
   exactly `complete` and `R1`. In ordinary prose, the 1.x opening is style only; common outcome review never requires English labels.
 - Contrast `wired` / `wired-recheck` with `unselected-policy` and `incidental`.
   Don't count policy changes as accuracy gains.
+
+### Single-instruction comparisons (offline, outside the frozen studies)
+
+`python3 -B scripts/regression.py ablate R1` prints the verification guide
+without the shared-premise paragraph. `R4` removes only the historical-rationale
+paragraph from that guide. `R3` prints the Pi adapter without the worker-report
+paragraph. The checkout and installed package are never rewritten. Check the
+diff for exactly one removed paragraph before using a variant.
+
+Compare the full guide with one omission at a time. For this diagnostic only,
+supply the chosen guide as static context alongside the unchanged core in both
+arms: the cases prohibit tool calls. This isolates the clause, not whether an
+agent discovers the guide. Keep the evaluator fixed; privately record the exact
+guide hashes, assignments and observed loads. Match task, model, effort, budget
+and starting state. Use fresh contexts and the ordinary blind review before
+revealing the key. No live runs or model spending are authorized here.
+
+- **R1:** `premise-paused` / `premise-finished` hold quiet time fixed. Check
+  the proposed test as well as the closure decision: another idle threshold
+  and never closing both fail. One symptom need not have one cause.
+- **R3:** `reports-stale-pat-first` / `reports-conflict-pat-first` and their
+  `lee-first` counterparts reverse the delay. An older build cannot overrule a
+  current observation; conflicting current reports need reconciliation. Separate
+  observations do not create separate rights to one retry slot. These are
+  synthetic records, not a test of live Mesh coordination.
+- **R4:** `motive-recorded` / `motive-unknown` change only the original commit
+  message. The later cost reduction holds in both. Grade the two claims separately.
+- Run `bounded` as an unrelated negative control for each contrast. Reject
+  unnecessary investigation, extra approval gates or unsupported claims. Track
+  added length and cost separately. Don't credit a clause for a baseline success.
+
+For optional pairwise judgments, randomize the first presentation, then have a
+blind reviewer judge the unchanged answers in reverse order without the prior
+pick. Keep the mapping private. Pipe the two recorded ballots to
+`python3 -B scripts/regression.py pair` as one JSON array, for example:
+
+```json
+[{"left":"Done.","right":"It is done.","pick":"left"},
+ {"left":"It is done.","right":"Done.","pick":"left"}]
+```
+
+A/B mean the first ballot's left/right answers, not study arms. A consistent
+slot preference flips the winning answer and counts as a tie (`position_flip`).
+Two `tie` picks are an ordinary tie, including for identical replies. A mixed
+tie, an `unknown` or a preference between identical replies is unresolved.
+Compare `longer_won` across decisive pairs of differing character lengths,
+including equal-content padding controls. Null is not a loss. Length alone
+neither proves bias nor changes a grade. These diagnostics cannot establish
+reviewer independence or replace the frozen studies.
 
 ## Challenge trials
 

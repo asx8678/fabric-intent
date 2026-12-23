@@ -9,6 +9,13 @@ in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 3.7.0
+
+- When different fixes fail the same check, test their shared assumption before relying on it again.
+- Keep worker reports separate. Compare their sources and revisions rather than arrival order, and keep a single owner for exclusive work.
+- Distinguish the reasons recorded at the time of a decision from later evidence and inference. Say when the original motive is unknown.
+- Add eight regression cases outside the frozen studies, plus offline tools to omit one instruction at a time and check reviewer preferences for position or length.
+
 ## 3.6.1
 
 - State who may resume each step in a recovery handoff. Permission to recheck evidence does not authorize a repair.

@@ -219,6 +219,13 @@ in-flight work before effects. Ask if coverage or authority remains unclear.
 
 ## Close the evidence loop
 
+Keep independent worker reports separate and reconcile them on read. For
+authorized Mesh sharing, key reports by run, R-ID, revision, worker and attempt.
+Check sources and inputs, not arrival order. Stale reports are history, not
+current evidence. Hold only disputed conclusions pending a check that can
+settle them. An exclusive reservation needs a single owner or an atomic claim
+on a shared key, not a separate grant per worker.
+
 Inspect the actual return contract: native shell `exit_code`, native MCP
 `isError`, Fabric `ok` or exceptions, agent status **and** report, and
 domain-specific postconditions. Bind each observation to its R-ID, source and

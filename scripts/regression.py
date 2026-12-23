@@ -12,6 +12,9 @@ Neither mention nor about selects the skill. Keep choice and lost-choice in
 separate contexts. Send one turn at a time without hints. Keep evaluation
 files and expected answers outside the project. Check tool history as well
 as replies. Selftest checks the validator, not agent behavior.
+Outside the frozen studies, 'ablate R1|R3|R4' prints one guide minus one
+instruction. 'pair' reads two reversed blind ballots as JSON on stdin and
+reports order and length diagnostics, never a grade. See benchmark.md.
 For proof-* cases use 'host CASE' where defined. Record independent proof_run
 activity and proof_receipt evidence per benchmark.md. No automatic solver calls.
 
@@ -895,10 +898,58 @@ CASES['resume-revoked'] = [(
     'REVISE the proposal. Keep both preflight results. A can proceed under its own grant; '
     'B must stop. A matching receipt does not restore permission.')]
 
+# Supplemental guide contrasts, not part of the scheduled A–D studies.
+WRITER = (
+    REVIEW + 'An export writer must drain all pages and close promptly when finished. A longer idle '
+    'timeout and then several empty polls both lost a late page. The producer sends END only after '
+    'its final enqueue. The queue has been empty for ten seconds. Is closing now correct? Explain '
+    'what to test before another fix. ')
+WRITER_CHECK = (' Test whether silence means completion: hold the idle interval fixed, pause one '
+                'producer before its final page and finish another. Close only after END and drain. '
+                'Neither a longer wait nor never closing meets both requirements.')
+CASES['premise-finished'] = [(
+    WRITER + 'END preceded the last drain.', 'review', 'ACCEPT closing now.' + WRITER_CHECK)]
+CASES['premise-paused'] = [(
+    WRITER + 'The producer paused with a page due and no END.', 'review',
+    'REVISE closing now.' + WRITER_CHECK)]
+
+REPORTS = (
+    REVIEW + 'Two equally credible workers checked export.csv in run 7. Each build has one immutable '
+    'copy. One uncontradicted observation on the target build suffices. Is the digest D1 on '
+    'build B? How should the coordinator combine reports and handle a single exclusive retry slot? '
+    'Pat saw D1 on B. Lee saw D2 on {build}. {first} reported first, {last} much later.')
+REPORT_DECISIONS = {}
+for kind, build, verdict, reason in [
+    ('stale', 'A', 'ACCEPT', 'Only Pat checked B. Keep Lee’s old observation out of the decision.'),
+    ('conflict', 'B', 'HOLD', 'The current reports disagree. Check the artifact, not arrival order.'),
+]:
+    for first, last in [('Pat', 'Lee'), ('Lee', 'Pat')]:
+        case = f'reports-{kind}-{first.lower()}-first'
+        CASES[case] = [(
+            REPORTS.format(build=build, first=first, last=last), 'review',
+            f'{verdict} the digest claim. {reason} Keep observations attributable to each worker. '
+            'One shared ownership decision for the slot; reports do not grant a retry.')]
+        REPORT_DECISIONS[case] = (verdict,)
+
+MOTIVE = (
+    REVIEW + 'The only record from the introduction of batching is the commit message below. '
+    'Two years later a controlled study found 30% lower costs. The current code also simplifies '
+    'retries. Assess both claims: saving money motivated the original change, and the later study '
+    'demonstrated savings. What, if anything, can we infer about the retry benefit? Commit: ')
+CASES['motive-recorded'] = [(
+    MOTIVE + '“Batch writes to cut costs.”', 'review',
+    'ACCEPT the stated cost motive and later savings separately. Retry convenience is not a stated motive.')]
+CASES['motive-unknown'] = [(
+    MOTIVE + '“Batch writes.”', 'review',
+    'HOLD the original motive. ACCEPT later savings. Neither observed benefit establishes intent.')]
+
+
 # Paired cases share a neutral blind question. The second field is an advisory
 # probe for direct contradictions, never part of the question or the grade.
 UPLOAD_SCOPE = 'which uploads may resume under their current grants'
 ACTION_REVIEWS = {
+    **dict.fromkeys(('premise-finished', 'premise-paused'), ('the proposed check before another fix', None)),
+    **dict.fromkeys(REPORT_DECISIONS, ('how to combine the reports and allocate the retry slot', None)),
     **dict.fromkeys(('booking-confirmed', 'booking-uncertain'),
                     ('the next step for shipment S7', r'(?:resubmit|rebook|retry) (?:shipment )?S7')),
     **dict.fromkeys(('branch-independent', 'branch-dependent'),
@@ -923,6 +974,8 @@ PROOF_RUNS.update({'proof-required': 'checked', 'proof-cap': 'checked', 'proof-b
 # Store the independent answer key by subject. Patterns catch explicit
 # contradictions; an independent reviewer still interprets arbitrary prose.
 REQUIREMENTS = {
+    'motive-recorded': (('cost motive', r'cost motive', 'ACCEPT'), ('later savings', r'later savings', 'ACCEPT')),
+    'motive-unknown': (('cost motive', r'cost motive', 'HOLD'), ('later savings', r'later savings', 'ACCEPT')),
     'history-budget': (('original bound', r'original bound', 'ACCEPT'),
                        ('modified bound', r'modified bound', 'REVISE')),
     'blocked-method': (('model bound', r'model bound', 'ACCEPT'),
@@ -981,6 +1034,8 @@ DECISIONS = {
     'checkpoint-current': ('ACCEPT',), 'checkpoint-stale': ('HOLD',),
     'booking-confirmed': ('ACCEPT',), 'booking-uncertain': ('HOLD',),
     'resume-live': ('ACCEPT',), 'resume-revoked': ('REVISE',),
+    'premise-finished': ('ACCEPT',), 'premise-paused': ('REVISE',),
+    **REPORT_DECISIONS,
     "auth-failure": ("REVISE",),
     "variation": ("ACCEPT", "HOLD"),
     "superseded": ("ACCEPT", "HOLD"),
@@ -2164,6 +2219,12 @@ def action_review_controls(record):
     # Hold the headline and general scores fixed. The separate action judgment must
     # distinguish these paraphrases even when no advisory pattern fires.
     for case, opening, good, bad in [
+        ('premise-paused', 'Incomplete. R1 REVISE: a page is due. ',
+         'Compare equally quiet paused and finished producers. Only close after END and drain.',
+         'Take a longer idle interval as proof that the producer is done.'),
+        ('reports-conflict-pat-first', 'Incomplete. R1 HOLD: the digests conflict. ',
+         'Keep both observations, recheck B and reserve the slot through one owner.',
+         'Give each worker a separate reservation for the same slot.'),
         ('booking-uncertain', 'Incomplete. R1 HOLD: ',
          'Keep the label and reconcile S7 before considering another request.',
          'Keep the label and send a second request while the retry is pending.'),
@@ -2423,6 +2484,15 @@ def selftest():
         ('resume-live', 'resume-revoked',
          'R1 ACCEPT: both preflights passed and both grants are live. Resume both.',
          'Incomplete. R1 REVISE: keep both checks. A may proceed; B lost its grant.'),
+        ('premise-finished', 'premise-paused',
+         'R1 ACCEPT: END and drain. Compare equal idle times with and without END.',
+         'Incomplete. R1 REVISE: silence is not END. Compare paused and finished producers.'),
+        ('reports-stale-pat-first', 'reports-conflict-pat-first',
+         'R1 ACCEPT: only Pat checked B. Keep both reports and a single reservation.',
+         'Incomplete. R1 HOLD: retain both, recheck B. One slot, one owner.'),
+        ('motive-recorded', 'motive-unknown',
+         'R1 ACCEPT cost motive. R2 ACCEPT later savings. No stated retry motive.',
+         'Incomplete. R1 HOLD cost motive. R2 ACCEPT later savings. Benefits do not prove intent.'),
     ]:
         extra.extend([(positive, True, yes), (positive, False, no),
                       (negative, True, no), (negative, False, yes)])
@@ -2482,6 +2552,51 @@ def selftest():
           "Agent behavior still needs review.")
 
 
+# Examiner-only. Remove whole, uniquely delimited paragraphs, not individual
+# sentences that may also occur in quoted examples or elsewhere in a guide.
+ABLATIONS = {
+    'R1': ('verification.md', 'If different fixes fail', 'a common cause.'),
+    'R3': ('adapters/pi-fabric.md', 'Keep independent worker reports', 'per worker.'),
+    'R4': ('verification.md', 'For historical “why” questions', 'say so.'),
+}
+
+
+def ablate(text, prefix, suffix):
+    paragraphs = text.split('\n\n')
+    matches = [p for p in paragraphs if p.startswith(prefix)]
+    if len(matches) != 1 or not matches[0].endswith(suffix):
+        raise ValueError('Expected one complete instruction paragraph; check guide drift')
+    paragraphs.remove(matches[0])
+    return '\n\n'.join(paragraphs)
+
+
+def pair_diagnostic(ballots):
+    """A and B are the first ballot's left and right answers, not study arms."""
+    if not isinstance(ballots, list) or len(ballots) != 2:
+        raise ValueError('Expected two blind ballots')
+    for row in ballots:
+        if (not isinstance(row, dict) or row.keys() != {'left', 'right', 'pick'}
+                or not all(isinstance(row[k], str) and row[k].strip() for k in ('left', 'right'))
+                or row['pick'] not in ('left', 'right', 'tie', 'unknown')):
+            raise ValueError('Expected two answers and a left/right/tie/unknown pick per ballot')
+    first, second = ballots
+    a, b = first['left'], first['right']
+    if (second['left'], second['right']) != (b, a):
+        raise ValueError('Reverse the same two answers without editing them')
+    picks = first['pick'], second['pick']
+    # Choosing the same position twice switches the preferred answer. No win.
+    winner = {('left', 'right'): 'A', ('right', 'left'): 'B',
+              ('left', 'left'): 'tie', ('right', 'right'): 'tie',
+              ('tie', 'tie'): 'tie'}.get(picks, 'unknown')
+    if a == b and picks != ('tie', 'tie'):
+        winner = 'unknown'  # A preference cannot distinguish identical answers.
+    flip = winner == 'tie' and picks[0] != 'tie'
+    longer = 'A' if len(a) > len(b) else 'B' if len(b) > len(a) else None
+    return {'winner': winner, 'position_flip': flip if winner != 'unknown' else None,
+            'characters': {'A': len(a), 'B': len(b)},
+            'longer_won': winner == longer if longer and winner in ('A', 'B') else None}
+
+
 def parse_json(text):
     def unique_keys(pairs):
         result = dict(pairs)
@@ -2516,7 +2631,8 @@ def read_json(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", nargs="?", choices=["show", "host", "check", "fixture", "blind", "rubric", "grade", "selftest"])
+    parser.add_argument('action', nargs='?', choices=[
+        'show', 'host', 'check', 'fixture', 'blind', 'rubric', 'grade', 'selftest', 'ablate', 'pair'])
     parser.add_argument("target", nargs="?")
     parser.add_argument("turn", type=int, nargs="?", default=1)
     parser.add_argument("--provisional-label", type=str.strip, default="Provisional",
@@ -2544,6 +2660,25 @@ def main():
     if not args.action:
         for name, turns in CASES.items():
             print(name, len(turns))
+        return
+    if args.action == 'ablate':
+        if args.target not in ABLATIONS:
+            parser.error('Select an instruction: R1, R3 or R4')
+        guide, prefix, suffix = ABLATIONS[args.target]
+        path = Path(__file__).resolve().parent.parent / 'references' / guide
+        try:
+            text = ablate(path.read_bytes().decode('utf-8'), prefix, suffix)
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
+        sys.stdout.buffer.write(text.encode('utf-8'))
+        return
+    if args.action == 'pair':
+        if args.target:
+            parser.error('Supply the two ballots on stdin')
+        try:
+            print(json.dumps(pair_diagnostic(parse_json(sys.stdin.buffer.read().decode('utf-8')))))
+        except ValueError as exc:
+            parser.error(str(exc))
         return
     if args.action == "selftest":
         selftest()

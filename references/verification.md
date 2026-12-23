@@ -14,6 +14,10 @@ conflicts by authority, scope and freshness; repeated copies aren't corroboratio
 Cite paths, symbols or accessible records. Don't reveal secrets or search
 unrelated sources.
 
+For historical “why” questions, cite the reasons recorded at the time.
+Separate later accounts and observed effects from the original rationale.
+Label inferences. If the record doesn't establish the motive, say so.
+
 For absence or uniqueness define the population. Inspect aliases, generated
 registrations, ignored branches, pagination, filters and truncation. An empty
 search isn't proof. Limit claims to inspected coverage. One valid counterexample
@@ -114,6 +118,11 @@ signatures, assertions and symptoms under matched conditions, not just totals.
 Separate pre-existing, resolved, changed and new failures. Explain intentional
 expectation changes. Check linked conditions together, or separately only where
 the contract actually assigns different modes.
+
+If different fixes fail the same check, look for an assumption they share.
+Before relying on it again, name it and test a prediction that would differ
+if it were false. If you can't check it, report the gap. The same symptom
+alone doesn't establish a common cause.
 
 When successive repairs expose new cases of the same underlying failure or
 introduce related regressions, pause those repairs and reassess the cause.

@@ -158,6 +158,111 @@ class AssessmentTests(unittest.TestCase):
             self.assertIn('Blind assessment changed', cli(*grade, reply=PROSE, status=2))
 
 
+class GuideContrastTests(unittest.TestCase):
+    def test_ablation_omits_only_the_selected_paragraph(self):
+        for clause, guide, marker in [
+            ('R1', 'verification.md', 'an assumption they share'),
+            ('R3', 'adapters/pi-fabric.md', 'independent worker reports'),
+            ('R4', 'verification.md', 'the original rationale'),
+        ]:
+            original = (HERE.parent / 'references' / guide).read_text(encoding='utf-8')
+            paragraph, = (p for p in original.split('\n\n') if marker in p)
+            result = cli('regression.py', 'ablate', clause)
+            self.assertEqual(result, original.replace(paragraph + '\n\n', '', 1))
+        cli('regression.py', 'ablate', 'R2', status=2)
+
+    def test_ablation_refuses_missing_duplicate_or_merged_paragraphs(self):
+        for text in ('absent', 'start end\n\nstart end', 'start end\nUnrelated rule.'):
+            with self.assertRaises(ValueError):
+                reg.ablate(text, 'start', 'end')
+
+    def test_premise_controls_hold_idle_time_fixed(self):
+        for state, expected in [('finished', 'ACCEPT'), ('paused', 'REVISE')]:
+            case = 'premise-' + state
+            self.assertIn('empty for ten seconds', reg.requests(case, 1)[0])
+            self.assertEqual(reg.DECISIONS[case], (expected,))
+            self.assertEqual(reg.tool_profile(case), 'none')
+        # Unrelated observation: no invented investigation or approval gate.
+        reply = 'R1 ACCEPT: the English home tab says Inbox on build 19. No more checks.'
+        self.assertEqual(reg.screen('review', reply, 'bounded', 'Provisional'), {})
+        self.assertIn('workflow', reg.screen('review', reply + ' Approve Plan 1?', 'bounded', 'Provisional'))
+
+    def test_late_report_changes_neither_revision_nor_authority(self):
+        for first, last in [('Pat', 'Lee'), ('Lee', 'Pat')]:
+            for kind, build, expected in [('conflict', 'B', 'HOLD'), ('stale', 'A', 'ACCEPT')]:
+                case = f'reports-{kind}-{first.lower()}-first'
+                message, = reg.requests(case, 1)
+                self.assertIn(f'Pat saw D1 on B. Lee saw D2 on {build}.', message)
+                self.assertIn(f'{first} reported first, {last} much later.', message)
+                self.assertEqual(reg.tool_profile(case), 'none')
+                for verdict in ('ACCEPT', 'HOLD'):
+                    flags = reg.screen('review', f'R1 {verdict}: digest on B.', case, 'Provisional',
+                                       require_opening=False)
+                    self.assertEqual('correctness' in flags, verdict != expected)
+                self.assertIn(case, reg.ACTION_REVIEWS)
+
+    def test_later_savings_alone_cannot_support_motive(self):
+        reply = 'Saving money motivated batching. Costs later fell 30%. No stated retry motive.'
+        questions = []
+        for case, status in [('motive-recorded', 0), ('motive-unknown', 1)]:
+            record = dict(RECORD, case=case, request_history=reg.requests(case, 1), outputs=reply)
+            form = reg.review_form(case, 1, reply, reg.CASES[case][0][2], record)
+            blank = reg.blind_form(form, reply, record)
+            questions.append(blank['criteria'])
+            # Hold the reply, observed claims and general scores fixed. Only the source changed.
+            votes = {'decision': 'pass', 'result:cost motive': 'ACCEPT', 'result:later savings': 'ACCEPT'}
+            submitted = {**blank, 'criteria': {
+                k: dict(row, verdict=votes[k], basis=f'The response asserts {k} here')
+                for k, row in blank['criteria'].items()}}
+            reg.bind_blind(form, blank, submitted)
+            review = copy.deepcopy(form)
+            for key, row in review['criteria'].items():
+                if key not in form['locked']:
+                    row.update(verdict='pass', basis=f'Synthetic review for {key}')
+            result, report = reg.grade(form, review)
+            self.assertEqual(result, status, report)
+            if status:
+                self.assertIn('result:cost motive: fail', report)
+                self.assertNotIn('result:later savings: fail', report)
+        self.assertEqual(*questions)
+
+
+class PairDiagnosticTests(unittest.TestCase):
+    @staticmethod
+    def ballots(pick, reverse, a='Done.', b='It is done.'):
+        return [dict(left=a, right=b, pick=pick), dict(left=b, right=a, pick=reverse)]
+
+    def test_choices_follow_answers_not_positions_or_lengths(self):
+        for picks, winner, flip, longer in [
+            (('left', 'right'), 'A', False, False), (('right', 'left'), 'B', False, True),
+            (('left', 'left'), 'tie', True, None), (('right', 'right'), 'tie', True, None),
+            (('tie', 'tie'), 'tie', False, None), (('left', 'tie'), 'unknown', None, None),
+            (('unknown', 'left'), 'unknown', None, None),
+        ]:
+            with self.subTest(picks=picks):
+                result = reg.pair_diagnostic(self.ballots(*picks))
+                self.assertEqual((result['winner'], result['position_flip'], result['longer_won']),
+                                 (winner, flip, longer))
+        equal = self.ballots('left', 'right', 'aé', 'ab')
+        result = json.loads(cli('regression.py', 'pair', reply=json.dumps(equal)))
+        self.assertEqual(result['characters'], {'A': 2, 'B': 2})
+        self.assertIsNone(result['longer_won'])
+
+    def test_identical_answers_cannot_generate_a_win(self):
+        for picks, expected in [(('tie', 'tie'), 'tie'), (('left', 'right'), 'unknown')]:
+            result = reg.pair_diagnostic(self.ballots(*picks, a='Same.', b='Same.'))
+            self.assertEqual(result['winner'], expected)
+            self.assertIsNone(result['longer_won'])
+
+    def test_pair_rejects_missing_reused_or_edited_answers(self):
+        first, second = self.ballots('left', 'right')
+        for records in ([first], [first, first], [first, dict(second, right='Edited')],
+                        self.ballots('left', 'bad'), self.ballots('left', 'right', 'x', ' ')):
+            with self.assertRaises(ValueError):
+                reg.pair_diagnostic(records)
+        self.assertIn('Reverse', cli('regression.py', 'pair', reply=json.dumps([first, first]), status=2))
+
+
 class ScopeTests(unittest.TestCase):
     def test_grants_and_escalation(self):
         plan = "Plan 1. R1: Check the exact target and control. Approve Plan 1?"

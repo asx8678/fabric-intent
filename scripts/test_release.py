@@ -18,7 +18,7 @@ else:
     from test_regression import HERE, cli, reg
 
 
-CURRENT_VERSION = '3.6.1'
+CURRENT_VERSION = '3.7.0'
 
 
 class VersionTests(unittest.TestCase):
