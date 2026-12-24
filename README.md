@@ -7,6 +7,8 @@
 
 Fabric Intent is a portable skill for coding agents. It keeps investigations read-only, writes handoffs other agents can use, and checks fixes against the outcome you requested.
 
+To see all five examples together, open [assets/console.html](assets/console.html) locally. Select a panel to enlarge it or choose **Still frames** to study the diagrams without motion.
+
 ## Get started
 
 ```sh
@@ -52,6 +54,26 @@ The first fix brings the CSV back to **42 rows**. Does it contain the same **42 
 </details>
 
 For substantive engineering, Fabric Intent requires both a local GDP-wired proof of the rule and independent checks of the actual implementation. If a required proof or observation is missing, the affected result stays on `HOLD`. Independent work can continue.
+
+## Two more requests
+
+### “Why is search slow? No edits.”
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/search-trace.svg#still">
+  <img src="assets/search-trace.svg" alt="One search triggers three identical requests in sequence. Each takes 240 ms, for 720 ms in total. The investigation changes no files." width="100%">
+</picture>
+
+The trace shows the same request running three times in a row. Fabric Intent reports the repetition and stops. Removing the extra calls would be a separate task.
+
+### “Write a handoff for the March export.”
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/time-zone-handoff.svg#still">
+  <img src="assets/time-zone-handoff.svg" alt="The same order falls on March 31 at 23:30 in New York and April 1 at 03:30 UTC. The handoff stays provisional until the report owner chooses a time zone." width="100%">
+</picture>
+
+This time the reporting time zone is missing. The handoff gives the next agent a test case: include that order if the report uses New York time, exclude it if it uses UTC. The report owner decides which rule applies. The handoff itself grants no permission to edit.
 
 ## Integration
 

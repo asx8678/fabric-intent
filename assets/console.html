@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fabric Intent · Example console</title>
+  <style>
+    :root { color-scheme: dark; background: #060c10; color: #e0fbff; accent-color: #95edf2; }
+    body {
+      box-sizing: border-box; min-height: 100svh; margin: 0 auto; padding: .8vw; max-width: 2100px;
+      display: flex; flex-direction: column; justify-content: center;
+      font: 14px ui-monospace, Consolas, monospace;
+    }
+    header { display: flex; align-items: center; gap: 1.5em; padding: 0 1.5%; }
+    h1 { margin: 0; font: inherit; letter-spacing: .13em; text-transform: uppercase; }
+    h1::before { content: ''; display: inline-block; width: 18px; height: 11px; margin-right: 10px;
+      background: repeating-linear-gradient(90deg, #95edf2 0 3px, transparent 3px 6px); }
+    header span { flex: 1; border-top: 1px solid #38616b; }
+    label:not([hidden]) { display: flex; align-items: center; gap: .65em; min-height: 44px; cursor: pointer; }
+    input { width: 16px; height: 16px; margin: 0; }
+    /* Balance the native aspect ratios of two tall panels and three shorter ones. */
+    main { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); }
+    main > div { display: flex; flex-direction: column; justify-content: space-between; }
+    a, img { display: block; width: 100%; height: auto; }
+    a:focus-visible, input:focus-visible { outline: 2px solid #f7eda8; }
+    a:focus-visible { outline-offset: -3px; }
+    @media (hover: hover) { a:hover { outline: 1px solid #38616b; outline-offset: -3px; } }
+    @media (min-width: 1100px) { body { width: clamp(1060px, 182svh, 100%); } }
+    @media (max-width: 980px) {
+      body { display: block; min-height: 0; max-width: 840px; padding: 0; }
+      main { display: block; }
+      header { gap: .75em; font-size: 12px; padding-inline: 3%; }
+    }
+    @media (prefers-reduced-motion: reduce) { label:not([hidden]) { display: none; } header { min-height: 44px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Example console</h1>
+    <span></span>
+    <label hidden><input type="checkbox" id="stills">Still frames</label>
+  </header>
+  <main>
+    <div>
+      <a href="intent-loom.svg">
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcset="intent-loom.svg#still">
+          <img src="intent-loom.svg" width="960" height="330" alt="Fabric Intent: compare the expected order ID with the observed ID">
+        </picture>
+      </a>
+      <a href="intent-in-motion.svg">
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcset="intent-in-motion.svg#still">
+          <img src="intent-in-motion.svg" width="960" height="584" alt="Audit the March export, find the duplicate, check permission and confirm the write">
+        </picture>
+      </a>
+    </div>
+    <div>
+      <a href="verification-dispatch-pipeline.svg">
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcset="verification-dispatch-pipeline.svg#still">
+          <img src="verification-dispatch-pipeline.svg" width="960" height="320" alt="Compare row counts: revise, accept or hold">
+        </picture>
+      </a>
+      <a href="search-trace.svg">
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcset="search-trace.svg#still">
+          <img src="search-trace.svg" width="960" height="380" alt="Trace three repeated search requests without editing any files">
+        </picture>
+      </a>
+      <a href="time-zone-handoff.svg">
+        <picture>
+          <source media="(prefers-reduced-motion: reduce)" srcset="time-zone-handoff.svg#still">
+          <img src="time-zone-handoff.svg" width="960" height="380" alt="Prepare a provisional handoff showing the New York and UTC cutoffs">
+        </picture>
+      </a>
+    </div>
+  </main>
+  <script>
+    const stills = document.querySelector('#stills');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    function showFrames() {
+      for (const panel of document.querySelectorAll('main a')) {
+        panel.hash = reduced.matches || stills.checked ? 'still' : '';
+        // The native picture source also selects a poster when scripting is disabled.
+        const img = panel.querySelector('img');
+        if (!reduced.matches && img.src !== panel.href) img.src = panel.href;
+      }
+    }
+    stills.closest('label').hidden = false;
+    showFrames();
+    reduced.addEventListener('change', showFrames);
+    stills.addEventListener('change', showFrames);
+    window.addEventListener('pageshow', showFrames);
+  </script>
+</body>
+</html>
