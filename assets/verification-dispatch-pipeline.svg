@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 780" width="1440" height="780" role="img" aria-labelledby="pipe-title pipe-desc">
-  <title id="pipe-title">Fabric Intent v6.0.2 — GDP-wired Verification, Evaluator &amp; Guarded CAS Dispatch Internals</title>
-  <desc id="pipe-desc">Animated deep-dive diagram of Fabric Intent v6.0.2 verification and execution internals: local GDP-wired proof workflow and cross-worker telemetry deduplication, the pure evaluate() state machine in pi/decision.mjs, and the guarded() synchronous authority confirmation and local vs. shared CAS dispatch protocol.</desc>
+  <title id="pipe-title">Fabric Intent v6.0.3 — GDP-wired Verification, Evaluator &amp; Guarded CAS Dispatch Internals</title>
+  <desc id="pipe-desc">Animated deep-dive diagram of Fabric Intent v6.0.3 verification and execution internals: local GDP-wired proof workflow and cross-worker telemetry deduplication, the pure evaluate() state machine in pi/decision.mjs, and the guarded() synchronous authority confirmation and local vs. shared CAS dispatch protocol.</desc>
 
   <defs>
     <linearGradient id="p-bg" x1="0" y1="0" x2="1" y2="1">
@@ -116,7 +116,7 @@
   <g id="pipe-header">
     <rect x="24" y="18" width="1392" height="62" rx="13" fill="#0C1933" stroke="#25407A" stroke-width="1.2"/>
     <rect x="24" y="18" width="1392" height="3" rx="1.5" fill="url(#p-accent-top)"/>
-    <text x="44" y="45" class="sans" font-size="18.5" font-weight="800" fill="#FFFFFF" letter-spacing="0.6">FABRIC INTENT v6.0.2 — GDP-WIRED VERIFICATION, EVALUATOR &amp; GUARDED CAS INTERNALS</text>
+    <text x="44" y="45" class="sans" font-size="18.5" font-weight="800" fill="#FFFFFF" letter-spacing="0.6">FABRIC INTENT v6.0.3 — GDP-WIRED VERIFICATION, EVALUATOR &amp; GUARDED CAS INTERNALS</text>
     <text x="44" y="66" class="sans muted">Independent Proof Protocol (references/verification.md)  •  Pure evaluate() Gate  •  guarded() Sync Authority &amp; Shared CAS (pi/decision.mjs)</text>
     <rect x="1210" y="34" width="188" height="28" rx="14" fill="#0A2838" stroke="#5BFADA" stroke-width="1.1"/>
     <circle cx="1227" cy="48" r="4" fill="#5BFADA" class="pulse"/>
@@ -158,7 +158,7 @@
     <text x="394" y="187" class="mono code">proveSteps • proveDecision • proveLeadsTo</text>
     <text x="394" y="204" class="mono code">check_change • proveMigration • checkConflicts</text>
     <text x="394" y="222" class="mono" font-size="9.9" fill="#5BFADA">Require: checked===true &amp;&amp; proven===true</text>
-    <text x="394" y="239" class="sans body">• Challenge with buggy rule (stuck === "sat")</text>
+    <text x="394" y="239" class="sans body">• Replay a reachable counterexample</text>
     <text x="394" y="256" class="sans muted">• Multi-writer: provenConflictFree === true</text>
 
     <!-- Stage A3: Replay Consumers -->
@@ -179,7 +179,7 @@
     <text x="1080" y="204" class="sans body">• Dedup real runs by unique execution.id</text>
     <text x="1080" y="221" class="sans body">• Exclude "cached" / "blocked" outcomes</text>
     <text x="1080" y="238" class="mono" font-size="9.6" fill="#FDA4AF">• runs===null or conflict ⇒ omit total line</text>
-    <text x="1080" y="256" class="mono" font-size="9.5" fill="#5BFADA">GDP validation — N runs | CPU | GPU | mixed</text>
+    <text x="1080" y="256" class="mono" font-size="9.5" fill="#5BFADA">GDP: N runs | CPU | GPU | mixed | unknown</text>
   </g>
 
   <!-- ===================================================================== -->
@@ -195,10 +195,10 @@
     <!-- Step 1: Plan Structural Check -->
     <rect x="44" y="346" width="426" height="72" rx="10" fill="#0E2040" stroke="#60A5FA" stroke-width="1.2"/>
     <text x="58" y="366" class="mono" font-size="11.2" font-weight="700" fill="#93C5FD">1. Plan &amp; Requirement Validation</text>
-    <text x="456" y="366" text-anchor="end" class="mono muted">L17–L32</text>
+    <text x="456" y="366" text-anchor="end" class="mono muted">indexChecks()</text>
     <text x="58" y="384" class="mono code">operation, contract, revision • mode: local|shared</text>
     <text x="58" y="400" class="sans body">denseTexts(requirements) (no sparse holes, unique)</text>
-    <text x="58" y="413" class="sans muted">Every rid covered by unique check { rid, id, source, expected }</text>
+    <text x="58" y="413" class="sans muted">Cover every rid • unique check IDs • nonempty source and expected</text>
 
     <!-- Vertical connector 1 -> 2 -->
     <path d="M 190 418 L 190 448" fill="none" stroke="#38BDF8" stroke-width="2" class="dash-flow" marker-end="url(#pa-cyan)"/>
@@ -210,10 +210,10 @@
     <!-- Step 2: Row Provenance Verification -->
     <rect x="44" y="452" width="426" height="78" rx="10" fill="#0B2536" stroke="#2DD4BF" stroke-width="1.2"/>
     <text x="58" y="472" class="mono" font-size="11.2" font-weight="700" fill="#5BFADA">2. Row Binding &amp; Uniqueness Check</text>
-    <text x="456" y="472" text-anchor="end" class="mono muted">L33–L45</text>
-    <text x="58" y="490" class="mono code">r.operation/contract/revision/rid/source === check</text>
+    <text x="456" y="472" text-anchor="end" class="mono muted">compareRows()</text>
+    <text x="58" y="490" class="mono code">Match plan target + check id, rid and source</text>
     <text x="58" y="506" class="sans body">Non-sparse • unique r.ref • r.status === "observed"</text>
-    <text x="58" y="521" class="sans muted">hasText(r.actual) (Unicode control/format chars rejected)</text>
+    <text x="58" y="521" class="sans muted">actual needs a character outside whitespace, control and format classes</text>
 
     <!-- Split Arrows to 3 Verdicts -->
     <path d="M 110 530 L 110 568" fill="none" stroke="#34D399" stroke-width="2" class="dash-flow" marker-end="url(#pa-mint)"/>
@@ -245,7 +245,7 @@
 
     <!-- Stale-Mismatch & Thenable Hardening Box -->
     <rect x="44" y="654" width="426" height="66" rx="8" fill="#081624" stroke="#1E4A5C" stroke-width="1"/>
-    <text x="56" y="672" class="sans" font-size="10.6" font-weight="700" fill="#67E8F9">Stale-Mismatch &amp; Async Guardrails (decide / confirm):</text>
+    <text x="56" y="672" class="sans" font-size="10.6" font-weight="700" fill="#67E8F9">Stale-Mismatch &amp; Async Guardrails (decide / checked):</text>
     <text x="56" y="689" class="mono" font-size="9.5" fill="#FDE68A">first==="REVISE" &amp;&amp; current==="ACCEPT" ⇒ "HOLD"</text>
     <text x="56" y="706" class="sans muted">isThenable(live) catches stray Promises → HOLD (no unhandled reject)</text>
   </g>
@@ -259,7 +259,7 @@
     <rect x="506" y="318" width="910" height="14" fill="#0B333C"/>
     <circle cx="524" cy="317" r="4" fill="#34D399" class="pulse"/>
     <text x="536" y="321" class="sans sec-hdr" fill="#A7F3D0">C  •  guarded(pin, io) SYNCHRONOUS AUTHORITY &amp; LOCAL / SHARED CAS DISPATCH (pi/decision.mjs)</text>
-    <text x="1400" y="321" text-anchor="end" class="mono muted">L56–L144 • Zero-dep ESM</text>
+    <text x="1400" y="321" text-anchor="end" class="mono muted">Zero-dep ESM</text>
 
     <!-- ==================== TRACK 1: AUTHORITY CONFIRMATION ==================== -->
     <rect x="524" y="344" width="874" height="100" rx="11" fill="#0A1B32" stroke="#2D5BA8" stroke-width="1.1"/>
@@ -308,7 +308,7 @@
     <!-- Nodes ON TOP -->
     <rect x="540" y="497" width="174" height="42" rx="8" fill="#0B2732" stroke="#2DD4BF" stroke-width="1"/>
     <text x="627" y="514" text-anchor="middle" class="mono" font-size="10.3" font-weight="700" fill="#CCFBF1">JSON.parse(pin)</text>
-    <text x="627" y="530" text-anchor="middle" class="sans muted">Validate callbacks</text>
+    <text x="627" y="530" text-anchor="middle" class="sans muted">Validate plan, then callbacks</text>
 
     <polygon points="756,502 772,518 756,534 740,518" fill="#34D399" stroke="#D1FAE5" stroke-width="1.3" class="snap-glow"/>
     <text x="756" y="522" text-anchor="middle" class="mono snap-lbl">C1</text>
@@ -344,8 +344,8 @@
     <polygon points="560,620 576,636 560,652 544,636" fill="#5BFADA" stroke="#ECFDF5" stroke-width="1.2" class="snap-glow"/>
     <text x="560" y="640" text-anchor="middle" class="mono snap-lbl">C1</text>
     <rect x="590" y="616" width="142" height="40" rx="7" fill="#0D2638" stroke="#38BDF8" stroke-width="1"/>
-    <text x="661" y="633" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#E0F2FE">store.get(key)</text>
-    <text x="661" y="647" text-anchor="middle" class="sans muted">state:"open", no owner</text>
+    <text x="661" y="633" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#E0F2FE">store.get({key})</text>
+    <text x="661" y="647" text-anchor="middle" class="sans muted">Open, no owner, v &lt; max</text>
 
     <!-- C2 -> CAS store.put -->
     <polygon points="762,620 778,636 762,652 746,636" fill="#5BFADA" stroke="#ECFDF5" stroke-width="1.2" class="snap-glow"/>
@@ -370,7 +370,7 @@
 
     <!-- Shared CAS Safety & Reconcile Bar -->
     <rect x="538" y="668" width="846" height="40" rx="8" fill="#1F121D" stroke="#F43F5E" stroke-width="1"/>
-    <text x="550" y="684" class="mono" font-size="10" fill="#FDE68A">Key: "fi/operations/&lt;op&gt;"  •  ownsClaim(): key, contract, revision, state:"claimed", owner===attempt, version &gt; ifVersion</text>
+    <text x="550" y="684" class="mono" font-size="10" fill="#FDE68A">Key: "fi/operations/&lt;op&gt;"  •  C2: ownsClaim() and version &gt; ifVersion  •  C3: same owner and version  •  C4: atomic admission</text>
     <text x="550" y="700" class="sans" font-size="10" fill="#FDA4AF">Post-put abort / unconfirmed CAS / dispatch throw ⇒ HOLD { effect: "unknown", reconcileRequired: true } (never downgrade to local retry)</text>
   </g>
 
@@ -381,6 +381,6 @@
     <rect x="24" y="744" width="1392" height="24" rx="7" fill="#081326" stroke="#1E3566" stroke-width="1"/>
     <polygon points="46,750 52,756 46,762 40,756" fill="#5BFADA"/>
     <text x="60" y="760" class="sans muted">C# = checked(start) boundary confirmation (optional async inspect() + mandatory synchronous current() before resource call)</text>
-    <text x="1398" y="760" text-anchor="end" class="mono muted">Fabric Intent v6.0.2  •  pi/decision.mjs • references/verification.md</text>
+    <text x="1398" y="760" text-anchor="end" class="mono muted">Fabric Intent v6.0.3  •  pi/decision.mjs • references/verification.md</text>
   </g>
 </svg>

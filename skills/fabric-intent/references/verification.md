@@ -156,19 +156,30 @@ proofs, host gates, or service-side authorization and deduplication.
   verifying provenance, terminal results and required proofs. Gaps or conflicts
   mean HOLD. With complete evidence any mismatch yields REVISE; otherwise
   ACCEPT applies to the comparison alone.
-- `await guarded(pin, io)` requires trusted synchronous `io.current()` returning
-  a fresh `{pin,rows,authorized,prior,coordinate}` before each resource call.
+- `await guarded(pin, io)` rejects malformed JSON or a structurally invalid plan with
+  `HOLD` (`"invalid pin"`) before consulting the host. For valid plans it requires
+  trusted synchronous `io.current()` returning a fresh
+  `{pin,rows,authorized,prior,coordinate}` before each resource call.
   Require `authorized: true` and service-confirmed `prior: "clear"`. Optional
   `io.inspect()` returns the same shape and is awaited **before** `current()`.
   Resource callbacks must start the operation immediately, not queue it for later.
 - Local: `dispatch(operation,revision)` returns `{committed: true}` on commit.
 - Shared: require `coordinate: true`, a unique `attempt` and an operation ID
-  matching `^[a-zA-Z0-9_-]+$`. Initially `store.get({key})` must return
+  matching `^[a-zA-Z0-9_-]+$`. An unsafe operation ID yields `HOLD`
+  (`"coordination"`). Initially `store.get({key})` must return
   `{key,version,value: {contract,revision,state: "open"}}` without an owner,
-  for `key = "fi/operations/" + operation` and a positive safe integer version.
+  for `key = "fi/operations/" + operation`. The open version must be a positive
+  integer below `Number.MAX_SAFE_INTEGER` so a higher safe version is possible.
   Conditional `store.put({key,ifVersion,value})` must return the claimed row
-  with a higher version. `dispatchIfCurrent(claim)` must atomically check the
-  owner and version and confirm with `{admitted: true, result: {committed: true}}`.
+  with a higher safe integer version.
+- `ownsClaim(row, key, plan, attempt)` checks the key, contract, revision,
+  claimed state, owner and positive safe integer version. Missing or blank
+  identities never match. The caller checks version advancement separately.
+- After reading back the same claim, `guarded` passes
+  `{key, owner, version, operation, contract, revision}` to `io.dispatchIfCurrent(claim)`.
+  `owner` is the attempt ID; `version` is the confirmed write version, not
+  `ifVersion`. Check the owner and version atomically with admission. Confirm
+  commit with `{admitted: true, result: {committed: true}}`.
 
 The result is `{action: "dispatch",status,reason,effect,reconcileRequired,result?}`.
 Check `effect` separately from `status`. Dispatch exceptions return HOLD with

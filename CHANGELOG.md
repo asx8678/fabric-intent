@@ -2,12 +2,22 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.0.3] - 2026-12-24
+
+- Reject malformed plans before consulting the host. `ownsClaim()` now returns `false` for missing or blank identities.
+- Skip the shared claim write when the open version is already `Number.MAX_SAFE_INTEGER`.
+- Expand regression coverage for evidence checks, claim ownership and reconciliation. Document the shared dispatch argument and the Pi command migration, and correct both diagrams.
+
 ## [6.0.2] - 2026-12-24
 
 - Start each guarded resource call immediately after synchronous authorization, including after optional asynchronous inspection. Added regression tests.
+- Remove the obsolete `/intent` text trigger from the skill. In Pi, use `/skill:fabric-intent` or say “use Fabric Intent”.
 - Correct Codex metadata and Pi invocation guidance. The installable skill now lives in `skills/fabric-intent/`; the standalone `pi/decision.mjs` import still works.
 
 ## [6.0.1] - 2026-12-24
+
+### Breaking changes
+- The skill-only package no longer handles `/intent` in Pi. Replace `/intent <request>` with `/skill:fabric-intent <request>`.
 
 ### Changed
 - **Skill-only distribution:** removed the bundled Pi extension and host-adapter files (`pi/intent.ts`, `pi/intent.md`, `pi/verifier.mjs`) and the `pi` package manifest block from `package.json`.
