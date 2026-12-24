@@ -18,7 +18,7 @@ else:
     from test_regression import HERE, cli, reg
 
 
-CURRENT_VERSION = '3.8.0'
+CURRENT_VERSION = '3.9.0'
 
 
 class VersionTests(unittest.TestCase):
@@ -46,6 +46,7 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(files.keys(), {
             'SKILL.md', 'agents/openai.yaml', 'assets/icon.svg',
             'references/handoff.md', 'references/verification.md', 'references/consequential-work.md',
+            'references/engineering.md',
             'references/formal-verification.md', 'references/adapters/pi-fabric.md',
             'references/adapters/gdp-wired.md',
             'references/policies/gdp-wired.md',
@@ -99,7 +100,8 @@ class VersionTests(unittest.TestCase):
             self.assertEqual(archive.namelist(), ['fabric-intent/' + p for p in sorted(expected)])
             for name in expected:
                 self.assertEqual(archive.read('fabric-intent/' + name), (HERE.parent / name).read_bytes())
-        for name in ('pi/intent.md', 'pi/intent.ts', 'package.json', 'references/adapters/pi-fabric.md'):
+        for name in ('pi/intent.md', 'pi/intent.ts', 'package.json', 'references/engineering.md',
+                     'references/adapters/pi-fabric.md'):
             path = staged / name
             data = path.read_bytes()
             path.write_bytes(data + b' ')

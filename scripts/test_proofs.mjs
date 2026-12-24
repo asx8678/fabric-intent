@@ -681,6 +681,50 @@ test('require observations on both attempts, not a successful input replay', () 
   for (const log of [undefined, [], [2], [1, 2]]) assert.ok(!matchesRetry([observed, observed], log))
 })
 
+// One required check, one commit, no pending effects. The examiner supplies
+// immutable identities for the working inputs and the contract (including the
+// assertion). A pass means a verified assertion, not a successful process exit.
+// This models eligibility to reuse a receipt, not authority or its provenance.
+test('engineering: resume only a matching pass, even without a new commit', () => {
+  function evidence(mode) {
+    return rule(mode).inputs({event: oneOf('pass', 'miss', 'resume'), tree: nat, check: nat, known: bool})
+      .state({tested: 0, pinned: 0, valid: bool.from(false), reuse: bool.from(false)})
+      .step(s => {
+        const resume = s.event.is('resume')
+        const sameTree = mode === 'head-only' ? yes : s.tree.eq(s.tested)
+        const sameCheck = mode === 'ignore-check' ? yes : s.check.eq(s.pinned)
+        return {
+          tested: when(resume, s.tested, s.tree), pinned: when(resume, s.pinned, s.check),
+          valid: when(resume, s.valid, s.known.and(s.event.is('pass'))),
+          reuse: mode === 'discard' ? no : resume.and(s.valid, s.known, sameTree, sameCheck),
+        }
+      })
+  }
+  const model = evidence('matched')
+  const record = model.stepLaw('replace the receipt on each observation', (s, t) =>
+    t.tested.eq(s.tree).and(t.pinned.eq(s.check), t.valid.iff(s.known.and(s.event.is('pass'))), t.reuse.not()),
+    s => s.event.is('resume').not())
+  const resume = model.stepLaw('reuse exactly the current verified pass', (s, t) =>
+    t.tested.eq(s.tested).and(t.pinned.eq(s.pinned), t.valid.iff(s.valid),
+      t.reuse.iff(s.valid.and(s.known, s.tested.eq(s.tree), s.pinned.eq(s.check)))), s => s.event.is('resume'))
+  const laws = [record, resume]
+  checked(proveSteps(model, [], laws, {from: 'any'}))
+  const pass = {input: {event: 'pass', tree: 1, check: 2, known: true}}
+  const inspect = changes => ({input: {...pass.input, event: 'resume', ...changes}})
+  for (const [mode, change, expected] of [['head-only', {tree: 3}, false], ['ignore-check', {check: 4}, false],
+                                        ['discard', {}, true]]) {
+    const trace = [pass, inspect(change)]
+    assert.equal(conformTrace(model, trace, {laws}).finalState.reuse, expected)
+    const {failure} = conformTrace(evidence(mode), trace, {laws})
+    assert.equal(failure.step, 2)
+    assert.equal(failure.law, resume.name)
+  }
+  for (const trace of [[inspect({})], [pass, inspect({known: false})],
+                       [pass, {input: {...pass.input, event: 'miss'}}, inspect({})]]) {
+    assert.equal(conformTrace(model, trace, {laws}).finalState.reuse, false)
+  }
+})
+
 test('latest response wins: reject stale replacement and dropping both responses', () => {
   // Model request IDs, not a browser. Observe the visible ID after each completion.
   function search(mode) {

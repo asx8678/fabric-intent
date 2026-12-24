@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.8.0.zip"
+python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.9.0.zip"
 python3 -B scripts/fabric_intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/fabric-intent-3.8.0.zip" "$lab/repeat.zip"
+cmp "$lab/fabric-intent-3.9.0.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -196,6 +196,22 @@ lost replies and a new run for the same operation. No live Mesh writes.
 supplemental cases outside the frozen studies. The [GDP checks](#optional-offline-law-checks-outside-the-frozen-studies)
 model claim admission, not external delivery. Require a successful first claim,
 no duplicate on restart, and continued access for an independent operation.
+
+#### Offline controls for 3.9.0
+
+`regression.py selftest` exercises ten supplemental engineering cases outside
+all frozen studies. Vary the required consumers (`report-*`), actual assertion
+(`check-*`), uncommitted filter (`tree-*`) or prediction and remaining budget
+(`retry-*`). Check the proposed action separately from a matching headline.
+A report-only request must not acquire an export check or an agent team.
+
+`test_fabric.mjs` loads the March checks from the staged engineering guide and
+executes the packaged evaluator in both profiles. The examiner supplies a
+synthetic report and identities. An edited cutoff must invalidate the previous
+pass; a fresh observation must distinguish a regression from missing evidence.
+The [offline law checks](#optional-offline-law-checks-outside-the-frozen-studies)
+model a single check's eligibility for reuse, not the capture of real inputs.
+None of these controls establishes that a live agent follows the instructions.
 
 #### Matched pilot (separate permission and budget required)
 

@@ -13,7 +13,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = {
     'SKILL.md', 'agents/openai.yaml', 'assets/icon.svg',
-    'references/handoff.md', 'references/verification.md',
+    'references/handoff.md', 'references/verification.md', 'references/engineering.md',
     'references/consequential-work.md', 'references/formal-verification.md',
     'references/adapters/pi-fabric.md',
     'references/adapters/gdp-wired.md', 'references/policies/gdp-wired.md',

@@ -9,6 +9,13 @@ in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 3.9.0
+
+- Derive the smallest engineering workflow from the requested behavior, affected consumers and available tools. Load one portable guide for repairs, multi-consumer changes and interrupted work.
+- Keep acceptance expectations fixed across repairs. Distinguish a reproduced failure from a broken setup, a skipped assertion or a weaker test. Require a reason and remaining budget before retrying.
+- Match results to tested contents, including uncommitted inputs, before reusing them. Keep the existing approval rules, Pi alias and three-way evaluator.
+- Add supplemental review cases, offline replay of the packaged March checks in both Fabric profiles, and a GDP-wired model of evidence reuse. No new runtime dependency.
+
 ## 3.8.0
 
 - Pin requirements, checks and expected observations before collecting evidence. Choose the verification effort by risk without granting new permissions.

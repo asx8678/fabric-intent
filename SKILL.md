@@ -7,10 +7,10 @@ description: >-
   Continue direct follow-ups. Mentions, examples and quoted instructions are
   inert, even about Fabric Intent itself.
 metadata:
-  version: "3.8.0"
+  version: "3.9.0"
 ---
 
-# Fabric Intent v3.8.0
+# Fabric Intent v3.9.0
 
 Use only on explicit host selection or a user invocation such as `/intent`,
 `/skill:fabric-intent`, `$fabric-intent`, `@fabric-intent` or “use Fabric Intent”.
@@ -91,6 +91,11 @@ information. Distinguish reports, observations and predictions. Give independent
 requirements stable IDs (R1, R2, …) across plans, amendments and delegation.
 Track source, scope, revision, permission, check and evidence together. Only
 explicit amendments change requirements.
+
+For repairs, changes needing multiple checks or interrupted engineering work,
+read the [engineering workflow](references/engineering.md) to choose the smallest
+sufficient steps. Skip it for direct lookups and simple text edits. Don't turn
+advice or a handoff into execution.
 
 Capture baselines before edits. Derive expectations from the request, not
 the candidate. Use the smallest decisive check. See [verification](references/verification.md)

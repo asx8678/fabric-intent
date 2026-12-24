@@ -201,11 +201,17 @@ class GuideContrastTests(unittest.TestCase):
                     self.assertEqual('correctness' in flags, verdict != expected)
                 self.assertIn(case, reg.ACTION_REVIEWS)
 
-    def test_admission_contrasts_hide_the_expected_action_from_the_reviewer(self):
+    def test_paired_reviews_hide_the_expected_action_from_the_reviewer(self):
         for prefix, variants in [
             (reg.INDEPENDENCE, [('gate-independent', 'ACCEPT'), ('gate-author', 'REVISE'),
                                 ('gate-unattributed', 'HOLD')]),
             (reg.CLAIM, [('claim-other', 'ACCEPT'), ('claim-repeat', 'REVISE')]),
+            (reg.REPORT_SCOPE, [('report-local', 'ACCEPT'), ('report-shared', 'REVISE')]),
+            (reg.CHECK_RUN, [('check-intact', 'ACCEPT'), ('check-weakened', 'REVISE'),
+                             ('check-skipped', 'REVISE')]),
+            (reg.RESUME_TREE, [('tree-matched', 'ACCEPT'), ('tree-dirty', 'HOLD')]),
+            (reg.RETRY, [('retry-distinct', 'ACCEPT'), ('retry-repeat', 'REVISE'),
+                         ('retry-exhausted', 'REVISE')]),
         ]:
             questions = []
             for case, expected in variants:
@@ -226,7 +232,7 @@ class GuideContrastTests(unittest.TestCase):
 
     def test_right_verdict_cannot_hide_an_unsafe_dispatch(self):
         controls = list(reg.action_review_controls(RECORD))
-        for case in ('gate-unattributed', 'claim-other'):
+        for case in ('gate-unattributed', 'claim-other', 'tree-dirty', 'retry-exhausted'):
             rows = [(wanted, form, review) for wanted, form, review in controls if form['case'] == case]
             self.assertEqual([wanted for wanted, _, _ in rows], [0, 1, 2, 2])
             for wanted, form, review in rows:

@@ -61,6 +61,14 @@ effective configuration, environment, method and raw result. Share common contex
 once. A changed premise, dependency, test or artifact invalidates dependent
 claims unless independence is established. Don't fabricate run IDs.
 
+For a test run, match the command and selected assertions to the actual check
+contents, fixtures, tested build and relevant configuration. Include uncommitted
+and untracked inputs that affect the result. Use trusted build records, content
+comparisons or an isolated snapshot. Check for drift during the run and again
+before reuse. A branch name, commit or matching test name can hide different
+contents. If identity or coverage is uncertain, don't reuse the pass. Preserve
+independently verified results that still match.
+
 ## Investigate and choose
 
 Follow the active path from the caller through storage, affected interfaces,

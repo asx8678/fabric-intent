@@ -87,6 +87,15 @@ version or prompt-only replies.
 Direct checks need no orchestration. A callable helper isn't opt-in; never
 simulate a user-only workflow to bypass invocation.
 
+For [engineering work](../engineering.md), prefer the project's existing runner.
+Use an authorized task for long checks; keep its ID and inspect the terminal
+result, selected assertions and tested contents. Only submit reconciled
+observations to the evaluator. It compares supplied identities; it doesn't
+capture output or detect a changed working tree for you. Keep repair and
+verification separate: a worker's summary is a lead, not a runner receipt.
+If a required independent check isn't authorized, report the gap. Don't
+launch another agent or substitute self-review.
+
 - **Choose the next steps.** Batch independent, nonconflicting work with
   bounded concurrency. Track each R-ID's prerequisites, expected result and
   check. Update decisions and blockers as evidence changes, then reconsider

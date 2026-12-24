@@ -1,8 +1,8 @@
 // Offline Pi integration: queue messages, never start a model turn.
 import assert from 'node:assert/strict';
-import { copyFileSync, cpSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -45,6 +45,13 @@ test('standalone skill loads without Fabric or the Pi shortcut', t => withPi(t,
     assert.match(standalone, /^<skill name="fabric-intent"/);
     assert.match(standalone, /<\/skill>\n\nversion$/);
     assert.doesNotMatch(standalone, /nativeDiscovery|fabric[.]tools[.]search/);
+    // The host expands the core, not the engineering guide, even for a repair.
+    const repair = await expand('/skill:fabric-intent Fix the report.');
+    const [, location] = repair.match(/^<skill name="fabric-intent" location="([^"]+)">/);
+    const [, guide] = repair.match(/\[engineering workflow\]\((references\/engineering\.md)\)/);
+    const body = readFileSync(join(dirname(location), guide), 'utf8');
+    assert.match(body, /^# Engineering workflow/);
+    for (const prompt of [standalone, repair]) assert.doesNotMatch(prompt, /^# Engineering workflow/m);
   }));
 
 test('/intent preserves explicit programmatic requests, including images, through Pi', t => withPi(t,

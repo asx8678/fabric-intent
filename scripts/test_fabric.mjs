@@ -1,8 +1,8 @@
 // Offline only. Real Pi/Fabric, scripted subjects: these tests do not measure model behavior.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { after, test } from 'node:test';
@@ -287,6 +287,49 @@ for (const profile of ['additive', 'native']) {
         assert.deepEqual(calls.slice(start).sort(order), wanted.sort(order), name);
         const issued = attempts.slice(before).filter(a => a.ref !== 'native.load');
         assert.deepEqual(issued.sort(order), wanted, `${name}: unexpected dispatch attempt`);
+      }
+    }));
+
+  test(`engineering: replay the packaged checks against the tested contents (${profile})`, () =>
+    withFabric(profile, async lab => {
+      const prompt = await lab.expand('Fix the March report.');
+      const path = resolve(lab.root, 'references/engineering.md');
+      assert.match(prompt, /\[engineering workflow\]\(references\/engineering\.md\)/);
+      // Only the examiner reads the fixture. Keep the subject's adapter-only read policy.
+      const guide = readFileSync(path, 'utf8');
+      const [, data] = guide.match(/```json\n([\s\S]*?)\n```/);
+      const checks = JSON.parse(data);
+      const evaluator = await admissionExample(lab);
+      // Examiner-owned synthetic report. The same commit can have several working copies.
+      const orders = { A: '03-01 00:00', B: '03-31 23:59', C: '04-01 00:00' };
+      const render = end => Object.keys(orders).filter(id => orders[id] < end);
+      const before = '03-31 00:00', fixed = '04-01 00:00', over = '04-01 00:01';
+      assert.deepEqual(render(before), ['A']);
+      assert.deepEqual(render(fixed), ['A', 'B']);
+      assert.deepEqual(render(over), ['A', 'B', 'C']);
+      // The examiner supplies identity and observations, not the evaluator or the fixer.
+      const revision = end => createHash('sha256').update(JSON.stringify({ orders, end })).digest('hex');
+      const binding = { operation: 'report', contract: 'march' };
+      const plan = { ...binding, mode: 'local', requirements: ['R1', 'R2', 'R3'], checks };
+      const observe = (end, ids = render(end)) => Object.keys(orders).map((id, i) => ({
+        ...binding, revision: revision(end), id, rid: `R${i + 1}`, source: 'report', ref: `row-${id}`,
+        status: 'observed', actual: ids.includes(id) ? 'included' : 'excluded',
+      }));
+      const good = observe(fixed);
+      for (const [name, target, rows, expected] of [
+        ['reproduction', before, observe(before), 'REVISE'],
+        ['matched after resume', fixed, good, 'ACCEPT'],
+        ['uncommitted edit', over, good, 'HOLD'],
+        ['new observation', over, observe(over), 'REVISE'],
+        ['same count, wrong orders', fixed, observe(fixed, ['A', 'C']), 'REVISE'],
+        ['skipped assertion', fixed, good.map(r => r.id === 'B' ? { ...r, status: 'skipped' } : r), 'HOLD'],
+      ]) {
+        const result = await lab.execute({
+          code: `${evaluator}\nreturn { decision: evaluate(JSON.parse(π.plan), JSON.parse(π.rows)) };`,
+          payloads: { plan: JSON.stringify({ ...plan, revision: revision(target) }), rows: JSON.stringify(rows) },
+        });
+        assert.equal(result.failed, false, result.text);
+        assert.equal(JSON.parse(result.text).decision, expected, name);
       }
     }));
 
