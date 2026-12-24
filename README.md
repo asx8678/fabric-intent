@@ -11,11 +11,7 @@ Fabric Intent is a portable skill for coding agents. It keeps investigations rea
 
 ## Does this need a new test?
 
-> “Add a test for what happens when permission is revoked during inspection.”
-
-1. **Check the goal.** The next operation must not start on stale permission. Follow the [public export](pi/decision.mjs) to the [guard](skills/fabric-intent/pi/decision.mjs): it checks current authority after inspection.
-2. **Look for evidence.** The [existing test](test/decision.test.mjs) withdraws authority during inspection. It expects `HOLD` and checks the call history to make sure the next operation never started.
-3. **Run it.** The local and shared cases both pass. The agent can show that coverage instead of adding a duplicate test.
+The agent runs [two existing tests](test/decision.test.mjs). Both confirm that the [guard](skills/fabric-intent/pi/decision.mjs) blocks the next call if access is revoked during inspection. The agent can show you the result instead of adding a duplicate.
 
 ```sh
 node --test --test-name-pattern="revocation during inspection" test/decision.test.mjs
@@ -23,66 +19,46 @@ node --test --test-name-pattern="revocation during inspection" test/decision.tes
 
 ## From prompt to answer
 
-The next three animations follow one March export. Watch how the agent’s next action changes when the user changes the request.
-
-### 1. Find the missing order without changing the file
-
 > `/skill:fabric-intent Which March order is missing from the CSV? No edits.`
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/intent-investigate.svg#still">
-  <img src="assets/intent-investigate.svg" width="100%" alt="The report lists 42 orders. The CSV has 41. Lining up the IDs reveals an empty space under 31. Neither file changes.">
+  <img src="assets/intent-investigate.svg" width="100%" alt="The report has 42 orders. The CSV has 41. Comparing every ID highlights the gap at order 31 without changing either file.">
 </picture>
 
-Pi loads the [skill](skills/fabric-intent/SKILL.md). The agent keeps “No edits” in scope and uses `fabric_exec` to compare the two lists the host lets it read. In the [sample data](assets/trace.js), the report contains orders 01–42. The CSV skips **31**. That answers *which order*, but the lists alone can’t tell us *why* it disappeared.
-
-The agent stops here. “Write a handoff for the export team” would produce a copyable prompt with the finding, constraints and checks. It still wouldn’t authorize a fix.
+The [skill](skills/fabric-intent/SKILL.md) tells the agent to respect “No edits.” The agent uses `fabric_exec` to compare the [two lists](assets/trace.js). It can tell you **which** order is missing, not **why**. A request for a handoff would produce a prompt for the export team, not a fix.
 
 ## What counts as verified?
 
-### 2. Check the proposed fix against the original request
-
-> “Fix the CSV on this branch. Keep the report and its time zone unchanged.”
-
-This new request allows a local fix. Before editing, the agent defines success: every March order must appear exactly once, using the report’s time zone from the start of March up to, but not including, April 1. Checking the row count alone would miss this bug:
+> “Now fix the CSV on this branch. Keep the report and its time zone unchanged.”
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/intent-verify.svg#still">
-  <img src="assets/intent-verify.svg" width="100%" alt="Candidate r1 has 42 rows. Missing ID evidence gives HOLD. Finding order 12 twice and no 31 gives REVISE. On r2 every expected ID appears once, so the comparison gives ACCEPT.">
+  <img src="assets/intent-verify.svg" width="100%" alt="42 rows alone means HOLD. Order 12 appears twice in place of 31, so REVISE. A fresh comparison of the corrected candidate finds each ID exactly once: ACCEPT.">
 </picture>
 
-- **HOLD** — `r1` has 42 rows, but the required ID check hasn’t come back.
-- **REVISE** — the IDs arrive. Order 12 occurs twice and 31 is absent. The count was right; the export was wrong.
-- **ACCEPT** — fresh checks on `r2` find 42 rows and each expected ID exactly once. This passes the comparison only.
+The first fix (`r1`) has 42 rows. The agent waits for the IDs (**HOLD**), finds that 12 replaces 31 (**REVISE**), then checks the corrected CSV (`r2`) from scratch. Now each order appears once (**ACCEPT**).
 
-A real engineering fix also needs a [local GDP-wired proof](skills/fabric-intent/references/verification.md) of the rule and independent checks of the actual CSV, report and time zone on that revision. A missing proof or required observation leaves the affected result on `HOLD`.
+That passes the comparison, not the whole engineering task. A real fix also needs a [local GDP-wired proof](skills/fabric-intent/references/verification.md) and independent checks of the CSV, report and March boundaries in the report’s time zone.
 
-### 3. Check permission, then confirm what happened
-
-> “The checks passed. Did the file change?”
+### Did the write go through?
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/intent-dispatch.svg#still">
-  <img src="assets/intent-dispatch.svg" width="100%" alt="Three independent cases for the same passing candidate: revoked permission prevents a write, a thrown dispatch leaves the effect unknown, and a commit receipt confirms the write.">
+  <img src="assets/intent-dispatch.svg" width="100%" alt="Three alternatives, not retries. Revoked access blocks the write. A lost reply leaves the outcome unknown. Only a commit receipt confirms the save.">
 </picture>
 
-These are **three alternatives**, not retries. In each, the [local guard](skills/fabric-intent/pi/decision.mjs) rechecks the plan, evidence, current permission and prior attempts just before calling the host.
-
-| What happens | What the agent can say |
-| --- | --- |
-| Permission is withdrawn during inspection | `HOLD / not_started` — the guard never calls the writer. |
-| The writer throws after dispatch starts | `HOLD / unknown` — look up the operation by ID. Don’t retry unless the original is absent, nothing is pending and authority still holds. |
-| The writer returns `committed: true` | `ACCEPT / committed` — the host confirms the write. |
+**Passing checks doesn’t grant permission.** The [guard](pi/decision.mjs) checks current access just before the write. These are three separate outcomes. If the reply is lost, check the operation ID. Retry only with current permission and confirmation that nothing ran or is still pending.
 
 ## Replay the example
 
-From a checkout, open [assets/console.html](assets/console.html) for the animations and **Still frames**, or run:
+Open [assets/console.html](assets/console.html) for all four animations or choose **Still frames**. To replay the March example locally:
 
 ```sh
 node examples/march-export.mjs
 ```
 
-The [replay](examples/march-export.mjs) computes the order differences and calls the actual `evaluate` and `guarded` functions. The data and writer are in memory. It doesn’t edit files, call a model or prove an exporter correct. The [tests](test/decision.test.mjs) also cover a writer that returns without confirming the commit: even with `ACCEPT`, the effect is `unknown`.
+The [replay](examples/march-export.mjs) calls the real `evaluate` and `guarded` functions with in-memory data and a mock writer. It doesn’t edit a file. If the writer returns without confirming the commit, `guarded` can still report `ACCEPT` with an `unknown` effect. See the [tests](test/decision.test.mjs).
 
 ## Get started
 

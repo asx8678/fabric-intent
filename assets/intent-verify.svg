@@ -1,136 +1,119 @@
-<svg xmlns="http://www.w3.org/2000/svg" id="still" width="800" height="340" viewBox="0 0 800 340" role="img" aria-labelledby="title desc">
-  <title id="title">Fabric Intent — Verify: candidate r1 duplicates 12 and omits 31</title>
-  <desc id="desc">Three 4-second phases compare candidate files, not the committed file; both candidates have 42 rows. Phase 1: candidate r1 count matches but IDs are not checked, HOLD. Phase 2: candidate r1 has 12 twice and is missing 31, REVISE. Phase 3: candidate r2 has IDs 01–42 once each, ACCEPT for comparison only. The still state shows the duplicate 12 thread and the REVISE stamp.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="still" width="840" height="408" viewBox="0 0 840 408" role="img" aria-labelledby="title desc">
+  <title id="title">Fabric Intent — 42 rows. Is the CSV fixed?</title>
+  <desc id="desc">Two order IDs show why the count is not enough. HOLD while waiting for IDs. REVISE when the CSV contains 12 twice and omits 31. ACCEPT the comparison when a fresh check of the corrected candidate finds every order exactly once.</desc>
   <defs>
-    <g id="weave" fill="none" stroke="#95edf2" stroke-width="2.3">
-      <path d="M2 5h15l14 22h15M2 16h8l7-11h29M2 27h15L31 5M31 27l7-11h8"/>
-      <circle cx="24" cy="16" r="3" fill="#95edf2" stroke="none"/>
+    <!-- A fixed report above two cells from the candidate. Only the candidate changes. -->
+    <path id="art-shape-face" d="M-56-46H43L56-33V46H-56Z"/>
+    <g id="art-num-12" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="bevel">
+      <path d="M-36-15L-23-21H-22V21 M-6-21H25Q35-21 35-12V-10Q35-4 28 0L-5 20V21H37"/>
     </g>
-    <pattern id="perf" x="38" y="0" width="26" height="10" patternUnits="userSpaceOnUse">
-      <rect x="9" y="3" width="8" height="4" rx="2" fill="#060c10"/>
+    <g id="art-num-31" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="bevel">
+      <path d="M-36-21H-4V-20L-22-3H-14Q-4-3-4 6V12Q-4 21-14 21H-37 M11-15L24-21H25V21"/>
+    </g>
+    <linearGradient id="cell" x2="0" y2="1">
+      <stop stop-color="#245662"/><stop offset="1" stop-color="#11323b"/>
+    </linearGradient>
+    <linearGradient id="fault" x2="0" y2="1">
+      <stop stop-color="#9f3019"/><stop offset="1" stop-color="#5f221a"/>
+    </linearGradient>
+    <g id="art-tile-pending">
+      <use href="#art-shape-face" xlink:href="#art-shape-face" fill="#10262e"/>
+      <path d="M-32 0H-7M7 0H32" stroke="#acc9cd" stroke-width="5"/>
+    </g>
+    <g id="art-tile">
+      <use href="#art-shape-face" xlink:href="#art-shape-face" fill="url(#cell)"/>
+      <path d="M-56-46h32v3h-32z" fill="#89d6da"/>
+    </g>
+    <g id="art-tile-cyan-12" color="#b8fff8">
+      <use href="#art-tile" xlink:href="#art-tile"/>
+      <use href="#art-num-12" xlink:href="#art-num-12"/>
+    </g>
+    <g id="art-tile-cyan-31" color="#b8fff8">
+      <use href="#art-tile" xlink:href="#art-tile"/>
+      <use href="#art-num-31" xlink:href="#art-num-31"/>
+    </g>
+    <g id="art-tile-fault-12" color="#fff3d9">
+      <use href="#art-shape-face" xlink:href="#art-shape-face" fill="url(#fault)"/>
+      <path d="M-56-46H43L47-42H-56Z" fill="#ff7149"/>
+      <use href="#art-num-12" xlink:href="#art-num-12"/>
+    </g>
+  </defs>
+
+  <defs>
+    <radialGradient id="glass" cx="75%" cy="55%" r="74%">
+      <stop stop-color="#11282f"/><stop offset=".53" stop-color="#091418"/><stop offset="1" stop-color="#070b0d"/>
+    </radialGradient>
+    <pattern id="registration" x="4" y="7" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r=".95" fill="#a1eceb" opacity=".19"/>
     </pattern>
-    <g id="stampFrame" fill="none">
-      <rect x="538" y="122" width="226" height="92" rx="6" stroke-width="3.2"/>
-      <rect x="544" y="128" width="214" height="80" rx="3" stroke-width="1.3" opacity=".7"/>
-    </g>
   </defs>
+  <rect width="840" height="408" fill="url(#glass)"/>
+  <rect width="840" height="408" fill="url(#registration)"/>
+  <!-- Mark and custom lettering. -->
+  <g aria-label="Fabric Intent" transform="translate(39 26)">
+    <path fill="#abfaf3" d="M0 0H36L31 7H5ZM7 10H28L23 17H12ZM14 20H21L17.5 25Z"/>
+    <path fill="#679ca7" d="M41 0H49L31 25H23Z"/>
+    <g transform="translate(65 4)" fill="none" stroke-width="2.8" stroke-linejoin="bevel">
+      <path stroke="#e2ffff" d="M0 18V1H17M0 9H13 M18 18L28 1H29L39 18M25 13H36 M45 9H59L62 6V4L59 1H45V17H60L63 14V12L60 9H59 M70 18V1H85L88 4V8L85 11H70M79 11L88 18 M96 0V18 M122 1H108L104 5V13L108 17H122"/>
+      <path stroke="#8fe7e4" d="M143 0V18 M152 18V1L170 17V0 M176 1H196M186 1V18 M219 1H202V17H219M202 9H215 M227 18V1L245 17V0 M251 1H271M261 1V18"/>
+    </g>
+  </g>
+  <g fill="#a5cad1" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="18" font-weight="600" letter-spacing="2">
+    <text x="720" y="46" text-anchor="end">VERIFY IDS</text>
+    <path d="M743 30h10l-6 16h-10z M759 30h10l-6 16h-10z M775 30h10l-6 16h-10z M791 30h10l-6 16h-10z" fill="#31515a"/>
+    <path d="M775 30h10l-6 16h-10z" fill="#fff6b5"/>
+  </g>
+  <path stroke="#45636a" d="M39 70.5H801"/>
+  <path stroke="#8af2ed" stroke-width="2" d="M39 70.5H83 M793 70.5H801"/>
+  <path stroke="#6c9da3" d="M39 377v8h8M793 385h8v-8"/>
   <style>
-    .sans { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
-    .mono { font-family: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Courier New", monospace; }
-    .phase1, .phase3 { opacity:0; }
-    .stamp { transform-origin:651px 168px; }
-    .thread { transform-origin:163px 179px; }
-    /* Reveal the IDs, connect duplicates, then press the verdict. */
-    @keyframes hold   { 0% {opacity:1} 33.3333%, 100% {opacity:0} }
-    @keyframes revise { 0%, 66.6666%, 100% {opacity:0} 33.3333% {opacity:1} }
-    @keyframes accept { 0% {opacity:0} 66.6666%, 100% {opacity:1} }
-    @keyframes reveal {
-      0% { opacity:0; transform:translateY(-7px); }
-      10%, 100% { opacity:1; transform:translateY(0); }
-    }
-    @keyframes connect {
-      0%, 5% { transform:scaleX(.05); opacity:0; }
-      8% { opacity:1; }
-      18%, 100% { transform:scaleX(1); opacity:1; }
-    }
-    @keyframes press {
-      0%, 14% { opacity:0; transform:scale(1.12); }
-      22% { opacity:1; transform:scale(.98); }
-      27%, 94% { opacity:1; transform:scale(1); }
-      100% { opacity:0; transform:scale(1); }
-    }
+    .question { font: 400 48px Arial, Helvetica, sans-serif; letter-spacing: -1.1px; fill: #e4fbff; }
+    .answer { font: 400 38px Arial, Helvetica, sans-serif; letter-spacing: -.4px; }
+    .detail { font: 26px Arial, Helvetica, sans-serif; fill: #b6d0d6; }
+    .candidate { font: 24px ui-monospace, Menlo, Consolas, monospace; fill: #c8e9e9; }
+    .incomplete, .exact { opacity: 0; }
+    /* Each verdict shares a parent with its evidence. The still shows the defect. */
     @media (prefers-reduced-motion: no-preference) {
-      :root:not(:target) .phase1 { animation:hold 12s step-end infinite; }
-      :root:not(:target) .phase2 { animation:revise 12s step-end infinite; }
-      :root:not(:target) .phase3 { animation:accept 12s step-end infinite; }
-      :root:not(:target) .ids { animation:reveal 4s cubic-bezier(.23,1,.32,1) infinite; }
-      :root:not(:target) .thread { animation:connect 4s cubic-bezier(.77,0,.175,1) infinite; }
-      :root:not(:target) .stamp { animation:press 4s cubic-bezier(.23,1,.32,1) infinite; }
+      #still:not(:target) .incomplete { animation: awaitIds 12s step-end infinite; }
+      #still:not(:target) .mismatch { animation: duplicateIds 12s step-end infinite; }
+      #still:not(:target) .exact { animation: correctIds 12s step-end infinite; }
+      #still:not(:target) .mismatch .replacement { animation: compare 12s cubic-bezier(.23,1,.32,1) infinite; }
+      #still:not(:target) .exact .replacement { animation: resolve 12s cubic-bezier(.23,1,.32,1) infinite; }
     }
+    @keyframes awaitIds     { 0% { opacity: 1 } 25%, 100% { opacity: 0 } }
+    @keyframes duplicateIds { 0%, 62.5%, 100% { opacity: 0 } 25% { opacity: 1 } }
+    @keyframes correctIds   { 0% { opacity: 0 } 62.5%, 100% { opacity: 1 } }
+    @keyframes compare { 0%, 25% { transform: translateY(-12px) } 30%, 100% { transform: none } }
+    @keyframes resolve { 0%, 62.5% { transform: translateY(-12px) } 67.5%, 100% { transform: none } }
   </style>
+  <text class="question" x="40" y="155">42 rows.<tspan x="40" dy="54">Is it fixed?</tspan></text>
+  <text class="candidate" x="434" y="179">REPORT</text>
+  <use href="#art-tile-cyan-12" xlink:href="#art-tile-cyan-12" x="601" y="171"/>
+  <use href="#art-tile-cyan-31" xlink:href="#art-tile-cyan-31" x="729" y="171"/>
+  <path d="M594 235H608L601 243ZM722 235H736L729 243Z" fill="#79bec4"/>
 
-  <rect width="800" height="340" fill="#060c10"/>
-  <use href="#weave" transform="translate(30 24) scale(0.74)"/>
-  <text x="78" y="43" class="sans" font-size="24" font-weight="600" fill="#e0fbff">Fabric Intent</text>
-  <text x="770" y="42" text-anchor="end" class="mono" font-size="16" fill="#a0c0ca" letter-spacing="1.3">02 / VERIFY</text>
-  <line x1="30" y1="62" x2="770" y2="62" stroke="#38616b" stroke-width="1" opacity=".7"/>
-
-  <!-- Keep the same positions in view: rows 11, 12, …, 30, 31, 32. -->
-  <rect x="30" y="84" width="484" height="172" rx="5" fill="#10272e" stroke="#38616b"/>
-  <rect x="38" width="468" height="10" transform="translate(0 84)" fill="url(#perf)"/>
-  <rect x="38" width="468" height="10" transform="translate(0 246)" fill="url(#perf)"/>
-  <text x="53" y="140" class="sans" font-size="34" font-weight="600" fill="#e0fbff">42 rows</text>
-  <g class="mono" font-size="19" fill="#95edf2" text-anchor="end">
-    <text class="phase1" x="490" y="137">CANDIDATE r1</text>
-    <text class="phase2" x="490" y="137">CANDIDATE r1</text>
-    <text class="phase3" x="490" y="137">CANDIDATE r2</text>
+  <g data-stage="hold" class="incomplete" color="#fff2a6">
+    <path d="M42 271 54 281 42 291Z" fill="currentColor"/>
+    <text class="answer" x="68" y="294" fill="currentColor">HOLD</text>
+    <text class="detail" x="68" y="335">IDs not checked yet.</text>
+    <text class="candidate" x="434" y="315">CSV r1</text>
+    <use href="#art-tile-pending" xlink:href="#art-tile-pending" x="601" y="307"/>
+    <use href="#art-tile-pending" xlink:href="#art-tile-pending" x="729" y="307"/>
   </g>
-  <path d="M54 154H490" stroke="#38616b" stroke-dasharray="5 5"/>
-  <g fill="#09181d" stroke="#38616b">
-    <rect x="54" y="179" width="66" height="48" rx="4"/>
-    <rect x="130" y="179" width="66" height="48" rx="4"/>
-    <rect x="272" y="179" width="66" height="48" rx="4"/>
-    <rect x="348" y="179" width="66" height="48" rx="4"/>
-    <rect x="424" y="179" width="66" height="48" rx="4"/>
+  <g data-stage="revise" class="mismatch" color="#ff805e">
+    <path d="M42 271 54 281 42 291Z" fill="currentColor"/>
+    <text class="answer" x="68" y="294" fill="currentColor">REVISE</text>
+    <text class="detail" x="68" y="335">12 repeats. 31 is missing.</text>
+    <text class="candidate" x="434" y="315">CSV r1</text>
+    <use href="#art-tile-cyan-12" xlink:href="#art-tile-cyan-12" x="601" y="307"/>
+    <use class="replacement" href="#art-tile-fault-12" xlink:href="#art-tile-fault-12" x="729" y="307"/>
   </g>
-  <text x="234" y="207" class="mono" font-size="26" text-anchor="middle" fill="#a0c0ca">···</text>
-  <defs>
-    <g id="known" class="mono" font-size="28" text-anchor="middle" fill="#e0fbff">
-      <text x="87" y="213">11</text>
-      <text x="305" y="213">30</text>
-      <text x="457" y="213">32</text>
-    </g>
-  </defs>
-  <g class="phase1">
-    <path d="M79 203h16m60 0h16m126 0h16m60 0h16m60 0h16" stroke="#f7eda8" stroke-width="2"/>
-    <g transform="rotate(-3 651 168)" color="#f7eda8">
-      <g class="stamp">
-        <use href="#stampFrame" stroke="currentColor"/>
-        <text x="651" y="183" text-anchor="middle" class="sans" font-size="44" font-weight="800" letter-spacing="2.2" fill="currentColor">HOLD</text>
-      </g>
-    </g>
-    <text x="30" y="303" class="sans" font-size="24" fill="#e0fbff">The count matches. <tspan fill="#f7eda8">IDs still unchecked.</tspan></text>
+  <g data-stage="accept" class="exact" color="#95f6ed">
+    <path d="M42 271 54 281 42 291Z" fill="currentColor"/>
+    <text class="answer" x="68" y="294" fill="currentColor">ACCEPT</text>
+    <text class="detail" x="68" y="335">Each ID appears once.</text>
+    <text class="candidate" x="434" y="315">CSV r2</text>
+    <use href="#art-tile-cyan-12" xlink:href="#art-tile-cyan-12" x="601" y="307"/>
+    <use class="replacement" href="#art-tile-cyan-31" xlink:href="#art-tile-cyan-31" x="729" y="307"/>
   </g>
-  <g class="phase2">
-    <g class="ids">
-      <use href="#known"/>
-      <g stroke="#ff7a59" stroke-width="1.6" fill="#ff7a59" fill-opacity=".12">
-        <rect x="130" y="179" width="66" height="48" rx="4"/>
-        <rect x="348" y="179" width="66" height="48" rx="4"/>
-      </g>
-      <g class="mono" font-size="28" text-anchor="middle" fill="#ff7a59">
-        <text x="163" y="213">12</text>
-        <text x="381" y="213">12</text>
-      </g>
-    </g>
-    <g class="thread" fill="#ff7a59">
-      <path d="M163 179C163 158 381 158 381 179" fill="none" stroke="#ff7a59" stroke-width="2"/>
-      <circle cx="163" cy="179" r="3"/><circle cx="381" cy="179" r="3"/>
-    </g>
-    <g transform="rotate(-3 651 168)" color="#ff7a59">
-      <g class="stamp">
-        <use href="#stampFrame" stroke="currentColor"/>
-        <text x="651" y="183" text-anchor="middle" class="sans" font-size="44" font-weight="800" letter-spacing="2.2" fill="currentColor">REVISE</text>
-      </g>
-    </g>
-    <text x="30" y="303" class="sans" font-size="24" fill="#e0fbff">Order <tspan fill="#ff7a59">12</tspan> appears twice. <tspan fill="#ff7a59">31</tspan> is missing.</text>
-  </g>
-  <g class="phase3">
-    <g class="ids">
-      <use href="#known"/>
-      <rect x="348" y="179" width="66" height="48" rx="4" stroke="#95edf2" stroke-width="1.6" fill="#95edf2" fill-opacity=".12"/>
-      <g class="mono" font-size="28" text-anchor="middle">
-        <text x="163" y="213" fill="#e0fbff">12</text>
-        <text x="381" y="213" fill="#95edf2">31</text>
-      </g>
-    </g>
-    <g transform="rotate(-3 651 168)" color="#95edf2">
-      <g class="stamp">
-        <use href="#stampFrame" stroke="currentColor"/>
-        <text x="651" y="183" text-anchor="middle" class="sans" font-size="44" font-weight="800" letter-spacing="2.2" fill="currentColor">ACCEPT</text>
-      </g>
-    </g>
-    <text x="30" y="303" class="sans" font-size="24" fill="#e0fbff">All 42 IDs appear once. <tspan fill="#a0c0ca">No write yet.</tspan></text>
-  </g>
-  <text x="770" y="302" text-anchor="end" class="mono" font-size="16" fill="#a0c0ca">evaluate()</text>
 </svg>

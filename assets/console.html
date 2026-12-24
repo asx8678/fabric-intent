@@ -5,40 +5,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fabric Intent · Worked examples</title>
   <style>
-    :root { color-scheme: dark; background: #060c10; color: #e0fbff; accent-color: #95edf2; }
+    :root { color-scheme: dark; background: #05090b; color: #dff5f6; accent-color: #94eae7; }
     * { box-sizing: border-box; }
-    body { width: min(92%, 1230px); margin: 0 auto; font: 17px/1.5 'Helvetica Neue', Arial, sans-serif; }
+    body { width: min(94%, 1712px); margin: 0 auto; font: 16px/1.5 'Helvetica Neue', Arial, sans-serif; }
     header, footer { font: 14px/1.5 ui-monospace, Consolas, monospace; }
-    header { display: flex; align-items: center; gap: 1.5em; padding: 1em 0; }
-    h1 { margin: 0; font: inherit; letter-spacing: .1em; text-transform: uppercase; }
-    h1::before { content: ''; display: inline-block; width: 18px; height: 11px; margin-right: 10px;
-      background: repeating-linear-gradient(90deg, #95edf2 0 3px, transparent 3px 6px); }
-    header span { flex: 1; border-top: 1px solid #38616b; }
-    a { color: #95edf2; text-underline-offset: .25em; }
+    header { display: flex; align-items: center; gap: 1.6em; padding: 1em 0; }
+    h1 { margin: 0; font: 500 21px/1.3 'Helvetica Neue', Arial, sans-serif; }
+    header span { flex: 1; }
+    a { color: #9bebe9; text-underline-offset: .25em; }
     header a, label:not([hidden]) { display: flex; align-items: center; min-height: 44px; gap: .65em; }
     input, label { cursor: pointer; }
     input { width: 17px; height: 17px; margin: 0; }
-    section { display: grid; grid-template-columns: 1fr 2.15fr; align-items: center;
-      gap: 4%; padding: clamp(24px, 3vw, 44px) 0; border-top: 1px solid #244149; }
-    h2 { margin: 0; font-size: clamp(26px, 2.75vw, 38px); font-weight: 500; line-height: 1.12; letter-spacing: -.03em; }
-    p { margin: 1em 0 0; color: #a4c8d1; max-width: 56ch; }
+    main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(20px, 2vw, 32px); }
+    section { margin: 0 0 clamp(24px, 2.5vw, 40px); }
+    section div { margin: 12px 4.7% 0; }
+    h2, p { display: inline; margin: 0; font-size: inherit; }
+    h2 { font-weight: 600; }
+    p, footer { color: #a3bcc3; }
     main a, img { display: block; width: 100%; height: auto; }
-    footer { border-top: 1px solid #244149; padding: 1.2em 0; color: #a4c8d1; }
+    footer { padding: 1em 0 1.6em; border-top: 1px solid #223539; line-height: 2; }
     /* The original five-screen overview keeps its own link and layout. */
     .gallery:not(:target), .gallery:target ~ section { display: none; }
     body:has(.gallery:target) .archive-link, body:not(:has(.gallery:target)) .guide-link { display: none; }
-    .gallery { display: grid; grid-template-columns: 1.18fr 1fr; padding-bottom: 2em; }
+    .gallery { grid-column: 1 / -1; display: grid; grid-template-columns: 1.18fr 1fr; gap: 2%; align-items: center; padding-bottom: 2em; }
     .gallery > div { display: flex; flex-direction: column; justify-content: space-between; }
     :focus-visible { outline: 2px solid #f7eda8; outline-offset: 3px; }
     @media (hover: hover) { main a:hover { outline: 1px solid #38616b; } }
-    @media (max-width: 850px) {
-      body { max-width: 680px; }
-      section, .gallery { display: block; }
-      section a { margin-top: 1.25em; }
-      header { gap: .75em; font-size: 13px; }
+    @media (max-width: 1040px) {
+      body { max-width: 840px; }
+      main, .gallery { display: block; }
+      .gallery a + a, .gallery > div + div { margin-top: 1.25em; }
     }
     @media (max-width: 560px) {
-      header { flex-wrap: wrap; row-gap: 0; padding-bottom: 0; }
+      body { width: 100%; }
+      header, footer { margin: 0 4.7%; }
+      header { font-size: 13px; flex-wrap: wrap; gap: 0 .75em; padding-bottom: 0; }
       h1 { width: 100%; }
       header span { display: none; }
       header a { margin-right: auto; }
@@ -48,7 +49,7 @@
 </head>
 <body>
   <header>
-    <h1>Fabric Intent / Worked examples</h1>
+    <h1>How Fabric Intent works</h1>
     <span></span>
     <a href="trace.html">Prompt trace ↗</a>
     <label hidden><input type="checkbox" id="stills">Still frames</label>
@@ -91,52 +92,40 @@
       </div>
     </div>
     <section>
-      <div>
-        <h2>Do we need another test?</h2>
-        <p>“Add a test for revoked access.” The agent finds two existing cases in this repository. Both pass: when authority changes during inspection, the guard returns HOLD and stops the next call. No new test needed.</p>
-      </div>
       <a href="intent-coverage.svg">
         <picture>
           <source media="(prefers-reduced-motion: reduce)" srcset="intent-coverage.svg#still">
-          <img src="intent-coverage.svg" width="800" height="296" alt="Both existing revocation tests pass. The agent reports the evidence instead of adding a duplicate.">
+          <img src="intent-coverage.svg" width="840" height="408" alt="Two existing tests pass: local and shared. No duplicate test is added.">
         </picture>
       </a>
+      <div><h2>Check existing work.</h2> <p>The agent runs two tests. Both show that revoking access blocks the next call.</p></div>
     </section>
     <section>
-      <div>
-        <h2>Which order is missing?</h2>
-        <p>“Compare the March report and CSV. No edits.” The agent checks the IDs in both lists. Only order 31 is missing. The lists don’t say why, so the agent reports the gap and stops.</p>
-      </div>
       <a href="intent-investigate.svg">
         <picture>
           <source media="(prefers-reduced-motion: reduce)" srcset="intent-investigate.svg#still">
-          <img src="intent-investigate.svg" width="800" height="340" alt="The report has 42 orders. The CSV has 41, with a gap under order 31. Neither file changes.">
+          <img src="intent-investigate.svg" width="840" height="408" alt="Of 42 expected orders, the CSV contains 41. A gap marks order 31. Neither file changes.">
         </picture>
       </a>
+      <div><h2>Investigate without edits.</h2> <p>The agent compares the March report with the CSV. It can tell you which order is missing, not why.</p></div>
     </section>
     <section>
-      <div>
-        <h2>Both say 42. Is it fixed?</h2>
-        <p>Now the user asks for a local fix. The agent checks each candidate against the original report. In the first, order 12 appears twice. Only the second has every expected ID exactly once.</p>
-      </div>
       <a href="intent-verify.svg">
         <picture>
           <source media="(prefers-reduced-motion: reduce)" srcset="intent-verify.svg#still">
-          <img src="intent-verify.svg" width="800" height="340" alt="HOLD while IDs are unchecked. REVISE when 12 replaces 31. ACCEPT the comparison once fresh counts and IDs match.">
+          <img src="intent-verify.svg" width="840" height="408" alt="HOLD until IDs arrive. REVISE the duplicate 12. ACCEPT the comparison only when each order appears once.">
         </picture>
       </a>
+      <div><h2>Test the fix.</h2> <p>The first CSV repeats order 12. The agent checks that the next version lists every order once.</p></div>
     </section>
     <section>
-      <div>
-        <h2>Did the file change?</h2>
-        <p>Three ways the same check can end: revoked permission stops the write, a lost reply leaves it uncertain, or a receipt confirms it. When the outcome is unknown, check the operation ID before any retry.</p>
-      </div>
       <a href="intent-dispatch.svg">
         <picture>
           <source media="(prefers-reduced-motion: reduce)" srcset="intent-dispatch.svg#still">
-          <img src="intent-dispatch.svg" width="800" height="340" alt="Separate local dispatch cases: HOLD and not started, HOLD and unknown, or ACCEPT and committed.">
+          <img src="intent-dispatch.svg" width="840" height="408" alt="Revoked access stops the write. A lost reply leaves the result unknown. A receipt confirms the save.">
         </picture>
       </a>
+      <div><h2>Confirm the save.</h2> <p>These are alternatives, not retries. If the reply is lost, check the operation ID first.</p></div>
     </section>
   </main>
   <footer><a class="archive-link" href="#gallery">Earlier illustrations</a><a class="guide-link" href="#examples">Worked examples</a> · <a href="../test/decision.test.mjs">Revocation tests</a> · <a href="../examples/march-export.mjs">Replay source</a> · <a href="../README.md">Guide</a></footer>
