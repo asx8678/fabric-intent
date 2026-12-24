@@ -1,0 +1,472 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="still" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
+  <title id="title">Fabric Intent · Plate 03 — Ground Truth &amp; Local GDP-wired Proofs</title>
+  <desc id="desc">Independent ground truth is derived from user requirements and authoritative contracts before editing code, then pinned as a plan {operation, contract, revision, mode, requirements, checks} before checks and rechecked on the final revision. A local gdp-wired proveSteps example for a monthly cap of 5 with deltas 3 + 3 shows a valid control requiring checked, proven, falsy ok.assumes and nonempty matching coverage, a plausible defect whose guard-removed trace reaches 6 &gt; 5 as a reachable counterexample, and the real implementation boundary where model proof is not implementation proof: replay the counterexample plus healthy control on the actual target and verify each affected consumer independently. Missing, blocked, inconclusive or stale proof enters HOLD without weakening laws while independent work continues. checkConflicts requires both checked and provenConflictFree to be true. Telemetry is deduplicated by execution.id, excluding cache hits and blocked attempts; proved, refuted, failed and unknown real runs are counted once by backend, and incomplete, conflicting or null ledgers explain the gap and omit the total. The closing receipt line reads GDP validation — N runs | CPU: C | GPU: G | mixed: M | unknown: U.</desc>
+
+  <defs>
+    <radialGradient id="bgGrad" cx="42%" cy="18%" r="92%">
+      <stop offset="0" stop-color="#102730"/>
+      <stop offset=".55" stop-color="#08151b"/>
+      <stop offset="1" stop-color="#050a0d"/>
+    </radialGradient>
+    <pattern id="reg" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="16" cy="16" r="1" fill="#a1eceb" opacity=".13"/>
+    </pattern>
+
+    <linearGradient id="gradCyan" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#5bd9e2"/><stop offset="1" stop-color="#8bf3ed"/></linearGradient>
+    <linearGradient id="gradMint" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#5bd9e2"/><stop offset="1" stop-color="#74f2bc"/></linearGradient>
+    <linearGradient id="gradAmber" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ffd269"/><stop offset="1" stop-color="#f7eda8"/></linearGradient>
+    <linearGradient id="gradCoral" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ff704e"/><stop offset="1" stop-color="#ff8b6b"/></linearGradient>
+    <linearGradient id="gradIce" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#8bf3ed"/><stop offset="1" stop-color="#5bd9e2"/></linearGradient>
+    <linearGradient id="gradPhase1" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#5bd9e2"/><stop offset="1" stop-color="#8bf3ed"/></linearGradient>
+    <linearGradient id="gradPhase2" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#74f2bc"/><stop offset="1" stop-color="#ff8b6b"/></linearGradient>
+    <linearGradient id="gradPhase3" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#8bf3ed"/><stop offset="1" stop-color="#5bd9e2"/></linearGradient>
+    <linearGradient id="gradPhase4" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#f7eda8"/><stop offset="1" stop-color="#5bd9e2"/></linearGradient>
+  </defs>
+
+  <style>
+    text { font-family: 'Helvetica Neue', Arial, sans-serif; }
+    .mono, .label, .zone-title, .holdtext { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .label { font-size: 12px; letter-spacing: .4px; font-weight: 600; }
+    .zone-title { font-size: 12px; letter-spacing: .4px; font-weight: 600; fill: #8bf3ed; }
+    .t11 { font-size: 11px; }
+    .t115 { font-size: 11.5px; }
+    .t12 { font-size: 12px; }
+    .t125 { font-size: 12.5px; }
+    .t13 { font-size: 13px; }
+    .semibold { font-weight: 600; }
+    .medium { font-weight: 500; }
+    .holdtext { font-size: 21px; font-weight: 700; letter-spacing: 1.5px; fill: #f7eda8; }
+    .ice { fill: #e6fdff; }
+    .muted { fill: #9ec4cd; }
+    .cyan { fill: #8bf3ed; }
+    .cyan2 { fill: #5bd9e2; }
+    .mint { fill: #74f2bc; }
+    .amber { fill: #f7eda8; }
+    .amber2 { fill: #ffd269; }
+    .coral { fill: #ff704e; }
+    .coral2 { fill: #ff8b6b; }
+    .center { text-anchor: middle; }
+    .end { text-anchor: end; }
+    .anim-seal, .anim-hold, .anim-pin { transform-box: fill-box; transform-origin: center; }
+    .seg { transform-box: fill-box; transform-origin: left center; }
+
+    @media (prefers-reduced-motion: no-preference) {
+      #still:not(:target) .wireflow { animation: dashflow 2s linear infinite; }
+      #still:not(:target) .p1a { animation: glowP1a 12s linear infinite; }
+      #still:not(:target) .p1b { animation: glowP1b 12s linear infinite; }
+      #still:not(:target) .p1rail { animation: railP1a 12s linear infinite; }
+      #still:not(:target) .p1rail2 { animation: railP1b 12s linear infinite; }
+      #still:not(:target) .p1pin { animation: pinPulse 12s ease-in-out infinite; }
+      #still:not(:target) .t1glow { animation: glowT1 12s linear infinite; }
+      #still:not(:target) .t1rail { animation: railT1 12s linear infinite; }
+      #still:not(:target) .seal { animation: sealPulse 12s ease-in-out infinite; }
+      #still:not(:target) .sealhalo { animation: sealHalo 12s ease-in-out infinite; }
+      #still:not(:target) .t2glow { animation: glowT2 12s linear infinite; }
+      #still:not(:target) .t2rail { animation: railT2 12s linear infinite; }
+      #still:not(:target) .tc1flash { animation: chip1 12s linear infinite; }
+      #still:not(:target) .tc2flash { animation: chip2 12s linear infinite; }
+      #still:not(:target) .tc3flash { animation: chip3 12s linear infinite; }
+      #still:not(:target) .t3glow { animation: glowT3 12s linear infinite; }
+      #still:not(:target) .t3rail { animation: railT3 12s linear infinite; }
+      #still:not(:target) .icon-glow1 { animation: iconGlow1 12s linear infinite; }
+      #still:not(:target) .icon-glow2 { animation: iconGlow2 12s linear infinite; }
+      #still:not(:target) .tgateglow { animation: glowGate 12s linear infinite; }
+      #still:not(:target) .grail { animation: railGate 12s linear infinite; }
+      #still:not(:target) .condglow { animation: glowCond 12s linear infinite; }
+      #still:not(:target) .holdhalo { animation: holdHalo 12s linear infinite; }
+      #still:not(:target) .holdstamp { animation: holdPulse 12s ease-in-out infinite; }
+      #still:not(:target) .ledgerglow { animation: glowLedger 12s linear infinite; }
+      #still:not(:target) .lrail { animation: railLedger 12s linear infinite; }
+      #still:not(:target) .receiptglow { animation: glowReceipt 12s linear infinite; }
+      #still:not(:target) .resultglow { animation: glowResult 12s linear infinite; }
+      #still:not(:target) .seg1 { animation: seg1 12s linear infinite; }
+      #still:not(:target) .seg2 { animation: seg2 12s linear infinite; }
+      #still:not(:target) .seg3 { animation: seg3 12s linear infinite; }
+      #still:not(:target) .seg4 { animation: seg4 12s linear infinite; }
+      #still:not(:target) .pillglow1 { animation: pillGlow1 12s linear infinite; }
+      #still:not(:target) .pillglow2 { animation: pillGlow2 12s linear infinite; }
+      #still:not(:target) .pillglow3 { animation: pillGlow3 12s linear infinite; }
+      #still:not(:target) .pillglow4 { animation: pillGlow4 12s linear infinite; }
+
+      @keyframes dashflow { to { stroke-dashoffset: -14; } }
+
+      @keyframes glowP1a { 0%,1% {opacity:0} 4% {opacity:.9} 20% {opacity:.7} 24%,100% {opacity:0} }
+      @keyframes glowP1b { 0%,6% {opacity:0} 9% {opacity:.9} 21% {opacity:.65} 25%,100% {opacity:0} }
+      @keyframes railP1a {
+        0% {opacity:0; stroke-dashoffset:100} 2% {opacity:1; stroke-dashoffset:100}
+        20% {opacity:1; stroke-dashoffset:0} 24% {opacity:0; stroke-dashoffset:0}
+        25%,100% {opacity:0; stroke-dashoffset:100}
+      }
+      @keyframes railP1b {
+        0%,6% {opacity:0; stroke-dashoffset:100} 8% {opacity:1; stroke-dashoffset:100}
+        21% {opacity:1; stroke-dashoffset:0} 24% {opacity:0; stroke-dashoffset:0}
+        25%,100% {opacity:0; stroke-dashoffset:100}
+      }
+      @keyframes pinPulse {
+        0%,4%,23%,100% {transform:scale(1)}
+        10% {transform:scale(1.18)} 15% {transform:scale(1)} 19% {transform:scale(1.12)}
+      }
+
+      @keyframes glowT1 { 0%,24% {opacity:0} 27% {opacity:1} 44% {opacity:.78} 49%,100% {opacity:0} }
+      @keyframes railT1 {
+        0%,24% {opacity:0; stroke-dashoffset:100} 26% {opacity:1; stroke-dashoffset:100}
+        43% {opacity:1; stroke-dashoffset:0} 48% {opacity:0; stroke-dashoffset:0}
+        49%,100% {opacity:0; stroke-dashoffset:100}
+      }
+      @keyframes sealPulse {
+        0%,25%,50%,100% {transform:scale(1)}
+        29% {transform:scale(1.06)} 35% {transform:scale(1.02)} 43% {transform:scale(1.045)} 47% {transform:scale(1)}
+      }
+      @keyframes sealHalo {
+        0%,25% {opacity:0} 29% {opacity:.85} 39% {opacity:.35} 46%,100% {opacity:0}
+      }
+      @keyframes glowT2 { 0%,25% {opacity:0} 28% {opacity:.95} 46% {opacity:.72} 50%,100% {opacity:0} }
+      @keyframes railT2 {
+        0%,25% {opacity:0; stroke-dashoffset:100} 27% {opacity:1; stroke-dashoffset:100}
+        46% {opacity:1; stroke-dashoffset:0} 49% {opacity:0; stroke-dashoffset:0}
+        50%,100% {opacity:0; stroke-dashoffset:100}
+      }
+      @keyframes chip1 { 0%,27% {opacity:0} 29% {opacity:.95} 33% {opacity:.15} 35%,100% {opacity:0} }
+      @keyframes chip2 { 0%,32% {opacity:0} 34% {opacity:.95} 38% {opacity:.15} 40%,100% {opacity:0} }
+      @keyframes chip3 { 0%,37% {opacity:0} 39% {opacity:.95} 44% {opacity:.2} 47%,100% {opacity:0} }
+
+      @keyframes glowT3 { 0%,49% {opacity:0} 53% {opacity:1} 70% {opacity:.78} 75%,100% {opacity:0} }
+      @keyframes railT3 {
+        0%,50% {opacity:0; stroke-dashoffset:100} 52% {opacity:1; stroke-dashoffset:100}
+        68% {opacity:1; stroke-dashoffset:0} 72% {opacity:0; stroke-dashoffset:0}
+        74%,100% {opacity:0; stroke-dashoffset:100}
+      }
+      @keyframes iconGlow1 { 0%,52% {opacity:0} 55% {opacity:1} 68% {opacity:.7} 72%,100% {opacity:0} }
+      @keyframes iconGlow2 { 0%,55% {opacity:0} 58% {opacity:1} 70% {opacity:.7} 74%,100% {opacity:0} }
+
+      @keyframes glowGate { 0%,74% {opacity:0} 77% {opacity:1} 94% {opacity:.78} 98%,100% {opacity:0} }
+      @keyframes railGate {
+        0%,75% {opacity:0; stroke-dashoffset:100} 77% {opacity:1; stroke-dashoffset:100}
+        91% {opacity:1; stroke-dashoffset:0} 96% {opacity:0; stroke-dashoffset:0}
+        98%,100% {opacity:0; stroke-dashoffset:100}
+      }
+      @keyframes glowCond { 0%,75% {opacity:0} 79% {opacity:.9} 93% {opacity:.6} 97%,100% {opacity:0} }
+      @keyframes holdHalo { 0%,75% {opacity:0} 79% {opacity:.9} 85% {opacity:.35} 90% {opacity:.85} 96%,100% {opacity:0} }
+      @keyframes holdPulse {
+        0%,76%,100% {transform:scale(1)}
+        80% {transform:scale(1.04)} 86% {transform:scale(1)} 90% {transform:scale(1.03)} 95% {transform:scale(1)}
+      }
+      @keyframes glowLedger { 0%,74% {opacity:0} 78% {opacity:1} 94% {opacity:.75} 98%,100% {opacity:0} }
+      @keyframes railLedger {
+        0%,75% {opacity:0; stroke-dashoffset:100} 77% {opacity:1; stroke-dashoffset:100}
+        91% {opacity:1; stroke-dashoffset:0} 96% {opacity:0; stroke-dashoffset:0}
+        98%,100% {opacity:0; stroke-dashoffset:100}
+      }
+      @keyframes glowReceipt { 0%,74% {opacity:0} 78% {opacity:1} 94% {opacity:.8} 98%,100% {opacity:0} }
+      @keyframes glowResult { 0%,84% {opacity:0} 87% {opacity:.9} 93% {opacity:.45} 97%,100% {opacity:0} }
+
+      @keyframes seg1 {
+        0% {transform:scaleX(0); opacity:0} 1% {transform:scaleX(0); opacity:1}
+        23% {transform:scaleX(1); opacity:1} 24.5% {transform:scaleX(1); opacity:0}
+        25% {transform:scaleX(0); opacity:0} 100% {transform:scaleX(0); opacity:0}
+      }
+      @keyframes seg2 {
+        0%,25% {transform:scaleX(0); opacity:0} 26% {transform:scaleX(0); opacity:1}
+        48% {transform:scaleX(1); opacity:1} 49.5% {transform:scaleX(1); opacity:0}
+        50% {transform:scaleX(0); opacity:0} 100% {transform:scaleX(0); opacity:0}
+      }
+      @keyframes seg3 {
+        0%,50% {transform:scaleX(0); opacity:0} 51% {transform:scaleX(0); opacity:1}
+        73% {transform:scaleX(1); opacity:1} 74.5% {transform:scaleX(1); opacity:0}
+        75% {transform:scaleX(0); opacity:0} 100% {transform:scaleX(0); opacity:0}
+      }
+      @keyframes seg4 {
+        0%,75% {transform:scaleX(0); opacity:0} 76% {transform:scaleX(0); opacity:1}
+        98.5% {transform:scaleX(1); opacity:1} 99.5% {transform:scaleX(1); opacity:0}
+        100% {transform:scaleX(0); opacity:0}
+      }
+      @keyframes pillGlow1 { 0%,1% {opacity:0} 4% {opacity:.9} 21% {opacity:.6} 25%,100% {opacity:0} }
+      @keyframes pillGlow2 { 0%,25% {opacity:0} 28% {opacity:.9} 46% {opacity:.6} 50%,100% {opacity:0} }
+      @keyframes pillGlow3 { 0%,50% {opacity:0} 53% {opacity:.9} 71% {opacity:.6} 75%,100% {opacity:0} }
+      @keyframes pillGlow4 { 0%,75% {opacity:0} 78% {opacity:.9} 96% {opacity:.6} 100% {opacity:0} }
+    }
+  </style>
+
+  <!-- Background glass and registration grid -->
+  <rect width="960" height="540" fill="url(#bgGrad)"/>
+  <rect width="960" height="540" fill="url(#reg)"/>
+
+  <!-- HEADER -->
+  <g transform="translate(28 19) scale(0.72)" aria-hidden="true">
+    <path fill="#abfaf3" d="M0 0H36L31 7H5ZM7 10H28L23 17H12ZM14 20H21L17.5 25Z"/>
+    <path fill="#679ca7" d="M41 0H49L31 25H23Z"/>
+  </g>
+  <text x="76" y="39" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="600" fill="#8bf3ed">03 / 06</text>
+  <text x="148" y="39" font-family="'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="600" fill="#e6fdff">Ground Truth &amp; Local GDP-wired Proofs</text>
+  <text x="832" y="37" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" letter-spacing="1.2" fill="#9ec4cd">PI FABRIC INTENT · v6.0.4</text>
+  <g aria-hidden="true">
+    <path d="M844 38 L849 24 H858 L853 38 Z" fill="#284750"/>
+    <path d="M858 38 L863 24 H872 L867 38 Z" fill="#284750"/>
+    <path d="M872 38 L877 24 H886 L881 38 Z" fill="#f7eda8"/>
+    <path d="M886 38 L891 24 H900 L895 38 Z" fill="#284750"/>
+    <path d="M900 38 L905 24 H914 L909 38 Z" fill="#284750"/>
+    <path d="M914 38 L919 24 H928 L923 38 Z" fill="#284750"/>
+  </g>
+  <path d="M28 62 H932" stroke="#38616b" stroke-width="1" fill="none"/>
+  <path d="M28 62 H74 M894 62 H932" stroke="#8af2ed" stroke-width="2" fill="none"/>
+
+  <!-- LEFT ZONE: INDEPENDENT GROUND TRUTH -->
+  <g>
+    <rect x="28" y="74" width="220" height="346" rx="7" fill="#08161c" stroke="#2e5560" stroke-width="1.2"/>
+    <text x="40" y="92" class="zone-title">INDEPENDENT GROUND TRUTH</text>
+    <g aria-hidden="true" fill="none" stroke="#5bd9e2" stroke-width=".9">
+      <circle cx="232" cy="86" r="4"/>
+      <path d="M232 80.5v2.5M232 89v2.5M226.5 86H229M235 86h2.5" stroke-width=".8"/>
+    </g>
+    <path d="M40 99H238" stroke="#24454e" stroke-width=".9" fill="none"/>
+
+    <!-- Source card -->
+    <rect x="38" y="104" width="200" height="108" rx="6" fill="#0b1e26" stroke="#3c6b77" stroke-width="1.2"/>
+    <rect x="50" y="105.5" width="176" height="2.2" rx="1.1" fill="url(#gradCyan)"/>
+    <rect x="38.5" y="104.5" width="199" height="107" rx="6" fill="none" stroke="#8bf3ed" stroke-width="1.7" opacity="0" class="p1a"/>
+    <path d="M50 105.5H226" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" fill="none" stroke="#b7fbf7" stroke-width="2" opacity="0" class="p1rail"/>
+    <text x="48" y="121" class="label cyan">SOURCE · PRE-EDIT</text>
+    <g aria-hidden="true" fill="none" stroke="#f7eda8" stroke-width=".9" transform="translate(214 112)">
+      <path d="M4 5V3.4a3 3 0 0 1 6 0V5"/>
+      <rect x="3" y="5" width="8" height="7" rx="1.4" fill="#07151a"/>
+    </g>
+    <text x="48" y="139" class="t125 semibold ice">User Requirements</text>
+    <text x="48" y="155" class="t125 semibold ice">+ Authoritative Contract</text>
+    <path d="M48 163H228" stroke="#2a4c56" stroke-width=".9" stroke-dasharray="2 3" fill="none"/>
+    <text x="48" y="177" class="t115 muted">Derived <tspan fill="#8bf3ed" font-weight="600">BEFORE</tspan> editing code.</text>
+    <text x="48" y="191" class="t115 coral2">Never derived from proposed</text>
+    <text x="48" y="205" class="t115 coral2">implementation!</text>
+
+    <!-- Pinned contract plan card -->
+    <rect x="38" y="218" width="200" height="128" rx="6" fill="#091920" stroke="#3c6b77" stroke-width="1.2"/>
+    <rect x="50" y="219.5" width="176" height="2.2" rx="1.1" fill="url(#gradMint)"/>
+    <rect x="38.5" y="218.5" width="199" height="127" rx="6" fill="none" stroke="#8bf3ed" stroke-width="1.7" opacity="0" class="p1b"/>
+    <path d="M50 219.5H226" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" fill="none" stroke="#b7fbf7" stroke-width="2" opacity="0" class="p1rail2"/>
+    <text x="48" y="235" class="label cyan">PINNED CONTRACT PLAN</text>
+    <g transform="translate(218 225)" aria-hidden="true">
+      <g class="anim-pin p1pin" fill="none" stroke="#f7eda8" stroke-width="1.1">
+        <path d="M4 0a4.5 4.5 0 0 1 4.5 4.5c0 3.7-4.5 8.5-4.5 8.5s-4.5-4.8-4.5-8.5A4.5 4.5 0 0 1 4 0z"/>
+        <circle cx="4" cy="4.5" r="1.4" fill="#f7eda8" stroke="none"/>
+      </g>
+    </g>
+    <text x="48" y="251" class="mono t11 ice"><tspan fill="#5bd9e2">{</tspan> operation, contract,</text>
+    <text x="48" y="265" class="mono t11 ice">  revision, mode,</text>
+    <text x="48" y="279" class="mono t11 ice">  requirements, checks <tspan fill="#5bd9e2">}</tspan></text>
+    <text x="48" y="293" class="mono t11 amber">mode: "local" | "shared"</text>
+    <path d="M48 299H228" stroke="#24454e" stroke-width=".9" fill="none"/>
+    <text x="48" y="311" class="t115 cyan semibold">Pre-check pin:</text>
+    <text x="48" y="325" class="mono t11 ice">pin = JSON.stringify(plan)</text>
+    <text x="48" y="339" class="t115 muted">Bind &amp; recheck on final revision</text>
+
+    <!-- Scope note card -->
+    <rect x="38" y="352" width="200" height="68" rx="6" fill="#0c212a" stroke="#3c6b77" stroke-width="1.2"/>
+    <rect x="50" y="353.5" width="176" height="2.2" rx="1.1" fill="url(#gradAmber)"/>
+    <text x="48" y="367" class="label amber">SCOPE NOTE</text>
+    <circle cx="225" cy="363" r="2.3" fill="#ffd269"/>
+    <text x="48" y="383" class="t115 ice">Pure lookups/wording exempt</text>
+    <text x="48" y="397" class="t115 ice">unless separately required;</text>
+    <text x="48" y="411" class="t115 semibold amber">never auto-install.</text>
+  </g>
+
+  <!-- CENTER ZONE: LOCAL PROVER + DUAL CHALLENGE TRACK -->
+  <g>
+    <!-- Methods bar -->
+    <rect x="258" y="74" width="400" height="74" rx="6" fill="#0c212a" stroke="#3c6b77" stroke-width="1.2"/>
+    <rect x="270" y="75.5" width="376" height="2.2" rx="1.1" fill="url(#gradCyan)"/>
+    <text x="268" y="90" class="label cyan">LOCAL GDP-WIRED PROVER</text>
+    <text x="646" y="90" class="label muted end">TRUSTED BINDING</text>
+    <path d="M268 96H646" stroke="#24454e" stroke-width=".9" fill="none"/>
+    <text x="268" y="111" class="mono t11" fill="#d7f7fa">proveDecision <tspan fill="#5bd9e2">·</tspan> proveSteps <tspan fill="#5bd9e2">·</tspan> proveLeadsTo</text>
+    <text x="268" y="126" class="mono t11" fill="#d7f7fa">proveMigration</text>
+    <text x="268" y="142" class="mono t11 amber">checkConflicts: checked &amp;&amp; provenConflictFree</text>
+    <g aria-hidden="true" fill="none" transform="translate(610 118)">
+      <path d="M0 -12 L10 -6 V6 L0 12 L-10 6 V-6 Z" fill="#07151a" stroke="#3c6b77" stroke-width="1.1"/>
+      <path d="M-4 0 L0 -5 L4 0 L0 5 Z" stroke="#5bd9e2" stroke-width=".9"/>
+      <circle cx="0" cy="0" r="1.5" fill="#74f2bc" stroke="none"/>
+    </g>
+
+    <!-- proveSteps example label -->
+    <rect x="258" y="154" width="400" height="24" rx="4" fill="#0a1c22" stroke="#2e5560" stroke-width="1"/>
+    <text x="268" y="170" class="mono t12" fill="#d7f7fa"><tspan fill="#8bf3ed" font-weight="600">proveSteps EXAMPLE</tspan> (monthly cap = 5, deltas 3 + 3)</text>
+
+    <!-- Track 1: Valid Control -->
+    <rect x="258" y="184" width="400" height="78" rx="6" fill="#091920" stroke="#3c6b77" stroke-width="1.2"/>
+    <rect x="270" y="185.5" width="376" height="2.2" rx="1.1" fill="url(#gradMint)"/>
+    <rect x="258.5" y="184.5" width="399" height="77" rx="6" fill="none" stroke="#74f2bc" stroke-width="1.7" opacity="0" class="t1glow"/>
+    <path d="M270 185.5H646" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" fill="none" stroke="#b7fff0" stroke-width="2" opacity="0" class="t1rail"/>
+    <text x="268" y="199" class="mono t12 mint" letter-spacing=".4">TRACK 1 · VALID CONTROL</text>
+    <text x="268" y="215" class="t125 medium ice">Guarded cap holds at 3 · Invariants + StepLaws</text>
+    <text x="268" y="230" class="mono t11 ice">checked === true &amp;&amp; proven === true &amp;&amp; !ok.assumes</text>
+    <text x="268" y="246" class="t115 muted"><tspan fill="#f7eda8">Check assumptions;</tspan> nonempty matching coverage</text>
+    <circle cx="626" cy="215" r="25" fill="none" stroke="#74f2bc" stroke-width="1.1" opacity="0" class="sealhalo"/>
+    <g class="anim-seal seal">
+      <circle cx="626" cy="215" r="23" fill="#06161a" stroke="#74f2bc" stroke-width="1.6"/>
+      <path d="M619 204L624 209L634 197" fill="none" stroke="#74f2bc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="626" y="225" class="mono t11 semibold mint center">PROVED</text>
+    </g>
+
+    <!-- Track 2: Plausible Defect Challenge -->
+    <rect x="258" y="268" width="400" height="82" rx="6" fill="#091920" stroke="#3c6b77" stroke-width="1.2"/>
+    <rect x="270" y="269.5" width="376" height="2.2" rx="1.1" fill="url(#gradCoral)"/>
+    <rect x="258.5" y="268.5" width="399" height="81" rx="6" fill="none" stroke="#ff704e" stroke-width="1.7" opacity="0" class="t2glow"/>
+    <path d="M270 269.5H646" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" fill="none" stroke="#ffc7b8" stroke-width="2" opacity="0" class="t2rail"/>
+    <text x="268" y="284" class="mono t12 coral2" letter-spacing=".4">TRACK 2 · PLAUSIBLE DEFECT</text>
+    <text x="268" y="300" class="t125 medium ice">Guard removed → trace hits 6 &gt; 5 (reachable counterexample)</text>
+    <g>
+      <rect x="268" y="310" width="92" height="22" rx="4" fill="#0d1c20" stroke="#8a4638" stroke-width="1"/>
+      <rect x="268" y="310" width="92" height="22" rx="4" fill="none" stroke="#ffb7a5" stroke-width="1.6" opacity="0" class="tc1flash"/>
+      <text x="314" y="325" class="mono t11 center" fill="#ffd5c8">delta 3 → 3</text>
+      <path d="M364 321H372M369 318L373 321L369 324" fill="none" stroke="#ff704e" stroke-width="1.2"/>
+      <rect x="376" y="310" width="92" height="22" rx="4" fill="#0d1c20" stroke="#8a4638" stroke-width="1"/>
+      <rect x="376" y="310" width="92" height="22" rx="4" fill="none" stroke="#ffb7a5" stroke-width="1.6" opacity="0" class="tc2flash"/>
+      <text x="422" y="325" class="mono t11 center" fill="#ffd5c8">delta 3 → 6</text>
+      <path d="M472 321H480M477 318L481 321L477 324" fill="none" stroke="#ff704e" stroke-width="1.2"/>
+      <rect x="484" y="310" width="112" height="22" rx="4" fill="#0d1c20" stroke="#8a4638" stroke-width="1"/>
+      <rect x="484" y="310" width="112" height="22" rx="4" fill="none" stroke="#ffb7a5" stroke-width="1.6" opacity="0" class="tc3flash"/>
+      <text x="540" y="325" class="mono t11 center" fill="#ffd5c8">cap 5 broken</text>
+    </g>
+
+    <!-- Track 3: Real Implementation Boundary -->
+    <rect x="258" y="356" width="400" height="64" rx="6" fill="#091920" stroke="#3c6b77" stroke-width="1.2"/>
+    <rect x="270" y="357.5" width="376" height="2.2" rx="1.1" fill="url(#gradIce)"/>
+    <rect x="258.5" y="356.5" width="399" height="63" rx="6" fill="none" stroke="#8bf3ed" stroke-width="1.7" opacity="0" class="t3glow"/>
+    <path d="M270 357.5H646" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" fill="none" stroke="#b7fbf7" stroke-width="2" opacity="0" class="t3rail"/>
+    <text x="268" y="371" class="mono t12 cyan" letter-spacing=".4">TRACK 3 · REAL BOUNDARY</text>
+    <text x="268" y="386" class="t12 medium ice">Model proof ≠ implementation proof</text>
+    <text x="268" y="400" class="t115 muted">Replay counterexample + control on actual target</text>
+    <text x="268" y="413" class="t115 muted">Verify each affected consumer independently</text>
+    <g aria-hidden="true">
+      <path d="M604 369V407" fill="none" stroke="#8bf3ed" stroke-width="1" stroke-dasharray="3 4" opacity=".55"/>
+      <rect x="566" y="378" width="26" height="25" rx="3.5" fill="#07151a" stroke="#5bd9e2" stroke-width=".9"/>
+      <path d="M571 386H587M571 392H583M571 398H587" fill="none" stroke="#5bd9e2" stroke-width="1" opacity=".85"/>
+      <rect x="565" y="377" width="28" height="27" rx="4" fill="none" stroke="#8bf3ed" stroke-width="1.5" opacity="0" class="icon-glow1"/>
+      <rect x="616" y="383" width="18" height="16" rx="3" fill="#07151a" stroke="#74f2bc" stroke-width="1"/>
+      <rect x="621" y="388" width="8" height="6" rx="1" fill="#74f2bc" opacity=".75"/>
+      <rect x="615" y="382" width="20" height="18" rx="3.5" fill="none" stroke="#74f2bc" stroke-width="1.5" opacity="0" class="icon-glow2"/>
+      <path d="M593 391H611M607 387.5L612 391L607 394.5" fill="none" stroke="#8bf3ed" stroke-width="1.2"/>
+      <text x="579" y="413" class="mono t11 muted center">model</text>
+      <text x="625" y="413" class="mono t11 muted center">real</text>
+    </g>
+  </g>
+
+  <!-- RIGHT ZONE: PROOF GATE & DEDUPLICATED LEDGER -->
+  <g>
+    <!-- Proof Gate -->
+    <rect x="668" y="74" width="264" height="122" rx="6" fill="#0b1b1e" stroke="#3c6b77" stroke-width="1.2"/>
+    <rect x="680" y="75.5" width="240" height="2.2" rx="1.1" fill="url(#gradAmber)"/>
+    <rect x="668.5" y="74.5" width="263" height="121" rx="6" fill="none" stroke="#ffd269" stroke-width="1.7" opacity="0" class="tgateglow"/>
+    <path d="M680 75.5H920" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" fill="none" stroke="#fff3bf" stroke-width="2" opacity="0" class="grail"/>
+    <text x="680" y="90" class="label amber">PROOF GATE</text>
+    <g aria-hidden="true" fill="none" stroke="#f7eda8" stroke-width=".9" transform="translate(906 81)">
+      <path d="M2 6V4.4a3.4 3.4 0 0 1 6.8 0V6"/>
+      <rect x="1" y="6" width="9" height="7" rx="1.6" fill="#07151a"/>
+      <circle cx="5.5" cy="9.5" r="1.2" fill="#f7eda8" stroke="none"/>
+    </g>
+    <rect x="678" y="100" width="244" height="36" rx="4" fill="#1b1a0d" stroke="#b6a55c" stroke-width="1.1"/>
+    <rect x="678" y="100" width="244" height="36" rx="4" fill="none" stroke="#ffd269" stroke-width="1.7" opacity="0" class="condglow"/>
+    <text x="800" y="115" class="t115 semibold amber center">Missing, blocked, inconclusive,</text>
+    <text x="800" y="130" class="t115 semibold amber center">or stale proof → HOLD</text>
+    <rect x="674" y="138" width="88" height="52" rx="8" fill="none" stroke="#ffd269" stroke-width="1.2" opacity="0" class="holdhalo"/>
+    <g class="anim-hold holdstamp">
+      <rect x="678" y="142" width="82" height="45" rx="6" fill="#2b200b" stroke="#ffd269" stroke-width="1.6"/>
+      <rect x="682" y="146" width="74" height="37" rx="3.5" fill="none" stroke="#f7eda8" stroke-width=".5" stroke-dasharray="3 3" opacity=".5"/>
+      <text x="719" y="172" class="holdtext center">HOLD</text>
+    </g>
+    <text x="770" y="155" class="t115 ice">Never invent a proof</text>
+    <text x="770" y="170" class="t115 ice">never weaken laws;</text>
+    <text x="770" y="185" class="t115 muted">continue independent work.</text>
+
+    <!-- Execution Ledger -->
+    <rect x="668" y="202" width="264" height="218" rx="6" fill="#091920" stroke="#3c6b77" stroke-width="1.2"/>
+    <rect x="680" y="203.5" width="240" height="2.2" rx="1.1" fill="url(#gradCyan)"/>
+    <rect x="668.5" y="202.5" width="263" height="217" rx="6" fill="none" stroke="#5bd9e2" stroke-width="1.7" opacity="0" class="ledgerglow"/>
+    <path d="M680 203.5H920" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" fill="none" stroke="#b7fbf7" stroke-width="2" opacity="0" class="lrail"/>
+    <text x="680" y="219" class="label cyan">EXECUTION LEDGER</text>
+    <text x="920" y="219" class="label muted end">DEDUPLICATED</text>
+    <path d="M680 226H920" stroke="#24454e" stroke-width=".9" fill="none"/>
+    <text x="680" y="241" class="t12 muted">Deduplicate <tspan class="mono t11" fill="#d7f7fa">telemetry.executions</tspan></text>
+    <text x="680" y="256" class="t12 muted">by <tspan class="mono t11" fill="#d7f7fa">execution.id</tspan> across workers</text>
+    <text x="680" y="271" class="t12 muted">Count proved, refuted, failed &amp; unknown</text>
+    <text x="680" y="286" class="t12 muted">real runs once by backend; exclude</text>
+    <text x="680" y="301" class="t12 muted">cache hits &amp; blocked attempts.</text>
+    <text x="680" y="317" class="t12 muted">If incomplete / conflicting / null →</text>
+    <text x="680" y="332" class="t12 muted">explain gap &amp; omit total.</text>
+
+    <!-- Dedup example -->
+    <rect x="676" y="342" width="248" height="73" rx="5" fill="#061318" stroke="#2e5560" stroke-width="1.1"/>
+    <rect x="676.5" y="342.5" width="247" height="72" rx="5" fill="none" stroke="#5bd9e2" stroke-width="1.5" opacity="0" class="receiptglow"/>
+    <text x="686" y="356" class="label mint">DEDUP BY execution.id</text>
+    <g>
+      <rect x="686" y="363" width="50" height="22" rx="3.5" fill="#0d242c" stroke="#3c6b77" stroke-width=".9"/>
+      <text x="711" y="378" class="mono t11 center" fill="#d7f7fa">ex_4a1</text>
+    </g>
+    <text x="743" y="378" class="mono t11 muted center">+</text>
+    <g>
+      <rect x="750" y="363" width="50" height="22" rx="3.5" fill="#0d242c" stroke="#3c6b77" stroke-width=".9"/>
+      <text x="775" y="378" class="mono t11 center" fill="#d7f7fa">ex_9c2</text>
+    </g>
+    <text x="807" y="378" class="mono t11 muted center">+</text>
+    <g>
+      <rect x="814" y="363" width="74" height="22" rx="3.5" fill="#150f0e" stroke="#a44d3e" stroke-width="1" stroke-dasharray="3 2"/>
+      <path d="M817 367L885 381M885 367L817 381" fill="none" stroke="#ff704e" stroke-width=".9" opacity=".65"/>
+      <text x="851" y="378" class="mono t11 center" fill="#d99c8c">ex_4a1 dup</text>
+    </g>
+    <g>
+      <rect x="686" y="391" width="134" height="20" rx="10" fill="#0e2a23" stroke="#74f2bc" stroke-width="1.1"/>
+      <rect x="686" y="391" width="134" height="20" rx="10" fill="none" stroke="#a8ffdb" stroke-width="1.6" opacity="0" class="resultglow"/>
+      <text x="753" y="405" class="mono t115 semibold mint center">→ 2 unique runs</text>
+    </g>
+  </g>
+
+  <!-- INTER-ZONE CONNECTORS -->
+  <g fill="none">
+    <path d="M248 215H255" stroke="#5bd9e2" stroke-width="1.2" stroke-dasharray="3 4" class="wireflow"/>
+    <path d="M253 212.5L257 215L253 217.5" stroke="#5bd9e2" stroke-width="1.3"/>
+    <path d="M658 130H665" stroke="#f7eda8" stroke-width="1.1" stroke-dasharray="3 4" class="wireflow"/>
+    <path d="M663 127.5L667 130L663 132.5" stroke="#f7eda8" stroke-width="1.2"/>
+    <path d="M658 388H665" stroke="#5bd9e2" stroke-width="1.2" stroke-dasharray="3 4" class="wireflow"/>
+    <path d="M663 385.5L667 388L663 390.5" stroke="#5bd9e2" stroke-width="1.3"/>
+  </g>
+
+  <!-- FULL-WIDTH ACCOUNTING LINE -->
+  <g>
+    <rect x="28" y="430" width="904" height="32" rx="6" fill="#0b2028" stroke="#3c6b77" stroke-width="1.1"/>
+    <rect x="40" y="438" width="3" height="16" rx="1.5" fill="#8bf3ed" opacity=".8"/>
+    <rect x="917" y="438" width="3" height="16" rx="1.5" fill="#74f2bc" opacity=".8"/>
+    <text x="480" y="451" class="mono" font-size="12.5" fill="#e6fdff" text-anchor="middle">GDP validation — N runs | CPU: C | GPU: G | mixed: M | unknown: U</text>
+  </g>
+
+  <!-- FOOTER RAIL -->
+  <g>
+    <rect x="28" y="474" width="904" height="50" rx="6" fill="#08151b" stroke="#2c4f5a" stroke-width="1"/>
+    <g>
+      <rect x="40" y="479" width="150" height="18" rx="9" fill="#0c212a" stroke="#2e5560" stroke-width="1"/>
+      <rect x="40.5" y="479.5" width="149" height="17" rx="8.5" fill="none" stroke="#5bd9e2" stroke-width="1.4" opacity="0" class="pillglow1"/>
+      <text x="115" y="492" class="mono t12 ice center">01 · PIN LAWS</text>
+      <rect x="42" y="498.5" width="146" height="3" rx="1.5" fill="url(#gradPhase1)" class="seg seg1"/>
+    </g>
+    <g>
+      <rect x="198" y="479" width="150" height="18" rx="9" fill="#0c212a" stroke="#2e5560" stroke-width="1"/>
+      <rect x="198.5" y="479.5" width="149" height="17" rx="8.5" fill="none" stroke="#ffb38a" stroke-width="1.4" opacity="0" class="pillglow2"/>
+      <text x="273" y="492" class="mono t12 ice center">02 · PROVE / DEFECT</text>
+      <rect x="200" y="498.5" width="146" height="3" rx="1.5" fill="url(#gradPhase2)" class="seg seg2"/>
+    </g>
+    <g>
+      <rect x="356" y="479" width="150" height="18" rx="9" fill="#0c212a" stroke="#2e5560" stroke-width="1"/>
+      <rect x="356.5" y="479.5" width="149" height="17" rx="8.5" fill="none" stroke="#8bf3ed" stroke-width="1.4" opacity="0" class="pillglow3"/>
+      <text x="431" y="492" class="mono t12 ice center">03 · REAL BOUNDARY</text>
+      <rect x="358" y="498.5" width="146" height="3" rx="1.5" fill="url(#gradPhase3)" class="seg seg3"/>
+    </g>
+    <g>
+      <rect x="514" y="479" width="150" height="18" rx="9" fill="#0c212a" stroke="#2e5560" stroke-width="1"/>
+      <rect x="514.5" y="479.5" width="149" height="17" rx="8.5" fill="none" stroke="#f7eda8" stroke-width="1.4" opacity="0" class="pillglow4"/>
+      <text x="589" y="492" class="mono t12 ice center">04 · LEDGER + HOLD</text>
+      <rect x="516" y="498.5" width="146" height="3" rx="1.5" fill="url(#gradPhase4)" class="seg seg4"/>
+    </g>
+    <text x="920" y="492" class="mono t115 muted end" letter-spacing=".5">SYNCED · 12s LOOP</text>
+    <text x="480" y="517" text-anchor="middle" font-family="'Helvetica Neue', Arial, sans-serif" font-size="13" fill="#d8f4f7">Pin laws first · prove + challenge locally · test the real boundary · HOLD on gaps · count real runs once.</text>
+  </g>
+
+  <!-- Corner registration marks -->
+  <path d="M28 531 V536 H36 M924 536 H932 V531" fill="none" stroke="#53848e" stroke-width="1.2"/>
+</svg>

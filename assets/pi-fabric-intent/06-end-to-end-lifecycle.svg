@@ -1,0 +1,641 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="still" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
+  <title id="title">Fabric Intent · 06 · Pi Fabric Intent End-to-End Lifecycle</title>
+  <desc id="desc">Plate 06 of 6. An example authorized engineering execution runs the main cyan route: explicit trigger and intent, mandatory fabric_exec gate, example QuickJS bridge with optional scoped workers, GDP-wired proofs, evaluate(plan, rows) verdicts, and guarded dispatch under current user and host authority with committed receipt distinct from ACCEPT or unknown. Lookups and handoff work exit at Station 2 to Report Outcome with no writes; substantive engineering reviews still use GDP-wired proofs. Alternative coral REVISE paths from evaluate and pre-claim guarded dispatch fix and re-verify a fresh revision and invalidate stale assumptions. Alternative amber paths split Evidence Hold (reconcile false) from Effect Unknown (reconcile true); retry requires current authority and confirmation that the effect is absent with no queued or in-flight attempt. The terminal report applies to ACCEPT, REVISE, and HOLD, ranks findings by impact, applies GDP validation when solver work or required proofs ran, ends task authority, and omits the GDP total if accounting is incomplete or inconsistent.</desc>
+  <defs>
+    <radialGradient id="glass" cx="50%" cy="40%" r="78%">
+      <stop stop-color="#102730"/>
+      <stop offset=".55" stop-color="#08151b"/>
+      <stop offset="1" stop-color="#050a0d"/>
+    </radialGradient>
+    <pattern id="reg" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="16" cy="16" r="1" fill="#a1eceb" opacity=".13"/>
+    </pattern>
+  </defs>
+
+  <style>
+    text { font-family: 'Helvetica Neue', Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .eff { opacity: 0; }
+    .prog { transform-box: fill-box; transform-origin: left center; }
+    .revP5, .revP6, .ambP4, .ambP5, .ambP6 { opacity: 0; stroke-dashoffset: 6; }
+
+    @media (prefers-reduced-motion: no-preference) {
+      #still:not(:target) .carrier-move { animation: carrierMove 16s linear infinite; }
+      #still:not(:target) .act1 { animation: act1 16s linear infinite; }
+      #still:not(:target) .act2 { animation: act2 16s linear infinite; }
+      #still:not(:target) .act3 { animation: act3 16s linear infinite; }
+      #still:not(:target) .act4 { animation: act4 16s linear infinite; }
+      #still:not(:target) .act5 { animation: act5 16s linear infinite; }
+      #still:not(:target) .act6 { animation: act6 16s linear infinite; }
+      #still:not(:target) .actT { animation: actT 16s linear infinite; }
+      #still:not(:target) .bayA { animation: bayA 16s linear infinite; }
+      #still:not(:target) .bayB { animation: bayB 16s linear infinite; }
+      #still:not(:target) .rev-arrive { animation: revArrive 16s linear infinite; }
+      #still:not(:target) .rev-badge { animation: revBadge 16s linear infinite; }
+      #still:not(:target) .revP5 { animation: revP5 16s linear infinite; }
+      #still:not(:target) .revP6 { animation: revP6 16s linear infinite; }
+      #still:not(:target) .ambP4 { animation: ambP4 16s linear infinite; }
+      #still:not(:target) .ambP5 { animation: ambP5 16s linear infinite; }
+      #still:not(:target) .ambP6 { animation: ambP6 16s linear infinite; }
+      #still:not(:target) .fg1 { animation: fg1 16s linear infinite; }
+      #still:not(:target) .fg2 { animation: fg2 16s linear infinite; }
+      #still:not(:target) .fg3 { animation: fg3 16s linear infinite; }
+      #still:not(:target) .fg4 { animation: fg4 16s linear infinite; }
+      #still:not(:target) .fg5 { animation: fg5 16s linear infinite; }
+      #still:not(:target) .fg6 { animation: fg6 16s linear infinite; }
+
+      @keyframes carrierMove {
+        0%, 6% { transform: translate(0px, 0px); opacity: 1; }
+        9.5%, 15% { transform: translate(142px, 0px); opacity: 1; }
+        18.5%, 24% { transform: translate(284px, 0px); opacity: 1; }
+        27.5%, 33% { transform: translate(429px, 0px); opacity: 1; }
+        36.5%, 42% { transform: translate(588px, 0px); opacity: 1; }
+        45.5%, 51% { transform: translate(745px, 0px); opacity: 1; }
+        52% { transform: translate(819px, 3px); opacity: 1; }
+        52.7% { transform: translate(823px, 8px); opacity: 1; }
+        58%, 60.5% { transform: translate(823px, 242px); opacity: 1; }
+        62%, 96% { transform: translate(823px, 242px); opacity: 0; }
+        96.01%, 98.5% { transform: translate(0px, 0px); opacity: 0; }
+        99.7%, 100% { transform: translate(0px, 0px); opacity: 1; }
+      }
+      @keyframes act1 {
+        0%, 6.8% { opacity: 1; }
+        8%, 99.4% { opacity: 0; }
+        100% { opacity: 1; }
+      }
+      @keyframes act2 {
+        0%, 8.5% { opacity: 0; }
+        9.5%, 15.5% { opacity: 1; }
+        16.7%, 100% { opacity: 0; }
+      }
+      @keyframes act3 {
+        0%, 17.5% { opacity: 0; }
+        18.5%, 24.5% { opacity: 1; }
+        25.7%, 100% { opacity: 0; }
+      }
+      @keyframes act4 {
+        0%, 26.5% { opacity: 0; }
+        27.5%, 33.5% { opacity: 1; }
+        34.7%, 100% { opacity: 0; }
+      }
+      @keyframes act5 {
+        0%, 35.5% { opacity: 0; }
+        36.5%, 42.5% { opacity: 1; }
+        43.7%, 100% { opacity: 0; }
+      }
+      @keyframes act6 {
+        0%, 44.5% { opacity: 0; }
+        45.5%, 51.5% { opacity: 1; }
+        52.7%, 100% { opacity: 0; }
+      }
+      @keyframes actT {
+        0%, 57.5% { opacity: 0; }
+        58.5%, 60.5% { opacity: 1; }
+        61.8%, 90.2% { opacity: 0; }
+        91.2%, 93.2% { opacity: 1; }
+        94.5%, 100% { opacity: 0; }
+      }
+      @keyframes revP5 {
+        0%, 64.5% { stroke-dashoffset: 6; opacity: 0; }
+        65.3% { opacity: 1; }
+        69.2% { stroke-dashoffset: -96; opacity: 1; }
+        70.0% { stroke-dashoffset: -96; opacity: 0; }
+        100% { stroke-dashoffset: 6; opacity: 0; }
+      }
+      @keyframes revP6 {
+        0%, 68.5% { stroke-dashoffset: 6; opacity: 0; }
+        69.3% { opacity: 1; }
+        73.4% { stroke-dashoffset: -96; opacity: 1; }
+        74.2% { stroke-dashoffset: -96; opacity: 0; }
+        100% { stroke-dashoffset: 6; opacity: 0; }
+      }
+      @keyframes revBadge {
+        0%, 63.8% { opacity: 0; }
+        64.8%, 74.4% { opacity: 1; }
+        75.8%, 100% { opacity: 0; }
+      }
+      @keyframes revArrive {
+        0%, 69.2% { opacity: 0; }
+        70.2%, 73.0% { opacity: 1; }
+        75.2%, 100% { opacity: 0; }
+      }
+      @keyframes ambP4 {
+        0%, 77.8% { stroke-dashoffset: 6; opacity: 0; }
+        78.6% { opacity: 1; }
+        82.0% { stroke-dashoffset: -96; opacity: 1; }
+        82.8% { stroke-dashoffset: -96; opacity: 0; }
+        100% { stroke-dashoffset: 6; opacity: 0; }
+      }
+      @keyframes ambP5 {
+        0%, 82.4% { stroke-dashoffset: 6; opacity: 0; }
+        83.2% { opacity: 1; }
+        86.6% { stroke-dashoffset: -96; opacity: 1; }
+        87.4% { stroke-dashoffset: -96; opacity: 0; }
+        100% { stroke-dashoffset: 6; opacity: 0; }
+      }
+      @keyframes ambP6 {
+        0%, 83.6% { stroke-dashoffset: 6; opacity: 0; }
+        84.4% { opacity: 1; }
+        87.8% { stroke-dashoffset: -96; opacity: 1; }
+        88.6% { stroke-dashoffset: -96; opacity: 0; }
+        100% { stroke-dashoffset: 6; opacity: 0; }
+      }
+      @keyframes bayA {
+        0%, 77.4% { opacity: 0; }
+        78.6%, 85.8% { opacity: 1; }
+        88.2%, 100% { opacity: 0; }
+      }
+      @keyframes bayB {
+        0%, 83.2% { opacity: 0; }
+        84.4%, 88.2% { opacity: 1; }
+        90.0%, 100% { opacity: 0; }
+      }
+      @keyframes fg1 {
+        0% { opacity: 0; transform: scaleX(0); }
+        0.8% { opacity: 1; transform: scaleX(0); }
+        6.5% { opacity: 1; transform: scaleX(1); }
+        7.2% { opacity: 0; transform: scaleX(1); }
+        100% { opacity: 0; transform: scaleX(0); }
+      }
+      @keyframes fg2 {
+        0%, 9.0% { opacity: 0; transform: scaleX(0); }
+        9.6% { opacity: 1; transform: scaleX(0); }
+        15.2% { opacity: 1; transform: scaleX(1); }
+        15.9% { opacity: 0; transform: scaleX(1); }
+        100% { opacity: 0; transform: scaleX(0); }
+      }
+      @keyframes fg3 {
+        0%, 18.0% { opacity: 0; transform: scaleX(0); }
+        18.6% { opacity: 1; transform: scaleX(0); }
+        24.2% { opacity: 1; transform: scaleX(1); }
+        24.9% { opacity: 0; transform: scaleX(1); }
+        100% { opacity: 0; transform: scaleX(0); }
+      }
+      @keyframes fg4 {
+        0%, 27.0% { opacity: 0; transform: scaleX(0); }
+        27.6% { opacity: 1; transform: scaleX(0); }
+        33.2% { opacity: 1; transform: scaleX(1); }
+        33.9% { opacity: 0; transform: scaleX(1); }
+        100% { opacity: 0; transform: scaleX(0); }
+      }
+      @keyframes fg5 {
+        0%, 36.0% { opacity: 0; transform: scaleX(0); }
+        36.6% { opacity: 1; transform: scaleX(0); }
+        42.2% { opacity: 1; transform: scaleX(1); }
+        42.9% { opacity: 0; transform: scaleX(1); }
+        100% { opacity: 0; transform: scaleX(0); }
+      }
+      @keyframes fg6 {
+        0%, 45.0% { opacity: 0; transform: scaleX(0); }
+        45.6% { opacity: 1; transform: scaleX(0); }
+        57.6% { opacity: 1; transform: scaleX(1); }
+        58.4% { opacity: 0; transform: scaleX(1); }
+        100% { opacity: 0; transform: scaleX(0); }
+      }
+    }
+  </style>
+
+  <!-- Backdrop -->
+  <rect width="960" height="540" fill="url(#glass)"/>
+  <rect width="960" height="540" fill="url(#reg)"/>
+
+  <!-- Unified header chrome -->
+  <g transform="translate(28 19) scale(0.72)">
+    <path fill="#abfaf3" d="M0 0H36L31 7H5ZM7 10H28L23 17H12ZM14 20H21L17.5 25Z"/>
+    <path fill="#679ca7" d="M41 0H49L31 25H23Z"/>
+  </g>
+  <text x="76" y="39" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="600" fill="#8bf3ed">06 / 06</text>
+  <text x="148" y="39" font-family="'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="600" fill="#e6fdff">Pi Fabric Intent End-to-End Lifecycle</text>
+  <text x="832" y="37" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" letter-spacing="1.2" fill="#9ec4cd">PI FABRIC INTENT · v6.0.4</text>
+  <path d="M844 38 L849 24 H858 L853 38 Z" fill="#284750"/>
+  <path d="M858 38 L863 24 H872 L867 38 Z" fill="#284750"/>
+  <path d="M872 38 L877 24 H886 L881 38 Z" fill="#284750"/>
+  <path d="M886 38 L891 24 H900 L895 38 Z" fill="#284750"/>
+  <path d="M900 38 L905 24 H914 L909 38 Z" fill="#284750"/>
+  <path d="M914 38 L919 24 H928 L923 38 Z" fill="#f7eda8"/>
+  <path d="M28 62 H932" stroke="#38616b" stroke-width="1"/>
+  <path d="M28 62 H74 M894 62 H932" stroke="#8af2ed" stroke-width="2"/>
+
+  <!-- Stage labels -->
+  <text x="28" y="87" class="mono" font-size="12" font-weight="600" letter-spacing=".5" fill="#8bf3ed">EXAMPLE: AUTHORIZED ENGINEERING EXECUTION</text>
+  <text x="356" y="87" font-size="11.5" fill="#9ec4cd">not every prompt runs workers or writes</text>
+  <text x="932" y="87" text-anchor="end" class="mono" font-size="11" letter-spacing=".2" fill="#9ec4cd">ALTERNATIVE PATHS · <tspan fill="#ff8b6b">REVISE</tspan> / <tspan fill="#f7eda8">HOLD · UNKNOWN</tspan></text>
+
+  <!-- ================= STATION CARDS ================= -->
+
+  <!-- STATION 01 · PROMPT + INTENT -->
+  <g>
+    <rect x="28" y="114" width="138" height="156" rx="6" fill="#091920" stroke="#2e5560" stroke-width="1.2"/>
+    <path d="M36 118H158" fill="none" stroke="#5bd9e2" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
+    <rect x="37" y="122" width="27" height="17" rx="4" fill="#0c212a" stroke="#2e5560" stroke-width="1"/>
+    <text x="50.5" y="134.5" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#8bf3ed">01</text>
+    <circle cx="154" cy="131.5" r="3.2" fill="#284750" stroke="#3c6b77" stroke-width="1"/>
+    <text x="71" y="134.5" class="mono" font-size="11" letter-spacing=".3" fill="#9ec4cd">TRIGGER</text>
+    <text x="38" y="154" font-size="12" font-weight="600" fill="#e6fdff">PROMPT &amp; INTENT</text>
+    <path d="M38 162H156" fill="none" stroke="#23414a" stroke-width=".8"/>
+    <text x="38" y="177" font-size="11.5" font-weight="600" fill="#e6fdff">Explicit trigger</text>
+    <text x="38" y="190" font-size="11.5" fill="#cfeef4">Requirements vs</text>
+    <text x="38" y="203" font-size="11.5" fill="#cfeef4">suggestions</text>
+    <text x="38" y="216" font-size="11.5" font-weight="600" fill="#e6fdff">Baseline first:</text>
+    <text x="38" y="229" font-size="11.5" font-weight="600" fill="#f7eda8">0 edits if goal</text>
+    <text x="38" y="242" font-size="11.5" font-weight="600" fill="#f7eda8">already holds</text>
+  </g>
+
+  <!-- STATION 02 · PI FABRIC GATE -->
+  <g>
+    <rect x="174" y="114" width="130" height="156" rx="6" fill="#091920" stroke="#2e5560" stroke-width="1.2"/>
+    <path d="M182 118H296" fill="none" stroke="#5bd9e2" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
+    <rect x="183" y="122" width="27" height="17" rx="4" fill="#0c212a" stroke="#2e5560" stroke-width="1"/>
+    <text x="196.5" y="134.5" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#8bf3ed">02</text>
+    <circle cx="292" cy="131.5" r="3.2" fill="#284750" stroke="#3c6b77" stroke-width="1"/>
+    <text x="217" y="134.5" class="mono" font-size="11" letter-spacing=".3" fill="#9ec4cd">BOUNDARY</text>
+    <text x="184" y="154" font-size="12.5" font-weight="600" fill="#e6fdff">PI FABRIC GATE</text>
+    <path d="M184 162H294" fill="none" stroke="#23414a" stroke-width=".8"/>
+    <text x="184" y="177" font-size="11.5" font-weight="600" fill="#e6fdff">Mandatory gate</text>
+    <text x="184" y="190" class="mono" font-size="11.5" font-weight="600" fill="#8bf3ed">fabric_exec</text>
+    <text x="184" y="203" font-size="11.5" font-weight="600" fill="#ff8b6b">Absent → STOP</text>
+    <text x="184" y="216" font-size="11.5" fill="#ff8b6b">No native fallback</text>
+    <text x="184" y="229" font-size="11.5" fill="#cfeef4">Route: read-only,</text>
+    <text x="184" y="242" font-size="11.5" fill="#cfeef4">handoff, or scoped</text>
+    <text x="184" y="255" font-size="11.5" fill="#cfeef4">execution</text>
+  </g>
+
+  <!-- STATION 03 · KERNEL + BRIDGE -->
+  <g>
+    <rect x="312" y="114" width="138" height="156" rx="6" fill="#091920" stroke="#2e5560" stroke-width="1.2"/>
+    <path d="M320 118H442" fill="none" stroke="#5bd9e2" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
+    <rect x="321" y="122" width="27" height="17" rx="4" fill="#0c212a" stroke="#2e5560" stroke-width="1"/>
+    <text x="334.5" y="134.5" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#8bf3ed">03</text>
+    <circle cx="438" cy="131.5" r="3.2" fill="#284750" stroke="#3c6b77" stroke-width="1"/>
+    <text x="355" y="134.5" class="mono" font-size="11" letter-spacing=".3" fill="#9ec4cd">ISOLATION</text>
+    <text x="322" y="154" font-size="12.5" font-weight="600" fill="#e6fdff">KERNEL + BRIDGE</text>
+    <path d="M322 162H440" fill="none" stroke="#23414a" stroke-width=".8"/>
+    <text x="322" y="177" font-size="11.5" font-weight="600" fill="#e6fdff"><tspan fill="#ffd269">Example:</tspan> QuickJS</text>
+    <text x="322" y="190" font-size="11.5" font-weight="600" fill="#e6fdff">+ Bridge</text>
+    <text x="322" y="203" font-size="11.5" fill="#cfeef4">Optional scoped</text>
+    <text x="322" y="216" font-size="11.5" fill="#cfeef4">workers · exact</text>
+    <text x="322" y="229" font-size="11.5" fill="#cfeef4">model/effort</text>
+    <text x="322" y="242" font-size="11.5" font-weight="600" fill="#74f2bc">verified</text>
+  </g>
+
+  <!-- STATION 04 · GDP-WIRED PROOFS -->
+  <g>
+    <rect x="458" y="114" width="136" height="156" rx="6" fill="#091920" stroke="#2e5560" stroke-width="1.2"/>
+    <path d="M466 118H586" fill="none" stroke="#5bd9e2" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
+    <rect x="467" y="122" width="27" height="17" rx="4" fill="#0c212a" stroke="#2e5560" stroke-width="1"/>
+    <text x="480.5" y="134.5" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#8bf3ed">04</text>
+    <circle cx="582" cy="131.5" r="3.2" fill="#284750" stroke="#3c6b77" stroke-width="1"/>
+    <text x="501" y="134.5" class="mono" font-size="11" letter-spacing=".3" fill="#9ec4cd">PROOFS</text>
+    <text x="468" y="154" font-size="12.5" font-weight="600" fill="#e6fdff">GDP-WIRED</text>
+    <path d="M468 162H584" fill="none" stroke="#23414a" stroke-width=".8"/>
+    <text x="468" y="177" font-size="11.5" font-weight="600" fill="#8bf3ed">Laws before edits</text>
+    <text x="468" y="190" class="mono" font-size="11" font-weight="600" fill="#74f2bc">checked &amp;&amp; proven</text>
+    <text x="468" y="203" font-size="11.5" font-weight="600" fill="#e6fdff">Final-revision</text>
+    <text x="468" y="216" font-size="11.5" font-weight="600" fill="#e6fdff">proofs &amp; affected</text>
+    <text x="468" y="229" font-size="11.5" font-weight="600" fill="#e6fdff">consumer checks</text>
+    <text x="468" y="242" font-size="11.5" fill="#ff8b6b">Defect challenge</text>
+    <text x="468" y="255" font-size="11.5" fill="#cfeef4">real boundary check</text>
+  </g>
+
+  <!-- STATION 05 · EVALUATE VERDICT -->
+  <g>
+    <rect x="602" y="114" width="166" height="156" rx="6" fill="#091920" stroke="#2e5560" stroke-width="1.2"/>
+    <path d="M610 118H760" fill="none" stroke="#5bd9e2" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
+    <rect x="611" y="122" width="27" height="17" rx="4" fill="#0c212a" stroke="#2e5560" stroke-width="1"/>
+    <text x="624.5" y="134.5" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#8bf3ed">05</text>
+    <circle cx="756" cy="131.5" r="3.2" fill="#284750" stroke="#3c6b77" stroke-width="1"/>
+    <text x="645" y="134.5" class="mono" font-size="11" letter-spacing=".3" fill="#9ec4cd">PORTABLE</text>
+    <text x="612" y="154" font-size="12.5" font-weight="600" fill="#e6fdff">EVALUATE VERDICT</text>
+    <path d="M612 162H758" fill="none" stroke="#23414a" stroke-width=".8"/>
+    <text x="612" y="177" class="mono" font-size="12" font-weight="600" fill="#8bf3ed">evaluate(plan, rows)</text>
+    <text x="612" y="190" font-size="11.5" font-weight="600" fill="#f7eda8">HOLD · gap / stale</text>
+    <text x="612" y="203" font-size="11.5" font-weight="600" fill="#ff8b6b">REVISE · complete</text>
+    <text x="612" y="216" font-size="11.5" font-weight="600" fill="#ff8b6b">mismatch</text>
+    <text x="612" y="229" font-size="11.5" font-weight="600" fill="#e6fdff">ACCEPT · comparison</text>
+    <text x="612" y="242" font-size="11.5" font-weight="600" fill="#f7eda8">only, never permission</text>
+  </g>
+
+  <!-- STATION 06 · GUARDED DISPATCH -->
+  <g>
+    <rect x="776" y="114" width="132" height="156" rx="6" fill="#091920" stroke="#2e5560" stroke-width="1.2"/>
+    <path d="M784 118H900" fill="none" stroke="#5bd9e2" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
+    <rect x="785" y="122" width="27" height="17" rx="4" fill="#0c212a" stroke="#2e5560" stroke-width="1"/>
+    <text x="798.5" y="134.5" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#8bf3ed">06</text>
+    <circle cx="896" cy="131.5" r="3.2" fill="#284750" stroke="#3c6b77" stroke-width="1"/>
+    <text x="819" y="134.5" class="mono" font-size="11" letter-spacing=".3" fill="#9ec4cd">DISPATCH</text>
+    <text x="786" y="154" font-size="12.5" font-weight="600" fill="#e6fdff">GUARDED</text>
+    <path d="M786 162H898" fill="none" stroke="#23414a" stroke-width=".8"/>
+    <text x="786" y="177" font-size="11.5" font-weight="600" fill="#e6fdff">Current user +</text>
+    <text x="786" y="190" font-size="11.5" font-weight="600" fill="#e6fdff">host authority</text>
+    <text x="786" y="203" font-size="11.5" fill="#cfeef4"><tspan class="mono" font-size="11" font-weight="600" fill="#8bf3ed">current()</tspan> barrier</text>
+    <text x="786" y="216" font-size="11.5" fill="#cfeef4">Local / 4-step CAS</text>
+    <text x="786" y="229" font-size="11.5" font-weight="600" fill="#74f2bc">committed receipt</text>
+    <text x="786" y="242" font-size="11.5" font-weight="600" fill="#f7eda8">≠ ACCEPT/unknown</text>
+    <text x="786" y="255" font-size="11.5" font-weight="600" fill="#ff8b6b">pre-claim REVISE</text>
+  </g>
+
+  <!-- ================= LOWER CARDS ================= -->
+
+  <!-- SUB-BOX A · EVIDENCE HOLD -->
+  <g>
+    <rect x="28" y="344" width="288" height="116" rx="6" fill="#0c212a" stroke="#3c6b77" stroke-width="1.2"/>
+    <path d="M40 348H304" fill="none" stroke="#ffd269" stroke-width="2" stroke-linecap="round" opacity=".65"/>
+    <text x="40" y="362" class="mono" font-size="11" letter-spacing=".2" fill="#ffd269">SUB-BOX A · reconcile: false</text>
+    <text x="40" y="379" font-size="13.5" font-weight="600" fill="#e6fdff">EVIDENCE HOLD</text>
+    <path d="M40 385H304" fill="none" stroke="#2e5560" stroke-width=".8"/>
+    <text x="40" y="399" font-size="11.5" fill="#cfeef4">Missing, stale, or inconclusive</text>
+    <text x="40" y="412" font-size="11.5" fill="#cfeef4">proof or prerequisite.</text>
+    <text x="40" y="425" font-size="11.5" fill="#cfeef4">Resolve &amp; continue</text>
+    <text x="40" y="438" font-size="11.5" fill="#cfeef4">independent work.</text>
+  </g>
+
+  <!-- SUB-BOX B · EFFECT UNKNOWN -->
+  <g>
+    <rect x="328" y="344" width="288" height="116" rx="6" fill="#0c212a" stroke="#3c6b77" stroke-width="1.2"/>
+    <path d="M340 348H604" fill="none" stroke="#ffd269" stroke-width="2" stroke-linecap="round" opacity=".65"/>
+    <text x="340" y="362" class="mono" font-size="11" letter-spacing=".2" fill="#ffd269">SUB-BOX B · reconcile: true</text>
+    <text x="340" y="378" font-size="13.5" font-weight="600" fill="#e6fdff">EFFECT UNKNOWN</text>
+    <path d="M340 383H604" fill="none" stroke="#2e5560" stroke-width=".8"/>
+    <text x="340" y="396" font-size="11.5" fill="#cfeef4">Post-claim block, lost reply, or</text>
+    <text x="340" y="408.5" font-size="11.5" fill="#cfeef4">unconfirmed ACCEPT / unknown.</text>
+    <text x="340" y="421" font-size="11.5" fill="#cfeef4">Reconcile op ID; confirm effect absent</text>
+    <text x="340" y="433.5" font-size="11.5" fill="#cfeef4">with no queued or in-flight attempt,</text>
+    <text x="340" y="446" font-size="11.5" fill="#cfeef4">and current authority before retry.</text>
+  </g>
+
+  <!-- TERMINAL REPORT CARD -->
+  <g>
+    <rect x="628" y="344" width="302" height="116" rx="6" fill="#0c212a" stroke="#3c6b77" stroke-width="1.2"/>
+    <path d="M640 348H906" fill="none" stroke="#8bf3ed" stroke-width="2" stroke-linecap="round" opacity=".65"/>
+    <text x="640" y="362" class="mono" font-size="11" letter-spacing=".2" fill="#8bf3ed">TERMINAL EXIT · ALL OUTCOMES</text>
+    <text x="640" y="380" font-size="14.5" font-weight="600" fill="#e6fdff">REPORT OUTCOME</text>
+    <circle cx="902" cy="374" r="8" fill="#0c2a25" stroke="#74f2bc" stroke-width="1.2"/>
+    <path d="M898.6 374.2l2.3 2.3 4.3-4.8" fill="none" stroke="#74f2bc" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M640 386H906" fill="none" stroke="#2e5560" stroke-width=".8"/>
+    <text x="640" y="398" font-size="11" fill="#e6fdff">Applies to <tspan fill="#8bf3ed" font-weight="600">ACCEPT</tspan> · <tspan fill="#ff8b6b" font-weight="600">REVISE</tspan> · <tspan fill="#f7eda8" font-weight="600">HOLD</tspan> · rank by impact</text>
+    <text x="640" y="410" font-size="11.5" fill="#cfeef4">GDP validation if solver work or required proofs ran</text>
+    <text x="640" y="422" class="mono" font-size="11" fill="#8bf3ed">N runs | CPU / GPU / mixed / unknown</text>
+    <text x="640" y="434" font-size="11.5" font-weight="600" fill="#74f2bc">End task authority</text>
+    <text x="640" y="446" font-size="11" fill="#cfeef4">Omit GDP total if accounting incomplete or inconsistent</text>
+  </g>
+
+  <!-- ================= RAILS ================= -->
+
+  <!-- Amber Evidence Hold rails: Station 4 + Station 5 → Sub-box A -->
+  <g>
+    <path d="M526 270V329" fill="none" stroke="#ffd269" stroke-width="1.5" stroke-linecap="round" opacity=".85"/>
+    <path d="M685 270V329" fill="none" stroke="#ffd269" stroke-width="1.5" stroke-linecap="round" opacity=".85"/>
+    <path d="M685 329H288Q280 329 280 336" fill="none" stroke="#ffd269" stroke-width="1.5" stroke-linecap="round" opacity=".85"/>
+    <polygon points="276,336 284,336 280,344" fill="#ffd269"/>
+    <circle cx="526" cy="329" r="2.4" fill="#ffd269"/>
+    <circle cx="685" cy="329" r="2.4" fill="#ffd269"/>
+    <circle cx="526" cy="272" r="2.2" fill="#ffd269"/>
+    <circle cx="685" cy="272" r="2.2" fill="#ffd269"/>
+  </g>
+
+  <!-- Amber Effect Unknown rail: Station 6 → Sub-box B -->
+  <g>
+    <path d="M870 270V336H590" fill="none" stroke="#ffd269" stroke-width="1.5" stroke-linecap="round" opacity=".85"/>
+    <polygon points="585.5,336 594.5,336 590,344" fill="#ffd269"/>
+    <circle cx="870" cy="272" r="2.2" fill="#ffd269"/>
+  </g>
+
+  <!-- Coral REVISE loop: Station 5 + pre-claim Station 6 → Station 3 -->
+  <g>
+    <path d="M685 270V281" fill="none" stroke="#ff704e" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>
+    <path d="M820 270V281" fill="none" stroke="#ff704e" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>
+    <path d="M820 281H388Q381 281 381 276" fill="none" stroke="#ff704e" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>
+    <polygon points="377,276 385,276 381,270" fill="#ff704e"/>
+    <circle cx="685" cy="281" r="2.4" fill="#ff704e"/>
+    <circle cx="820" cy="281" r="2.4" fill="#ff704e"/>
+    <circle cx="685" cy="272" r="2.2" fill="#ff704e"/>
+    <circle cx="820" cy="272" r="2.2" fill="#ff704e"/>
+  </g>
+
+  <!-- Exit branch: Station 2 → Report Outcome (no writes) -->
+  <g>
+    <path d="M239 270V316Q239 322 245 322H880Q886 322 886 328V336" fill="none" stroke="#5bd9e2" stroke-width="1.5" stroke-linecap="round" opacity=".8"/>
+    <polygon points="881.5,336 890.5,336 886,344" fill="#5bd9e2"/>
+    <circle cx="239" cy="272" r="2.2" fill="#5bd9e2"/>
+  </g>
+
+  <!-- Main cyan circuit bus: Station 1 → 6 → Report Outcome -->
+  <g>
+    <path d="M97 102H912Q920 102 920 110V338" fill="none" stroke="#5bd9e2" stroke-width="4" opacity=".10"/>
+    <path d="M97 102H912Q920 102 920 110V338" fill="none" stroke="#5bd9e2" stroke-width="1.4" opacity=".65"/>
+    <!-- direction chevrons -->
+    <g fill="none" stroke="#8bf3ed" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity=".9">
+      <path d="M163.5 97.5L168 102L163.5 106.5"/>
+      <path d="M305.5 97.5L310 102L305.5 106.5"/>
+      <path d="M449.5 97.5L454 102L449.5 106.5"/>
+      <path d="M601.5 97.5L606 102L601.5 106.5"/>
+      <path d="M759.5 97.5L764 102L759.5 106.5"/>
+      <path d="M858 97.5L862.5 102L858 106.5"/>
+      <path d="M915.5 185L920 189.5L924.5 185"/>
+      <path d="M915.5 285L920 289.5L924.5 285"/>
+    </g>
+    <!-- station drop stubs + arrows -->
+    <g fill="none" stroke="#8bf3ed" stroke-width="1.5" opacity=".85">
+      <path d="M97 102V110M239 102V110M381 102V110M526 102V110M685 102V110M842 102V110"/>
+    </g>
+    <g fill="#8bf3ed" opacity=".9">
+      <polygon points="93.8,109.5 100.2,109.5 97,115"/>
+      <polygon points="235.8,109.5 242.2,109.5 239,115"/>
+      <polygon points="377.8,109.5 384.2,109.5 381,115"/>
+      <polygon points="522.8,109.5 529.2,109.5 526,115"/>
+      <polygon points="681.8,109.5 688.2,109.5 685,115"/>
+      <polygon points="838.8,109.5 845.2,109.5 842,115"/>
+    </g>
+    <!-- station nodes -->
+    <g>
+      <circle cx="97" cy="102" r="5" fill="#0a1e25" stroke="#8bf3ed" stroke-width="1.6"/>
+      <circle cx="97" cy="102" r="1.8" fill="#8bf3ed"/>
+      <circle cx="239" cy="102" r="5" fill="#0a1e25" stroke="#8bf3ed" stroke-width="1.6"/>
+      <circle cx="239" cy="102" r="1.8" fill="#8bf3ed"/>
+      <circle cx="381" cy="102" r="5" fill="#0a1e25" stroke="#8bf3ed" stroke-width="1.6"/>
+      <circle cx="381" cy="102" r="1.8" fill="#8bf3ed"/>
+      <circle cx="526" cy="102" r="5" fill="#0a1e25" stroke="#8bf3ed" stroke-width="1.6"/>
+      <circle cx="526" cy="102" r="1.8" fill="#8bf3ed"/>
+      <circle cx="685" cy="102" r="5" fill="#0a1e25" stroke="#8bf3ed" stroke-width="1.6"/>
+      <circle cx="685" cy="102" r="1.8" fill="#8bf3ed"/>
+      <circle cx="842" cy="102" r="5" fill="#0a1e25" stroke="#8bf3ed" stroke-width="1.6"/>
+      <circle cx="842" cy="102" r="1.8" fill="#8bf3ed"/>
+    </g>
+    <!-- terminal entry arrow -->
+    <polygon points="916,338 924,338 920,344" fill="#8bf3ed"/>
+  </g>
+
+  <!-- ================= PATH LABELS ================= -->
+
+  <!-- REVISE path label -->
+  <g>
+    <rect x="251" y="284" width="260" height="33" rx="5" fill="#0c1e22" stroke="#ff704e" stroke-opacity=".6" stroke-width="1.1"/>
+    <path d="M256 288V313" fill="none" stroke="#ff8b6b" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+    <text x="381" y="298" text-anchor="middle" font-size="11.5" font-weight="600" fill="#ff8b6b">REVISE → fix &amp; re-verify fresh revision;</text>
+    <text x="381" y="312" text-anchor="middle" font-size="11.5" fill="#cfeef4">invalidate stale assumptions</text>
+  </g>
+
+  <!-- Lookups / handoff exit label (no writes; eng review still uses GDP-wired) -->
+  <g>
+    <rect x="38" y="287" width="194" height="32" rx="5" fill="#091920" stroke="#2e5560" stroke-width="1.1"/>
+    <text x="135" y="300" text-anchor="middle" font-size="11.5" font-weight="600" fill="#8bf3ed">Lookups / handoff · no writes</text>
+    <text x="135" y="314" text-anchor="middle" font-size="11" fill="#cfeef4">Eng review still uses GDP-wired</text>
+    <path d="M232 303H239" fill="none" stroke="#5bd9e2" stroke-width="1.2" opacity=".7"/>
+    <circle cx="239" cy="303" r="2" fill="#8bf3ed"/>
+  </g>
+
+  <!-- ================= ACTIVE OVERLAYS ================= -->
+
+  <g class="eff act1">
+    <rect x="26" y="112" width="142" height="160" rx="8" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".15"/>
+    <rect x="27" y="113" width="140" height="158" rx="7" fill="#8bf3ed" fill-opacity=".04" stroke="#8bf3ed" stroke-width="1.8"/>
+    <path d="M36 118H158" fill="none" stroke="#8bf3ed" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="154" cy="131.5" r="8" fill="#8bf3ed" opacity=".24"/>
+    <circle cx="154" cy="131.5" r="4.2" fill="#8bf3ed"/>
+    <circle cx="154" cy="131.5" r="1.5" fill="#e6fdff"/>
+    <circle cx="97" cy="102" r="8" fill="none" stroke="#8bf3ed" stroke-width="1.4" opacity=".85"/>
+  </g>
+  <g class="eff act2">
+    <rect x="172" y="112" width="134" height="160" rx="8" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".15"/>
+    <rect x="173" y="113" width="132" height="158" rx="7" fill="#8bf3ed" fill-opacity=".04" stroke="#8bf3ed" stroke-width="1.8"/>
+    <path d="M182 118H296" fill="none" stroke="#8bf3ed" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="292" cy="131.5" r="8" fill="#8bf3ed" opacity=".24"/>
+    <circle cx="292" cy="131.5" r="4.2" fill="#8bf3ed"/>
+    <circle cx="292" cy="131.5" r="1.5" fill="#e6fdff"/>
+    <circle cx="239" cy="102" r="8" fill="none" stroke="#8bf3ed" stroke-width="1.4" opacity=".85"/>
+  </g>
+  <g class="eff act3">
+    <rect x="310" y="112" width="142" height="160" rx="8" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".15"/>
+    <rect x="311" y="113" width="140" height="158" rx="7" fill="#8bf3ed" fill-opacity=".04" stroke="#8bf3ed" stroke-width="1.8"/>
+    <path d="M320 118H442" fill="none" stroke="#8bf3ed" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="438" cy="131.5" r="8" fill="#8bf3ed" opacity=".24"/>
+    <circle cx="438" cy="131.5" r="4.2" fill="#8bf3ed"/>
+    <circle cx="438" cy="131.5" r="1.5" fill="#e6fdff"/>
+    <circle cx="381" cy="102" r="8" fill="none" stroke="#8bf3ed" stroke-width="1.4" opacity=".85"/>
+  </g>
+  <g class="eff act4">
+    <rect x="456" y="112" width="140" height="160" rx="8" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".15"/>
+    <rect x="457" y="113" width="138" height="158" rx="7" fill="#8bf3ed" fill-opacity=".04" stroke="#8bf3ed" stroke-width="1.8"/>
+    <path d="M466 118H586" fill="none" stroke="#8bf3ed" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="582" cy="131.5" r="8" fill="#8bf3ed" opacity=".24"/>
+    <circle cx="582" cy="131.5" r="4.2" fill="#8bf3ed"/>
+    <circle cx="582" cy="131.5" r="1.5" fill="#e6fdff"/>
+    <circle cx="526" cy="102" r="8" fill="none" stroke="#8bf3ed" stroke-width="1.4" opacity=".85"/>
+  </g>
+  <g class="eff act5">
+    <rect x="600" y="112" width="170" height="160" rx="8" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".15"/>
+    <rect x="601" y="113" width="168" height="158" rx="7" fill="#8bf3ed" fill-opacity=".04" stroke="#8bf3ed" stroke-width="1.8"/>
+    <path d="M610 118H760" fill="none" stroke="#8bf3ed" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="756" cy="131.5" r="8" fill="#8bf3ed" opacity=".24"/>
+    <circle cx="756" cy="131.5" r="4.2" fill="#8bf3ed"/>
+    <circle cx="756" cy="131.5" r="1.5" fill="#e6fdff"/>
+    <circle cx="685" cy="102" r="8" fill="none" stroke="#8bf3ed" stroke-width="1.4" opacity=".85"/>
+  </g>
+  <g class="eff act6">
+    <rect x="774" y="112" width="136" height="160" rx="8" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".15"/>
+    <rect x="775" y="113" width="134" height="158" rx="7" fill="#8bf3ed" fill-opacity=".04" stroke="#8bf3ed" stroke-width="1.8"/>
+    <path d="M784 118H900" fill="none" stroke="#8bf3ed" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="896" cy="131.5" r="8" fill="#8bf3ed" opacity=".24"/>
+    <circle cx="896" cy="131.5" r="4.2" fill="#8bf3ed"/>
+    <circle cx="896" cy="131.5" r="1.5" fill="#e6fdff"/>
+    <circle cx="842" cy="102" r="8" fill="none" stroke="#8bf3ed" stroke-width="1.4" opacity=".85"/>
+  </g>
+
+  <!-- Cyan report outcome active glow -->
+  <g class="eff actT">
+    <rect x="626" y="342" width="306" height="120" rx="8" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".16"/>
+    <rect x="627" y="343" width="304" height="118" rx="7" fill="#8bf3ed" fill-opacity=".04" stroke="#8bf3ed" stroke-width="1.8"/>
+    <path d="M640 348H906" fill="none" stroke="#8bf3ed" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="902" cy="374" r="12" fill="#74f2bc" opacity=".16"/>
+    <circle cx="902" cy="374" r="9.5" fill="none" stroke="#8bf3ed" stroke-width="1.6"/>
+  </g>
+
+  <!-- Amber bay A active glow -->
+  <g class="eff bayA">
+    <rect x="26" y="342" width="292" height="120" rx="8" fill="none" stroke="#ffd269" stroke-width="6" opacity=".16"/>
+    <rect x="27" y="343" width="290" height="118" rx="7" fill="none" stroke="#ffd269" stroke-width="1.8"/>
+    <path d="M40 348H304" fill="none" stroke="#ffd269" stroke-width="2" stroke-linecap="round"/>
+  </g>
+
+  <!-- Amber bay B active glow -->
+  <g class="eff bayB">
+    <rect x="326" y="342" width="292" height="120" rx="8" fill="none" stroke="#ffd269" stroke-width="6" opacity=".16"/>
+    <rect x="327" y="343" width="290" height="118" rx="7" fill="none" stroke="#ffd269" stroke-width="1.8"/>
+    <path d="M340 348H604" fill="none" stroke="#ffd269" stroke-width="2" stroke-linecap="round"/>
+  </g>
+
+  <!-- Coral arrival flash on Station 3 -->
+  <g class="eff rev-arrive">
+    <rect x="310" y="112" width="142" height="160" rx="8" fill="none" stroke="#ff8b6b" stroke-width="6" opacity=".16"/>
+    <rect x="311" y="113" width="140" height="158" rx="7" fill="none" stroke="#ff8b6b" stroke-width="1.8"/>
+    <circle cx="438" cy="131.5" r="8" fill="#ff704e" opacity=".25"/>
+    <circle cx="438" cy="131.5" r="4.2" fill="#ff704e"/>
+    <circle cx="381" cy="102" r="8" fill="none" stroke="#ff8b6b" stroke-width="1.4" opacity=".85"/>
+  </g>
+
+  <!-- Coral REVISE label glow -->
+  <g class="eff rev-badge">
+    <rect x="251" y="284" width="260" height="33" rx="5" fill="none" stroke="#ffb39e" stroke-width="1.5"/>
+  </g>
+
+  <!-- ================= ANIMATED FEEDBACK PULSES ================= -->
+
+  <!-- Coral REVISE pulses (pathLength 100, non-wrapping 6 110 dash) -->
+  <path class="eff revP5" d="M685 270V281H388Q381 281 381 276" pathLength="100" fill="none" stroke="#ffb39e" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="6 110" stroke-dashoffset="6"/>
+  <path class="eff revP6" d="M820 270V281H388Q381 281 381 276" pathLength="100" fill="none" stroke="#ffb39e" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="6 110" stroke-dashoffset="6"/>
+
+  <!-- Amber HOLD / Unknown pulses (pathLength 100, non-wrapping 6 110 dash) -->
+  <path class="eff ambP4" d="M526 270V329H288Q280 329 280 336" pathLength="100" fill="none" stroke="#fff1b8" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="6 110" stroke-dashoffset="6"/>
+  <path class="eff ambP5" d="M685 270V329H288Q280 329 280 336" pathLength="100" fill="none" stroke="#fff1b8" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="6 110" stroke-dashoffset="6"/>
+  <path class="eff ambP6" d="M870 270V336H590" pathLength="100" fill="none" stroke="#fff1b8" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="6 110" stroke-dashoffset="6"/>
+
+  <!-- ================= CARRIER ================= -->
+
+  <g transform="translate(97 102)">
+    <g class="carrier-move">
+      <circle r="9" fill="#8bf3ed" opacity=".14"/>
+      <circle r="6" fill="#8bf3ed" opacity=".22"/>
+      <circle r="4" fill="#0a2329" stroke="#8bf3ed" stroke-width="1.6"/>
+      <circle r="1.8" fill="#e6fdff"/>
+    </g>
+  </g>
+
+  <!-- ================= UNIFIED FOOTER CHROME ================= -->
+  <rect x="28" y="474" width="904" height="50" rx="6" fill="#08151b" stroke="#2c4f5a" stroke-width="1"/>
+
+  <!-- 6 phase pills with thin progress underlines -->
+  <rect x="40" y="478" width="140" height="18" rx="9" fill="#0a1e25" stroke="#274750" stroke-width="1"/>
+  <rect x="50" y="493" width="120" height="3" rx="1.5" fill="#223f48"/>
+  <rect class="prog eff fg1" x="50" y="493" width="120" height="3" rx="1.5" fill="#8bf3ed"/>
+  <text x="110" y="491" class="mono" font-size="11" letter-spacing=".4" text-anchor="middle" fill="#cfeef2">01 · PROMPT</text>
+
+  <rect x="188" y="478" width="140" height="18" rx="9" fill="#0a1e25" stroke="#274750" stroke-width="1"/>
+  <rect x="198" y="493" width="120" height="3" rx="1.5" fill="#223f48"/>
+  <rect class="prog eff fg2" x="198" y="493" width="120" height="3" rx="1.5" fill="#5bd9e2"/>
+  <text x="258" y="491" class="mono" font-size="11" letter-spacing=".4" text-anchor="middle" fill="#cfeef2">02 · GATE</text>
+
+  <rect x="336" y="478" width="140" height="18" rx="9" fill="#0a1e25" stroke="#274750" stroke-width="1"/>
+  <rect x="346" y="493" width="120" height="3" rx="1.5" fill="#223f48"/>
+  <rect class="prog eff fg3" x="346" y="493" width="120" height="3" rx="1.5" fill="#8bf3ed"/>
+  <text x="406" y="491" class="mono" font-size="11" letter-spacing=".4" text-anchor="middle" fill="#cfeef2">03 · KERNEL</text>
+
+  <rect x="484" y="478" width="140" height="18" rx="9" fill="#0a1e25" stroke="#274750" stroke-width="1"/>
+  <rect x="494" y="493" width="120" height="3" rx="1.5" fill="#223f48"/>
+  <rect class="prog eff fg4" x="494" y="493" width="120" height="3" rx="1.5" fill="#74f2bc"/>
+  <text x="554" y="491" class="mono" font-size="11" letter-spacing=".4" text-anchor="middle" fill="#cfeef2">04 · PROOFS</text>
+
+  <rect x="632" y="478" width="140" height="18" rx="9" fill="#0a1e25" stroke="#274750" stroke-width="1"/>
+  <rect x="642" y="493" width="120" height="3" rx="1.5" fill="#223f48"/>
+  <rect class="prog eff fg5" x="642" y="493" width="120" height="3" rx="1.5" fill="#8bf3ed"/>
+  <text x="702" y="491" class="mono" font-size="11" letter-spacing=".4" text-anchor="middle" fill="#cfeef2">05 · VERDICT</text>
+
+  <rect x="780" y="478" width="140" height="18" rx="9" fill="#0a1e25" stroke="#274750" stroke-width="1"/>
+  <rect x="790" y="493" width="120" height="3" rx="1.5" fill="#223f48"/>
+  <rect class="prog eff fg6" x="790" y="493" width="120" height="3" rx="1.5" fill="#74f2bc"/>
+  <text x="850" y="491" class="mono" font-size="11" letter-spacing=".4" text-anchor="middle" fill="#cfeef2">06 · DISPATCH</text>
+
+  <text x="480" y="515" text-anchor="middle" font-size="13" fill="#d8f4f7">Example authorized route → Report; 02 exits to <tspan fill="#8bf3ed">Lookups / handoff</tspan> (no writes); <tspan fill="#ff8b6b" font-weight="600">REVISE</tspan> &amp; <tspan fill="#f7eda8" font-weight="600">HOLD/Unknown</tspan> are alternative paths.</text>
+
+  <!-- Corner registration marks -->
+  <path d="M28 531 V536 H36 M924 536 H932 V531" fill="none" stroke="#53848e" stroke-width="1.2"/>
+</svg>

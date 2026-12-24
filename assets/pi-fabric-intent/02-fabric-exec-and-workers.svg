@@ -1,0 +1,587 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="still" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
+  <title id="title">Pi Fabric Intent · Plate 02 · fabric_exec Kernel, Bridge &amp; Workers</title>
+  <desc id="desc">An LLM proposes one fabric_exec TypeScript call with code and payloads. It passes Pi tool validation and a potentially blocking extension hook, then an example isolated TypeScript profile runs in QuickJS with no direct disk, shell, or network. Four host-side rails cross a controlled JSON bridge: core tools, fabric.tools.search discovery, single-call schema transactions, and async job waits. An exact four-step model admission contract binds preflight, canonical match, and exact launch, then optionally dispatches a least-privilege builder and an independent read-only reviewer. Completion audit verifies same-run observed model and effective effort, reports drift or clamping, and cancellation stops owned IDs and detached tasks separately.</desc>
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="78%">
+      <stop offset="0" stop-color="#102730"/>
+      <stop offset=".55" stop-color="#08151b"/>
+      <stop offset="1" stop-color="#050a0d"/>
+    </radialGradient>
+    <pattern id="reg" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="16" cy="16" r="1" fill="#a1eceb" opacity=".13"/>
+    </pattern>
+    <linearGradient id="chamberGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b2028"/>
+      <stop offset=".6" stop-color="#071319"/>
+      <stop offset="1" stop-color="#040b0e"/>
+    </linearGradient>
+    <radialGradient id="coreGlow">
+      <stop offset="0" stop-color="#8bf3ed" stop-opacity=".34"/>
+      <stop offset=".55" stop-color="#5bd9e2" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#5bd9e2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="scanGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8bf3ed" stop-opacity="0"/>
+      <stop offset=".25" stop-color="#8bf3ed" stop-opacity=".45"/>
+      <stop offset=".5" stop-color="#f7eda8" stop-opacity="1"/>
+      <stop offset=".75" stop-color="#8bf3ed" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#8bf3ed" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <style>
+    text { font-family:'Helvetica Neue', Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .a-rotor, .a-rotor2, .a-ping, .a-check { transform-box: fill-box; transform-origin: center; }
+    .a-prog1, .a-prog2, .a-prog3, .a-prog4 { transform-box: fill-box; transform-origin: left center; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes spinRev { to { transform: rotate(-360deg); } }
+    @keyframes ping3 {
+      0% { opacity:.5; transform: scale(1); }
+      70%, 100% { opacity:0; transform: scale(1.14); }
+    }
+    @keyframes ph1 {
+      0% { opacity:0; }
+      2% { opacity:1; }
+      21% { opacity:1; }
+      25%, 100% { opacity:0; }
+    }
+    @keyframes ph2 {
+      0%, 25% { opacity:0; }
+      27% { opacity:1; }
+      47% { opacity:1; }
+      50%, 100% { opacity:0; }
+    }
+    @keyframes ph3 {
+      0%, 50% { opacity:0; }
+      52% { opacity:1; }
+      72% { opacity:1; }
+      75%, 100% { opacity:0; }
+    }
+    @keyframes ph4 {
+      0%, 77% { opacity:0; }
+      78% { opacity:1; }
+      96% { opacity:1; }
+      99%, 100% { opacity:0; }
+    }
+    @keyframes payload {
+      0% { opacity:0; transform: translateX(-2px); }
+      2% { opacity:1; transform: translateX(0px); }
+      10% { opacity:1; transform: translateX(14px); }
+      20% { opacity:1; transform: translateX(58px); }
+      22.5%, 100% { opacity:0; transform: translateX(66px); }
+    }
+    @keyframes scanBeam {
+      0%, 1% { opacity:0; transform: translateX(0px); }
+      3% { opacity:.85; transform: translateX(6px); }
+      20% { opacity:.85; transform: translateX(190px); }
+      23%, 100% { opacity:0; transform: translateX(196px); }
+    }
+    @keyframes spineRun {
+      0%, 25% { opacity:0; transform: translateY(0px); }
+      26% { opacity:1; transform: translateY(2px); }
+      34% { opacity:1; transform: translateY(243.5px); }
+      35.5%, 100% { opacity:0; transform: translateY(243.5px); }
+    }
+    @keyframes pkt1 {
+      0%, 33.5% { opacity:0; transform: translateX(0px); }
+      34.5% { opacity:1; transform: translateX(4px); }
+      38.5% { opacity:1; transform: translateX(232px); }
+      40%, 100% { opacity:0; transform: translateX(232px); }
+    }
+    @keyframes pkt2 {
+      0%, 36% { opacity:0; transform: translateX(0px); }
+      37% { opacity:1; transform: translateX(4px); }
+      41% { opacity:1; transform: translateX(232px); }
+      42.5%, 100% { opacity:0; transform: translateX(232px); }
+    }
+    @keyframes pkt3 {
+      0%, 38.5% { opacity:0; transform: translateX(0px); }
+      39.5% { opacity:1; transform: translateX(4px); }
+      43.5% { opacity:1; transform: translateX(232px); }
+      45%, 100% { opacity:0; transform: translateX(232px); }
+    }
+    @keyframes pkt4 {
+      0%, 41% { opacity:0; transform: translateX(0px); }
+      42% { opacity:1; transform: translateX(4px); }
+      46% { opacity:1; transform: translateX(232px); }
+      47.5%, 100% { opacity:0; transform: translateX(232px); }
+    }
+    @keyframes dispA {
+      0%, 51% { opacity:0; transform: translate(76px, 0px); }
+      52% { opacity:1; transform: translate(76px, 0px); }
+      57.5% { opacity:1; transform: translate(0px, 0px); }
+      59.5% { opacity:1; transform: translate(0px, 0px); }
+      62% { opacity:1; transform: translate(0px, 5px); }
+      63.5%, 100% { opacity:0; transform: translate(0px, 5px); }
+    }
+    @keyframes dispB {
+      0%, 51% { opacity:0; transform: translate(-76px, 0px); }
+      52% { opacity:1; transform: translate(-76px, 0px); }
+      57.5% { opacity:1; transform: translate(0px, 0px); }
+      59.5% { opacity:1; transform: translate(0px, 0px); }
+      62% { opacity:1; transform: translate(0px, 5px); }
+      63.5%, 100% { opacity:0; transform: translate(0px, 5px); }
+    }
+    @keyframes stubA {
+      0%, 74.5% { opacity:0; transform: translateY(-1px); }
+      75.5% { opacity:1; transform: translateY(-1px); }
+      78% { opacity:1; transform: translateY(1px); }
+      80%, 100% { opacity:0; transform: translateY(1.5px); }
+    }
+    @keyframes stubB {
+      0%, 74.5% { opacity:0; transform: translateY(-1px); }
+      75.5% { opacity:1; transform: translateY(-1px); }
+      78% { opacity:1; transform: translateY(1px); }
+      80%, 100% { opacity:0; transform: translateY(1.5px); }
+    }
+    @keyframes returnRun {
+      0%, 83% { opacity:0; transform: translate(0px, 0px); }
+      84.5% { opacity:1; transform: translate(0px, 0px); }
+      86% { opacity:1; transform: translate(-14px, 0px); }
+      92% { opacity:1; transform: translate(-14px, 74px); }
+      97% { opacity:1; transform: translate(-506px, 74px); }
+      98.5% { opacity:0; transform: translate(-506px, 71px); }
+      100% { opacity:0; transform: translate(-506px, 71px); }
+    }
+    @keyframes checkPulse {
+      0%, 77% { opacity:.55; transform: scale(.96); }
+      78.5% { opacity:1; transform: scale(1.1); }
+      84% { opacity:1; transform: scale(1); }
+      96% { opacity:1; transform: scale(1); }
+      99%, 100% { opacity:.55; transform: scale(.96); }
+    }
+    @keyframes prog1 {
+      0% { opacity:0; transform: scaleX(0); }
+      1% { opacity:1; transform: scaleX(0); }
+      22% { opacity:1; transform: scaleX(1); }
+      25%, 100% { opacity:0; transform: scaleX(1); }
+    }
+    @keyframes prog2 {
+      0%, 26% { opacity:0; transform: scaleX(0); }
+      27% { opacity:1; transform: scaleX(0); }
+      47% { opacity:1; transform: scaleX(1); }
+      50%, 100% { opacity:0; transform: scaleX(1); }
+    }
+    @keyframes prog3 {
+      0%, 51% { opacity:0; transform: scaleX(0); }
+      52% { opacity:1; transform: scaleX(0); }
+      72% { opacity:1; transform: scaleX(1); }
+      75%, 100% { opacity:0; transform: scaleX(1); }
+    }
+    @keyframes prog4 {
+      0%, 76% { opacity:0; transform: scaleX(0); }
+      77% { opacity:1; transform: scaleX(0); }
+      96% { opacity:1; transform: scaleX(1); }
+      98%, 100% { opacity:0; transform: scaleX(1); }
+    }
+    @keyframes f1 {
+      0%, 22% { opacity:1; }
+      25%, 97% { opacity:0; }
+      100% { opacity:1; }
+    }
+    @keyframes f2 {
+      0%, 22% { opacity:0; }
+      25%, 47% { opacity:1; }
+      50%, 100% { opacity:0; }
+    }
+    @keyframes f3 {
+      0%, 47% { opacity:0; }
+      50%, 72% { opacity:1; }
+      75%, 100% { opacity:0; }
+    }
+    @keyframes f4 {
+      0%, 75% { opacity:0; }
+      77%, 96% { opacity:1; }
+      99%, 100% { opacity:0; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #still:not(:target) .a-rotor { animation: spin 12s linear infinite; }
+      #still:not(:target) .a-rotor2 { animation: spinRev 12s linear infinite; }
+      #still:not(:target) .a-ping { animation: ping3 3s ease-out infinite; }
+      #still:not(:target) .a-p1 { animation: ph1 12s linear infinite; }
+      #still:not(:target) .a-p2 { animation: ph2 12s linear infinite; }
+      #still:not(:target) .a-p3 { animation: ph3 12s linear infinite; }
+      #still:not(:target) .a-p4 { animation: ph4 12s linear infinite; }
+      #still:not(:target) .a-payload { animation: payload 12s linear infinite; }
+      #still:not(:target) .a-scan { animation: scanBeam 12s linear infinite; }
+      #still:not(:target) .a-spine { animation: spineRun 12s linear infinite; }
+      #still:not(:target) .a-pkt1 { animation: pkt1 12s linear infinite; }
+      #still:not(:target) .a-pkt2 { animation: pkt2 12s linear infinite; }
+      #still:not(:target) .a-pkt3 { animation: pkt3 12s linear infinite; }
+      #still:not(:target) .a-pkt4 { animation: pkt4 12s linear infinite; }
+      #still:not(:target) .a-dispA { animation: dispA 12s linear infinite; }
+      #still:not(:target) .a-dispB { animation: dispB 12s linear infinite; }
+      #still:not(:target) .a-stubA { animation: stubA 12s linear infinite; }
+      #still:not(:target) .a-stubB { animation: stubB 12s linear infinite; }
+      #still:not(:target) .a-return { animation: returnRun 12s linear infinite; }
+      #still:not(:target) .a-check { animation: checkPulse 12s linear infinite; }
+      #still:not(:target) .a-prog1 { animation: prog1 12s linear infinite; }
+      #still:not(:target) .a-prog2 { animation: prog2 12s linear infinite; }
+      #still:not(:target) .a-prog3 { animation: prog3 12s linear infinite; }
+      #still:not(:target) .a-prog4 { animation: prog4 12s linear infinite; }
+      #still:not(:target) .a-f1 { animation: f1 12s linear infinite; }
+      #still:not(:target) .a-f2 { animation: f2 12s linear infinite; }
+      #still:not(:target) .a-f3 { animation: f3 12s linear infinite; }
+      #still:not(:target) .a-f4 { animation: f4 12s linear infinite; }
+    }
+  </style>
+
+  <!-- dark-glass backdrop and dot registration field -->
+  <rect width="960" height="540" fill="url(#bg)"/>
+  <rect width="960" height="540" fill="url(#reg)"/>
+
+  <!-- unified plate header -->
+  <g id="header">
+    <g transform="translate(28 19) scale(0.72)" aria-hidden="true">
+      <path fill="#abfaf3" d="M0 0H36L31 7H5ZM7 10H28L23 17H12ZM14 20H21L17.5 25Z"/>
+      <path fill="#679ca7" d="M41 0H49L31 25H23Z"/>
+    </g>
+    <text x="76" y="39" class="mono" font-size="14" font-weight="600" fill="#8bf3ed">02 / 06</text>
+    <text x="148" y="39" font-size="19" font-weight="600" fill="#e6fdff">fabric_exec Kernel, Bridge &amp; Workers</text>
+    <text x="832" y="37" class="mono" font-size="11.5" letter-spacing="1.2" fill="#9ec4cd" text-anchor="end">PI FABRIC INTENT · v6.0.4</text>
+    <g aria-hidden="true">
+      <path d="M844 38 L849 24 H858 L853 38 Z" fill="#284750"/>
+      <path d="M858 38 L863 24 H872 L867 38 Z" fill="#f7eda8"/>
+      <path d="M872 38 L877 24 H886 L881 38 Z" fill="#284750"/>
+      <path d="M886 38 L891 24 H900 L895 38 Z" fill="#284750"/>
+      <path d="M900 38 L905 24 H914 L909 38 Z" fill="#284750"/>
+      <path d="M914 38 L919 24 H928 L923 38 Z" fill="#284750"/>
+    </g>
+    <path d="M28 62 H932" stroke="#38616b" stroke-width="1"/>
+    <path d="M28 62 H74 M894 62 H932" stroke="#8af2ed" stroke-width="2"/>
+  </g>
+
+  <!-- LEFT ZONE : MODEL PROPOSAL -->
+  <g id="zone-proposal">
+    <path d="M38 74H198L208 84V454L198 464H38L28 454V84Z" fill="#091920" stroke="#2e5560" stroke-width="1.2"/>
+    <path d="M40 75H92" stroke="#5bd9e2" stroke-width="2.4" opacity=".85"/>
+    <text x="42" y="96" class="mono" font-size="12" fill="#9ec4cd" letter-spacing=".7">01 / MODEL PROPOSAL</text>
+
+    <g id="proposal-card">
+      <path d="M44 106H192L198 112V192L192 198H44L38 192V112Z" fill="#0c212a" stroke="#3c6b77" stroke-width="1.1"/>
+      <path d="M46 106H190" stroke="#5bd9e2" stroke-width="1.4" opacity=".65"/>
+      <text x="48" y="122" class="mono" font-size="11" fill="#ffd269" letter-spacing=".4">LLM · SINGLE CALL</text>
+      <rect x="170" y="109" width="22" height="17" rx="3" fill="#102c36" stroke="#5bd9e2" stroke-width="1"/>
+      <text x="181" y="122" class="mono" font-size="11" fill="#8bf3ed" text-anchor="middle">TS</text>
+      <text x="48" y="141" class="mono" font-size="12" fill="#8bf3ed">fabric_exec({</text>
+      <text x="48" y="156" class="mono" font-size="12" fill="#e6fdff">  code,</text>
+      <text x="48" y="171" class="mono" font-size="12" fill="#e6fdff">  payloads</text>
+      <text x="48" y="186" class="mono" font-size="12" fill="#8bf3ed">})</text>
+      <path class="a-p1" d="M44 106H192L198 112V192L192 198H44L38 192V112Z" fill="#8bf3ed" fill-opacity=".05" stroke="#8bf3ed" stroke-width="1.8" opacity="0"/>
+    </g>
+
+    <text x="42" y="216" class="mono" font-size="11" fill="#9ec4cd" letter-spacing=".8">KEY PRINCIPLES</text>
+
+    <rect x="38" y="222" width="160" height="42" rx="5" fill="#0a1b22" stroke="#2e5560" stroke-width="1"/>
+    <circle cx="48" cy="236" r="2.2" fill="#5bd9e2"/>
+    <text x="56" y="240" font-size="12" font-weight="600" fill="#e6fdff">Batched Promise.all I/O</text>
+    <text x="56" y="254" font-size="11" fill="#9ec4cd">parallel independent calls</text>
+
+    <rect x="38" y="270" width="160" height="40" rx="5" fill="#0a1b22" stroke="#2e5560" stroke-width="1"/>
+    <circle cx="48" cy="284" r="2.2" fill="#5bd9e2"/>
+    <text x="56" y="288" font-size="12" font-weight="600" fill="#e6fdff">Local helpers</text>
+    <text x="56" y="302" font-size="11" fill="#9ec4cd">stay in sandbox</text>
+
+    <rect x="38" y="316" width="160" height="60" rx="5" fill="#0a1b22" stroke="#2e5560" stroke-width="1"/>
+    <circle cx="48" cy="330" r="2.2" fill="#5bd9e2"/>
+    <text x="56" y="334" font-size="12" font-weight="600" fill="#e6fdff">Untrusted input as data</text>
+    <text x="56" y="350" class="mono" font-size="11" fill="#f7eda8">structured data</text>
+    <text x="56" y="366" font-size="11" fill="#9ec4cd">never executable source</text>
+
+    <rect x="38" y="392" width="160" height="54" rx="5" fill="#101f22" stroke="#b5953f" stroke-width="1.1"/>
+    <rect x="39" y="397" width="3" height="44" rx="1.5" fill="#ffd269"/>
+    <text x="118" y="412" class="mono" font-size="11" font-weight="600" fill="#f7eda8" text-anchor="middle">CALLER AUTHORITY ONLY</text>
+    <text x="118" y="431" font-size="11.5" fill="#9ec4cd" text-anchor="middle">cannot widen permissions</text>
+  </g>
+
+  <!-- PI TOOL VALIDATION / BLOCKING EXTENSION HOOK -->
+  <g id="pi-hook">
+    <rect x="211" y="108" width="74" height="98" rx="7" fill="#0a1b22" stroke="#2e5560" stroke-width="1"/>
+    <text x="248" y="123" font-size="11.5" font-weight="700" fill="#f7eda8" text-anchor="middle">PI TOOL</text>
+    <text x="248" y="137" font-size="11" font-weight="600" fill="#e6fdff" text-anchor="middle">VALIDATION</text>
+    <rect x="242" y="145" width="12" height="26" rx="3" fill="#0e2731" stroke="#f7eda8" stroke-width="1.2"/>
+    <path d="M248 151l4 2.2v4.6l-4 2.2l-4-2.2v-4.6Z" fill="none" stroke="#f7eda8" stroke-width="1"/>
+    <circle cx="248" cy="157" r="1.5" fill="#f7eda8"/>
+    <text x="248" y="185" font-size="10.5" fill="#9ec4cd" text-anchor="middle">extension</text>
+    <text x="248" y="198" font-size="10" font-weight="600" fill="#ff8b6b" text-anchor="middle">hook may block</text>
+    <rect class="a-p1" x="211" y="108" width="74" height="98" rx="7" fill="none" stroke="#f7eda8" stroke-width="1.6" opacity="0"/>
+    <g class="a-payload" opacity="0">
+      <rect x="200" y="152" width="15" height="10" rx="2.5" fill="#8bf3ed"/>
+      <rect x="203.5" y="155.4" width="8" height="3.2" rx="1.6" fill="#062027" opacity=".7"/>
+    </g>
+  </g>
+
+  <!-- CENTER ZONE : EXAMPLE ISOLATED TYPESCRIPT PROFILE AND CONTROLLED JSON BRIDGE -->
+  <g id="zone-kernel-bridge">
+    <path d="M298 74H588L598 84V454L588 464H298L288 454V84Z" fill="#091920" stroke="#2e5560" stroke-width="1.2"/>
+    <path d="M300 75H356" stroke="#8bf3ed" stroke-width="2.4" opacity=".85"/>
+    <text x="302" y="96" class="mono" font-size="12" fill="#9ec4cd" letter-spacing=".6">02 / ISOLATED KERNEL &amp; JSON BRIDGE</text>
+
+    <g id="kernel-chamber">
+      <path d="M310 104H576L586 114V228L576 238H310L300 228V114Z" fill="url(#chamberGrad)" stroke="#3c6b77" stroke-width="1.2"/>
+      <path d="M312 109H574L581 116V226L574 233H312L305 226V116Z" fill="none" stroke="#23414a" stroke-width=".8"/>
+      <text x="443" y="120" class="mono" font-size="11" fill="#f7eda8" text-anchor="middle" letter-spacing=".2">EXAMPLE: ISOLATED TYPESCRIPT PROFILE</text>
+      <circle cx="443" cy="169" r="44" fill="url(#coreGlow)" opacity=".85"/>
+      <g fill="none" stroke="#5bd9e2" stroke-width="1.2">
+        <path d="M443 126V134 M443 204V212 M400 169H408 M478 169H486"/>
+      </g>
+      <g class="a-rotor">
+        <circle cx="443" cy="169" r="37" pathLength="100" fill="none" stroke="#5bd9e2" stroke-width="1.5" stroke-dasharray="58 4 8 4 16 10"/>
+        <circle cx="443" cy="169" r="40.5" pathLength="100" fill="none" stroke="#f7eda8" stroke-width="1.1" stroke-dasharray="2 8" opacity=".8"/>
+      </g>
+      <g class="a-rotor2">
+        <circle cx="443" cy="169" r="31" pathLength="100" fill="none" stroke="#8bf3ed" stroke-width=".9" stroke-dasharray="3 7" opacity=".65"/>
+      </g>
+      <circle cx="443" cy="169" r="28" fill="#07151b" stroke="#8bf3ed" stroke-width="1.6"/>
+      <circle class="a-ping" cx="443" cy="169" r="28" fill="none" stroke="#8bf3ed" stroke-width="1" opacity=".22"/>
+      <text x="443" y="173.5" class="mono" font-size="12" font-weight="700" fill="#e6fdff" text-anchor="middle">QuickJS</text>
+      <text x="443" y="225" font-size="11.5" fill="#f7eda8" text-anchor="middle">No direct disk, shell, or network</text>
+      <rect class="a-scan" x="312" y="232" width="68" height="2" fill="url(#scanGrad)" opacity="0"/>
+      <path class="a-p1" d="M310 104H576L586 114V228L576 238H310L300 228V114Z" fill="#8bf3ed" fill-opacity=".04" stroke="#8bf3ed" stroke-width="2.2" opacity="0"/>
+    </g>
+
+    <!-- incoming validation connector above opaque kernel background/chamber so arrowhead stays crisp -->
+    <g id="validation-connector">
+      <path d="M198 157H211M285 157H292" stroke="#5bd9e2" stroke-width="1.4" fill="none" opacity=".85"/>
+      <path d="M292 152.5L300 157L292 161.5Z" fill="#8bf3ed"/>
+    </g>
+
+    <g id="bridge-spine">
+      <path d="M300 169H294V433.5 M294 276.5H300 M294 323.5H300 M294 378.5H300 M294 433.5H300" fill="none" stroke="#5bd9e2" stroke-width="1.3" opacity=".6"/>
+      <circle cx="300" cy="169" r="2.6" fill="#0b1f27" stroke="#8bf3ed" stroke-width="1.2"/>
+      <circle cx="300" cy="276.5" r="2.8" fill="#0b1f27" stroke="#8bf3ed" stroke-width="1.2"/>
+      <circle cx="300" cy="323.5" r="2.8" fill="#0b1f27" stroke="#8bf3ed" stroke-width="1.2"/>
+      <circle cx="300" cy="378.5" r="2.8" fill="#0b1f27" stroke="#8bf3ed" stroke-width="1.2"/>
+      <circle cx="300" cy="433.5" r="2.8" fill="#0b1f27" stroke="#8bf3ed" stroke-width="1.2"/>
+      <circle class="a-spine" cx="294" cy="190" r="2.6" fill="#ffd269" opacity="0"/>
+    </g>
+
+    <text x="300" y="250" class="mono" font-size="11" font-weight="600" fill="#8bf3ed" letter-spacing=".2">CONTROLLED BRIDGE</text>
+    <text x="584" y="250" class="mono" font-size="10.5" fill="#9ec4cd" text-anchor="end">4 HOST RAILS</text>
+
+    <g id="rail-1">
+      <path d="M306 258H574L580 264V294L574 300H306L300 294V264Z" fill="#0c212a" stroke="#2e5560" stroke-width="1.1"/>
+      <rect x="304" y="265" width="3" height="24" rx="1.5" fill="#5bd9e2" opacity=".85"/>
+      <circle cx="300" cy="276.5" r="2.8" fill="#0b1f27" stroke="#8bf3ed" stroke-width="1.2"/>
+      <circle cx="572" cy="276.5" r="3" fill="#0b1f27" stroke="#8bf3ed" stroke-width="1.3"/>
+      <path d="M584 272.5l4 4l-4 4" fill="none" stroke="#8bf3ed" stroke-width="1.2" opacity=".85" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="308" y="294.5" width="260" height="5" rx="2.5" fill="#06141a" stroke="#1c3a43" stroke-width=".6"/>
+      <g class="a-pkt1" opacity="0">
+        <rect x="312" y="295.5" width="16" height="3" rx="1.5" fill="#8bf3ed"/>
+      </g>
+      <text x="314" y="274" font-size="12.5" font-weight="600" fill="#e6fdff"><tspan fill="#ffd269">01</tspan> · Core tools</text>
+      <text x="314" y="289" class="mono" font-size="11" fill="#9ec4cd">pi.read · pi.grep · pi.edit · pi.bash</text>
+      <path class="a-p2" d="M306 258H574L580 264V294L574 300H306L300 294V264Z" fill="#8bf3ed" fill-opacity=".05" stroke="#8bf3ed" stroke-width="1.8" opacity="0"/>
+    </g>
+
+    <g id="rail-2">
+      <path d="M306 305H574L580 311V341L574 347H306L300 341V311Z" fill="#0c212a" stroke="#2e5560" stroke-width="1.1"/>
+      <rect x="304" y="312" width="3" height="24" rx="1.5" fill="#5bd9e2" opacity=".85"/>
+      <circle cx="300" cy="323.5" r="2.8" fill="#0b1f27" stroke="#8bf3ed" stroke-width="1.2"/>
+      <circle cx="572" cy="323.5" r="3" fill="#0b1f27" stroke="#8bf3ed" stroke-width="1.3"/>
+      <path d="M584 319.5l4 4l-4 4" fill="none" stroke="#8bf3ed" stroke-width="1.2" opacity=".85" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="308" y="341.5" width="260" height="5" rx="2.5" fill="#06141a" stroke="#1c3a43" stroke-width=".6"/>
+      <g class="a-pkt2" opacity="0">
+        <rect x="312" y="342.5" width="16" height="3" rx="1.5" fill="#8bf3ed"/>
+      </g>
+      <text x="314" y="321" font-size="12.5" font-weight="600" fill="#e6fdff"><tspan fill="#ffd269">02</tspan> · On-demand discovery</text>
+      <text x="314" y="336" class="mono" font-size="11" fill="#9ec4cd">fabric.tools.search → describe → call</text>
+      <path class="a-p2" d="M306 305H574L580 311V341L574 347H306L300 341V311Z" fill="#8bf3ed" fill-opacity=".05" stroke="#8bf3ed" stroke-width="1.8" opacity="0"/>
+    </g>
+
+    <g id="rail-3">
+      <path d="M306 352H574L580 358V404L574 410H306L300 404V358Z" fill="#0c212a" stroke="#2e5560" stroke-width="1.1"/>
+      <rect x="304" y="359" width="3" height="40" rx="1.5" fill="#5bd9e2" opacity=".85"/>
+      <circle cx="300" cy="378.5" r="2.8" fill="#0b1f27" stroke="#8bf3ed" stroke-width="1.2"/>
+      <circle cx="572" cy="378.5" r="3" fill="#0b1f27" stroke="#8bf3ed" stroke-width="1.3"/>
+      <path d="M584 374.5l4 4l-4 4" fill="none" stroke="#8bf3ed" stroke-width="1.2" opacity=".85" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="308" y="403.5" width="260" height="5" rx="2.5" fill="#06141a" stroke="#1c3a43" stroke-width=".6"/>
+      <g class="a-pkt3" opacity="0">
+        <rect x="312" y="404.5" width="16" height="3" rx="1.5" fill="#8bf3ed"/>
+      </g>
+      <text x="314" y="367" font-size="12.5" font-weight="600" fill="#e6fdff"><tspan fill="#ffd269">03</tspan> · Schema tx</text>
+      <text x="314" y="382" class="mono" font-size="11" fill="#e6fdff">hypothesize → verify → commit</text>
+      <text x="314" y="396" font-size="11" fill="#f7eda8">(1 call; verified + fresh cert + authority)</text>
+      <path class="a-p2" d="M306 352H574L580 358V404L574 410H306L300 404V358Z" fill="#8bf3ed" fill-opacity=".05" stroke="#8bf3ed" stroke-width="1.8" opacity="0"/>
+    </g>
+
+    <g id="rail-4">
+      <path d="M306 415H574L580 421V451L574 457H306L300 451V421Z" fill="#0c212a" stroke="#2e5560" stroke-width="1.1"/>
+      <rect x="304" y="422" width="3" height="24" rx="1.5" fill="#5bd9e2" opacity=".85"/>
+      <circle cx="300" cy="433.5" r="2.8" fill="#0b1f27" stroke="#8bf3ed" stroke-width="1.2"/>
+      <circle cx="572" cy="433.5" r="3" fill="#0b1f27" stroke="#8bf3ed" stroke-width="1.3"/>
+      <path d="M584 429.5l4 4l-4 4" fill="none" stroke="#8bf3ed" stroke-width="1.2" opacity=".85" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="308" y="451.5" width="260" height="5" rx="2.5" fill="#06141a" stroke="#1c3a43" stroke-width=".6"/>
+      <g class="a-pkt4" opacity="0">
+        <rect x="312" y="452.5" width="16" height="3" rx="1.5" fill="#8bf3ed"/>
+      </g>
+      <text x="314" y="431" font-size="12.5" font-weight="600" fill="#e6fdff"><tspan fill="#ffd269">04</tspan> · Async jobs</text>
+      <text x="314" y="446" class="mono" font-size="11" fill="#9ec4cd">tasks.wait · agents.wait (no polling)</text>
+      <path class="a-p2" d="M306 415H574L580 421V451L574 457H306L300 451V421Z" fill="#8bf3ed" fill-opacity=".05" stroke="#8bf3ed" stroke-width="1.8" opacity="0"/>
+    </g>
+  </g>
+
+  <!-- RIGHT ZONE : OPTIONAL MULTI-WORKER COORDINATION -->
+  <g id="zone-workers">
+    <path d="M630 74H922L932 84V454L922 464H630L620 454V84Z" fill="#091920" stroke="#2e5560" stroke-width="1.2"/>
+    <path d="M634 75H696" stroke="#5bd9e2" stroke-width="2.4" opacity=".85"/>
+    <text x="634" y="94" class="mono" font-size="12" fill="#9ec4cd" letter-spacing=".4">03 / OPTIONAL MULTI-WORKER COORDINATION</text>
+
+    <g id="admission">
+      <path d="M632 102H920L926 108V224L920 230H632L626 224V108Z" fill="#0e2126" stroke="#b5953f" stroke-width="1.2"/>
+      <path d="M636 102H916" stroke="#ffd269" stroke-width="1.6" opacity=".8"/>
+      <text x="634" y="116" class="mono" font-size="11.5" font-weight="600" fill="#f7eda8" letter-spacing=".4">EXACT MODEL ADMISSION</text>
+      <text x="918" y="116" class="mono" font-size="11" fill="#9ec4cd" text-anchor="end">4-STEP CONTRACT</text>
+
+      <text x="634" y="132" font-size="11" font-weight="700" fill="#f7eda8">1 Preflight</text>
+      <text x="688" y="132" class="mono" font-size="11" fill="#8bf3ed">agents.models({runner:"pi",model})</text>
+
+      <text x="634" y="148" font-size="11" font-weight="700" fill="#f7eda8">2 Match</text>
+      <text x="688" y="148" class="mono" font-size="11" fill="#8bf3ed">canonical provider/id === key</text>
+      <text x="652" y="162" font-size="11" fill="#ff8b6b">else report gap &amp; skip; no silent substitution</text>
+
+      <text x="634" y="178" font-size="11" font-weight="700" fill="#f7eda8">3 Launch</text>
+      <text x="688" y="178" class="mono" font-size="11" fill="#8bf3ed">exact key + modelMatch:"exact"</text>
+      <text x="652" y="192" class="mono" font-size="11" fill="#9ec4cd">+ requested thinking</text>
+
+      <text x="634" y="208" font-size="11" font-weight="700" fill="#f7eda8">4 Audit</text>
+      <text x="688" y="208" class="mono" font-size="11" fill="#8bf3ed">verify same run's observed model</text>
+      <text x="652" y="222" font-size="11" fill="#e6fdff">+ effective effort · report drift/clamping</text>
+
+      <path class="a-p3" d="M632 102H920L926 108V224L920 230H632L626 224V108Z" fill="#ffd269" fill-opacity=".04" stroke="#ffd269" stroke-width="2.2" opacity="0"/>
+    </g>
+
+    <!-- forward dispatch connector from controlled bridge to admission gate -->
+    <g id="forward-connector">
+      <path d="M592 250H608V165H620" fill="none" stroke="#5bd9e2" stroke-width="5" opacity=".12" stroke-linejoin="round"/>
+      <path d="M592 250H608V165H620" fill="none" stroke="#5bd9e2" stroke-width="1.8" opacity=".95" stroke-linejoin="round"/>
+      <path d="M620 160.5L626 165L620 169.5Z" fill="#5bd9e2"/>
+      <circle cx="592" cy="250" r="2.4" fill="#0b1f27" stroke="#5bd9e2" stroke-width="1.2"/>
+    </g>
+
+    <!-- dispatch fork into worker cards -->
+    <g id="dispatch-link">
+      <path d="M776 230V238 M700 238H852 M700 238V243 M852 238V243" fill="none" stroke="#5bd9e2" stroke-width="1.3" opacity=".9"/>
+      <circle cx="776" cy="238" r="2.2" fill="#0b1f27" stroke="#8bf3ed" stroke-width="1.1"/>
+      <path d="M696 243L700 248L704 243Z" fill="#8bf3ed"/>
+      <path d="M848 243L852 248L856 243Z" fill="#8bf3ed"/>
+      <circle class="a-dispA" cx="700" cy="238" r="2.6" fill="#8bf3ed" opacity="0"/>
+      <circle class="a-dispB" cx="852" cy="238" r="2.6" fill="#8bf3ed" opacity="0"/>
+    </g>
+
+    <g id="worker-a">
+      <path d="M636 248H764L770 254V356L764 362H636L630 356V254Z" fill="#0b1e25" stroke="#3c6b77" stroke-width="1.1"/>
+      <path d="M640 248H760" stroke="#5bd9e2" stroke-width="1.8" opacity=".75"/>
+      <text x="640" y="263" class="mono" font-size="11" fill="#8bf3ed" letter-spacing=".6">WORKER A</text>
+      <g fill="none" stroke="#5bd9e2" stroke-width="1.1">
+        <circle cx="754" cy="259" r="5" fill="#0a2028"/>
+        <path d="M751.5 259H756.5 M754 256.5V261.5" stroke="#8bf3ed"/>
+      </g>
+      <text x="640" y="281" font-size="15" font-weight="600" fill="#e6fdff">Builder</text>
+      <path d="M640 288H760" stroke="#2e5560" stroke-width="1"/>
+      <text x="640" y="304" font-size="12" fill="#e6fdff">Single effect owner</text>
+      <text x="640" y="318" font-size="12" fill="#e6fdff">· receives stops</text>
+      <text x="640" y="332" font-size="12" fill="#e6fdff">· rechecks authority</text>
+      <text x="648" y="346" font-size="12" fill="#e6fdff">at action</text>
+      <path class="a-p3" d="M636 248H764L770 254V356L764 362H636L630 356V254Z" fill="#8bf3ed" fill-opacity=".05" stroke="#8bf3ed" stroke-width="2" opacity="0"/>
+    </g>
+
+    <g id="worker-b">
+      <path d="M788 248H916L922 254V356L916 362H788L782 356V254Z" fill="#0b1e25" stroke="#3c6b77" stroke-width="1.1"/>
+      <path d="M792 248H912" stroke="#5bd9e2" stroke-width="1.8" opacity=".75"/>
+      <text x="792" y="263" class="mono" font-size="11" fill="#8bf3ed" letter-spacing=".6">WORKER B</text>
+      <g>
+        <circle cx="906" cy="259" r="5" fill="#0a2028" stroke="#5bd9e2" stroke-width="1.1"/>
+        <circle cx="906" cy="259" r="1.4" fill="#8bf3ed"/>
+      </g>
+      <text x="792" y="281" font-size="15" font-weight="600" fill="#e6fdff">Reviewer</text>
+      <path d="M792 288H912" stroke="#2e5560" stroke-width="1"/>
+      <text x="792" y="301" class="mono" font-size="11"><tspan fill="#f7eda8">readOnly:</tspan><tspan fill="#8bf3ed"> true</tspan></text>
+      <text x="792" y="314" class="mono" font-size="11"><tspan fill="#f7eda8">shell:</tspan><tspan fill="#8bf3ed"> "deny"</tspan></text>
+      <text x="792" y="327" class="mono" font-size="11"><tspan fill="#f7eda8">recursive:</tspan><tspan fill="#8bf3ed"> false</tspan></text>
+      <text x="792" y="340" class="mono" font-size="11"><tspan fill="#f7eda8">worktree:</tspan><tspan fill="#8bf3ed"> false</tspan></text>
+      <text x="792" y="353" class="mono" font-size="11"><tspan fill="#f7eda8">extensions:</tspan><tspan fill="#8bf3ed"> false</tspan></text>
+      <path class="a-p3" d="M788 248H916L922 254V356L916 362H788L782 356V254Z" fill="#8bf3ed" fill-opacity=".05" stroke="#8bf3ed" stroke-width="2" opacity="0"/>
+    </g>
+
+    <!-- worker results into completion audit -->
+    <g id="audit-links">
+      <path d="M700 362V365 M852 362V365" fill="none" stroke="#74f2bc" stroke-width="1.4" opacity=".9"/>
+      <path d="M697 365L700 368L703 365Z" fill="#74f2bc"/>
+      <path d="M849 365L852 368L855 365Z" fill="#74f2bc"/>
+      <circle class="a-stubA" cx="700" cy="363" r="2" fill="#74f2bc" opacity="0"/>
+      <circle class="a-stubB" cx="852" cy="363" r="2" fill="#74f2bc" opacity="0"/>
+    </g>
+
+    <g id="completion-audit">
+      <path d="M632 368H920L926 374V416L920 422H632L626 416V374Z" fill="#0a2024" stroke="#3f7c72" stroke-width="1.2"/>
+      <path d="M634 372H918L921 375V415L918 418H634L631 415V375Z" fill="none" stroke="#1f4540" stroke-width=".8"/>
+      <path d="M638 368H914" stroke="#74f2bc" stroke-width="1.8" opacity=".85"/>
+      <rect x="628" y="378" width="3" height="36" rx="1.5" fill="#74f2bc" opacity=".7"/>
+      <text x="638" y="384" class="mono" font-size="11.5" font-weight="600" fill="#74f2bc" letter-spacing=".8">COMPLETION AUDIT</text>
+      <g class="a-check" opacity="1">
+        <circle cx="900" cy="379" r="7.5" fill="#0d2a29" stroke="#74f2bc" stroke-width="1.2"/>
+        <path d="M896.4 379l2.6 2.6l5-5.2" fill="none" stroke="#74f2bc" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <text x="638" y="399" font-size="12" font-weight="500" fill="#e6fdff">Observed model + effective effort verified</text>
+      <rect x="638" y="405" width="276" height="15" rx="4" fill="#0d2426" stroke="#3f7c72" stroke-width="1"/>
+      <text x="776" y="416" font-size="11" fill="#f7eda8" text-anchor="middle">same run · report drift / clamping</text>
+      <path class="a-p4" d="M632 368H920L926 374V416L920 422H632L626 416V374Z" fill="#74f2bc" fill-opacity=".05" stroke="#74f2bc" stroke-width="2.4" opacity="0"/>
+    </g>
+
+    <!-- distinct cancellation note, separate from normal audit -->
+    <g id="cancel-note">
+      <path d="M632 426H920L926 432V454L920 460H632L626 454V432Z" fill="#141b1c" stroke="#8a6a3a" stroke-width="1.1"/>
+      <rect x="629" y="432" width="3" height="22" rx="1.5" fill="#ffd269"/>
+      <text x="640" y="442" font-size="11" font-weight="600" fill="#f7eda8">On cancel: stop owned IDs + detached tasks;</text>
+      <text x="640" y="455" font-size="11" fill="#d8f4f7">confirm &amp; reconcile · terminal wait = ack; list/read = passive</text>
+    </g>
+  </g>
+
+  <!-- RETURN RECEIPT PATH (bottom perimeter, visually separate from forward connector) -->
+  <g id="return-path">
+    <path d="M626 395H612V469H120" fill="none" stroke="#74f2bc" stroke-width="1.4" opacity=".55" stroke-linejoin="round"/>
+    <path d="M115.5 469L120 463.5L124.5 469Z" fill="#74f2bc"/>
+    <circle cx="626" cy="395" r="2.2" fill="#0b1f27" stroke="#74f2bc" stroke-width="1"/>
+    <circle class="a-return" cx="626" cy="395" r="3.2" fill="#74f2bc" opacity="0"/>
+  </g>
+
+  <!-- footer rail with thin phase progress underlines and resting takeaway -->
+  <g id="footer">
+    <rect x="28" y="474" width="904" height="50" rx="6" fill="#08151b" stroke="#2c4f5a" stroke-width="1"/>
+
+    <g>
+      <rect x="42" y="480" width="210" height="16" rx="4" fill="#0b1d24" stroke="#2e5560" stroke-width="1"/>
+      <rect class="a-f1" x="42" y="480" width="210" height="16" rx="4" fill="none" stroke="#8bf3ed" stroke-width="1.2" opacity="0"/>
+      <text x="54" y="491.5" class="mono" font-size="11" fill="#d8f4f7" letter-spacing=".4">01 TYPE-CHECK</text>
+      <rect x="42" y="499" width="210" height="3" rx="1.5" fill="#17343d"/>
+      <rect class="a-prog1" x="42" y="499" width="210" height="3" rx="1.5" fill="#8bf3ed" opacity="0"/>
+    </g>
+    <g>
+      <rect x="264" y="480" width="210" height="16" rx="4" fill="#0b1d24" stroke="#2e5560" stroke-width="1"/>
+      <rect class="a-f2" x="264" y="480" width="210" height="16" rx="4" fill="none" stroke="#8bf3ed" stroke-width="1.2" opacity="0"/>
+      <text x="276" y="491.5" class="mono" font-size="11" fill="#d8f4f7" letter-spacing=".4">02 JSON BRIDGE</text>
+      <rect x="264" y="499" width="210" height="3" rx="1.5" fill="#17343d"/>
+      <rect class="a-prog2" x="264" y="499" width="210" height="3" rx="1.5" fill="#8bf3ed" opacity="0"/>
+    </g>
+    <g>
+      <rect x="486" y="480" width="210" height="16" rx="4" fill="#0b1d24" stroke="#2e5560" stroke-width="1"/>
+      <rect class="a-f3" x="486" y="480" width="210" height="16" rx="4" fill="none" stroke="#8bf3ed" stroke-width="1.2" opacity="0"/>
+      <text x="498" y="491.5" class="mono" font-size="11" fill="#d8f4f7" letter-spacing=".4">03 EXACT PINNING</text>
+      <rect x="486" y="499" width="210" height="3" rx="1.5" fill="#17343d"/>
+      <rect class="a-prog3" x="486" y="499" width="210" height="3" rx="1.5" fill="#8bf3ed" opacity="0"/>
+    </g>
+    <g>
+      <rect x="708" y="480" width="210" height="16" rx="4" fill="#0b1d24" stroke="#2e5560" stroke-width="1"/>
+      <rect class="a-f4" x="708" y="480" width="210" height="16" rx="4" fill="none" stroke="#8bf3ed" stroke-width="1.2" opacity="0"/>
+      <text x="720" y="491.5" class="mono" font-size="11" fill="#d8f4f7" letter-spacing=".4">04 COMPLETION AUDIT</text>
+      <rect x="708" y="499" width="210" height="3" rx="1.5" fill="#17343d"/>
+      <rect class="a-prog4" x="708" y="499" width="210" height="3" rx="1.5" fill="#8bf3ed" opacity="0"/>
+    </g>
+
+    <text x="42" y="516" font-size="13" fill="#d8f4f7"><tspan fill="#8bf3ed">Isolated TypeScript/QuickJS sandbox</tspan> crosses a controlled host bridge; <tspan fill="#f7eda8">optional workers run least-privilege</tspan> under exact model admission.</text>
+  </g>
+
+  <!-- corner registration marks -->
+  <path d="M28 531 V536 H36 M924 536 H932 V531" fill="none" stroke="#53848e" stroke-width="1.2"/>
+</svg>
