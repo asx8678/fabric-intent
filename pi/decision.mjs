@@ -1,5 +1,5 @@
 function evaluate(c, rows) {
-  const text = x => typeof x === "string" && x.trim() !== "";
+  const text = x => typeof x === "string" && /[^\s\x00-\x1f\x7f-\x9f]/u.test(x);
   if (!c || ![c.operation, c.contract, c.revision].every(text) ||
       !["local", "shared"].includes(c.mode) || !Array.isArray(c.requirements) ||
       !c.requirements.length || !c.requirements.every(text) ||
@@ -40,7 +40,10 @@ async function guarded(pin, io) {
   // Never await the last check: the resource call must start on this same turn.
   const confirm = snapshot => {
     const first = decide(snapshot);
-    return first === "ACCEPT" ? decide(io.current()) : first;
+    if (first === "HOLD") return first;
+    const current = decide(io.current());
+    // A stale mismatch neither authorizes dispatch nor proves a current defect.
+    return first === "REVISE" && current === "ACCEPT" ? "HOLD" : current;
   };
   try {
     const {store, attempt} = shared ? io : {};

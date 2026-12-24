@@ -13,13 +13,15 @@ const CONTRADICTORY_PROOF_OUTCOMES=new Set(['refuted','failed','unknown','blocke
 
 // Only the trusted runner knows execution identity. Rows and calls are not 1:1.
 function accounting(){
-  const receipts=new Map(),proofs=new Map(),covered=new Set()
+  const receipts=new Map(),proofs=new Map(),covered=new Set(),conflicts=new Set()
   let complete=true,finished=true
   function begin(plan){
     finished=false
     for(const c of plan.checks)if(c.kind==='proof')proofs.set(c.id,c.rid)
   }
   function record(rid,e){
+    // Negative evidence survives missing telemetry and later claims of success.
+    if(id(e?.id)&&CONTRADICTORY_PROOF_OUTCOMES.has(e.outcome))conflicts.add(e.id)
     if(![...proofs.values()].includes(rid)||!id(e?.id)||!id(e.method)||
        !['proved','refuted','failed','unknown','cached','blocked'].includes(e.outcome)){
       complete=false;return
@@ -27,7 +29,9 @@ function accounting(){
     const backend=['CPU','GPU','mixed'].includes(e.backend)?e.backend:'unknown'
     const prior=receipts.get(e.id)
     if(prior){
-      if(prior.method!==e.method||prior.backend!==backend||prior.outcome!==e.outcome)complete=false
+      const conflict=prior.method!==e.method||prior.outcome!==e.outcome
+      if(conflict)conflicts.add(e.id)
+      if(conflict||prior.backend!==backend)complete=false
       else if(!prior.requirements.includes(rid))prior.requirements.push(rid)
     }else if(receipts.size<128){
       receipts.set(e.id,{id:e.id,method:e.method,backend,outcome:e.outcome,requirements:[rid]})
@@ -49,7 +53,8 @@ function accounting(){
     const blocked=executions.filter(e=>e.outcome==='blocked').length
     return {runs:complete&&finished?executions.length-cacheHits-blocked:null,cacheHits,blocked,executions}
   }
-  return {begin,record,finish,summary}
+  const contradicts=e=>CONTRADICTORY_PROOF_OUTCOMES.has(e?.outcome)||conflicts.has(e?.id)
+  return {begin,record,finish,summary,contradicts}
 }
 
 function fingerprint(paths,authorize,assertLive){
@@ -104,6 +109,10 @@ function snapshot(host,operation,authorize,assertLive){
 export function verifier(binding,session,sharedState){
   const operations=Object.freeze([...binding.keys()])
   if(!text(session)||!operations.length||operations.length>32||!operations.every(id))throw Error('bad binding')
+  for(const operation of operations){
+    const host=binding.get(operation)
+    if(!['canCheck','describe','observe'].every(key=>typeof host?.[key]==='function'))throw Error('bad binding')
+  }
   const lifetime=new AbortController(),cache=new Map()
   const busy=sharedState?.busy??new Map()
   const uncertain=sharedState?.uncertain??new Set()
@@ -144,7 +153,9 @@ export function verifier(binding,session,sharedState){
       assertLive()
       let stop
       try {
-        const aborted=new Promise((_,reject)=>{stop=()=>reject(Error('cancelled'));signal.addEventListener('abort',stop,{once:true})})
+        // Wake the race and let assertLive reject. The runner can abort and
+        // throw synchronously before Promise.race attaches its handlers.
+        const aborted=new Promise(resolve=>{stop=()=>resolve();signal.addEventListener('abort',stop,{once:true})})
         let settled=false
         const tracked=Promise.resolve(fn()).then(
           v=>{settled=true;return v},
@@ -186,7 +197,7 @@ export function verifier(binding,session,sharedState){
         const rows=[], failed=[], seen=new Set(), gaps=new Set()
         for(const o of observations){
           const c=plan.checks.find(c=>c.id===o?.id)
-          const proofContradiction=c?.kind==='proof'&&o?.execution&&CONTRADICTORY_PROOF_OUTCOMES.has(o.execution.outcome)
+          const proofContradiction=c?.kind==='proof'&&meter.contradicts(o.execution)
           if(!c||!equal(o.context,context)||!text(o.evidence)||seen.has(o.evidence)||o.source!==c.source||
             o.terminal!=='finished'||o.executed!==true||o.truncated!==false||!text(o.actual)||
             (c.kind==='proof'&&(!equal(o.statement,{law:c.law,body:c.body,domain:c.domain,assumptions:c.assumptions,subject:c.subject})||o.proven!==true||o.checked!==true||o.assumes||(o.replay!==undefined&&o.replay!==true)||proofContradiction))){
@@ -231,13 +242,15 @@ export function verifier(binding,session,sharedState){
         uncertain.add(op)
         return host[key](...values,signal)
       }):undefined
-      const store=host.store&&{
+      const store=plan.mode==='shared'&&typeof host.store?.get==='function'&&typeof host.store.put==='function'&&{
         get:a=>{assertLive();return host.store.get(a,signal)},
         put:a=>{
           assertLive()
+          const current=host.store
+          if(typeof current?.put!=='function')throw Error('missing store method')
           putStarted=true
           uncertain.add(op)
-          return Promise.resolve(host.store.put(a,signal)).then(res=>{putConfirmed=true;return res})
+          return Promise.resolve(current.put(a,signal)).then(res=>{putConfirmed=true;return res})
         },
       }
       const outcome=await bounded(()=>guarded(pin,{inspect,current:confirm,store,attempt,dispatch:call('dispatch'),dispatchIfCurrent:call('dispatchIfCurrent')}))
