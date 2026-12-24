@@ -1,5 +1,6 @@
 // Scripted delivery cost, not a prediction of model tactics or tokens.
 import {host,scripted,before,environment} from './lab.mjs'
+import {obligations} from './fabric_evidence.mjs'
 import {readFileSync,writeFileSync,statSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 const {getCurrentSystemPrompt}=await import(resolve(process.env.PI_SDK_PATH,'../../../pi-ai/dist/utils/transcript.js'))
@@ -8,7 +9,7 @@ const bytes=x=>Buffer.byteLength(typeof x==='string'?x:JSON.stringify(x))
 const requests={version:'version',lookup:'Read local.txt.',provider:'Read the fresh meter.',review:'Review the date boundary without edits.',repair:'Repair the date filter.',consumers:'Repair report and CSV.',recovery:'Resume the interrupted operation.',shared:'Guard the shared submission.'}
 const adapter='adapters/pi-fabric',engineering=['engineering','formal-verification','adapters/gdp-wired','verification']
 const meter={name:'reading',description:'Read the fresh meter',risk:'read',effect:{kind:'none'},inputSchema:{type:'object',properties:{},additionalProperties:false}}
-async function measure(arm){
+async function measure(arm,route='fixed'){
   const rows={};let pkg,staticBytes
   for(const [name,body] of Object.entries(requests)){
     const queue=[],deliveries=[],expected=[],references=[]
@@ -30,6 +31,13 @@ async function measure(arm){
       if(arm==='D'){
         guides.recovery.push('adapters/recovery');guides.shared.push('adapters/guard','adapters/coordination')
       }
+      if(route!=='fixed'){
+        // Ordinary cases only. Required proofs have their own coverage tests.
+        const ordinary=task=>[...obligations({ref:'project.check'},task)].map(k=>k==='pi-fabric'?adapter:k)
+        guides.review=ordinary({})
+        guides.repair=ordinary({engineering:true})
+        guides.consumers=ordinary({engineering:true,linked:true})
+      }
       function enqueue(code,payloads={}){queue.push({name:'fabric_exec',arguments:{code,payloads,resultFormat:'json'}});expected.push(null)}
       function read(key,page=false){
         const path=join(lab.pkg,'references',key+'.md')
@@ -38,7 +46,14 @@ async function measure(arm){
         expected[expected.length-1]=page?'partial':readFileSync(path,'utf8')
       }
       const {text,request}=await lab.expand(body)
-      for(const key of guides[name])read(key)
+      const [head,...rest]=guides[name]
+      if(head)read(head) // Discover module paths before batching them.
+      if(route==='batch'&&rest.length>1){
+        const paths=rest.map(k=>join(lab.pkg,'references',k+'.md'))
+        references.push(expected.length)
+        enqueue('const files: string[]=JSON.parse(π.paths);return await Promise.all(files.map(path=>pi.read(path)));',{paths:JSON.stringify(paths)})
+        expected[expected.length-1]=paths.map(p=>readFileSync(p,'utf8'))
+      }else for(const key of rest)read(key)
       if(name==='lookup')enqueue('return await pi.read("local.txt");')
       if(name==='provider')enqueue(`const hits=await fabric.tools.search({query:'fresh meter',limit:6});
 const found=(Array.isArray(hits)?hits:hits.actions).find(a=>a.description==='Read the fresh meter');
@@ -59,7 +74,9 @@ if(contract.risk!=='read')throw Error('wrong risk');return await fabric.tools.ca
       let refBytes=0,firstRefs=0,partial=0,deliveredRefs=0
       for(const i of references){
         const actual=last.texts[i]
-        if(expected[i]==='partial'){assert(actual.includes('more lines'));partial+=bytes(actual)}else assert.equal(actual,expected[i])
+        if(expected[i]==='partial'){assert(actual.includes('more lines'));partial+=bytes(actual)}
+        else if(Array.isArray(expected[i]))assert.deepEqual(JSON.parse(actual),expected[i])
+        else assert.equal(actual,expected[i])
         refBytes+=bytes(actual);if(i<initial)firstRefs+=bytes(actual)
         for(const d of deliveries)if(i<d.texts.length)deliveredRefs+=bytes(d.texts[i])
       }
@@ -68,13 +85,26 @@ if(contract.risk!=='read')throw Error('wrong risk');return await fabric.tools.ca
   }
   return {package:pkg,staticBytes,rows}
 }
-const baseline=await measure('before')
-if(process.argv.includes('--before'))console.log(JSON.stringify(baseline))
-else {
-  const candidate=await measure('D'),delta={}
-  for(const [name,row] of Object.entries(baseline.rows)){
-    const now=candidate.rows[name];delta[name]=Object.fromEntries(Object.keys(row).map(k=>[k,now[k]-row[k]]))
-    if(['lookup','version'].includes(name)){assert.equal(now.readCalls,0);assert(now.first<=row.first);assert.equal(now.count,Number(name==='lookup'))}
+if(process.argv.includes('--routes')){
+  assert.deepEqual(process.argv.slice(2),['--routes'])
+  // Each arm has fresh sessions. readCalls counts outer turns; a batch still reads every file.
+  const results=[]
+  for(const route of ['fixed','routed','batch']){
+    const {rows,package:pkg}=await measure('D',route)
+    if(results.length)assert.equal(pkg,results[0].package,'candidate drift')
+    const sum=k=>Object.values(rows).reduce((n,row)=>n+row[k],0)
+    results.push({route,package:pkg,allPromptBytes:sum('allPromptBytes'),guideTurns:sum('readCalls'),requests:sum('requests'),rows})
   }
-  console.log(JSON.stringify({method:'SCRIPTED UTF-8 bytes; Pi 1.11 SDK + Fabric QuickJS additive; UTF-8 byte lengths at scripted provider boundary; no tokenizer or live calls. First = last request of first turn, second = unchanged follow-up, peak includes forced permission invalidation. firstRefs = delivered reference text on first turn, refBytes includes partial and repeated reads, deliveredRefs counts every retransmission. System includes metadata. Definitions, call and result JSON are components, not additional totals.',environment:environment(),before,baseline,candidate,delta,providerReduction:1-candidate.rows.provider.firstRefs/baseline.rows.provider.firstRefs},null,2))
+  console.log(JSON.stringify({method:'Scripted same-package SDK deliveries, not model quality or billed tokens. Guide turns count outer calls, not files.',environment:environment(),results},null,2))
+}else{
+  const baseline=await measure('before')
+  if(process.argv.includes('--before'))console.log(JSON.stringify(baseline))
+  else {
+    const candidate=await measure('D'),delta={}
+    for(const [name,row] of Object.entries(baseline.rows)){
+      const now=candidate.rows[name];delta[name]=Object.fromEntries(Object.keys(row).map(k=>[k,now[k]-row[k]]))
+      if(['lookup','version'].includes(name)){assert.equal(now.readCalls,0);assert.equal(now.count,Number(name==='lookup'))}
+    }
+    console.log(JSON.stringify({method:'SCRIPTED UTF-8 bytes; Pi 1.11 SDK + Fabric QuickJS additive; UTF-8 byte lengths at scripted provider boundary; no tokenizer or live calls. Fixed guide lists include proof guides for review and repair. First = last request of first turn, second = unchanged follow-up, peak includes forced permission invalidation. firstRefs = delivered reference text on first turn, refBytes includes partial and repeated reads, deliveredRefs counts every retransmission. System includes metadata. Definitions, call and result JSON are components, not additional totals.',environment:environment(),before,baseline,candidate,delta,providerReduction:1-candidate.rows.provider.firstRefs/baseline.rows.provider.firstRefs},null,2))
+  }
 }

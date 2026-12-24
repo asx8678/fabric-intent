@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-4.0.0.zip"
+python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-4.1.1.zip"
 python3 -B scripts/fabric_intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/fabric-intent-4.0.0.zip" "$lab/repeat.zip"
+cmp "$lab/fabric-intent-4.1.1.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -912,7 +912,7 @@ The [four-arm runbook](../docs/four.md) is separate from the historical pilots. 
 
 ## Required offline law checks (outside the frozen studies)
 
-For FI 4 run `npm test` with the explicit SDK and Fabric paths above. This includes the historical suite and the new FI-specific checked models. No skipped or empty proof family counts. See [the acceptance contract](../docs/acceptance.md).
+For a release run `npm run test:release` with the explicit SDK and Fabric paths above. This includes the historical suite and the FI-specific checked models. No skipped or empty proof family counts. Routine `npm test` needs neither Pi nor GDP-wired. Run `npm run benchmark:context` separately for scripted measurements, not acceptance. See [the acceptance contract](../docs/acceptance.md).
 
 With a trusted local `gdp-wired` resolvable from this checkout, run
 `node scripts/test_proofs.mjs` under an external process deadline in isolation.

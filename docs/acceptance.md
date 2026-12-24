@@ -1,4 +1,32 @@
-# FI 4 acceptance contract · revision 1
+# Fabric Intent 4.1 checks
+
+Choose the check for the work being done. No command here installs software.
+
+| Command | Purpose | Prerequisites |
+|---|---|---|
+| `npm test` | Local verifier and guidance tests, documentation checks and regression checker self-test. Mock host only, no proof claims. | Node.js 22.20+, npm and Python 3.10+ |
+| `npm run test:release` | Offline release validation: checked proofs, actual Pi and Fabric integrations, Python tests, packaging and frozen study replay. | The isolated maintainer setup below, local GDP-wired 0.75.0, and the pinned Git history |
+| `npm run benchmark:context` | Independently measure scripted context delivery against 3.9.0. Writes JSON to stdout; use `npm run --silent benchmark:context` for JSON only. | Same Pi and Fabric paths and Git history; no solver required |
+
+For the last two commands, use an isolated macOS account with Node 26.15.0, Python 3, Git, tar, GNU timeout and sandbox-exec. Set `PI_SDK_PATH` and `PI_FABRIC_PATH` as in [the setup example](#reproduce-the-decision). The release suite is deliberately stricter than the ordinary [skill policy](../SKILL.md#establish-what-would-count). A green local suite does not certify a release.
+
+### Guide delivery comparison (4.1.1)
+
+`npm run --silent benchmark:context -- --routes` compares eight scripted scenarios per mode on the **same** current Pi package. With Pi 1.11.0, Fabric 0.154.2 and Node 26.15.0, the measured totals were:
+
+| Reading strategy | Prompt traffic (decimal MB) | Guide turns | SDK requests |
+|---|---:|---:|---:|
+| Fixed, one guide per call | 4.29 | 37 | 61 |
+| Task-specific, one guide per call | 2.97 | 28 | 52 |
+| Task-specific, batch independent guides | 2.50 | 22 | 46 |
+
+Use the last strategy when the guides fit. Read the adapter first, then batch independent modules. Count a batch as one guide turn, not one file. The harness compares each returned file with the staged bytes. Ordinary review, repair and multi-consumer cases omit unnecessary guides; shared and recovery cases keep their original file sets. A missing required proof is still a blocker. These figures include retransmissions and can vary with serialization. They measure scripted prompt traffic, not elapsed time, cost or agent quality.
+
+By default the context benchmark keeps a fixed reading list (including proof guides for review and repair) to compare equivalent deliveries. It neither predicts agent choices nor sets a size threshold for acceptance. Do not overwrite `docs/context.json`: it identifies the 4.0 package in the archived study.
+
+## Historical record: FI 4.0.0 acceptance contract · revision 1
+
+The rest of this page records the 4.0.0 policy, commands, digests and measurements at `00dbe60`. Use that revision for exact reproduction, not a current checkout.
 
 Source: local implementation request (ground truth, mandatory GDP-wired and adaptive workflows), amended only to permit live council review, not live benchmarking. Implementation baseline `b1782cc117a242e58d5b73f04acdf0335c1a6b86` (FI 3.9.1). The release contract is CHANGELOG.md. Static source, executable model and observed consumer are different evidence.
 

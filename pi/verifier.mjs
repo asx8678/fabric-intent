@@ -27,7 +27,12 @@ function snapshot(host,operation){
       ['assertion','review','proof'].includes(c.kind)&&
       (c.kind!=='review'||(text(plan.author)&&plan.author!==c.source))&&
       (c.kind!=='proof'||[c.law,c.body,c.domain,c.assumptions,c.subject].every(text))))throw Error('binding')
-  if(plan.engineering!==false&&!plan.checks.some(c=>c.kind==='proof'))throw Error('proof coverage')
+  // Opting into an engineering gate requires both kinds of evidence. The host
+  // still owns the mapping from assertions to actual consumers.
+  if(plan.engineering!==false){
+    if(!plan.checks.some(c=>c.kind==='assertion'))throw Error('consumer coverage')
+    if(!plan.checks.some(c=>c.kind==='proof'))throw Error('proof coverage')
+  }
   plan.revision=fingerprint(plan.inputs)
   const pin=JSON.stringify(plan)
   if(pin.length>131072)throw Error('oversize')
@@ -92,6 +97,7 @@ export function verifier(binding,session){
       }
       const inspect=()=>{
         const state=host.inspect(op)
+        if(plan.mode==='shared'&&state?.coordinate!==true)throw Error('coordination')
         if(host.canCheck?.(op)!==true||!current(host,op,pin,signal)||performance.now()>deadline||state?.prior!=='clear'||state.authorized!==true||state.owner!==true)throw Error('live authority or prior')
         return {pin,rows:evidence.rows,authorized:true,prior:'clear',coordinate:state.coordinate===true}
       }
@@ -100,7 +106,7 @@ export function verifier(binding,session){
         const answer=await host[key](...values,signal)
         return answer
       }:undefined
-      const store=host.store&&{get:a=>host.store.get(a,signal),put:a=>{if(!inspect().coordinate)throw Error('coordination');return host.store.put(a,signal)}}
+      const store=host.store&&{get:a=>host.store.get(a,signal),put:a=>{inspect();return host.store.put(a,signal)}}
       const outcome=await bounded(()=>guarded(pin,{inspect,store,attempt,dispatch:call('dispatch'),dispatchIfCurrent:call('dispatchIfCurrent')}))
       // Admission does not imply delivery. Even a timeout consumes the evidence.
       return outcome.admission==='ACCEPT'?{admission:'ACCEPT',completed:outcome.result?.committed===true,attempt}:hold(outcome.reason??'recheck prerequisites and authority')

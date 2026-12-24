@@ -6,6 +6,17 @@ import {tmpdir} from 'node:os'
 import {checkGuidance,pinGuides,obligations} from './fabric_evidence.mjs'
 import {root} from './lab.mjs'
 
+test('routine work omits proof guides without dropping linked or required checks',()=>{
+  const required=task=>[...obligations({ref:'project.check'},task)]
+  assert.deepEqual(required({}),['pi-fabric'])
+  assert.deepEqual(required({engineering:true}),['pi-fabric','engineering'])
+  assert.deepEqual(required({engineering:true,linked:true}),['pi-fabric','engineering','verification'])
+  assert.deepEqual(required({engineering:true,proof:true}),
+    ['pi-fabric','engineering','formal-verification','gdp-wired'])
+  assert.deepEqual(required({proof:true}),['pi-fabric','formal-verification','gdp-wired'])
+  assert(required({engineering:true,guidance:['gdp-wired']}).includes('gdp-wired'))
+})
+
 test('guidance bound to the actual file before each relevant operation',t=>{
   const cwd=mkdtempSync(join(tmpdir(),'fi-guide-'));t.after(()=>rmSync(cwd,{recursive:true,force:true}))
   cpSync(join(root,'references'),join(cwd,'references'),{recursive:true})

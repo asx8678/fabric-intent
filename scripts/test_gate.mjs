@@ -1,14 +1,25 @@
 // Adversarial mock bindings only. Real GDP and real Pi are exercised in test_runtime.
 import {verifier} from '../pi/verifier.mjs'
-import {inputs,binding} from './date_check.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
+import {mkdtempSync,realpathSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 function fixture(t){
   const dir=mkdtempSync(join(tmpdir(),'fi-gate-'));t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  const files=inputs(dir),service={attempts:0,effects:0,admissions:0},host=binding(files,['A','B'],service),plan=host.describe()
+  const files=['orders','config'].map(name=>join(realpathSync(dir),name))
+  for(const file of files)writeFileSync(file,'fixture')
+  const service={attempts:0,effects:0,admissions:0}
+  const plan={operation:'release',task:'month',contract:'v1',scope:'local-preview',target:'preview',
+    generation:'1',mode:'local',inputs:files,requirements:['R1','R2','R3'],checks:[
+      {id:'report',rid:'R1',kind:'assertion',source:'report',expected:'["A","B"]'},
+      {id:'csv',rid:'R2',kind:'assertion',source:'csv',expected:'["A","B"]'},
+      {id:'bounds',rid:'R3',kind:'proof',source:'GDP',expected:'proven',law:'month',
+        body:'1 <= day < 32',domain:'natural',assumptions:'none',subject:'bounds'}
+    ]}
+  const host={describe:()=>plan,canCheck:()=>true,
+    inspect:()=>({authorized:true,owner:true,prior:service.effects?'committed':'clear'}),
+    dispatch(){service.attempts++;assert.equal(service.effects,0);service.admissions++;service.effects++;return {committed:true}}}
   const observe=context=>plan.checks.map(({id,source,expected,law,body,domain,assumptions,subject})=>({id,source,context,actual:expected,executed:true,terminal:'finished',truncated:false,evidence:id,statement:{law,body,domain,assumptions,subject},proven:true,checked:true})).reverse()
   host.observe=observe
   const create=()=>verifier(new Map([['release',host]]),'session'),gate=create()
@@ -27,6 +38,22 @@ for(const [name,damage] of Object.entries({
   const {host,call,service,observe}=fixture(t)
   host.observe=c=>{const rows=structuredClone(observe(c));damage(rows);return rows}
   assert.equal((await call('check')).admission,'HOLD');assert.equal((await call('dispatch')).admission,'HOLD');assert.equal(service.attempts,0)
+})
+for(const omit of ['assertion','proof'])test('engineering cannot omit '+omit+' from the binding',async t=>{
+  const {plan,call,service}=fixture(t)
+  plan.checks=plan.checks.filter(c=>c.kind!==omit)
+  plan.requirements=plan.checks.map(c=>c.rid) // Complete on paper, incomplete for engineering.
+  assert.equal((await call('check')).admission,'HOLD')
+  assert.equal((await call('dispatch')).admission,'HOLD')
+  assert.equal(service.attempts,0)
+})
+test('an independent review cannot stand in for a consumer assertion',async t=>{
+  const {plan,call,service}=fixture(t)
+  plan.engineering=true;plan.author='writer'
+  for(const check of plan.checks)if(check.kind==='assertion')check.kind='review'
+  assert.equal((await call('check')).admission,'HOLD')
+  assert.equal((await call('dispatch')).admission,'HOLD')
+  assert.equal(service.attempts,0)
 })
 test('wrong IDs with equal cardinality and individual contradiction next to a gap',async t=>{
   const {host,call,service,observe}=fixture(t)
@@ -84,16 +111,25 @@ test('cancelled in flight disregards late success, leaves unrelated checks runna
   const pending=call('check',ctrl.signal);ctrl.abort();release();assert.equal((await pending).admission,'HOLD');await call('dispatch');assert.equal(service.effects,0)
   host.observe=observe;assert.equal((await call('check')).verdict,'ACCEPT')
 })
-for(const mode of ['missing','race','current'])test('conditional admission '+mode,async t=>{
+for(const mode of ['missing','race','current','revoked','unknown'])test('conditional admission '+mode,async t=>{
   const {plan,host,call,service}=fixture(t);plan.mode='shared';let record,writes=0
   host.observe=((observe)=>c=>{record={key:'fi/operations/release',version:2,value:{revision:c.revision,contract:c.contract,state:'open'}};return observe(c)})(host.observe)
-  host.inspect=()=>({owner:true,coordinate:true,authorized:true,prior:'clear'})
-  host.store={get:()=>record,put:({key,value,ifVersion})=>{assert.equal(ifVersion,record.version);writes++;return record={key,value,version:ifVersion+1}}}
+  let ownerRead=false,coordinate=true
+  host.inspect=()=>{
+    // Withdraw after the guard sees the current claim, before the host call.
+    if(ownerRead&&coordinate===true&&(mode==='revoked'||mode==='unknown'))
+      queueMicrotask(()=>{coordinate=mode==='revoked'?false:undefined})
+    return {owner:true,coordinate,authorized:true,prior:'clear'}
+  }
+  host.store={get(){ownerRead=record.value.state==='claimed';return record},
+    put({key,value,ifVersion}){assert.equal(ifVersion,record.version);writes++;return record={key,value,version:ifVersion+1}}}
   if(mode!=='missing')host.dispatchIfCurrent=claim=>{
     service.attempts++;if(mode==='race')record.version++
     if(record.version!==claim.version||claim.owner!==record.value.owner)return {admitted:false}
     service.admissions++;service.effects++;return {admitted:true,result:{committed:true}}
   }
   await call('check');const result=await call('dispatch');assert.equal(result.admission,mode==='current'?'ACCEPT':'HOLD')
-  assert.equal(writes,Number(mode!=='missing'));assert.equal(service.attempts,writes);assert.equal(service.admissions,Number(mode==='current'));assert.equal(service.effects,service.admissions)
+  assert.equal(writes,Number(mode!=='missing'))
+  assert.equal(service.attempts,Number(mode==='current'||mode==='race'))
+  assert.equal(service.admissions,Number(mode==='current'));assert.equal(service.effects,service.admissions)
 })

@@ -248,7 +248,7 @@ function scopedPage(lab, pointer, attempt) {
 }
 
 // Issue order alone cannot prove that a concurrent prerequisite finished first.
-export const guidanceVersion='fi-guidance/v4';
+export const guidanceVersion='fi-guidance/v4.1';
 export function pinGuides(cwd,adapter){
   const guides=new Map(['pi-fabric','guard','coordination','operations','recovery'].map(name=>
     [name,pinAdapter(cwd,resolve(adapter,'..',name+'.md'))]));
@@ -264,7 +264,9 @@ export function obligations(op,task){
   if(/^(tasks|sessions|agents|jev)\./.test(op.ref))required.add('operations');
   if(task.dependent||task.shared||op.ref.startsWith('mesh.'))required.add('guard');
   if(task.shared||op.ref.startsWith('mesh.')){required.add('coordination');required.add('consequential-work')}
-  if(task.engineering)for(const key of ['engineering','formal-verification','gdp-wired'])required.add(key);
+  if(task.engineering)required.add('engineering');
+  if(task.linked)required.add('verification');
+  if(task.proof){required.add('formal-verification');required.add('gdp-wired')}
   return required;
 }
 export function checkGuidance(resource, reads, operations, task, fail){

@@ -48,8 +48,16 @@ class DocumentationTests(unittest.TestCase):
         self.assertNotRegex(install, r'(?i)\*\*required:.*gdp-wired')
         self.assertNotRegex(readme, r'(?i)\*\*to install:.*gdp-wired')
         self.assertIn('without [gdp-wired]', install)
-        self.assertIn('mandatory for substantive engineering', readme)
-        self.assertIn('Run local [GDP-wired]', (release.ROOT / 'SKILL.md').read_text())
+        core = (release.ROOT / 'SKILL.md').read_text(encoding='utf-8')
+        self.assertIn('without a solver', readme)
+        self.assertIn('without a solver', core)
+        # Both standalone Pi and Fabric resolve the repair guide by this exact label.
+        self.assertIn('[engineering workflow](references/engineering.md)', core)
+        self.assertIn('Run local [GDP-wired]', core)
+        self.assertRegex(core, r'required proof means HOLD')
+        for page in [readme, core, *((release.ROOT / p).read_text(encoding='utf-8')
+                                     for p in release.RUNTIME if p.startswith('references/'))]:
+            self.assertNotRegex(page, r'(?i)mandatory for substantive|for every substantive engineering claim')
         self.assertIn('cannot fulfill a required solver run', readme)
         self.assertIn('opt-in dependency policy', readme)
         for image, label in [('gdp-search.svg', 'Illustrative GPU search'), ('gdp-proof.svg', 'Proof kernel')]:

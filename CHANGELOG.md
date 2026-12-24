@@ -9,6 +9,13 @@ in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 4.1.1
+
+- Match verification to risk. Ordinary repairs and reviews can use direct consumer evidence without a solver or a GDP footer. Keep user, project and opt-in engineering gate proof requirements.
+- Reject engineering bindings without a consumer assertion, even with a proof or review. Require live coordination at the final shared submission check.
+- Load guides by task and batch independent reads after the adapter. The evaluator no longer requires proof guides for ordinary engineering. Compare delivery modes with `npm run benchmark:context -- --routes`.
+- Separate routine `npm test` from `npm run test:release` and the optional `npm run benchmark:context`. Keep the 4.0 measurements and rehearsal frozen.
+
 ## 4.0.0
 
 - Breaking acceptance policy: substantive engineering now requires checked local GDP-wired proofs and real consumer evidence. Missing proofs hold acceptance even without Pi. No automatic installs or package-manager policy changes.

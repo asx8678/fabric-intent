@@ -1,6 +1,6 @@
 # Verification when the answer is not obvious
 
-Run [GDP-wired](adapters/gdp-wired.md) for every substantive engineering claim, regardless of level. Missing checked proof blocks acceptance. For optional checks choose only ones that can change the decision. A safe read may be enough.
+Follow the [core evidence rules](../SKILL.md#establish-what-would-count). A safe read may be enough. Use [GDP-wired](adapters/gdp-wired.md) for a meaningful rule or a required proof, not as a prerequisite for every review. Hold any conclusion that depends on missing evidence.
 Don't add a test or rehearse a patch before [authorization](../SKILL.md#authorize-a-change).
 
 ## Acceptance contract
