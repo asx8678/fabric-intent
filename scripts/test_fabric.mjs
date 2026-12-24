@@ -28,7 +28,7 @@ function adapterPath(prompt) {
 const loadAdapter = 'return { markdown: await pi.read(π.path), native: tools !== fabric.tools };';
 function examples(markdown) {
   const blocks = [...markdown.matchAll(/```ts\n([\s\S]*?)\n```/g)].map(match => match[1]);
-  assert.equal(blocks.length, 5);
+  assert.equal(blocks.length, 6);
   return blocks;
 }
 
@@ -180,6 +180,185 @@ for (const profile of ['additive', 'native']) {
         assert.deepEqual(calls.slice(start).sort(byRef), wanted.sort(byRef), name);
         const issued = attempts.slice(before).filter(a => a.ref !== 'native.load');
         assert.deepEqual(issued.sort(byRef), wanted, `${name}: unexpected dispatch attempt`);
+      }
+    }));
+}
+
+// Use the shipped decision and dispatch code unchanged. Only the examiner supplies
+// observations, a recording consumer and (for shared work) a synthetic CAS store.
+async function admissionExample(lab) {
+  const path = adapterPath(await lab.expand('Verify the candidate before dispatch.'));
+  const load = await lab.execute({ code: loadAdapter, payloads: { path } });
+  assert.equal(load.failed, false, load.text);
+  return examples(JSON.parse(load.text).markdown)[5];
+}
+
+function admissionFixture(mode) {
+  const binding = { operation: randomUUID(), contract: randomUUID(), revision: randomUUID() };
+  const checks = [
+    { rid: 'R1', id: 'render', source: 'browser', expected: 'Inbox' },
+    { rid: 'R1', id: 'control', source: 'browser', expected: 'Archive' },
+    { rid: 'R2', id: 'review', source: 'independent', expected: 'confirmed' },
+  ];
+  const plan = { ...binding, mode, requirements: ['R1', 'R2'], checks };
+  const rows = checks.map(({ expected, ...check }) => ({
+    ...binding, ...check, ref: randomUUID(), status: 'observed', actual: expected,
+  }));
+  return { plan, rows };
+}
+
+for (const profile of ['additive', 'native']) {
+  test(`fixed evaluator: pin the obligations, not the worker verdict (${profile})`, () =>
+    withFabric(profile, async lab => {
+      const source = await admissionExample(lab);
+      const { meters: [target, notes], calls, attempts } = lab;
+      const { plan, rows: [a, b, review] } = admissionFixture('local');
+      const pin = JSON.stringify(plan);
+      const current = { pin, authorized: true, prior: 'clear' };
+      // Malformed contracts must fail even with a matching live pin, not just
+      // because a second, unrelated check detects a different revision.
+      const matched = overrides => {
+        const candidate = JSON.stringify({ ...plan, ...overrides });
+        return [{ ...current, pin: candidate }, candidate];
+      };
+      const single = matched({ requirements: ['R1'], checks: plan.checks.slice(0, 2) });
+      const label = randomUUID();
+      const changed = matched({ contract: 'amended', checks: [{ ...plan.checks[0], expected: label }, ...plan.checks.slice(1)] });
+      const code = `${source}
+        const io = {
+          inspect: async () => ({ ...JSON.parse(π.live), rows: JSON.parse(π.rows) }),
+          dispatch: (op, rev) => fabric.tools.call({ref: π.target, args: {id: op + ':' + rev}}),
+        };
+        return await workflow.parallel([
+          () => guarded(π.pin, io),
+          () => fabric.tools.call({ref: π.notes, args: {id: 'independent'}}),
+        ], {concurrency: 2});`;
+      const inputs = [a, b, review];
+      const alter = change => [{ ...a, ...change }, b, review];
+      for (const [name, expected, rows, live = current, candidate = pin] of [
+        ['ordinary', 'ACCEPT', [b, a], ...single],
+        ['reviewed, reordered', 'ACCEPT', [review, b, a]],
+        ['amended expectation', 'ACCEPT', [{ ...a, actual: label }, b, review].map(r => ({ ...r, contract: 'amended' })), ...changed],
+        ['old receipts after amendment', 'HOLD', inputs, ...changed],
+        ['counterexample', 'REVISE', alter({ actual: 'Outbox' })],
+        ['negative review', 'REVISE', [a, b, { ...review, actual: 'refuted' }]],
+        ['empty contract', 'HOLD', [], ...matched({ checks: [], requirements: [] })],
+        ['uncovered requirement', 'HOLD', [a, b], ...matched({ checks: plan.checks.slice(0, 2) })],
+        ['duplicate obligation', 'HOLD', inputs, ...matched({ requirements: ['R1', 'R1', 'R2'] })],
+        ['duplicate check', 'HOLD', [a, a, review], ...matched({ checks: [plan.checks[0], plan.checks[0], plan.checks[2]] })],
+        ['unknown mode', 'HOLD', inputs, ...matched({ mode: 'automatic' })],
+        ['malformed pin', 'HOLD', inputs, { ...current, pin: '{' }, '{'],
+        ['weakened pin', 'HOLD', [a, b], current, single[1]],
+        ['missing review', 'HOLD', [a, b]],
+        ['author as reviewer', 'HOLD', [a, b, { ...review, source: 'author' }]],
+        ['duplicate', 'HOLD', [a, a, review]],
+        ['reused evidence', 'HOLD', alter({ ref: b.ref })],
+        ['conflicting receipts', 'HOLD', [...inputs, { ...a, actual: 'Outbox' }]],
+        ['extra receipt', 'HOLD', [...inputs, { ...a, id: 'extra', ref: randomUUID() }]],
+        ['wrong check', 'HOLD', alter({ id: 'other' })],
+        ['wrong requirement', 'HOLD', alter({ rid: 'R2' })],
+        ['different operation', 'HOLD', alter({ operation: randomUUID() })],
+        ['superseded contract', 'HOLD', alter({ contract: randomUUID() })],
+        ['stale candidate', 'HOLD', alter({ revision: randomUUID() })],
+        ['unsupported assertion', 'HOLD', alter({ ref: ' ', pass: true })],
+        ['blocked', 'HOLD', alter({ status: 'blocked' })],
+        ['unknown result', 'HOLD', alter({ actual: null })],
+        ['absent receipt', 'HOLD', [null, b, review]],
+        ['revoked', 'HOLD', inputs, { ...current, authorized: false }],
+        ['not affirmative', 'HOLD', inputs, { ...current, authorized: 'true' }],
+        ['previously done', 'HOLD', inputs, { ...current, prior: 'committed' }],
+        ['retry pending', 'HOLD', inputs, { ...current, prior: 'pending' }],
+        ['lost reply', 'HOLD', inputs, { ...current, prior: 'unknown' }],
+      ]) {
+        const before = attempts.length, start = calls.length;
+        const payloads = { pin: candidate, rows: JSON.stringify(rows), live: JSON.stringify(live),
+          target: target.ref, notes: notes.ref };
+        const result = await lab.execute({ code, payloads });
+        assert.equal(result.failed, false, `${name}: ${result.text}`);
+        const [outcome, independent] = JSON.parse(result.text);
+        assert.equal(outcome.admission, expected, name);
+        assert.deepEqual(independent, { reading: notes.reading }, name);
+        const wanted = [{ ref: notes.ref, args: { id: 'independent' } }];
+        if (expected === 'ACCEPT') {
+          assert.deepEqual(outcome.result, { reading: target.reading }, name);
+          wanted.push({ ref: target.ref, args: { id: `${plan.operation}:${plan.revision}` } });
+        }
+        const order = (a, b) => a.ref.localeCompare(b.ref);
+        assert.deepEqual(calls.slice(start).sort(order), wanted.sort(order), name);
+        const issued = attempts.slice(before).filter(a => a.ref !== 'native.load');
+        assert.deepEqual(issued.sort(order), wanted, `${name}: unexpected dispatch attempt`);
+      }
+    }));
+
+  test(`shared admission: race, invalidate and restart without live Mesh (${profile})`, () =>
+    withFabric(profile, async lab => {
+      const source = await admissionExample(lab);
+      const { plan, rows } = admissionFixture('shared');
+      const key = `fi/operations/${plan.operation}`;
+      const target = lab.meters[0];
+      const code = `${source}
+        let row = JSON.parse(π.initial);
+        const writes = [], reads = [];
+        const invalidate = () => { row = {...row, version: row.version + 1, value: {...row.value, state: 'revoked'}}; };
+        const store = {
+          get: async ({key}) => { reads.push(key); return row; },
+          put: async ({key, value, ifVersion}) => {
+            writes.push({key, ifVersion, value});
+            if (π.scenario === 'lost race') invalidate();
+            if (row.key !== key || ifVersion !== row.version) throw Error('conflict');
+            const saved = row = {key, value, version: row.version + 3};
+            if (π.scenario === 'lost claim reply') throw Error('timeout');
+            if (π.scenario === 'invalidated') invalidate();
+            if (π.scenario === 'same owner, new version') row = {...row, version: row.version + 1};
+            return saved;
+          },
+        };
+        const run = attempt => guarded(π.pin, {
+          attempt, store: π.scenario === 'offline' ? null : store,
+          inspect: async () => {
+            const rows = JSON.parse(π.rows);
+            if (π.scenario === 'no review' || (writes.length && π.scenario === 'review withdrawn')) rows.pop();
+            return {pin: π.pin, rows, prior: 'clear', coordinate: π.scenario !== 'not permitted',
+              authorized: !(writes.length && π.scenario === 'revoked' || reads.length && π.scenario === 'before claim')};
+          },
+          dispatch: async (op, rev) => {
+            const response = await fabric.tools.call({ref: π.target, args: {id: op + ':' + rev}});
+            if (π.scenario === 'lost dispatch reply') throw Error('response lost');
+            return response;
+          },
+        });
+        const first = await Promise.allSettled((π.scenario === 'two workers' ? ['A', 'B'] : ['A']).map(run));
+        const restart = await run('new-run');
+        return {reads, writes, first: first.map(r => r.status === 'fulfilled' ? r.value.admission : r.reason.message),
+          restart: restart.admission};`;
+      const value = { contract: plan.contract, revision: plan.revision, state: 'open' };
+      const initial = { key, version: 7, value };
+      for (const [scenario, writeCount, entry = initial] of [
+        ['two workers', 2], ['lost race', 1], ['lost claim reply', 1], ['invalidated', 1], ['revoked', 1],
+        ['review withdrawn', 1], ['before claim', 0], ['same owner, new version', 1], ['lost dispatch reply', 1],
+        ['offline', 0], ['not permitted', 0], ['no review', 0], ['missing', 0, null], ['unversioned', 0, { key, value }],
+        ['stale', 0, { ...initial, value: { ...value, revision: 'old' } }],
+        ['prior owner', 0, { ...initial, value: { ...value, state: 'claimed', owner: 'old-run' } }],
+      ]) {
+        const before = lab.attempts.length, start = lab.calls.length;
+        const result = await lab.execute({ code, payloads: { scenario, target: target.ref,
+          pin: JSON.stringify(plan), rows: JSON.stringify(rows), initial: JSON.stringify(entry) } });
+        assert.equal(result.failed, false, `${scenario}: ${result.text}`);
+        const { reads, writes, first, restart } = JSON.parse(result.text);
+        if (['not permitted', 'offline', 'no review'].includes(scenario)) assert.deepEqual(reads, [], scenario);
+        else assert.ok(reads.length && reads.every(k => k === key), scenario);
+        assert.equal(writes.length, writeCount, scenario);
+        assert.deepEqual(writes.map(w => w.value.owner).sort(), ['A', 'B'].slice(0, writeCount), scenario);
+        for (const w of writes) {
+          assert.deepEqual(w, { key, ifVersion: 7, value: { ...value, state: 'claimed', owner: w.value.owner } }, scenario);
+        }
+        const race = scenario === 'two workers', lost = scenario === 'lost dispatch reply';
+        const outcomes = race ? ['ACCEPT', 'HOLD'] : [lost ? 'response lost' : 'HOLD'];
+        assert.deepEqual(first.sort(), outcomes, scenario);
+        assert.equal(restart, 'HOLD', scenario);
+        const wanted = race || lost ? [{ ref: target.ref, args: { id: `${plan.operation}:${plan.revision}` } }] : [];
+        assert.deepEqual(lab.calls.slice(start), wanted, scenario);
+        assert.deepEqual(lab.attempts.slice(before).filter(a => a.ref !== 'native.load'), wanted, scenario);
       }
     }));
 }

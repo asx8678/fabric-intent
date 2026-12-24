@@ -450,6 +450,77 @@ test('Fabric recovery: later completion cannot erase premature discovery', () =>
   assert.equal(replay(strict, ['adapter', 'page', 'terminal', 'lookup']).finalState.rejected, false)
 })
 
+// Two operations and two runs. Model the serialized slot update, not delivery.
+// `ready` abstracts verified evidence, `clear` the service history, `live` the
+// current grant. A change advances the affected epoch without freeing its owner.
+// Only equality matters: Mesh versions need not be consecutive.
+test('Fabric claims: a restart cannot re-admit A or lock out independent B', () => {
+  function claims(mode) {
+    const slotB = s => mode === 'run' ? s.runB : mode === 'global' ? no : s.opB
+    return rule(mode).inputs({opB: bool, runB: bool, ready: bool, clear: bool, live: bool, change: bool, seen: nat})
+      .state({vA: 1, vB: 1, heldA: bool.from(false), heldB: bool.from(false), a: 0, b: 0})
+      .flags(s => {
+        const right = slotB(s)
+        const free = right.and(s.heldB.not()).or(right.not().and(s.heldA.not()))
+        const fresh = s.seen.eq(when(right, s.vB, s.vA))
+        return {take: s.change.not().and(s.ready, s.clear, s.live, free, mode === 'stale' ? yes : fresh)}
+      })
+      .step(s => {
+        const right = slotB(s), update = s.change.or(s.take)
+        return {
+          vA: when(update.and(right.not()), s.vA.plus(1), s.vA),
+          vB: when(update.and(right), s.vB.plus(1), s.vB),
+          heldA: s.heldA.or(s.take.and(right.not())), heldB: s.heldB.or(s.take.and(right)),
+          // Count actual admissions by requested effect, never by the implementation's key.
+          a: when(s.take.and(s.opB.not()), s.a.plus(1), s.a),
+          b: when(s.take.and(s.opB), s.b.plus(1), s.b),
+        }
+      })
+  }
+  const model = claims('operation')
+  const history = model.law('each slot records whether any admission occurred', s =>
+    s.heldA.iff(s.a.atLeast(1)).and(s.heldB.iff(s.b.atLeast(1))))
+  const laws = [
+    history,
+    model.law('one owner per effect', s => s.a.atMost(1).and(s.b.atMost(1))),
+    model.law('versioned records only', s => s.vA.atLeast(1).and(s.vB.atLeast(1))),
+  ]
+  const eligible = s => s.ready.and(s.clear, s.live, s.change.not())
+  const exact = model.stepLaw('first fresh eligible request succeeds; all others preserve counts', (s, t) =>
+    t.a.eq(when(eligible(s).and(s.opB.not(), s.seen.eq(s.vA), s.a.eq(0)), 1, s.a)).and(
+      t.b.eq(when(eligible(s).and(s.opB, s.seen.eq(s.vB), s.b.eq(0)), 1, s.b))))
+  const epochs = model.stepLaw('advance only on invalidation or admission for this effect', (s, t) =>
+    t.vA.eq(when(s.change.and(s.opB.not()).or(s.a.lt(t.a)), s.vA.plus(1), s.vA)).and(
+      t.vB.eq(when(s.change.and(s.opB).or(s.b.lt(t.b)), s.vB.plus(1), s.vB))))
+  const stepLaws = [exact, epochs]
+  checked(proveSteps(model, laws, stepLaws, {from: 'any'}))
+  assert.equal(auditRule(model, laws, {stepLaws}).clean, true)
+  // Prove the ownership invariant alongside the bound, without supplying the cap.
+  const {upper} = boundsOf(model, s => s.a, {laws: [history], direction: 'upper', maxConst: 2})
+  assert.ok(upper, 'no inductive bound for operation A')
+  checked(upper)
+  assert.ok(upper.tight && upper.tightWitness.value === 1)
+
+  const a = {opB: false, runB: false, ready: true, clear: true, live: true, change: false, seen: 1}
+  const b = {...a, opB: true}, restart = {...a, runB: true}, update = {...a, change: true}
+  const init = {vA: 1, vB: 1, heldA: false, heldB: false, a: 0, b: 0}
+  const changed = {...init, vA: 2}, taken = {...changed, vA: 3, heldA: true, a: 1}
+  const both = {...taken, vB: 2, heldB: true, b: 1}
+  const observed = [{init}, ...['ready', 'clear', 'live'].map(k => ({input: {...a, [k]: false}, after: init})),
+    {input: update, after: changed}, {input: restart, after: changed},
+    {input: {...restart, seen: 2}, after: taken}, {input: {...a, seen: 3}, after: taken},
+    {input: b, after: both}, {input: update, after: {...both, vA: 4}}]
+  assert.equal(conformTrace(model, observed, {strict: true, laws: [...laws, ...stepLaws]}).ok, true)
+  for (const [mode, events] of [['run', [a, restart]], ['global', [a, b]], ['stale', [update, a]]]) {
+    const broken = claims(mode), trace = events.map(input => ({input}))
+    assert.equal(proveSteps(broken, laws, stepLaws, {from: 'any'}).stuck, 'sat', mode)
+    const {failure} = conformTrace(broken, trace, {laws: [exact]})
+    assert.equal(failure.law, exact.name, mode)
+    assert.equal(failure.step, 2, mode)
+    assert.equal(conformTrace(model, trace, {laws: [...laws, ...stepLaws]}).ok, true, mode)
+  }
+})
+
 test('a service that never launches passes the cap alone but fails the required delivery', () => {
   const inert = service('inert')
   checked(proveRule(inert, [once]))

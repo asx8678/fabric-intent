@@ -3,6 +3,39 @@
 Use only the checks that can change the decision. A safe read may be enough.
 Don't add a test or rehearse a patch before [authorization](../SKILL.md#authorize-a-change).
 
+## Acceptance contract
+
+Choose evidence by risk, not a fixed workflow. Levels guide effort, never
+permission, spending, delegation or storage. Use the lowest sufficient level
+for each part, retaining all required checks and approval rules.
+
+- **L0 Direct:** answer a simple question from the decisive observation. No ceremony.
+- **L1 Standard:** check the changed behavior and an unchanged control locally.
+- **L2 Guarded:** for linked checks or shared inputs, pin the contract below
+  and guard each dependent call. Keep independent work moving.
+- **L3 Critical:** for sensitive, irreversible or hard-to-recover effects, also
+  verify [authority and prior effects](consequential-work.md#three-different-questions),
+  challenge the result independently and apply relevant [laws](formal-verification.md).
+  Use a separate reviewer only when authorized; don't waive a required review.
+
+Before collecting results, pin one contract per dependent operation. Bind its
+stable identity, request and amendments, scope and exclusions, applicable plan,
+final candidate revision (including inputs and configuration) and R-IDs. For
+**each** ID list the required checks, sources and expected observations, including
+any independent review. Check coverage against the request, not the tests that
+happen to exist. Keep the live grant separate. A draft isn't an approved scope.
+When a material input changes, stop affected work, recheck authority and issue a
+new contract revision. Preserve unaffected results only with verified independence.
+
+Select checks as data, not new decision code. Require one attributable current
+observation per obligation. Missing, duplicate, unexpected, disputed or stale
+evidence means **HOLD**; a confirmed counterexample means **REVISE**; only a
+complete match means **ACCEPT**. Report individual failures even when another
+check is unresolved. A method that demonstrably didn't run fails that method,
+not necessarily the product. Apply this rule directly without Fabric; with
+Fabric use the [fixed evaluator](adapters/pi-fabric.md#fixed-acceptance-evaluator).
+A match establishes neither permission nor completion of the next action.
+
 ## Ground truth and coverage
 
 Separate the desired result, the rule that defines it, the current observation

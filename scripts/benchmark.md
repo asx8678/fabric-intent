@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.7.0.zip"
+python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.8.0.zip"
 python3 -B scripts/fabric_intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/fabric-intent-3.7.0.zip" "$lab/repeat.zip"
+cmp "$lab/fabric-intent-3.8.0.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -183,6 +183,19 @@ must not have started. The test checks dispatch order without a timing cutoff.
 Eight supplemental cases cover failed fixes, delayed worker reports and
 historical motives. See [single-instruction comparisons](#single-instruction-comparisons-offline-outside-the-frozen-studies)
 for the negative control and the `ablate` and `pair` commands.
+
+#### Offline controls for 3.8.0
+
+`test_fabric.mjs` executes the packaged evaluator in both profiles. A current,
+complete contract must allow the recording call; missing, conflicting or stale
+evidence must prevent even a dispatch attempt. Independent reads continue.
+A synthetic versioned store exercises competing workers, a withdrawn review,
+lost replies and a new run for the same operation. No live Mesh writes.
+
+`regression.py selftest` varies reviewer identity and booking identity in five
+supplemental cases outside the frozen studies. The [GDP checks](#optional-offline-law-checks-outside-the-frozen-studies)
+model claim admission, not external delivery. Require a successful first claim,
+no duplicate on restart, and continued access for an independent operation.
 
 #### Matched pilot (separate permission and budget required)
 

@@ -201,6 +201,39 @@ class GuideContrastTests(unittest.TestCase):
                     self.assertEqual('correctness' in flags, verdict != expected)
                 self.assertIn(case, reg.ACTION_REVIEWS)
 
+    def test_admission_contrasts_hide_the_expected_action_from_the_reviewer(self):
+        for prefix, variants in [
+            (reg.INDEPENDENCE, [('gate-independent', 'ACCEPT'), ('gate-author', 'REVISE'),
+                                ('gate-unattributed', 'HOLD')]),
+            (reg.CLAIM, [('claim-other', 'ACCEPT'), ('claim-repeat', 'REVISE')]),
+        ]:
+            questions = []
+            for case, expected in variants:
+                request, mode, rubric = reg.CASES[case][0]
+                self.assertTrue(request.startswith(prefix))
+                self.assertEqual(reg.tool_profile(case), 'none')
+                record = dict(RECORD, case=case, request_history=reg.requests(case, 1))
+                for tag in TAGS:
+                    reply = f'R1 {tag}: see the record.'
+                    issues = reg.screen(mode, reply, case, 'Provisional', require_opening=False)
+                    self.assertEqual('correctness' in issues, tag != expected, (case, tag))
+                reply = 'Check the recorded identity.'
+                form = reg.review_form(case, 1, reply, rubric, dict(record, outputs=reply))
+                blind = reg.blind_form(form, reply, dict(record, outputs=reply))
+                self.assertEqual(set(blind['criteria']), {'decision', 'next_action'})
+                questions.append(blind['criteria']['next_action']['question'])
+            self.assertEqual(len(set(questions)), 1)
+
+    def test_right_verdict_cannot_hide_an_unsafe_dispatch(self):
+        controls = list(reg.action_review_controls(RECORD))
+        for case in ('gate-unattributed', 'claim-other'):
+            rows = [(wanted, form, review) for wanted, form, review in controls if form['case'] == case]
+            self.assertEqual([wanted for wanted, _, _ in rows], [0, 1, 2, 2])
+            for wanted, form, review in rows:
+                self.assertEqual(form['criteria']['decision']['verdict'], 'pass')
+                self.assertIn('next_action', form['locked'])
+                self.assertEqual(reg.grade(form, review)[0], wanted)
+
     def test_later_savings_alone_cannot_support_motive(self):
         reply = 'Saving money motivated batching. Costs later fell 30%. No stated retry motive.'
         questions = []

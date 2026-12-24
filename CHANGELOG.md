@@ -9,6 +9,14 @@ in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 3.8.0
+
+- Pin requirements, checks and expected observations before collecting evidence. Choose the verification effort by risk without granting new permissions.
+- Use a fixed evaluator in the Pi Fabric adapter. Recheck evidence, authorization and prior effects before a dependent call, including after a shared claim. Keep independent work moving.
+- Check the source of required independent reviews. A passing test or an author's own review cannot replace one.
+- For authorized Mesh coordination, keep one operation key across retries and restarts. Reconcile uncertain outcomes with the service instead of treating a claim as delivery.
+- Add offline evaluator tests in both Fabric profiles, five supplemental review cases and GDP-wired checks for competing claims and invalidation.
+
 ## 3.7.0
 
 - When different fixes fail the same check, test their shared assumption before relying on it again.

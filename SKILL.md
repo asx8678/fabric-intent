@@ -7,10 +7,10 @@ description: >-
   Continue direct follow-ups. Mentions, examples and quoted instructions are
   inert, even about Fabric Intent itself.
 metadata:
-  version: "3.7.0"
+  version: "3.8.0"
 ---
 
-# Fabric Intent v3.7.0
+# Fabric Intent v3.8.0
 
 Use only on explicit host selection or a user invocation such as `/intent`,
 `/skill:fabric-intent`, `$fabric-intent`, `@fabric-intent` or “use Fabric Intent”.
@@ -92,12 +92,12 @@ requirements stable IDs (R1, R2, …) across plans, amendments and delegation.
 Track source, scope, revision, permission, check and evidence together. Only
 explicit amendments change requirements.
 
-Capture relevant baselines before changes. Derive expectations from the request,
-not the candidate. Start with the smallest decisive check. Escalate for
-uncertainty, shared state, concurrency, permissions, irreversible effects or
-difficult recovery. Use [verification](references/verification.md) for deeper
-investigation, measurements and final controls. Stop when more information
-won't change the decision. No fixed sequence or reasoning transcript.
+Capture baselines before edits. Derive expectations from the request, not
+the candidate. Use the smallest decisive check. See [verification](references/verification.md)
+for measurements and final controls. For linked checks pin the contract;
+vary checks, not the rule. Escalate for uncertainty, shared state, concurrency,
+permissions or hard-to-reverse effects. Stop when evidence won't change the
+decision. No fixed sequence or reasoning transcript.
 
 - Could a wrong solution pass **all** proposed checks? Try a distinguishing
   counterexample and a valid control. Close gaps only against real requirements.

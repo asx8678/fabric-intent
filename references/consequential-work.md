@@ -29,6 +29,23 @@ across writers. Require service-backed identity, atomic effect recording and
 appropriate status or replay semantics for those guarantees. Distinguish a
 safety claim from eventual progress. State precisely what is unobservable.
 
+## Shared claims and recovery
+
+Keep a single owner unless shared coordination is needed and permitted. Key an
+exclusive claim by the **logical effect**, not the run, worker, plan revision or
+retry. A restarted booking for S7 must find S7, not a fresh slot; S8 must still
+be independent. Keep attempt records separate. All competing claims, changes
+and revocations must update the same versioned control record conditionally.
+An invalidation must preserve any outstanding owner and uncertainty. Stop on a
+conflict; re-read and reconcile rather than retrying with the new version.
+
+A claim reserves work, not the effect. Recheck ownership, authority and the
+final inputs before dispatch. After a crash, missing record, expired lease or
+lost reply, never assume the slot is free. [Reconcile](#resume-or-hand-off)
+with the service before any authorized recovery. Don't reopen a claim on a
+timeout, erase its history or use a new operation ID to bypass it. If writers
+can't share this protocol, don't dispatch competing work.
+
 ## Coordinate within the grant
 
 - The planner passes the finalized revision, plan, authorized actions, IDs,
@@ -39,10 +56,13 @@ safety claim from eventual progress. State precisely what is unobservable.
   target. Preserve concurrent changes. Pause on material drift or uncertainty.
   Acknowledge stops; return observations, differences, outstanding effects and
   blockers. Don't restart planning or certify your own result.
-- Verification starts from the request and explicit amendments. Compare actual
-  artifacts, action records, helper writes and observations through the consumer.
-  Challenge a false pass. Send defects to an authorized owner. No repair rights
-  follow from review. Without workers, separate construction from verification.
+- For an authorized independent review give the verifier the request, amendments,
+  exclusions, pinned artifact and checks, not the implementer's conclusions.
+  Verify independence, source and revision against actual records. Inspect
+  artifacts, helper writes and the consumer. Resolve disagreement by testing a
+  prediction that differs, not by vote. Return defects to the authorized owner;
+  review grants no repairs. Without workers, separate construction from checking
+  and disclose any unmet independence requirement.
 
 ## Stop and account
 

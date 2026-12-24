@@ -96,6 +96,7 @@ simulate a user-only workflow to bypass invocation.
   dispatch, not after queuing the next step. `workflow.pipeline` passes normal
   returns to the next stage, even `{status: "blocked"}` or `{status: "failed"}`.
   On missing, stale or contradictory evidence, pause only dependent calls.
+  For linked checks use the [fixed evaluator](#fixed-acceptance-evaluator).
   A read-only grant can cover a recheck, not a cache write or a repair.
   After an authorized repair, verify again before continuing.
   Runtime helpers such as `workflow`, `council` and `rlm` need not appear in
@@ -126,10 +127,10 @@ simulate a user-only workflow to bypass invocation.
 - **Shared work.** Use actors for repeated messages, mesh for authorized
   shared facts or claims. Keep progress local unless shared or durable
   coordination is needed and authorized. Keep private context out. Key each
-  checkpoint by run and R-ID; share only necessary handoff details, revision
-  and evidence references. Check ownership; use `mesh.put` with `ifVersion`
-  (zero for create-only) and re-read on conflict. A checkpoint proves neither
-  permission nor completion. [Recheck before resuming](../consequential-work.md#resume-or-hand-off).
+  evidence checkpoint by run, R-ID, revision, worker and attempt. Share only
+  needed references. Use `mesh.put` with `ifVersion: 0` for new, immutable
+  records. Keep [claims](#optional-mesh-coordination) separate. A checkpoint
+  proves neither permission nor completion. [Recheck before resuming](../consequential-work.md#resume-or-hand-off).
   Route human questions through `decisions`
   when appropriate; a tool approval isn't consent to a plan. Use `prewalk.plan`
   only when the host explicitly requests an armed executor handoff.
@@ -250,3 +251,126 @@ return await Promise.allSettled([report(), readNotes()]);
 ```
 
 Inspect each outcome separately: even a fulfilled promise can carry a blocker.
+
+## Fixed acceptance evaluator
+
+For a guarded operation use this block unchanged inside `fabric_exec`. Vary
+**data**, not predicates. Pin the [contract](../verification.md#acceptance-contract)
+before checks. Run independent, permitted checks with bounded `workflow.parallel`
+or `Promise.allSettled`; inspect each result. Call `guarded` inside the dependent
+branch, never queue the action alongside the checks. No `eval` or generated
+commands. This guards cooperating calls, not other tools or external commits.
+
+- `pin` is the exact JSON string of `{operation, contract, revision, mode,
+  requirements, checks}`. Use a stable operation token, immutable contract ID,
+  final candidate identity, explicit `local` or `shared` mode, distinct R-IDs
+  and checks `{rid, id, source, expected}` with unique IDs. A mandatory review
+  is its own check with an independently verified source. Change the contract
+  ID when requirements, checks or scope change, not the operation token.
+- `rows` are reconciled observations, not raw worker claims. Each carries
+  `{operation, contract, revision, rid, id, source, ref, status, actual}`.
+  Use distinct evidence references (artifact plus observation), and canonical
+  nonempty strings for expected and actual values. Only set `observed` after
+  checking provenance, finality and the actual result. Preserve unresolved
+  conflicts; never pick a winner to fill a slot. Reject ambiguous input before
+  encoding it. Keep prior revisions as history, not current rows.
+- `io` is trusted application code, **not** a Fabric API or payload. Preauthorize
+  its reads. Each `inspect()` returns a fresh `{pin, rows, authorized, prior,
+  coordinate}` from current evidence, the live grant and authoritative effect
+  records. Don't echo the proposed pin, cache a verdict or rerun paid checks.
+  `prior: "clear"` requires confirmed safety to start, not just no local receipt.
+  `dispatch` is the one reviewed call bound to that target and revision.
+  If fresh observations aren't available, hold the call; don't invent `io`.
+
+For example, if `R1` requires `Inbox`, a verified `Outbox` on the target is
+**REVISE**. A matching label from the wrong build is **HOLD**. If a required
+review is withdrawn after a claim, the final inspection must reflect that too.
+
+```ts
+function evaluate(c, rows) {
+  const text = x => typeof x === "string" && x.trim() !== "";
+  if (!c || ![c.operation, c.contract, c.revision].every(text) ||
+      !["local", "shared"].includes(c.mode) || !Array.isArray(c.requirements) ||
+      !c.requirements.length || !c.requirements.every(text) ||
+      !Array.isArray(c.checks) || !Array.isArray(rows) || rows.length !== c.checks.length) return "HOLD";
+  const required = new Set(c.requirements), covered = new Set(), pending = new Map();
+  if (required.size !== c.requirements.length) return "HOLD";
+  for (const check of c.checks) {
+    if (!required.has(check?.rid) || ![check.id, check.source, check.expected].every(text) ||
+        pending.has(check.id)) return "HOLD";
+    covered.add(check.rid);
+    pending.set(check.id, check);
+  }
+  if (covered.size !== required.size) return "HOLD";
+  const refs = new Set();
+  let verdict = "ACCEPT";
+  for (const r of rows) {
+    const check = pending.get(r?.id);
+    if (!check || r.operation !== c.operation || r.contract !== c.contract || r.revision !== c.revision ||
+        r.rid !== check.rid || r.source !== check.source || !text(r.ref) || refs.has(r.ref) ||
+        r.status !== "observed" || !text(r.actual)) return "HOLD";
+    pending.delete(r.id);
+    refs.add(r.ref);
+    if (r.actual !== check.expected) verdict = "REVISE";
+  }
+  return verdict;
+}
+
+async function guarded(pin, io) {
+  const hold = reason => ({admission: "HOLD", reason});
+  let c, admission;
+  if (typeof pin !== "string" || typeof io?.dispatch !== "function") return hold("missing binding");
+  try { c = JSON.parse(pin); } catch { return hold("invalid pin"); }
+  const shared = c?.mode === "shared";
+  const decide = live => live?.pin === pin && live.authorized === true && live.prior === "clear" &&
+    (!shared || live.coordinate === true) ? evaluate(c, live.rows) : "HOLD";
+  try {
+    if (shared) {
+      const {store, attempt} = io;
+      if (!store || typeof attempt !== "string" || !attempt.trim() || !/^[a-zA-Z0-9_-]+$/.test(c.operation))
+        return hold("coordination");
+      admission = decide(await io.inspect());
+      if (admission !== "ACCEPT") return {admission};
+      const key = "fi/operations/" + c.operation;
+      const matches = row => row?.key === key && Number.isSafeInteger(row.version) && row.version > 0 &&
+        row.value?.contract === c.contract && row.value.revision === c.revision;
+      const entry = await store.get({key});
+      if (!matches(entry) || entry.value.state !== "open" || entry.value.owner !== undefined)
+        return hold("not claimable");
+      const ifVersion = entry.version, value = {...entry.value, state: "claimed", owner: attempt};
+      admission = decide(await io.inspect());
+      if (admission !== "ACCEPT") return {admission};
+      const saved = await store.put({key, ifVersion, value});
+      const current = await store.get({key});
+      if (!matches(current) || current.version !== saved?.version || current.version <= ifVersion ||
+          current.value.state !== "claimed" || current.value.owner !== attempt) return hold("check owner");
+    }
+    admission = decide(await io.inspect());
+  } catch { return hold("inspection or claim uncertain; reconcile"); }
+  if (admission !== "ACCEPT") return {admission};
+  return {admission, result: await io.dispatch(c.operation, c.revision)};
+}
+```
+
+With reviewed `io` and the `pin` payload, use `return await guarded(π.pin, io);`.
+For evidence alone use `evaluate(contractObject, rows)`; never infer permission
+from its verdict. Admission isn't an effect receipt. Inspect `result` and actual
+effects separately. On rejection or lost response stop and reconcile, never
+infer non-execution or retry blindly.
+
+## Optional Mesh coordination
+
+Default to `local` with one owner. Only for explicitly authorized sharing or
+recovery pass `store: mesh` and a unique `attempt` token in `io`; `coordinate`
+must cover the exact reads and conditional write. Never downgrade a shared
+operation to local on failure. If Schema or permissions block it, hold that step.
+
+Use create-only records under `fi/runs/<run>/…` for contract revisions and
+individual receipts. Check them against their sources; other writers may still
+change them. For a **confirmed new** effect only, the coordinator may create
+`fi/operations/<operation>` with `ifVersion: 0` and `{contract, revision,
+state: "open"}`. Use opaque nonsecret IDs. All changes, including invalidation,
+compare and swap that same key. Preserve outstanding claims. On conflict or
+uncertainty re-read when permitted and follow [shared recovery](../consequential-work.md#shared-claims-and-recovery).
+Mesh protects one key, not other evidence, user consent or the service. A wrong
+pin, fabricated inputs or a bypassing caller cannot be made safe by this block.
