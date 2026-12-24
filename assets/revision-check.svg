@@ -1,6 +1,6 @@
 <svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 448" width="960" height="448" role="img" aria-labelledby="title description">
   <title id="title">Fabric Intent · 06 · A new request</title>
-  <desc id="description">A separate request permits a local fix, not publication. Optional workers check independent outputs. A checked law and tests of the same revision must agree. Only the host can apply an authorized change and confirm its effect.</desc>
+  <desc id="description">A separate request permits a local fix, not publication. Optional workers check independent outputs. GDP-wired must prove the law and check the proof. Tests must verify the same revision. Only the host can apply an authorized change and confirm its effect.</desc>
   <defs>
     <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M0 1H2M1 0V2" stroke="#23414a" stroke-width=".8"/></pattern>
     <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#0b1920"/><stop offset="1" stop-color="#060c10"/></linearGradient>
@@ -91,7 +91,7 @@
       <text x="320" y="153" class="tag cyan" style="letter-spacing:.3px">42 unique order IDs</text>
       <text x="636" y="115" class="tag" text-anchor="end">LOCAL PROOF</text>
       <text x="636" y="136" text-anchor="end" style="font-size:19px;font-weight:500">GDP-wired</text>
-      <text x="636" y="157" text-anchor="end" class="tag cyan">LAW CHECKED</text>
+      <text x="636" y="157" text-anchor="end" class="tag cyan">PROVEN + CHECKED</text>
 
       <path d="M300 228H318" fill="none" stroke="#67c4cf" stroke-width="1.4"/>
       <path d="M322 228C322 192 338 170 376 164" fill="none" stroke="#67c4cf" stroke-width="1.2" opacity=".7"/>

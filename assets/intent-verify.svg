@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="still" width="800" height="340" viewBox="0 0 800 340" role="img" aria-labelledby="title desc">
+  <title id="title">Fabric Intent — Verify: candidate r1 duplicates 12 and omits 31</title>
+  <desc id="desc">Three 4-second phases compare candidate files, not the committed file; both candidates have 42 rows. Phase 1: candidate r1 count matches but IDs are not checked, HOLD. Phase 2: candidate r1 has 12 twice and is missing 31, REVISE. Phase 3: candidate r2 has IDs 01–42 once each, ACCEPT for comparison only. The still state shows the duplicate 12 thread and the REVISE stamp.</desc>
+  <defs>
+    <g id="weave" fill="none" stroke="#95edf2" stroke-width="2.3">
+      <path d="M2 5h15l14 22h15M2 16h8l7-11h29M2 27h15L31 5M31 27l7-11h8"/>
+      <circle cx="24" cy="16" r="3" fill="#95edf2" stroke="none"/>
+    </g>
+    <pattern id="perf" x="38" y="0" width="26" height="10" patternUnits="userSpaceOnUse">
+      <rect x="9" y="3" width="8" height="4" rx="2" fill="#060c10"/>
+    </pattern>
+    <g id="stampFrame" fill="none">
+      <rect x="538" y="122" width="226" height="92" rx="6" stroke-width="3.2"/>
+      <rect x="544" y="128" width="214" height="80" rx="3" stroke-width="1.3" opacity=".7"/>
+    </g>
+  </defs>
+  <style>
+    .sans { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+    .mono { font-family: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .phase1, .phase3 { opacity:0; }
+    .stamp { transform-origin:651px 168px; }
+    .thread { transform-origin:163px 179px; }
+    /* Reveal the IDs, connect duplicates, then press the verdict. */
+    @keyframes hold   { 0% {opacity:1} 33.3333%, 100% {opacity:0} }
+    @keyframes revise { 0%, 66.6666%, 100% {opacity:0} 33.3333% {opacity:1} }
+    @keyframes accept { 0% {opacity:0} 66.6666%, 100% {opacity:1} }
+    @keyframes reveal {
+      0% { opacity:0; transform:translateY(-7px); }
+      10%, 100% { opacity:1; transform:translateY(0); }
+    }
+    @keyframes connect {
+      0%, 5% { transform:scaleX(.05); opacity:0; }
+      8% { opacity:1; }
+      18%, 100% { transform:scaleX(1); opacity:1; }
+    }
+    @keyframes press {
+      0%, 14% { opacity:0; transform:scale(1.12); }
+      22% { opacity:1; transform:scale(.98); }
+      27%, 94% { opacity:1; transform:scale(1); }
+      100% { opacity:0; transform:scale(1); }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      :root:not(:target) .phase1 { animation:hold 12s step-end infinite; }
+      :root:not(:target) .phase2 { animation:revise 12s step-end infinite; }
+      :root:not(:target) .phase3 { animation:accept 12s step-end infinite; }
+      :root:not(:target) .ids { animation:reveal 4s cubic-bezier(.23,1,.32,1) infinite; }
+      :root:not(:target) .thread { animation:connect 4s cubic-bezier(.77,0,.175,1) infinite; }
+      :root:not(:target) .stamp { animation:press 4s cubic-bezier(.23,1,.32,1) infinite; }
+    }
+  </style>
+
+  <rect width="800" height="340" fill="#060c10"/>
+  <use href="#weave" transform="translate(30 24) scale(0.74)"/>
+  <text x="78" y="43" class="sans" font-size="24" font-weight="600" fill="#e0fbff">Fabric Intent</text>
+  <text x="770" y="42" text-anchor="end" class="mono" font-size="16" fill="#a0c0ca" letter-spacing="1.3">02 / VERIFY</text>
+  <line x1="30" y1="62" x2="770" y2="62" stroke="#38616b" stroke-width="1" opacity=".7"/>
+
+  <!-- Keep the same positions in view: rows 11, 12, …, 30, 31, 32. -->
+  <rect x="30" y="84" width="484" height="172" rx="5" fill="#10272e" stroke="#38616b"/>
+  <rect x="38" width="468" height="10" transform="translate(0 84)" fill="url(#perf)"/>
+  <rect x="38" width="468" height="10" transform="translate(0 246)" fill="url(#perf)"/>
+  <text x="53" y="140" class="sans" font-size="34" font-weight="600" fill="#e0fbff">42 rows</text>
+  <g class="mono" font-size="19" fill="#95edf2" text-anchor="end">
+    <text class="phase1" x="490" y="137">CANDIDATE r1</text>
+    <text class="phase2" x="490" y="137">CANDIDATE r1</text>
+    <text class="phase3" x="490" y="137">CANDIDATE r2</text>
+  </g>
+  <path d="M54 154H490" stroke="#38616b" stroke-dasharray="5 5"/>
+  <g fill="#09181d" stroke="#38616b">
+    <rect x="54" y="179" width="66" height="48" rx="4"/>
+    <rect x="130" y="179" width="66" height="48" rx="4"/>
+    <rect x="272" y="179" width="66" height="48" rx="4"/>
+    <rect x="348" y="179" width="66" height="48" rx="4"/>
+    <rect x="424" y="179" width="66" height="48" rx="4"/>
+  </g>
+  <text x="234" y="207" class="mono" font-size="26" text-anchor="middle" fill="#a0c0ca">···</text>
+  <defs>
+    <g id="known" class="mono" font-size="28" text-anchor="middle" fill="#e0fbff">
+      <text x="87" y="213">11</text>
+      <text x="305" y="213">30</text>
+      <text x="457" y="213">32</text>
+    </g>
+  </defs>
+  <g class="phase1">
+    <path d="M79 203h16m60 0h16m126 0h16m60 0h16m60 0h16" stroke="#f7eda8" stroke-width="2"/>
+    <g transform="rotate(-3 651 168)" color="#f7eda8">
+      <g class="stamp">
+        <use href="#stampFrame" stroke="currentColor"/>
+        <text x="651" y="183" text-anchor="middle" class="sans" font-size="44" font-weight="800" letter-spacing="2.2" fill="currentColor">HOLD</text>
+      </g>
+    </g>
+    <text x="30" y="303" class="sans" font-size="24" fill="#e0fbff">The count matches. <tspan fill="#f7eda8">IDs still unchecked.</tspan></text>
+  </g>
+  <g class="phase2">
+    <g class="ids">
+      <use href="#known"/>
+      <g stroke="#ff7a59" stroke-width="1.6" fill="#ff7a59" fill-opacity=".12">
+        <rect x="130" y="179" width="66" height="48" rx="4"/>
+        <rect x="348" y="179" width="66" height="48" rx="4"/>
+      </g>
+      <g class="mono" font-size="28" text-anchor="middle" fill="#ff7a59">
+        <text x="163" y="213">12</text>
+        <text x="381" y="213">12</text>
+      </g>
+    </g>
+    <g class="thread" fill="#ff7a59">
+      <path d="M163 179C163 158 381 158 381 179" fill="none" stroke="#ff7a59" stroke-width="2"/>
+      <circle cx="163" cy="179" r="3"/><circle cx="381" cy="179" r="3"/>
+    </g>
+    <g transform="rotate(-3 651 168)" color="#ff7a59">
+      <g class="stamp">
+        <use href="#stampFrame" stroke="currentColor"/>
+        <text x="651" y="183" text-anchor="middle" class="sans" font-size="44" font-weight="800" letter-spacing="2.2" fill="currentColor">REVISE</text>
+      </g>
+    </g>
+    <text x="30" y="303" class="sans" font-size="24" fill="#e0fbff">Order <tspan fill="#ff7a59">12</tspan> appears twice. <tspan fill="#ff7a59">31</tspan> is missing.</text>
+  </g>
+  <g class="phase3">
+    <g class="ids">
+      <use href="#known"/>
+      <rect x="348" y="179" width="66" height="48" rx="4" stroke="#95edf2" stroke-width="1.6" fill="#95edf2" fill-opacity=".12"/>
+      <g class="mono" font-size="28" text-anchor="middle">
+        <text x="163" y="213" fill="#e0fbff">12</text>
+        <text x="381" y="213" fill="#95edf2">31</text>
+      </g>
+    </g>
+    <g transform="rotate(-3 651 168)" color="#95edf2">
+      <g class="stamp">
+        <use href="#stampFrame" stroke="currentColor"/>
+        <text x="651" y="183" text-anchor="middle" class="sans" font-size="44" font-weight="800" letter-spacing="2.2" fill="currentColor">ACCEPT</text>
+      </g>
+    </g>
+    <text x="30" y="303" class="sans" font-size="24" fill="#e0fbff">All 42 IDs appear once. <tspan fill="#a0c0ca">No write yet.</tspan></text>
+  </g>
+  <text x="770" y="302" text-anchor="end" class="mono" font-size="16" fill="#a0c0ca">evaluate()</text>
+</svg>

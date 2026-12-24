@@ -1,6 +1,6 @@
 <svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 584" width="960" height="584" role="img" aria-labelledby="fi-title fi-desc">
-  <title id="fi-title">Fabric Intent — 42 orders, one duplicated ID</title>
-  <desc id="fi-desc">A six-step, 36-second loop. 01 Scope: include March orders from March 1 up to, not including, April 1, and preserve the report and time zone. 02 Count: both totals reach 42 rows, but the required order ID check is missing, so HOLD. 03 Identity: an orange thread traces a second copy of order 12 in the CSV to the row where order 31 belongs, while report order 31 has no match, so REVISE. 04 Recheck: order 31 is corrected, all 42 IDs appear once, and fresh checks confirm the report and time zone unchanged, so ACCEPT for comparison only. 05 Permission: the evidence is accepted, but the host has no authority to write, so HOLD and the file stays untouched. 06 Commit: the host is authorized, confirms no prior write, writes the CSV, and returns a receipt; only a receipt confirms the commit. The static frame shows step 03: the duplicate branch and REVISE.</desc>
+  <title id="fi-title">Fabric Intent — 42 rows, 41 distinct orders</title>
+  <desc id="fi-desc">A six-step, 36-second loop. 01 Scope: include March orders from March 1 up to, not including, April 1, and preserve the report and time zone. 02 Count: both totals reach 42 rows, but the required order ID check is missing, so HOLD. 03 Identity: an orange thread traces a second copy of order 12 in the CSV to the row where order 31 belongs, while report order 31 has no match, so REVISE. 04 Recheck: a corrected candidate restores order 31, all 42 IDs appear once, and fresh checks confirm the report and time zone unchanged, so ACCEPT for comparison only. 05 Permission: the evidence is accepted, but the host has no authority to write, so HOLD and the file stays untouched. 06 Commit: the host is authorized, confirms no prior write, writes the CSV, and returns a receipt; only a receipt confirms the commit. The static frame shows step 03: the duplicate branch and REVISE.</desc>
 
   <style>
     :root {
@@ -709,7 +709,7 @@
     </g>
   </g>
   <g class="p4 scene">
-    <text class="stage" x="532" y="104">04 · FRESH EVIDENCE</text>
+    <text class="stage" x="532" y="104">04 · CORRECTED CANDIDATE</text>
     <text class="headline" x="532" y="162">All 42 match</text>
     <text class="body" x="532" y="210">Each order ID appears once.</text>
     <text class="body" x="532" y="242">Fresh checks confirm the report</text>
