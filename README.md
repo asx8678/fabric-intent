@@ -32,14 +32,24 @@ You can also say **use Fabric Intent**, select the skill in your host, or use `$
 
 ## What counts as verified?
 
-Start with the order count. A CSV with **42 rows** matches the report. **41 rows** means the fix needs work. If the export never ran, there’s no result to judge.
+Suppose the first fix brings the CSV back to **42 rows**. Is the missing order really there? Each thread below connects an order in the report to a row in the export.
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="assets/verification-dispatch-pipeline.svg#still">
-  <img src="assets/verification-dispatch-pipeline.svg" alt="Accept when all checks match. Revise when complete evidence shows a mismatch. Hold when evidence is incomplete." width="100%">
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/intent-in-motion.svg#still">
+  <img src="assets/intent-in-motion.svg" alt="Both files have 42 rows, but order 12 appears twice in the CSV and order 31 is missing. Fixing the IDs passes the comparison. The host still needs permission to write, and a receipt confirms the commit." width="100%">
 </picture>
 
-Even 42 rows could hide a duplicate. To verify the fix, compare the order IDs, then check that the report and time zone stayed the same.
+<details>
+<summary>Follow the six steps · 36 seconds</summary>
+
+1. **Scope.** Include orders from the start of March up to, but not including, the start of April. Preserve the report and its time zone.
+2. **Hold.** Both counts reach 42. The required check of order IDs is still missing.
+3. **Revise.** The orange thread traces a second copy of order 12 to the row where order 31 belongs.
+4. **Accept.** On the corrected revision, every order appears exactly once. Fresh checks also confirm that the report and time zone are unchanged.
+5. **Check permission.** The two lenses represent evidence and authority. The first check passes. Without permission for the write, the second stops it.
+6. **Confirm the write.** In this example the host now has permission, confirms no prior write, and returns a commit receipt. If that receipt were missing, the effect would be unknown. Check what happened before retrying.
+
+</details>
 
 For substantive engineering, Fabric Intent requires both a local GDP-wired proof of the rule and independent checks of the actual implementation. If a required proof or observation is missing, the affected result stays on `HOLD`. Independent work can continue.
 
@@ -51,6 +61,11 @@ The skill guides the agent. Only the host or service can enforce permissions. Th
 
 <details>
 <summary>Try the three verdicts in Node.js</summary>
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/verification-dispatch-pipeline.svg#still">
+  <img src="assets/verification-dispatch-pipeline.svg" alt="Accept when all checks match. Revise when complete evidence shows a mismatch. Hold when evidence is incomplete." width="100%">
+</picture>
 
 Save as `check.mjs` in the repository root and run `node check.mjs`:
 
