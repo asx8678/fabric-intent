@@ -13,7 +13,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = {
     'LICENSE', 'SKILL.md', 'agents/openai.yaml', 'assets/icon.svg',
-    'references/handoff.md', 'references/verification.md', 'references/engineering.md',
+    'references/handoff.md', 'references/verification.md', 'references/engineering.md', 'references/presentation.md',
     'references/consequential-work.md', 'references/formal-verification.md',
     'references/adapters/pi-fabric.md', 'references/adapters/operations.md',
     'references/adapters/coordination.md', 'references/adapters/guard.md', 'references/adapters/recovery.md',
@@ -35,8 +35,8 @@ approval-loop change-path evidence-results execution-workflow filter-checks gdp-
 intent-banner fabric-intent-cover fabric-intent-routes request-routing verification withdrawal-proof
 '''.split()} | {f'scripts/{name}' for name in '''
 Intent-1.2.0-Baseline.json baseline.py benchmark.md compare.py fabric_benchmark.mjs fabric_evidence.mjs fabric_pairs.mjs fabric_intent_version.py regression.py
-fi_proofs.mjs lab.mjs context.mjs date_check.mjs four.mjs four_child.mjs live.mjs study.mjs workload.mjs archive.mjs validate.mjs
-test_boundaries.mjs test_portable.py test_protocol.mjs test_runtime.mjs test_adaptive.mjs test_gate.mjs test_four.mjs test_validation.mjs test_guidance.mjs
+fi_proofs.mjs presentation.mjs presentation_proofs.mjs lab.mjs context.mjs date_check.mjs four.mjs four_child.mjs live.mjs study.mjs workload.mjs archive.mjs validate.mjs
+test_boundaries.mjs test_portable.py test_protocol.mjs test_runtime.mjs test_adaptive.mjs test_gate.mjs test_four.mjs test_validation.mjs test_guidance.mjs test_presentation.mjs
 test_baseline.py test_compare.py test_docs.py test_fabric.mjs test_findings.py test_histories.py test_laws.py
 test_measurement.py test_outcomes.py test_pi.mjs test_proof_routes.py test_proofs.mjs test_regression.py
 test_release.py test_studies.py test_variant.py variant.py verify_fixture.py

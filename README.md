@@ -1,6 +1,6 @@
-![Fabric Intent 5.0 — From request to verified result](docs/images/fabric-intent-cover.svg)
+![Fabric Intent 5.1 — From request to verified result](docs/images/fabric-intent-cover.svg)
 
-# Fabric Intent 5.0.0
+# Fabric Intent 5.1.0
 
 Fabric Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
@@ -52,6 +52,77 @@ Fabric Intent asks the agent to work backward from the behavior you need. Start 
 
 If a fix fails, the agent should identify what another attempt would distinguish before retrying. It stops when the budget runs out or no useful authorized step remains. Without a test runner it describes the missing check rather than claiming it passed. These are instructions for the agent, not automatic test capture or tamper protection.
 
+## Visual plans, dynamic routes and structured findings
+
+Fabric Intent chooses its presentation automatically without new commands or
+settings. Strict contracts (such as `/intent version`, exact strings, raw
+handoffs or strict JSON) return exact output with no diagram, preamble or
+footer. Straightforward lookups stay concise. For substantive changes,
+investigations or any created or revised dynamic workflow, Fabric Intent loads
+the [presentation guide](references/presentation.md) when useful and shows the
+actual in-memory route as safe, local Mermaid (or a narrow-friendly terminal
+list when Mermaid rendering is unavailable). Explaining a route or drawing a
+diagram never grants consent or starts work.
+
+### Before edits: Plan 1
+
+Observed: `auth/verify.js` rejects valid 40-byte `kid` headers (R1). Session
+cookie parsing in `auth/cookies.js` is outside edit scope and must stay
+unchanged (R2). Risk: accepting malformed headers; recovery restores only the
+approved edit after checking concurrent changes and live authority.
+
+```mermaid
+flowchart TD
+    N1["S0 · verified · 40-byte kid rejected"] --> N2{"G1 · waiting for approval · Plan 1 approved?"}
+    N2 -->|Waiting| N3["Pause before edits"]
+    N2 -->|Yes| N4["S1 · planned · Allow 64-byte kid in verify.js"]
+    N4 --> N5["S2 · planned · Check valid and malformed kid"]
+    N4 --> N6["S3 · planned · Check staging SSO smoke test"]
+    N5 --> N7{"S4 · planned AND · All checks pass?"}
+    N6 --> N7
+    N7 -->|Yes| N8["Report verified result"]
+    N7 -->|No or unknown| N9["Report failure or gap"]
+```
+
+Approve Plan 1 for `auth/verify.js` and both checks?
+
+### Workflow update · Plan 1 remains active
+
+`S1` is complete and `S2` verified both the 40-byte `kid` and the malformed
+control. The optional staging SSO runner (`S3`) is unavailable, so Fabric Intent
+switches to a permitted local cookie replay (`S3a`) on the same revision without
+re-asking approval or re-running `S2`.
+
+```mermaid
+flowchart TD
+    N1["S1 · verified · verify.js updated"] --> N2["S2 · verified · kid checks pass"]
+    N1 --> N3["S3 · blocked · Staging SSO unavailable"]
+    N3 -->|Permitted alternative| N4["S3a · running · Local cookie replay"]
+    N2 --> N5{"S4 · planned AND · Waiting for S2 and S3a"}
+    N4 --> N5
+```
+
+### Terminal equivalent of the update
+
+Use this numbered list instead of Mermaid in a plain or narrow terminal:
+
+1. `S1` · verified (start): Updated `kid` length limit in `auth/verify.js`.
+2. `S2` · verified (after `S1`): 40-byte `kid` accepted; malformed `kid` rejected.
+3. `S3` · blocked (after `S1`): Optional staging SSO runner unavailable.
+4. `S3a` · running (after `S3`): Permitted local cookie replay replaces `S3`.
+5. `S4` · planned [AND] (after `S2`, `S3a`): Wait for both checks before completion.
+
+### Resulting structured findings
+
+**Decision:** `R1` is fixed and verified; `R2` remains incomplete because the
+local cookie replay found a separate session-header regression outside Plan 1's
+edit scope.
+
+| Priority | Finding | User impact | Evidence | Recommended action |
+| --- | --- | --- | --- | --- |
+| P1 | Confirmed defect: `auth/cookies.js:48` drops uppercase `Kid` header | Mixed-case proxy headers log users out (`R2 REVISE`) | Local replay on `auth/cookies.js:48` rejected `Kid` | Propose separate `Plan 2` for `auth/cookies.js` |
+| P2 | Verified fix: `auth/verify.js:19` accepts 40-byte `kid` and rejects malformed control | Rotating 40-byte keys succeed (`R1 ACCEPT`) | Unit replay passed on final diff | Preserve `R1` evidence while inputs stay unchanged |
+
 ## What changes for existing users
 
 Checked local GDP-wired proofs are mandatory for substantive engineering, including reviews and repairs, with or without Pi. For the March bug, reproduce the missing order, prove the interval rule, challenge it with the old boundary and a valid control, then verify report and export membership independently. Keep investigating if blocked; do not accept a claim without its required proof. Pure lookups, version replies and wording-only edits proceed without a solver.
@@ -88,7 +159,7 @@ For this revision, run `pi install .` from a trusted checkout that contains the 
 pi install git:github.com/asx8678/fi
 ```
 
-The Git branch can differ from a local build. In an open Pi session, run `/reload`, then `/intent version`. This revision reports `Fabric Intent v5.0.0`. A version string does not verify file contents.
+The Git branch can differ from a local build. In an open Pi session, run `/reload`, then `/intent version`. This revision reports `Fabric Intent v5.1.0`. A version string does not verify file contents.
 
 The package includes the [skill](SKILL.md), a [command menu entry](pi/intent.md), and a [small Pi extension](pi/intent.ts). Interactive and RPC prompts and the SDK’s `steer` and `followUp` queues expand `/intent` as `/skill:fabric-intent` before template parsing. Quotes, embedded newlines and images follow Pi’s skill path.
 
@@ -96,7 +167,7 @@ For an explicit invocation from another extension use `pi.sendUserMessage('/inte
 
 After compaction, complete text recovery doesn’t recover the images. Verify required attachments separately or ask for the missing material before acting on it.
 
-To stage an exact 21-file Pi package outside the checkout instead, use Python 3.10+ and a fresh directory under a private parent. These commands do **not** activate or replace a profile:
+To stage an exact 22-file Pi package outside the checkout instead, use Python 3.10+ and a fresh directory under a private parent. These commands do **not** activate or replace a profile:
 
 ```sh
 python3 -B scripts/fabric_intent_version.py --pi --install "$dest"
@@ -120,7 +191,7 @@ Choose **Project** when prompted. To install Fabric Intent across all your proje
 npx skills add asx8678/fi -g
 ```
 
-The Skills CLI can copy the **full source tree**, including maintainer scripts and benchmark answers. Never expose that tree to a study subject. For a **16-file runtime only**, use Python 3.10+ from a trusted checkout. Set `dest` to a new `fabric-intent` directory under an existing private skills directory outside this checkout:
+The Skills CLI can copy the **full source tree**, including maintainer scripts and benchmark answers. Never expose that tree to a study subject. For a **17-file runtime only**, use Python 3.10+ from a trusted checkout. Set `dest` to a new `fabric-intent` directory under an existing private skills directory outside this checkout:
 
 ```sh
 python3 -B scripts/fabric_intent_version.py --install "$dest"
@@ -174,8 +245,9 @@ If you used the original Intent, the new Pi command `/intent` loads **Fabric Int
 
 The [core skill](SKILL.md) works on its own. Fabric Intent loads specialized guides only when needed:
 
-- [What changed in 5.0.0](CHANGELOG.md#500) — Mandatory engineering proofs, guarded callbacks, scoped discovery and four-arm v2
-- [Testing and release checks](docs/acceptance.md) — `npm test` for routine work, `npm run test:release` for the full offline suite
+- [What changed in 5.1.0](CHANGELOG.md#510) — Visual plans, dynamic workflow diagrams, terminal fallback and structured findings
+- [Testing and release checks](docs/acceptance.md)
+- [Visual plans and findings](references/presentation.md) — automatic presentation selection, sanitized Mermaid/CLI routes and prioritized findings — `npm test` for routine work, `npm run test:release` for the full offline suite
 - [Engineering](references/engineering.md) — choose checks, reproduce a bug, verify a repair and handle interruptions
 - [Pi Fabric adapter](references/adapters/pi-fabric.md) — dynamic discovery, execution, and recovery in Fabric
 - [Handoff and revision](references/handoff.md) — complex copyable prompts and revisions
@@ -198,7 +270,7 @@ Use a disposable skills root and a [verified Intent 1.2.0 source export](scripts
 python3 -B scripts/fabric_intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 5.0.0 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 5.1.0 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
 
 </details>
 

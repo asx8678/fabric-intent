@@ -136,3 +136,20 @@ class DocumentationTests(unittest.TestCase):
         self.assertEqual(re.findall(r'^  icon_\w+: (.+)$', config, re.M), ['assets/icon.svg'] * 2)
         for file in [root / 'assets/icon.svg', *(root / 'docs/images').glob('*.svg')]:
             self.assertTrue(ElementTree.parse(file).getroot().tag.endswith('}svg'), file)
+
+    def test_presentation_guidance_and_examples(self):
+        root = release.ROOT
+        self.assertIn('references/presentation.md', release.RUNTIME)
+        core = (root / 'SKILL.md').read_text(encoding='utf-8')
+        guide = (root / 'references/presentation.md').read_text(encoding='utf-8')
+        readme = (root / 'README.md').read_text(encoding='utf-8')
+        self.assertIn('[presentation](references/presentation.md)', core)
+        self.assertIn('never infer counts from diagram nodes', core)
+        for phrase in ('Choose the presentation automatically', 'Show proposed work before action',
+                       'Draw the workflow actually chosen', 'Terminal equivalent',
+                       'Untrusted text and sanitization', 'Explain results in a consistent order'):
+            self.assertIn(phrase, guide)
+        self.assertIn('```mermaid', guide)
+        self.assertIn('references/presentation.md', readme)
+        self.assertIn('```mermaid', readme)
+        self.assertIn('Terminal equivalent', readme)

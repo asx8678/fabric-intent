@@ -79,6 +79,11 @@ plan. A bare verdict alone can't resolve a lost grant history.
 Distinguish a requested stop from a confirmed stop. Account for each delegate,
 queue, late commit, partial write and retry, including work whose owner hasn't
 acknowledged the stop. Reversing a completed action needs a separate grant.
+When updating a workflow view after cancellation or interruption (see
+[presentation](presentation.md#draw-the-workflow-actually-chosen)), separate
+confirmed from uncertain effects, mark stale evidence and pending retries, and
+never depict an automatic retry or rollback without live authority and safety
+evidence.
 
 ## Resume or hand off
 

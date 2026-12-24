@@ -20,7 +20,7 @@ else:
     from test_regression import HERE, cli, reg
 
 
-CURRENT_VERSION = '5.0.0'
+CURRENT_VERSION = '5.1.0'
 
 
 class VersionTests(unittest.TestCase):
@@ -75,7 +75,7 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(files.keys(), {
             'LICENSE', 'SKILL.md', 'agents/openai.yaml', 'assets/icon.svg',
             'references/handoff.md', 'references/verification.md', 'references/consequential-work.md',
-            'references/engineering.md',
+            'references/engineering.md', 'references/presentation.md',
             'references/formal-verification.md', 'references/adapters/pi-fabric.md',
             'references/adapters/guard.md', 'references/adapters/operations.md',
             'references/adapters/coordination.md', 'references/adapters/recovery.md',

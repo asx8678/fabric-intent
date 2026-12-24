@@ -9,6 +9,12 @@ in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 5.1.0
+
+- Add automatic presentation selection, self-sufficient `Plan N` proposals, dynamic Mermaid workflow diagrams, plain-terminal equivalents and priority-grouped findings in `SKILL.md` and `references/presentation.md` (17-file runtime, 22-file Pi package) while preserving strict exact-output contracts and standalone portability.
+- Separate execution states from requirement verdicts, distinguish all-required (`AND`) from one-permitted-alternative (`OR`) joins, preserve active `Plan N` on in-scope adaptations while pausing scope expansions, sanitize untrusted labels locally and enforce honest execution-only GDP validation totals.
+- Add offline verification controls in `scripts/presentation.mjs` and `scripts/test_presentation.mjs`, checked local GDP-wired presentation laws in `scripts/presentation_proofs.mjs` (17 laws, 7 broken controls), and optional guide pinning in `scripts/fabric_evidence.mjs` without altering host `pi/` code or frozen studies.
+
 ## 5.0.0
 
 - Breaking: substantive engineering requires checked local GDP-wired proofs and independent consumer evidence even with interception off. Preserve flexible workflows and non-engineering exemptions.

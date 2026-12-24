@@ -10,7 +10,7 @@ Before edits, identify the expected behavior, its source, affected consumers and
 
 ## Choose the work
 
-No recipe is required. Compose permitted calls, loops, fan-out and joins directly. Keep plans private and in memory unless saving is authorized. Bound concurrency, recursion, time and spend. Independently change tactics, worker roles, branch structure or equivalent authorized sources. A disappearing source may have a substitute; a denial may not be bypassed. Bind prerequisites to effects, not step names. Recheck changed dependencies, never drop a required consumer or resurrect consent. Preserve independent work. Replan only material changes to outcome, targets, effects, privacy, limits or required methods.
+No recipe is required. Compose permitted calls, loops, fan-out and joins directly. Keep internal deliberation and working state private and in memory unless saving is authorized, while presenting the observable plan, route and checks per [presentation](presentation.md). Bound concurrency, recursion, time and spend. Independently change tactics, worker roles, branch structure or equivalent authorized sources. A disappearing source may have a substitute; a denial may not be bypassed. Bind prerequisites to effects, not step names. Recheck changed dependencies, never drop a required consumer or resurrect consent. Preserve independent work. Replan only material changes to outcome, targets, effects, privacy, limits or required methods.
 
 For each R-ID, identify the affected consumer and a plausible wrong result.
 Choose the smallest observation that distinguishes it from success. Include

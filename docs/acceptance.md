@@ -1,4 +1,4 @@
-# Fabric Intent 5.0 checks
+# Fabric Intent 5.1 checks
 
 Choose the check for the work being done. No command here installs software.
 
@@ -9,6 +9,33 @@ Choose the check for the work being done. No command here installs software.
 | `npm run benchmark:context` | Independently measure scripted context delivery against 3.9.0, or compare guide delivery modes on the current checkout with `-- --routes`. Writes JSON to stdout; use `npm run --silent benchmark:context` for JSON only. | Same Pi and Fabric paths (`--routes` needs no 3.9.0 Git history; default mode needs pinned Git history; neither needs a solver) |
 
 For the last two commands, use an isolated macOS account with Node 26.15.0, Python 3, Git, tar, GNU timeout and sandbox-exec, and set `PI_SDK_PATH` and `PI_FABRIC_PATH` to the local Pi 1.11.0 `dist/index.js` and Fabric 0.154.2 `dist/extension-bootstrap.js` entries (see the export lines in [the historical setup example](#reproduce-the-decision), which records the 4.0.0 `npm test` runner). The release suite is deliberately stricter than the ordinary [skill policy](../SKILL.md#establish-what-would-count). A green local suite does not certify a release.
+
+## 5.1 visual plans, dynamic workflow diagrams and findings
+
+Fabric Intent 5.1 adds automatic presentation selection, portable workflow
+diagrams, plain-terminal equivalents and priority-grouped findings in
+`SKILL.md` and `references/presentation.md` without modifying host hooks in
+`pi/`, existing `fi_proofs.mjs` pins or frozen study harnesses.
+
+- `scripts/test_presentation.mjs` runs under both `npm test` and
+  `npm run test:release`, checking all nine acceptance categories with positive
+  and deliberately broken controls (strict format suppression, read-only
+  investigations, self-sufficient `Plan N` prose, AND/OR joins and unseen
+  topologies, in-scope adaptation, scope expansion and interruption safety,
+  Mermaid↔CLI equivalence and narrow readability, hostile input sanitization,
+  proof-missing `HOLD` and execution-only GDP footer accounting) plus strict
+  parsing of every delivered Mermaid block in `references/presentation.md` and
+  `README.md`.
+- `scripts/presentation_proofs.mjs` runs under `npm run test:release` with its
+  own pinned source and coverage hash: 17 checked local GDP-wired laws across 7
+  families plus 7 refuted broken controls (strict contract suppression,
+  presentation non-authority, AND/OR join rules, Plan N vs. Plan N+1 scope
+  isolation, interruption retry/rollback safety, verdict/execution honesty and
+  secret-to-public noninterference).
+- `references/presentation.md` is registered in `RUNTIME` (17 files) and
+  `PI_RUNTIME` (22 files) in `scripts/fabric_intent_version.py`, and in
+  `guideFiles` in `scripts/fabric_evidence.mjs` without inflating default
+  non-presentation lookup routes.
 
 ## 5.0 verification contract
 

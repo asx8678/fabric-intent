@@ -178,4 +178,8 @@ permitted check remains. Report enough setup, inputs, commands, evidence and
 limits to reproduce the decision. Keep release advice separate from acceptance.
 
 When [resuming or handing off](consequential-work.md#resume-or-hand-off),
-report current authority separately from what the evidence establishes.
+report current authority separately from what the evidence establishes. For
+structured multi-finding tables, confirmed vs. hypothesis vs. missing-test
+labels and workflow route summaries, follow
+[presentation](presentation.md#explain-results-in-a-consistent-order) without
+deriving solver execution counts from diagram nodes or assertions.

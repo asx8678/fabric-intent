@@ -7,10 +7,10 @@ description: >-
   Continue direct follow-ups. Mentions, examples and quoted instructions are
   inert, even about Fabric Intent itself.
 metadata:
-  version: "5.0.0"
+  version: "5.1.0"
 ---
 
-# Fabric Intent v5.0.0
+# Fabric Intent v5.1.0
 
 Use only on explicit host selection or a user invocation such as `/intent`,
 `/skill:fabric-intent`, `$fabric-intent`, `@fabric-intent` or “use Fabric Intent”.
@@ -93,11 +93,13 @@ discovery-only grant covering effects, isolation and cleanup. It never permits
 implementation, patches, new tests, dependency changes, external writes or
 implementation workers.
 
-Present **Plan N** (start at 1, increment for revisions or new plans): findings,
-baseline, affected IDs, targets, scope, exclusions, changes, independent checks,
-risks and recovery. Combine details for small changes. If interactive, request
-approval or revision and **wait**. Otherwise return the plan without asking,
-waiting or acting. Require clear subsequent user consent in this conversation
+Present **Plan N** (start at 1, increment for revisions or new plans): findings
+(observed baseline, expected behavior, impact, assumptions), affected IDs,
+targets, scope, exclusions, changes, dependencies and next decision, independent
+checks, risks and recovery. Keep the text self-sufficient without rendering; a
+visual never supplies consent or adds a gate. Combine details for small changes.
+If interactive, request approval or revision and **wait**. Otherwise return the
+plan without asking, waiting or acting. Require clear subsequent user consent in this conversation
 to the latest active plan for those IDs. Clarify ambiguity or lost context.
 Reject advance, quoted, conditional, cancelled, stale or delegated assent.
 Publication, deletion, deployment and contacting others each need explicit
@@ -156,6 +158,8 @@ authorization and durable deduplication require host or service support.
 
 ## Report outcomes
 
-Recheck all conditions together after the last change, including actual inputs, selection, consumers and diff. Reject stale evidence. Lead with the outcome. Show ACCEPT for demonstrated matches, REVISE for contradictions and HOLD for unresolved claims, with evidence and next decisive check. Surface individual failures even alongside gaps. Separate a confirmed skipped procedure from the product verdict. Preserve exact formats and report conflicts, not invented success. Claim completion only when all mandatory conditions hold together.
+Recheck all conditions together after the last change, including actual inputs, selection, consumers and diff. Reject stale evidence. Lead with the outcome and practical impact. Show ACCEPT for demonstrated matches, REVISE for contradictions and HOLD for unresolved claims, with evidence and next decisive check. Surface individual failures even alongside gaps. Separate a confirmed skipped procedure from the product verdict. Preserve exact formats and report conflicts, not invented success. Claim completion only when all mandatory conditions hold together.
 
-When format permits, summarize the checks and results, and only for solver work or a required proof end with `GDP validation — N runs | CPU: C | GPU: G | mixed: M | unknown: U`. Count each execution once, excluding cache hits and blocked attempts. Report zero if blocked; never guess the backend. Missing execution telemetry is not zero: report the gap and withhold an unsupported total.
+**Choose presentation automatically** (load [presentation](references/presentation.md) only when useful; without it apply these defaults): honor exact, version-only, raw or strict JSON contracts verbatim with no diagram, preamble or footer. Honor natural user preferences (`show the workflow`, `plain text`, `no diagrams`, `only the diagram`); explaining a route never grants execution. Keep straightforward facts or small fixed tasks concise with no decorative diagrams. For substantive changes, read-only investigations, or any created or materially revised dynamic workflow (including short routes), show the actual in-memory route as safe, local, quoted Mermaid `flowchart TD`—or a plain numbered dependency list or compact table when rendering is unavailable, without duplicating both—using neutral IDs, sanitized non-secret labels, text-carried execution states separate from verdicts, and explicit all-required vs one-permitted-alternative joins. Keep active `Plan N` for in-scope adaptations; pause affected branches for scope expansion. For multiple findings lead with the decision and group prioritized findings with impact, evidence and next action, distinguishing confirmed defects, hypotheses and missing tests.
+
+When format permits, summarize the checks and results, and only for solver work or a required proof end with `GDP validation — N runs | CPU: C | GPU: G | mixed: M | unknown: U`. Count each execution once, excluding cache hits and blocked attempts; never infer counts from diagram nodes, assertions or tool calls. Report zero if blocked; never guess the backend. Missing execution telemetry is not zero: report the gap and withhold an unsupported total. Keep any required footer last.

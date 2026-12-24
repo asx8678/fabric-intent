@@ -20,7 +20,9 @@ version or prompt-only replies.
 | Runtime or model issue | Check components, cache, thinking or native model availability | Skip automatic reloads, leases, model changes, prewalk and paid calls |
 
 Direct checks need no orchestration. A callable helper isn't opt-in; never
-simulate a user-only workflow to bypass invocation.
+simulate a user-only workflow to bypass invocation. In any workflow diagram or
+plan summary, label suggested user-only workflows as suggestions and never
+imply a worker or workflow started merely because a box appears.
 
 - **Independent judgment.** Use `agents.run` with `seed: "task"` for a
   bounded check, `agents.spawn` for detached work. Give verifiers original

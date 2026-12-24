@@ -11,6 +11,26 @@ const cpu='0.75.0',source='31e152ed14008bab22d0796f5b4af7451b419d4efd3a754c04f66
 const families={alias:2,verdict:1,fresh:5,join:5,fence:3,delivery:4,reserve:3,group:6,boundary:2,access:3,accounting:2,policy:1,visibility:1,approval:1,settlement:1,scoring:1,binding:1,A:3,B:3,writers:1,fair:1}
 const counts=Object.keys(families).slice(0,17)
 const proofFile=join(root,'scripts/fi_proofs.mjs')
+const presentationProofFile=join(root,'scripts/presentation_proofs.mjs')
+const presentationSource='16a4a656f42cf4fc412710f527850e28026cc1e1209a2f1064f2303f97504c0b'
+const presentationFamilies={strictFormat:2,nonAuthority:3,joinRules:2,scopePlan:4,interruption:2,verdictHonesty:3,publicIsolation:1}
+function requirePresentationCoverage(rows,revision){
+  const seen=new Set();let proved=0,refuted=0
+  assert.equal(rows.length,Object.keys(presentationFamilies).length*2,'missing or extra presentation family')
+  for(const r of rows){
+    assert(Object.hasOwn(presentationFamilies,r.subject));assert.equal(typeof r.broken,'boolean')
+    const key=r.subject+':'+r.broken;assert(!seen.has(key));seen.add(key)
+    assert.equal(r.revision,revision);assert.equal(r.backend,'CPU')
+    assert.equal(r.method,r.subject==='publicIsolation'?'proveTwoRuns':'proveSteps')
+    assert.equal(r.names.length,presentationFamilies[r.subject]);assert.equal(new Set(r.names).size,r.names.length)
+    assert.equal(r.statement,hash([revision,r.subject,r.names,'any',r.broken]))
+    if(r.broken){assert(r.stuck==='sat'&&r.checked===false&&r.proven===false);refuted++}
+    else {assert(r.proven===true&&r.checked===true&&!r.stuck,'unchecked presentation proof');proved+=r.names.length}
+  }
+  assert.equal(proved,17);assert.equal(refuted,7)
+  assert.equal(sha(rows.map(row=>JSON.stringify(row)+'\n').join('')),'4c2f763e7e2b95ce4a702a3c570cd4d29e6e406e868b301145ecf58b44fdb9bf','substituted presentation statements')
+  return {proved,refuted}
+}
 export function preflight(){
   const url=import.meta.resolve('gdp-wired'),base=fileURLToPath(new URL('../../',url))
   const pkg=JSON.parse(readFileSync(join(base,'package.json')))
@@ -70,6 +90,10 @@ function main(){
   try{
     const output=run([process.execPath,'scripts/fi_proofs.mjs'])
     const rows=output.trim().split('\n').map(l=>JSON.parse(l));console.log('FI CPU',rows.length,requireCoverage(rows,revision),revision)
+    assert.equal(sha(readFileSync(presentationProofFile)),presentationSource,'review presentation proof source and coverage pin')
+    const presRev=hash([readFileSync(presentationProofFile,'utf8'),cpu])
+    const presOut=run([process.execPath,'scripts/presentation_proofs.mjs'])
+    const presRows=presOut.trim().split('\n').map(l=>JSON.parse(l));console.log('Presentation CPU',presRows.length,requirePresentationCoverage(presRows,presRev),presRev)
     const historical=run([process.execPath,'scripts/test_proofs.mjs'])
     const count=(historical.match(/GDP-CPU /g)??[]).length;assert.equal(count,76);console.log('historical CPU',count,'tests',testReport(historical,25))
     {
@@ -80,7 +104,7 @@ function main(){
         }
         console.log(args.join(' '),text.trim().slice(-160))
       }
-      const suites=['test_pi','test_fabric','test_gate','test_adaptive','test_runtime','test_validation','test_four','test_guidance','test_boundaries','test_protocol'].map(k=>'scripts/'+k+'.mjs')
+      const suites=['test_pi','test_fabric','test_gate','test_adaptive','test_runtime','test_validation','test_four','test_guidance','test_boundaries','test_protocol','test_presentation'].map(k=>'scripts/'+k+'.mjs')
       const out=run([process.execPath,'--test','--test-concurrency=1',...suites],240)
       assert.equal((out.match(/GDP-date true true/g)??[]).length,4);assert.equal((out.match(/GDP-date false false/g)??[]).length,4)
       for(const family of ['relational','trial-control'])for(const verdict of ['true','false']){

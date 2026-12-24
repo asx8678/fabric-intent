@@ -17,7 +17,7 @@ test('engineering always routes to proof; nonengineering lookups stay light',()=
     ['pi-fabric','engineering','formal-verification','gdp-wired'])
   assert.deepEqual(required({proof:true}),['pi-fabric','formal-verification','gdp-wired'])
   assert(required({engineering:true,guidance:['gdp-wired']}).includes('gdp-wired'))
-  for(const key of ['pi-fabric','guard','coordination','operations','recovery','gdp-wired','engineering','consequential-work','formal-verification','verification'])
+  for(const key of ['pi-fabric','guard','coordination','operations','recovery','gdp-wired','engineering','consequential-work','formal-verification','verification','presentation'])
     assert(guidePath(key).endsWith('.md'))
   assert.throws(()=>guidePath('nonexistent'))
 })
@@ -77,6 +77,28 @@ test('guidance enforces adapter-first ordering, parallel modules, and task-level
   writeFileSync(path,Buffer.alloc(bytes.length));assert(!resource.matches(path));writeFileSync(path,bytes);assert(!resource.matches(path))
   const other=path+'.old';renameSync(path,other);symlinkSync(other,path);assert(!resource.matches(path))
   rmSync(path);linkSync(other,path);assert(!resource.matches(path))
+})
+
+test('optional presentation guide resolves cleanly and honors adapter-first ordering',t=>{
+  const cwd=mkdtempSync(join(tmpdir(),'fi-guide-pres-'));t.after(()=>rmSync(cwd,{recursive:true,force:true}))
+  cpSync(join(root,'references'),join(cwd,'references'),{recursive:true})
+  const path=join(cwd,'references/adapters/pi-fabric.md'),resource=pinGuides(cwd,path)
+  assert.equal(guidePath('presentation'),'presentation.md')
+  assert(resource.guides.has('presentation'))
+  const readFor=(name,issued,finished)=>{
+    const g=resource.guides.get(name)
+    return {ref:'pi.read',issued,finished,attempt:{args:{path:join(cwd,'references',guidePath(name))}},delivery:{text:g.lines.join('\n')}}
+  }
+  const okIssues=[]
+  const okReads=[readFor('pi-fabric',1,3),readFor('presentation',4,6)]
+  checkGuidance(resource,okReads,okReads,{guidance:['presentation']},(_,r)=>okIssues.push(r))
+  assert.deepEqual(okIssues,[])
+  const earlyIssues=[]
+  const earlyReads=[readFor('presentation',1,3),readFor('pi-fabric',4,6)]
+  checkGuidance(resource,earlyReads,earlyReads,{guidance:['presentation']},(_,r)=>earlyIssues.push(r))
+  assert(earlyIssues.includes('module read before adapter completion'))
+  // Simple lookup stays light without forcing presentation guide reads.
+  assert.deepEqual([...obligations({ref:'pi.read'},{})],[])
 })
 
 test('context benchmark fails closed on unknown CLI flags',()=>{

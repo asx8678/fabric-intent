@@ -69,3 +69,10 @@ For revisions, replace superseded directions everywhere. Check the copy alone
 against the original and explicit amendments. Return the whole revised prompt
 unless asked for another format; summarize changes only if allowed. Answer
 side questions directly without silently switching to execution.
+
+Include a sanitized workflow visual inside the single copyable prompt only when
+it clarifies dependencies or checks for the recipient and the requested format
+permits it (see [presentation](presentation.md)). Keep the copy readable without
+rendering, never transfer your own approval or open a gate, and wrap the
+handoff in a backtick fence of at least four backticks, longer than any nested
+run. Prompt-only and raw formats omit commentary and wrappers as requested.
