@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 940" width="1440" height="940" role="img" aria-labelledby="arch-title arch-desc">
-  <title id="arch-title">Fabric Intent v6.0.3 — End-to-End Architecture</title>
-  <desc id="arch-desc">Detailed animated architecture diagram of Fabric Intent v6.0.3 (skill-only portable distribution) showing explicit prompt activation and semantic intent decoding, 3-way mode routing, bounded model freedom inside the Pi Fabric programmable runtime, independent ground-truth and mandatory local GDP-wired verification, and portable deterministic evaluation and guarded local/shared CAS dispatch in pi/decision.mjs.</desc>
+  <title id="arch-title">Fabric Intent v6.0.4 — End-to-End Architecture</title>
+  <desc id="arch-desc">Detailed animated architecture diagram of Fabric Intent v6.0.4 (skill-only portable distribution) showing explicit prompt activation and semantic intent decoding, 3-way mode routing, bounded model freedom inside the Pi Fabric programmable runtime, independent ground-truth and mandatory local GDP-wired verification, and portable deterministic evaluation and guarded local/shared CAS dispatch in pi/decision.mjs.</desc>
 
   <defs>
     <!-- Background & Surface Gradients -->
@@ -191,7 +191,7 @@
 
     <text x="104" y="52" class="sans" font-size="22" font-weight="800" fill="#FFFFFF" letter-spacing="0.8">FABRIC INTENT</text>
     <rect x="284" y="33" width="72" height="24" rx="12" fill="#152B5B" stroke="#5BFADA" stroke-width="1.2"/>
-    <text x="320" y="49" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#5BFADA">v6.0.3</text>
+    <text x="320" y="49" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#5BFADA">v6.0.4</text>
     <text x="104" y="75" class="sans" font-size="12" fill="#94A3B8">Portable Agent Skill  •  Prompt Decoding  •  Bounded Model Freedom  •  Pi Fabric Runtime  •  GDP-wired &amp; Guarded CAS</text>
 
     <!-- Right-aligned Spec Chips -->
@@ -251,7 +251,7 @@
     <text x="54" y="325" class="sans body-txt">• Ignores mentions, quotes &amp; examples</text>
     <text x="54" y="342" class="sans body-txt">• Continues follow-ups until goal changes</text>
     <text x="54" y="359" class="sans body-txt">• Skips activation announcements</text>
-    <text x="54" y="373" class="mono" font-size="9.3" fill="#94A3B8">Version-only → "Fabric Intent v6.0.3" (0 probes)</text>
+    <text x="54" y="373" class="mono" font-size="9.3" fill="#94A3B8">Version-only → "Fabric Intent v6.0.4" (0 probes)</text>
 
     <!-- Connector Arrow 1.2 -> 1.3 -->
     <line x1="189" y1="380" x2="189" y2="400" stroke="#6582F1" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
@@ -410,7 +410,7 @@
 
     <!-- Host Gate & Skill-Only Architecture Banner -->
     <rect x="400" y="550" width="640" height="58" rx="10" fill="#071E28" stroke="#1E6B64" stroke-width="1.1"/>
-    <text x="414" y="569" class="sans" font-size="11.5" font-weight="700" fill="#A7F3D0">Where Enforcement Happens (v6.0.3 Skill-Only Distribution)</text>
+    <text x="414" y="569" class="sans" font-size="11.5" font-weight="700" fill="#A7F3D0">Where Enforcement Happens (v6.0.4 Skill-Only Distribution)</text>
     <text x="1026" y="569" text-anchor="end" class="mono" font-size="10.2" fill="#5BFADA">Optional host gate</text>
     <text x="414" y="587" class="sans body-txt">Skill guides the model; hard runtime gating belongs to the host + <tspan class="mono" fill="#67E8F9">pi/decision.mjs</tspan> + service auth</text>
     <text x="414" y="601" class="sans" font-size="9.8" fill="#94A3B8">If a host exposes a gate, inspect its current contract • Never invent bindings or weaken claims</text>
@@ -599,6 +599,6 @@
     <circle cx="688" cy="911" r="4.5" fill="#FB7185"/>
     <text x="699" y="915" class="sans muted-txt">Fail-Closed HOLD / Reconcile</text>
 
-    <text x="1398" y="915" text-anchor="end" class="mono muted-txt">asx8678/fabric-intent  •  v6.0.3  •  Portable Agent Skill</text>
+    <text x="1398" y="915" text-anchor="end" class="mono muted-txt">asx8678/fabric-intent  •  v6.0.4  •  Portable Agent Skill</text>
   </g>
 </svg>

@@ -115,6 +115,11 @@ expectations, including separate consumers and preserved behavior. Confirm
 selection and actual effects. For qualitative work assess the result directly
 and state exactly which formalizable parts the solver covered.
 
+When moving permissions, policies or safeguards between tools or environments,
+verify that the target enforces every required protection. Check that prohibited
+actions remain blocked. If you cannot establish this, mark the translation
+unsupported and keep dependent actions on HOLD.
+
 For UI changes, render the actual target, exercise the affected interactions
 and inspect the result at relevant viewport sizes and states. For performance
 claims compare equivalent outputs on matched workloads, versions, hardware

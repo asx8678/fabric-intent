@@ -4,7 +4,7 @@
   <p><strong>Turn requests into grounded answers, self-contained handoffs, or formally verified changes — as a portable Agent Skill that uses <a href="https://github.com/fabric-runtime/pi-fabric">Pi Fabric</a> when available.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-6.0.3-5bfada?style=flat-square&labelColor=0a1428" alt="Version 6.0.3" />
+    <img src="https://img.shields.io/badge/version-6.0.4-5bfada?style=flat-square&labelColor=0a1428" alt="Version 6.0.4" />
     <img src="https://img.shields.io/badge/distribution-Skill--Only%20ESM-6582f1?style=flat-square&labelColor=0a1428" alt="Skill-Only ESM" />
     <img src="https://img.shields.io/badge/guard-pi%2Fdecision.mjs-38bdf8?style=flat-square&labelColor=0a1428" alt="Portable Guard pi/decision.mjs" />
     <img src="https://img.shields.io/badge/proofs-Local%20GDP--wired-34d399?style=flat-square&labelColor=0a1428" alt="Local GDP-wired" />
@@ -13,14 +13,14 @@
 </div>
 
 <p align="center">
-  <img src="assets/fabric-intent-architecture.svg" alt="Fabric Intent v6.0.3 — End-to-End Animated Architecture Diagram" width="100%" />
+  <img src="assets/fabric-intent-architecture.svg" alt="Fabric Intent v6.0.4 — End-to-End Animated Architecture Diagram" width="100%" />
 </p>
 
 ---
 
 ## Overview
 
-**Fabric Intent (`v6.0.3`)** is a zero-build, zero-dependency **portable Agent Skill** built around one core design principle:
+**Fabric Intent (`v6.0.4`)** is a zero-build, zero-dependency **portable Agent Skill** built around one core design principle:
 
 > **Maximum tactical freedom for the model inside scope — paired with independent ground truth, mandatory local formal proofs, and fail-closed deterministic gating at the boundary.**
 
@@ -46,31 +46,31 @@ Now classified as **scoped execution**, the agent implements the scoped fix, der
 
 ## Table of Contents
 
-- [Repository Architecture (`v6.0.3`)](#repository-architecture-v603)
+- [Repository Architecture (`v6.0.4`)](#repository-architecture-v604)
 - [How It Decodes the Prompt](#how-it-decodes-the-prompt)
 - [How It Gives the Model Freedom](#how-it-gives-the-model-freedom)
 - [How It Interacts with Pi Fabric](#how-it-interacts-with-pi-fabric)
 - [Deep Dive: Verification, Evaluator & Guarded Dispatch](#deep-dive-verification-evaluator--guarded-dispatch)
-- [What Changed in v6.0.3](#what-changed-in-v603)
+- [What Changed in v6.0.4](#what-changed-in-v604)
 - [Install](#install)
 - [Where Enforcement Happens & Portable JS Usage](#where-enforcement-happens--portable-js-usage)
 - [License](#license)
 
 ---
 
-## Repository Architecture (`v6.0.3`)
+## Repository Architecture (`v6.0.4`)
 
 Fabric Intent ships from [`skills/fabric-intent/`](skills/fabric-intent/) with **no build step, bundled runtime dependencies, or extension hooks**. The repository keeps tests, release notes and diagrams outside the installable directory.
 
-| Path | Layer | Role in `v6.0.3` |
+| Path | Layer | Role in `v6.0.4` |
 | :--- | :--- | :--- |
-| [`SKILL.md`](skills/fabric-intent/SKILL.md) | Policy & Prompt Spec | Core behavioral contract (`v6.0.3`): explicit activation, prompt decoding, tactical autonomy, mandatory local `gdp-wired` verification, scope boundaries, and structured result reporting. |
+| [`SKILL.md`](skills/fabric-intent/SKILL.md) | Policy & Prompt Spec | Core behavioral contract (`v6.0.4`): explicit activation, prompt decoding, tactical autonomy, mandatory local `gdp-wired` verification, scope boundaries, and structured result reporting. |
 | [`references/fabric.md`](skills/fabric-intent/references/fabric.md) | Pi Fabric Guide | Operational contracts for `fabric_exec`, dynamic tool discovery, ephemeral helpers vs. promoted `programs.*`, atomic `schema.*` transactions, exact-model `agents.*`, long-running `tasks.*`, targeted cancellation, and `memory.*` recovery. |
 | [`references/verification.md`](skills/fabric-intent/references/verification.md) | Verification Guide | Ground truth, local `gdp-wired` proofs and counterexamples, multi-writer checks, host gates, execution accounting, and portable `decision.mjs` usage. |
 | [`pi/decision.mjs`](pi/decision.mjs) | Portable Evaluator | Pure zero-dependency ESM module exporting `evaluate()`, `guarded()`, `ownsClaim()`, `hasText()`, and `isThenable()` — runnable inside any trusted host, standalone script, or compatible `fabric_exec` kernel. |
 | [`agents/openai.yaml`](skills/fabric-intent/agents/openai.yaml) | Host Metadata | Codex interface, icon paths and explicit invocation policy (`allow_implicit_invocation: false`). |
 | [`package.json`](package.json) | Repository Metadata | Private ESM package and dependency-free `npm test` command. |
-| [`CHANGELOG.md`](CHANGELOG.md) | Release History | Full release notes from `v5.1.1` through `v6.0.3`. |
+| [`CHANGELOG.md`](CHANGELOG.md) | Release History | Full release notes from `v5.1.1` through `v6.0.4`. |
 | [`assets/`](assets/) | Visual Assets | Repository diagrams. Only the [skill icon](skills/fabric-intent/assets/icon.svg) ships with the skill. |
 
 ---
@@ -83,7 +83,7 @@ Prompt decoding is governed by an explicit-activation gate followed by a five-ax
 
 - **Host behavior:** [`agents/openai.yaml`](skills/fabric-intent/agents/openai.yaml) disables implicit invocation in Codex. Pi intentionally keeps the skill discoverable so “use Fabric Intent” works. In Pi, explicit-only activation is a model instruction, not a host-enforced restriction. [`SKILL.md`](skills/fabric-intent/SKILL.md) instructs the model to ignore mentions, quotations, and examples alone.
 - **Explicit triggers only:** Use host selection, `/skill:fabric-intent` in Pi, `$fabric-intent` in Codex, or `@fabric-intent` or “use Fabric Intent” where supported. The skill continues related follow-ups until deselected or the goal changes. It does not register `/intent`.
-- **Zero-probe version fast-path:** A version-only request (e.g., `/skill:fabric-intent version`) returns *exactly* `Fabric Intent v6.0.3` from the loaded skill (or `Fabric Intent version unknown` if unavailable) with zero tool probes, no extra prose, and no impact on pending work.
+- **Zero-probe version fast-path:** A version-only request (e.g., `/skill:fabric-intent version`) returns *exactly* `Fabric Intent v6.0.4` from the loaded skill (or `Fabric Intent version unknown` if unavailable) with zero tool probes, no extra prose, and no impact on pending work.
 
 ### 2. Five-Axis Semantic Intent Decomposition (`SKILL.md` § "Understand the intent")
 
@@ -149,7 +149,7 @@ When **[Pi Fabric](https://github.com/fabric-runtime/pi-fabric)** is available, 
 ## Deep Dive: Verification, Evaluator & Guarded Dispatch
 
 <p align="center">
-  <img src="assets/verification-dispatch-pipeline.svg" alt="Fabric Intent v6.0.3 — GDP-wired Verification, Evaluator & Guarded CAS Dispatch Internals" width="100%" />
+  <img src="assets/verification-dispatch-pipeline.svg" alt="Fabric Intent v6.0.4 — GDP-wired Verification, Evaluator & Guarded CAS Dispatch Internals" width="100%" />
 </p>
 
 ### 1. Mandatory Local `gdp-wired` Verification (`references/verification.md`)
@@ -204,11 +204,13 @@ GDP validation — N runs | CPU: C | GPU: G | mixed: M | unknown: U
 
 ---
 
-## What Changed in v6.0.3
+## What Changed in v6.0.4
 
-- **Plan validation:** `guarded()` rejects malformed plans before reading host bindings or calling `inspect()`.
-- **Shared claims:** `ownsClaim()` rejects missing or blank identities. The guard skips writes when the current version has no safe integer successor.
-- **Integration and tests:** The [verification guide](skills/fabric-intent/references/verification.md) documents the exact `dispatchIfCurrent` argument. Run `npm test` for the expanded regression suite; no installation is required.
+- **Completion:** Keep the full goal, show evidence for each requirement and stop once the outcome and required checks are satisfied.
+- **Investigation and recovery:** Reuse current evidence. If the same approach fails twice, change strategy or explain what blocks progress.
+- **Authorization:** Inspect what commands and generated payloads actually do. When moving safeguards to another tool, [verify that the same protections still hold](skills/fabric-intent/references/verification.md#test-the-connection).
+
+These changes update the skill instructions and verification guide. The JavaScript evaluator and dispatch API are unchanged.
 
 See [CHANGELOG.md](CHANGELOG.md) for full release notes. The [6.0.0 tree](https://github.com/asx8678/fabric-intent/tree/28a8bf66e236050a95bd928ae3b1cb66e9b73465) remains available in Git history for hosts that want the optional bundled Pi extension and verifier.
 
@@ -224,7 +226,7 @@ bunx skills add asx8678/fabric-intent -g
 
 *(Or `npx skills add asx8678/fabric-intent -g`.)*
 
-In Pi, run `/reload` in an existing session and ask `/skill:fabric-intent version`. This release reports **`Fabric Intent v6.0.3`**. To update later:
+In Pi, run `/reload` in an existing session and ask `/skill:fabric-intent version`. This release reports **`Fabric Intent v6.0.4`**. To update later:
 
 ```sh
 bunx skills update fabric-intent -g -y

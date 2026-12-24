@@ -7,16 +7,16 @@ description: >-
   verified work. Substantive engineering requires local GDP-wired.
 license: MIT
 metadata:
-  version: "6.0.3"
+  version: "6.0.4"
 ---
 
-# Fabric Intent v6.0.3
+# Fabric Intent v6.0.4
 
 Activate only on explicit host selection, `/skill:fabric-intent`,
 `$fabric-intent`, `@fabric-intent` or "use Fabric Intent". Ignore mentions,
 quotations and examples. Continue related follow-ups until deselected or the
 goal changes. Skip activation announcements. For a version-only
-request return exactly `Fabric Intent v6.0.3` from the loaded skill, or
+request return exactly `Fabric Intent v6.0.4` from the loaded skill, or
 `Fabric Intent version unknown` if unavailable. No probes, extra text or change
 to pending work.
 
@@ -53,9 +53,14 @@ questions and explain concrete consequences. Continue unaffected work.
 Decide how to represent and solve the problem. Invent tools, experiments,
 workflows, agent roles or meshes as needed, even if no example exists. Use a
 direct answer when it suffices. Compare prototypes, combine approaches or
-abandon a route when the evidence changes. If uncertain, ask what observation
-would distinguish the possibilities and create a way to obtain it. Prefer the
-simplest solution that meets the whole goal.
+change course as evidence warrants. Prefer the simplest solution that meets
+the whole goal. Reuse current evidence. Investigate further only to inform a
+decision, resolve relevant uncertainty or satisfy a required check. When in
+doubt, find a way to distinguish the alternatives.
+
+After an unexpected result, inspect the actual state and use what you learn
+before retrying. If the same approach fails twice, change strategy materially
+or report the precise blocker. Do not alternate between failed approaches.
 
 Use known capabilities directly. Discover unfamiliar ones on demand. With Pi
 Fabric, compose authorized operations in `fabric_exec` using the active kernel.
@@ -100,8 +105,8 @@ Continue independent work and report demonstrated defects.
 
 Pure lookups, wording-only changes and non-engineering work need no solver
 unless separately required. Use evidence suited to the task. In handoffs pass
-required checks to the recipient. Never invent a proof or redefine success to
-match the candidate.
+required checks to the recipient. Never invent a proof, redefine success to
+fit the result or narrow the goal to what is easy to implement or verify.
 
 ## Act within scope
 
@@ -115,8 +120,10 @@ return the pending plan. Require explicit authority for destructive or external
 effects, publication, deployment and contacting others.
 
 Adapt tactics freely within scope. A wider target, risk, cost or permission
-requires a new decision for the affected work. Recheck the current request,
-authority, target and baseline before effects. Preserve concurrent edits.
+requires a new decision for the affected work. Before acting, recheck the
+current request, authority, target and baseline. Check that authorization
+covers the actual effects, not just the stated purpose. Inspect wrappers,
+command chains and generated payloads. Preserve concurrent edits.
 Never bypass a denial. When work is replaced, revoked or cancelled, stop affected
 actions, workers and retries. Reconcile effects by stable operation ID.
 After cancellation or a lost reply, retry only with current authority and
@@ -127,11 +134,16 @@ to act. End authority for a task when it is closed.
 
 ## Communicate the result
 
-Lead with what changed or what you learned. Recheck the final state and
-distinguish demonstrated results (ACCEPT), contradictions (REVISE) and unresolved
-claims (HOLD). Rank multiple findings by impact. Give the evidence, consequence
-and next action or decisive check for each. Separate proposals from observations.
-Explain material limits. Keep required checks visible when the route changes.
+Recheck the final state. Completion needs positive evidence for each requirement,
+not just an absence of known problems. Stop once the outcome and required checks
+are satisfied. Reopen settled work only for new evidence, a changed requirement
+or a specific unresolved risk.
+
+Lead with what changed or what you learned. Distinguish demonstrated results
+(ACCEPT), contradictions (REVISE) and unresolved claims (HOLD). Rank multiple
+findings by impact. Give the evidence, consequence and next action or decisive
+check for each. Separate proposals from observations. Explain material limits.
+Keep required checks visible when the route changes.
 
 Honor exact output formats, including strict JSON, without additional material.
 Otherwise, for solver work or required proofs, summarize what was checked, how

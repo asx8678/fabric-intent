@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 780" width="1440" height="780" role="img" aria-labelledby="pipe-title pipe-desc">
-  <title id="pipe-title">Fabric Intent v6.0.3 — GDP-wired Verification, Evaluator &amp; Guarded CAS Dispatch Internals</title>
-  <desc id="pipe-desc">Animated deep-dive diagram of Fabric Intent v6.0.3 verification and execution internals: local GDP-wired proof workflow and cross-worker telemetry deduplication, the pure evaluate() state machine in pi/decision.mjs, and the guarded() synchronous authority confirmation and local vs. shared CAS dispatch protocol.</desc>
+  <title id="pipe-title">Fabric Intent v6.0.4 — GDP-wired Verification, Evaluator &amp; Guarded CAS Dispatch Internals</title>
+  <desc id="pipe-desc">Animated deep-dive diagram of Fabric Intent v6.0.4 verification and execution internals: local GDP-wired proof workflow and cross-worker telemetry deduplication, the pure evaluate() state machine in pi/decision.mjs, and the guarded() synchronous authority confirmation and local vs. shared CAS dispatch protocol.</desc>
 
   <defs>
     <linearGradient id="p-bg" x1="0" y1="0" x2="1" y2="1">
@@ -116,7 +116,7 @@
   <g id="pipe-header">
     <rect x="24" y="18" width="1392" height="62" rx="13" fill="#0C1933" stroke="#25407A" stroke-width="1.2"/>
     <rect x="24" y="18" width="1392" height="3" rx="1.5" fill="url(#p-accent-top)"/>
-    <text x="44" y="45" class="sans" font-size="18.5" font-weight="800" fill="#FFFFFF" letter-spacing="0.6">FABRIC INTENT v6.0.3 — GDP-WIRED VERIFICATION, EVALUATOR &amp; GUARDED CAS INTERNALS</text>
+    <text x="44" y="45" class="sans" font-size="18.5" font-weight="800" fill="#FFFFFF" letter-spacing="0.6">FABRIC INTENT v6.0.4 — GDP-WIRED VERIFICATION, EVALUATOR &amp; GUARDED CAS INTERNALS</text>
     <text x="44" y="66" class="sans muted">Independent Proof Protocol (references/verification.md)  •  Pure evaluate() Gate  •  guarded() Sync Authority &amp; Shared CAS (pi/decision.mjs)</text>
     <rect x="1210" y="34" width="188" height="28" rx="14" fill="#0A2838" stroke="#5BFADA" stroke-width="1.1"/>
     <circle cx="1227" cy="48" r="4" fill="#5BFADA" class="pulse"/>
@@ -381,6 +381,6 @@
     <rect x="24" y="744" width="1392" height="24" rx="7" fill="#081326" stroke="#1E3566" stroke-width="1"/>
     <polygon points="46,750 52,756 46,762 40,756" fill="#5BFADA"/>
     <text x="60" y="760" class="sans muted">C# = checked(start) boundary confirmation (optional async inspect() + mandatory synchronous current() before resource call)</text>
-    <text x="1398" y="760" text-anchor="end" class="mono muted">Fabric Intent v6.0.3  •  pi/decision.mjs • references/verification.md</text>
+    <text x="1398" y="760" text-anchor="end" class="mono muted">Fabric Intent v6.0.4  •  pi/decision.mjs • references/verification.md</text>
   </g>
 </svg>

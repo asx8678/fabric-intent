@@ -2,6 +2,12 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.0.4] - 2026-12-24
+
+- Keep the full objective and require evidence for each requirement. Stop when the outcome and required checks are satisfied.
+- Reuse current evidence and focus investigation on open decisions, uncertainties and required checks. Change strategy or report the blocker after two failures of the same approach.
+- Check authorization against actual effects, including wrapped commands and generated payloads. Treat translated safeguards as unsupported until their protections are verified.
+
 ## [6.0.3] - 2026-12-24
 
 - Reject malformed plans before consulting the host. `ownsClaim()` now returns `false` for missing or blank identities.
