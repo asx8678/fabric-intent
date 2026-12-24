@@ -1,386 +1,221 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 780" width="1440" height="780" role="img" aria-labelledby="pipe-title pipe-desc">
-  <title id="pipe-title">Fabric Intent v6.0.2 — GDP-wired Verification, Evaluator &amp; Guarded CAS Dispatch Internals</title>
-  <desc id="pipe-desc">Animated deep-dive diagram of Fabric Intent v6.0.2 verification and execution internals: local GDP-wired proof workflow and cross-worker telemetry deduplication, the pure evaluate() state machine in pi/decision.mjs, and the guarded() synchronous authority confirmation and local vs. shared CAS dispatch protocol.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 650" width="1280" height="650" role="img" aria-labelledby="p-title p-desc">
+  <title id="p-title">Fabric Intent v6.0.2 — Verification and Guarded Dispatch</title>
+  <desc id="p-desc">Clean animated diagram of Fabric Intent v6.0.2 verification and guarded dispatch internals: local GDP-wired proof workflow, the pure evaluate() decision gate, and checked(start) same-turn local versus shared CAS dispatch in pi/decision.mjs.</desc>
 
   <defs>
-    <linearGradient id="p-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#060B18"/>
-      <stop offset="55%" stop-color="#091529"/>
-      <stop offset="100%" stop-color="#061321"/>
-    </linearGradient>
-
-    <radialGradient id="p-glow-l" cx="18%" cy="62%" r="40%">
-      <stop offset="0%" stop-color="#FB7185" stop-opacity="0.11"/>
-      <stop offset="100%" stop-color="#FB7185" stop-opacity="0"/>
-    </radialGradient>
-
-    <radialGradient id="p-glow-r" cx="76%" cy="56%" r="44%">
-      <stop offset="0%" stop-color="#5BFADA" stop-opacity="0.13"/>
-      <stop offset="100%" stop-color="#5BFADA" stop-opacity="0"/>
-    </radialGradient>
-
-    <linearGradient id="p-accent-top" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#6582F1"/>
-      <stop offset="50%" stop-color="#38BDF8"/>
-      <stop offset="100%" stop-color="#5BFADA"/>
-    </linearGradient>
-
-    <linearGradient id="p-card" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#0D1C36" stop-opacity="0.97"/>
-      <stop offset="100%" stop-color="#091428" stop-opacity="0.99"/>
-    </linearGradient>
-
-    <pattern id="p-grid" width="32" height="32" patternUnits="userSpaceOnUse">
-      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E3A6E" stroke-width="0.6" stroke-opacity="0.2"/>
-    </pattern>
-
-    <filter id="p-glow" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="3.5" result="blur"/>
-      <feMerge>
-        <feMergeNode in="blur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
+    <filter id="p-shadow" x="-8%" y="-8%" width="116%" height="120%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#1D1D1F" flood-opacity="0.055"/>
+    </filter>
+    <filter id="p-bead" x="-60%" y="-60%" width="220%" height="220%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0071E3" flood-opacity="0.32"/>
     </filter>
 
-    <marker id="pa-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#6582F1"/>
+    <marker id="pa-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1.5 2 L 8 5 L 1.5 8" fill="none" stroke="#AEAEB2" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </marker>
-    <marker id="pa-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#38BDF8"/>
+    <marker id="pa-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1.5 2 L 8 5 L 1.5 8" fill="none" stroke="#1E8E3E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </marker>
-    <marker id="pa-mint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#5BFADA"/>
+    <marker id="pa-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1.5 2 L 8 5 L 1.5 8" fill="none" stroke="#D97706" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </marker>
-    <marker id="pa-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#FBBF24"/>
+    <marker id="pa-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1.5 2 L 8 5 L 1.5 8" fill="none" stroke="#C5221F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </marker>
-    <marker id="pa-coral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#FB7185"/>
-    </marker>
-
-    <clipPath id="p-clip">
-      <rect x="0" y="0" width="1440" height="780" rx="22"/>
-    </clipPath>
   </defs>
 
   <style>
-    .sans { font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
-    .sec-hdr { font-size: 11px; font-weight: 700; letter-spacing: 1.25px; }
-    .body { font-size: 10.9px; fill: #CBD5E1; }
-    .muted { font-size: 10.1px; fill: #94A3B8; }
-    .code { font-size: 10.1px; fill: #A5F3FC; }
-    .snap-lbl { font-size: 10.2px; font-weight: 800; fill: #061321; }
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Google Sans", "Inter", "Helvetica Neue", Arial, sans-serif; }
+    .mono { font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
 
-    .dash-flow {
-      stroke-dasharray: 6 5;
-      animation: p-dash 1.8s linear infinite;
-    }
-    .pulse {
-      animation: p-pulse 2.2s ease-in-out infinite;
-    }
-    .snap-glow {
-      animation: p-snap 2.8s ease-in-out infinite;
-    }
-
-    @keyframes p-dash {
-      from { stroke-dashoffset: 22; }
-      to { stroke-dashoffset: 0; }
-    }
-    @keyframes p-pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.4; }
-    }
-    @keyframes p-snap {
-      0%, 100% { stroke-opacity: 1; }
-      50% { stroke-opacity: 0.45; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .dash-flow, .pulse, .snap-glow { animation: none !important; }
-    }
+    .h1 { font-size: 22px; font-weight: 700; fill: #1D1D1F; letter-spacing: -0.35px; }
+    .sub { font-size: 13px; fill: #6E6E73; }
+    .sec-title { font-size: 14.5px; font-weight: 600; fill: #1D1D1F; letter-spacing: -0.2px; }
+    .card-h { font-size: 12.8px; font-weight: 600; fill: #1D1D1F; }
+    .card-p { font-size: 11.5px; fill: #515154; }
+    .meta { font-size: 11px; fill: #86868B; }
+    .code { font-size: 11px; font-weight: 500; fill: #1D1D1F; }
+    .chk-num { font-size: 10.5px; font-weight: 700; fill: #FFFFFF; }
   </style>
 
-  <!-- Canvas -->
-  <g clip-path="url(#p-clip)">
-    <rect x="0" y="0" width="1440" height="780" fill="url(#p-bg)"/>
-    <rect x="0" y="0" width="1440" height="780" fill="url(#p-grid)"/>
-    <rect x="0" y="0" width="1440" height="780" fill="url(#p-glow-l)"/>
-    <rect x="0" y="0" width="1440" height="780" fill="url(#p-glow-r)"/>
-  </g>
-  <rect x="1" y="1" width="1438" height="778" rx="22" fill="none" stroke="#1E3566" stroke-width="1.5"/>
+  <!-- Pure White Canvas -->
+  <rect x="0.75" y="0.75" width="1278.5" height="648.5" rx="20" fill="#FFFFFF" stroke="#E5E5EA" stroke-width="1.5"/>
 
   <!-- ===================================================================== -->
   <!-- HEADER                                                                -->
   <!-- ===================================================================== -->
-  <g id="pipe-header">
-    <rect x="24" y="18" width="1392" height="62" rx="13" fill="#0C1933" stroke="#25407A" stroke-width="1.2"/>
-    <rect x="24" y="18" width="1392" height="3" rx="1.5" fill="url(#p-accent-top)"/>
-    <text x="44" y="45" class="sans" font-size="18.5" font-weight="800" fill="#FFFFFF" letter-spacing="0.6">FABRIC INTENT v6.0.2 — GDP-WIRED VERIFICATION, EVALUATOR &amp; GUARDED CAS INTERNALS</text>
-    <text x="44" y="66" class="sans muted">Independent Proof Protocol (references/verification.md)  •  Pure evaluate() Gate  •  guarded() Sync Authority &amp; Shared CAS (pi/decision.mjs)</text>
-    <rect x="1210" y="34" width="188" height="28" rx="14" fill="#0A2838" stroke="#5BFADA" stroke-width="1.1"/>
-    <circle cx="1227" cy="48" r="4" fill="#5BFADA" class="pulse"/>
-    <text x="1238" y="52" class="mono" font-size="10.8" font-weight="700" fill="#5BFADA">FAIL-CLOSED BY DESIGN</text>
+  <g id="header">
+    <text x="40" y="50" class="sans h1">Verification &amp; Guarded Dispatch</text>
+    <rect x="382" y="31" width="118" height="24" rx="12" fill="#F5F5F7" stroke="#E5E5EA" stroke-width="1"/>
+    <text x="441" y="47" text-anchor="middle" class="mono" font-size="11" font-weight="600" fill="#424245">pi/decision.mjs</text>
+    <text x="40" y="74" class="sans sub">How Fabric Intent validates proofs, evaluates evidence fail-closed, and coordinates local or shared commits.</text>
+    <rect x="1096" y="34" width="144" height="28" rx="14" fill="#ECF8F0" stroke="#C6E9D1" stroke-width="1"/>
+    <text x="1168" y="52" text-anchor="middle" class="sans" font-size="11.2" font-weight="600" fill="#1E8E3E">Fail-closed by design</text>
+    <line x1="40" y1="96" x2="1240" y2="96" stroke="#F0F0F5" stroke-width="1.2"/>
   </g>
 
   <!-- ===================================================================== -->
-  <!-- PANEL A (TOP): GDP-WIRED PROOF PIPELINE & TELEMETRY ACCOUNTING        -->
+  <!-- TOP LEFT: LOCAL GDP-WIRED PROOF PIPELINE (x=40, y=114, w=584, h=222)  -->
   <!-- ===================================================================== -->
-  <g id="panel-a">
-    <rect x="24" y="96" width="1392" height="190" rx="15" fill="url(#p-card)" stroke="#2E5499" stroke-width="1.3"/>
-    <rect x="24" y="96" width="1392" height="30" rx="15" fill="#10254D"/>
-    <rect x="24" y="112" width="1392" height="14" fill="#10254D"/>
-    <circle cx="42" cy="111" r="4" fill="#38BDF8" class="pulse"/>
-    <text x="54" y="115" class="sans sec-hdr" fill="#7DD3FC">A  •  MANDATORY LOCAL GDP-WIRED PROOF PIPELINE &amp; TELEMETRY ACCOUNTING (references/verification.md)</text>
-    <text x="1398" y="115" text-anchor="end" class="mono muted">Required for substantive engineering</text>
+  <g id="panel-proofs">
+    <rect x="40" y="114" width="584" height="222" rx="16" fill="#F5F5F7" stroke="#E5E5EA" stroke-width="1"/>
+    <text x="60" y="142" class="sans sec-title">Proof &amp; Telemetry Workflow</text>
+    <text x="604" y="142" text-anchor="end" class="mono meta">references/verification.md</text>
 
-    <!-- Spine + Animated Packet BEHIND the 4 pipeline stages -->
-    <line x1="60" y1="205" x2="1380" y2="205" stroke="#38BDF8" stroke-width="2" class="dash-flow"/>
-    <circle r="4.5" fill="#5BFADA" filter="url(#p-glow)">
-      <animateMotion dur="4.2s" repeatCount="indefinite" path="M 60 205 L 1380 205"/>
-      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.94;1" dur="4.2s" repeatCount="indefinite"/>
+    <!-- Connecting track + smooth bead BEHIND step cards -->
+    <line x1="150" y1="216" x2="520" y2="216" stroke="#D2D2D7" stroke-width="1.8"/>
+    <circle r="4.2" fill="#0071E3" filter="url(#p-bead)">
+      <animateMotion dur="5.2s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.2 1" path="M 150 216 L 520 216"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="5.2s" repeatCount="indefinite"/>
     </circle>
 
-    <!-- Stage A1: Express Claim -->
-    <rect x="42" y="140" width="310" height="130" rx="10" fill="#0B1B36" stroke="#3B82F6" stroke-width="1.1"/>
-    <text x="56" y="160" class="sans" font-size="12" font-weight="700" fill="#93C5FD">1. Express Falsifiable Claims</text>
-    <line x1="56" y1="169" x2="338" y2="169" stroke="#1E3A6E" stroke-width="0.9"/>
-    <text x="56" y="187" class="sans body">• Derive laws before seeing candidate</text>
-    <text x="56" y="204" class="sans body">• Pin operation, contract, revision, rid</text>
-    <text x="56" y="221" class="sans body">• Cover invariants, transitions, refusals</text>
-    <text x="56" y="238" class="sans body">• Separate model vs. baseline defects</text>
-    <text x="56" y="256" class="mono muted">Non-empty coverage • unique check IDs</text>
+    <!-- Step 1 -->
+    <rect x="56" y="160" width="166" height="112" rx="12" fill="#FFFFFF" stroke="#E5E5EA" stroke-width="1" filter="url(#p-shadow)"/>
+    <text x="70" y="182" class="sans" font-size="11" font-weight="700" fill="#0071E3">STEP 1</text>
+    <text x="70" y="201" class="sans card-h">Pin Laws First</text>
+    <text x="70" y="222" class="sans card-p">Derive laws before</text>
+    <text x="70" y="238" class="sans card-p">seeing candidate code.</text>
+    <text x="70" y="258" class="mono" font-size="9.8" fill="#86868B">rid • expected • source</text>
 
-    <!-- Stage A2: Prove + Challenge -->
-    <rect x="380" y="140" width="322" height="130" rx="10" fill="#0C223B" stroke="#38BDF8" stroke-width="1.2"/>
-    <text x="394" y="160" class="sans" font-size="12" font-weight="700" fill="#7DD3FC">2. Local GDP-wired + Defect Challenge</text>
-    <line x1="394" y1="169" x2="688" y2="169" stroke="#1D4D75" stroke-width="0.9"/>
-    <text x="394" y="187" class="mono code">proveSteps • proveDecision • proveLeadsTo</text>
-    <text x="394" y="204" class="mono code">check_change • proveMigration • checkConflicts</text>
-    <text x="394" y="222" class="mono" font-size="9.9" fill="#5BFADA">Require: checked===true &amp;&amp; proven===true</text>
-    <text x="394" y="239" class="sans body">• Challenge with buggy rule (stuck === "sat")</text>
-    <text x="394" y="256" class="sans muted">• Multi-writer: provenConflictFree === true</text>
+    <!-- Step 2 -->
+    <rect x="249" y="160" width="166" height="112" rx="12" fill="#FFFFFF" stroke="#B7E4C7" stroke-width="1.2" filter="url(#p-shadow)"/>
+    <text x="263" y="182" class="sans" font-size="11" font-weight="700" fill="#1E8E3E">STEP 2</text>
+    <text x="263" y="201" class="sans card-h">Prove &amp; Challenge</text>
+    <text x="263" y="222" class="sans card-p">Run local GDP-wired</text>
+    <text x="263" y="238" class="sans card-p">plus a buggy defect.</text>
+    <text x="263" y="258" class="mono" font-size="9.8" fill="#86868B">checked &amp;&amp; proven</text>
 
-    <!-- Stage A3: Replay Consumers -->
-    <rect x="730" y="140" width="308" height="130" rx="10" fill="#0A2432" stroke="#2DD4BF" stroke-width="1.2"/>
-    <text x="744" y="160" class="sans" font-size="12" font-weight="700" fill="#5BFADA">3. Replay Real Consumers</text>
-    <line x1="744" y1="169" x2="1024" y2="169" stroke="#164E54" stroke-width="0.9"/>
-    <text x="744" y="187" class="sans body">• Model proof alone ≠ code behavior</text>
-    <text x="744" y="204" class="sans body">• Reproduce baseline bug &amp; keep input</text>
-    <text x="744" y="221" class="sans body">• Replay every affected consumer &amp; UI</text>
-    <text x="744" y="238" class="sans body">• Check conformTrace &amp; valid controls</text>
-    <text x="744" y="256" class="sans muted">• Report model, code &amp; gaps separately</text>
+    <!-- Step 3 -->
+    <rect x="442" y="160" width="166" height="112" rx="12" fill="#FFFFFF" stroke="#E5E5EA" stroke-width="1" filter="url(#p-shadow)"/>
+    <text x="456" y="182" class="sans" font-size="11" font-weight="700" fill="#5856D6">STEP 3</text>
+    <text x="456" y="201" class="sans card-h">Replay &amp; Count</text>
+    <text x="456" y="222" class="sans card-p">Replay real consumers;</text>
+    <text x="456" y="238" class="sans card-p">dedup execution.id.</text>
+    <text x="456" y="258" class="mono" font-size="9.8" fill="#86868B">runs===null ⇒ omit</text>
 
-    <!-- Stage A4: Telemetry Deduplication -->
-    <rect x="1066" y="140" width="332" height="130" rx="10" fill="#092A26" stroke="#34D399" stroke-width="1.2"/>
-    <text x="1080" y="160" class="sans" font-size="12" font-weight="700" fill="#A7F3D0">4. Cross-Worker Telemetry Summary</text>
-    <line x1="1080" y1="169" x2="1384" y2="169" stroke="#1A5C4A" stroke-width="0.9"/>
-    <text x="1080" y="187" class="sans body">• Never sum per-check telemetry.runs blindly</text>
-    <text x="1080" y="204" class="sans body">• Dedup real runs by unique execution.id</text>
-    <text x="1080" y="221" class="sans body">• Exclude "cached" / "blocked" outcomes</text>
-    <text x="1080" y="238" class="mono" font-size="9.6" fill="#FDA4AF">• runs===null or conflict ⇒ omit total line</text>
-    <text x="1080" y="256" class="mono" font-size="9.5" fill="#5BFADA">GDP validation — N runs | CPU | GPU | mixed</text>
+    <!-- Quiet Footer Note -->
+    <rect x="56" y="286" width="552" height="34" rx="9" fill="#FFFFFF" stroke="#E5E5EA" stroke-width="1"/>
+    <text x="70" y="307" class="mono" font-size="10.2" fill="#424245">GDP validation — N runs | CPU | GPU | mixed | unknown</text>
+    <text x="594" y="307" text-anchor="end" class="sans meta">Excl. cached / blocked</text>
   </g>
 
   <!-- ===================================================================== -->
-  <!-- PANEL B (BOTTOM-LEFT): evaluate(c, rows) DETERMINISTIC STATE MACHINE  -->
+  <!-- TOP RIGHT: evaluate(c, rows) GATE (x=656, y=114, w=584, h=222)        -->
   <!-- ===================================================================== -->
-  <g id="panel-b">
-    <rect x="24" y="302" width="466" height="432" rx="15" fill="url(#p-card)" stroke="#2A6E6B" stroke-width="1.3"/>
-    <rect x="24" y="302" width="466" height="30" rx="15" fill="#0B2E36"/>
-    <rect x="24" y="318" width="466" height="14" fill="#0B2E36"/>
-    <circle cx="42" cy="317" r="4" fill="#5BFADA" class="pulse"/>
-    <text x="54" y="321" class="sans sec-hdr" fill="#5BFADA">B  •  evaluate(c, rows) VERDICT ENGINE (pi/decision.mjs)</text>
+  <g id="panel-eval">
+    <rect x="656" y="114" width="584" height="222" rx="16" fill="#F5F5F7" stroke="#E5E5EA" stroke-width="1"/>
+    <text x="676" y="142" class="sans sec-title">Deterministic Evaluator</text>
+    <text x="1220" y="142" text-anchor="end" class="mono meta">evaluate(c, rows)</text>
 
-    <!-- Step 1: Plan Structural Check -->
-    <rect x="44" y="346" width="426" height="72" rx="10" fill="#0E2040" stroke="#60A5FA" stroke-width="1.2"/>
-    <text x="58" y="366" class="mono" font-size="11.2" font-weight="700" fill="#93C5FD">1. Plan &amp; Requirement Validation</text>
-    <text x="456" y="366" text-anchor="end" class="mono muted">L17–L32</text>
-    <text x="58" y="384" class="mono code">operation, contract, revision • mode: local|shared</text>
-    <text x="58" y="400" class="sans body">denseTexts(requirements) (no sparse holes, unique)</text>
-    <text x="58" y="413" class="sans muted">Every rid covered by unique check { rid, id, source, expected }</text>
+    <!-- Input Contract Card -->
+    <rect x="672" y="160" width="268" height="112" rx="12" fill="#FFFFFF" stroke="#E5E5EA" stroke-width="1" filter="url(#p-shadow)"/>
+    <text x="688" y="183" class="sans card-h">Strict Structural Checks</text>
+    <text x="688" y="204" class="sans card-p">• Dense, unique requirements (no holes)</text>
+    <text x="688" y="222" class="sans card-p">• 1:1 coverage across all check IDs</text>
+    <text x="688" y="240" class="sans card-p">• Exact operation, contract &amp; revision</text>
+    <text x="688" y="258" class="sans card-p">• Unique ref &amp; status === "observed"</text>
 
-    <!-- Vertical connector 1 -> 2 -->
-    <path d="M 190 418 L 190 448" fill="none" stroke="#38BDF8" stroke-width="2" class="dash-flow" marker-end="url(#pa-cyan)"/>
-    <circle r="3.5" fill="#38BDF8" filter="url(#p-glow)">
-      <animateMotion dur="2.2s" repeatCount="indefinite" path="M 190 418 L 190 448"/>
-    </circle>
-    <text x="202" y="437" class="mono" font-size="9.5" fill="#7DD3FC">rows.length === c.checks.length</text>
+    <!-- Branch Connectors -->
+    <path d="M 940 216 L 966 216 L 966 177 L 990 177" fill="none" stroke="#1E8E3E" stroke-width="1.5" marker-end="url(#pa-green)"/>
+    <path d="M 940 216 L 990 216" fill="none" stroke="#D97706" stroke-width="1.5" marker-end="url(#pa-amber)"/>
+    <path d="M 940 216 L 966 216 L 966 255 L 990 255" fill="none" stroke="#C5221F" stroke-width="1.5" marker-end="url(#pa-red)"/>
 
-    <!-- Step 2: Row Provenance Verification -->
-    <rect x="44" y="452" width="426" height="78" rx="10" fill="#0B2536" stroke="#2DD4BF" stroke-width="1.2"/>
-    <text x="58" y="472" class="mono" font-size="11.2" font-weight="700" fill="#5BFADA">2. Row Binding &amp; Uniqueness Check</text>
-    <text x="456" y="472" text-anchor="end" class="mono muted">L33–L45</text>
-    <text x="58" y="490" class="mono code">r.operation/contract/revision/rid/source === check</text>
-    <text x="58" y="506" class="sans body">Non-sparse • unique r.ref • r.status === "observed"</text>
-    <text x="58" y="521" class="sans muted">hasText(r.actual) (Unicode control/format chars rejected)</text>
+    <!-- Outcome Pills -->
+    <rect x="994" y="161" width="230" height="32" rx="9" fill="#ECF8F0" stroke="#B7E4C7" stroke-width="1.1"/>
+    <circle cx="1010" cy="177" r="4" fill="#1E8E3E"/>
+    <text x="1023" y="181" class="mono" font-size="11.5" font-weight="700" fill="#1E8E3E">ACCEPT</text>
+    <text x="1212" y="181" text-anchor="end" class="sans card-p">All checks match</text>
 
-    <!-- Split Arrows to 3 Verdicts -->
-    <path d="M 110 530 L 110 568" fill="none" stroke="#34D399" stroke-width="2" class="dash-flow" marker-end="url(#pa-mint)"/>
-    <path d="M 257 530 L 257 568" fill="none" stroke="#FBBF24" stroke-width="2" class="dash-flow" marker-end="url(#pa-amber)"/>
-    <path d="M 404 530 L 404 568" fill="none" stroke="#FB7185" stroke-width="2" class="dash-flow" marker-end="url(#pa-coral)"/>
+    <rect x="994" y="200" width="230" height="32" rx="9" fill="#FEF7E0" stroke="#F6D98C" stroke-width="1.1"/>
+    <circle cx="1010" cy="216" r="4" fill="#D97706"/>
+    <text x="1023" y="220" class="mono" font-size="11.5" font-weight="700" fill="#B06000">REVISE</text>
+    <text x="1212" y="220" text-anchor="end" class="sans card-p">Complete mismatch</text>
 
-    <rect x="74" y="541" width="72" height="16" rx="4" fill="#091D28" stroke="#1E5F50" stroke-width="0.7"/>
-    <text x="110" y="552" text-anchor="middle" class="mono" font-size="9" fill="#6EE7B7">all match</text>
-    <rect x="215" y="541" width="84" height="16" rx="4" fill="#1F1A10" stroke="#785A1E" stroke-width="0.7"/>
-    <text x="257" y="552" text-anchor="middle" class="mono" font-size="9" fill="#FDE68A">actual ≠ exp</text>
-    <rect x="364" y="541" width="80" height="16" rx="4" fill="#23121A" stroke="#7F2940" stroke-width="0.7"/>
-    <text x="404" y="552" text-anchor="middle" class="mono" font-size="9" fill="#FDA4AF">any gap/bad</text>
+    <rect x="994" y="239" width="230" height="32" rx="9" fill="#FCE8E6" stroke="#F4B8B4" stroke-width="1.1"/>
+    <circle cx="1010" cy="255" r="4" fill="#C5221F"/>
+    <text x="1023" y="259" class="mono" font-size="11.5" font-weight="700" fill="#C5221F">HOLD</text>
+    <text x="1212" y="259" text-anchor="end" class="sans card-p">Any gap or invalid</text>
 
-    <!-- 3 Verdict Cards -->
-    <rect x="44" y="572" width="132" height="70" rx="9" fill="#092E28" stroke="#34D399" stroke-width="1.3"/>
-    <text x="110" y="594" text-anchor="middle" class="mono" font-size="12" font-weight="800" fill="#6EE7B7">ACCEPT</text>
-    <text x="110" y="613" text-anchor="middle" class="sans muted">All checks exact</text>
-    <text x="110" y="629" text-anchor="middle" class="sans muted">for comparison</text>
-
-    <rect x="191" y="572" width="132" height="70" rx="9" fill="#2A200D" stroke="#FBBF24" stroke-width="1.3"/>
-    <text x="257" y="594" text-anchor="middle" class="mono" font-size="12" font-weight="800" fill="#FDE68A">REVISE</text>
-    <text x="257" y="613" text-anchor="middle" class="sans muted">Complete rows,</text>
-    <text x="257" y="629" text-anchor="middle" class="sans muted">mismatch found</text>
-
-    <rect x="338" y="572" width="132" height="70" rx="9" fill="#2D121D" stroke="#FB7185" stroke-width="1.3"/>
-    <text x="404" y="594" text-anchor="middle" class="mono" font-size="12" font-weight="800" fill="#FDA4AF">HOLD</text>
-    <text x="404" y="613" text-anchor="middle" class="sans muted">Fail-closed on</text>
-    <text x="404" y="629" text-anchor="middle" class="sans muted">missing/invalid</text>
-
-    <!-- Stale-Mismatch & Thenable Hardening Box -->
-    <rect x="44" y="654" width="426" height="66" rx="8" fill="#081624" stroke="#1E4A5C" stroke-width="1"/>
-    <text x="56" y="672" class="sans" font-size="10.6" font-weight="700" fill="#67E8F9">Stale-Mismatch &amp; Async Guardrails (decide / confirm):</text>
-    <text x="56" y="689" class="mono" font-size="9.5" fill="#FDE68A">first==="REVISE" &amp;&amp; current==="ACCEPT" ⇒ "HOLD"</text>
-    <text x="56" y="706" class="sans muted">isThenable(live) catches stray Promises → HOLD (no unhandled reject)</text>
+    <!-- Stale & Async Guard Footer -->
+    <rect x="672" y="286" width="552" height="34" rx="9" fill="#FFFFFF" stroke="#E5E5EA" stroke-width="1"/>
+    <text x="686" y="307" class="sans card-p"><tspan font-weight="600" fill="#1D1D1F">Stale &amp; async guard:</tspan> stale REVISE→ACCEPT degrades to <tspan class="mono" fill="#C5221F">HOLD</tspan>; stray thenables rejected</text>
   </g>
 
   <!-- ===================================================================== -->
-  <!-- PANEL C (BOTTOM-RIGHT): guarded(pin, io) AUTHORITY & CAS DISPATCH     -->
+  <!-- BOTTOM PANEL: guarded(pin, io) LOCAL vs. SHARED CAS DISPATCH          -->
   <!-- ===================================================================== -->
-  <g id="panel-c">
-    <rect x="506" y="302" width="910" height="432" rx="15" fill="url(#p-card)" stroke="#1E7B73" stroke-width="1.3"/>
-    <rect x="506" y="302" width="910" height="30" rx="15" fill="#0B333C"/>
-    <rect x="506" y="318" width="910" height="14" fill="#0B333C"/>
-    <circle cx="524" cy="317" r="4" fill="#34D399" class="pulse"/>
-    <text x="536" y="321" class="sans sec-hdr" fill="#A7F3D0">C  •  guarded(pin, io) SYNCHRONOUS AUTHORITY &amp; LOCAL / SHARED CAS DISPATCH (pi/decision.mjs)</text>
-    <text x="1400" y="321" text-anchor="end" class="mono muted">L56–L144 • Zero-dep ESM</text>
+  <g id="panel-dispatch">
+    <rect x="40" y="356" width="1200" height="266" rx="16" fill="#F5F5F7" stroke="#E5E5EA" stroke-width="1"/>
+    <text x="60" y="384" class="sans sec-title">Guarded Dispatch Protocol — <tspan class="mono" font-weight="600">guarded(pin, io)</tspan></text>
+    <text x="1220" y="384" text-anchor="end" class="sans meta">Each (C) runs checked(start): io.current() and the call start on the same turn</text>
 
-    <!-- ==================== TRACK 1: AUTHORITY CONFIRMATION ==================== -->
-    <rect x="524" y="344" width="874" height="100" rx="11" fill="#0A1B32" stroke="#2D5BA8" stroke-width="1.1"/>
-    <text x="538" y="364" class="sans" font-size="12" font-weight="700" fill="#7DD3FC">TRACK 1: Synchronous Boundary Confirmation — checked(start)</text>
-    <rect x="1220" y="350" width="164" height="20" rx="10" fill="#132F59" stroke="#38BDF8" stroke-width="1"/>
-    <text x="1302" y="364" text-anchor="middle" class="mono" font-size="10.1" font-weight="700" fill="#7DD3FC">ZERO AWAIT AFTER SYNC</text>
+    <!-- ==================== LANE 1: LOCAL MODE ==================== -->
+    <rect x="56" y="400" width="1168" height="86" rx="12" fill="#FFFFFF" stroke="#E5E5EA" stroke-width="1" filter="url(#p-shadow)"/>
+    <text x="74" y="422" class="sans" font-size="12" font-weight="600" fill="#1D1D1F">Local Mode</text>
+    <text x="150" y="422" class="mono meta">mode: "local" (single trusted writer)</text>
 
-    <!-- Spine + Packet BEHIND nodes -->
-    <line x1="566" y1="402" x2="1364" y2="402" stroke="#38BDF8" stroke-width="2" class="dash-flow"/>
-    <circle r="4.5" fill="#7DD3FC" filter="url(#p-glow)">
-      <animateMotion dur="3.6s" repeatCount="indefinite" path="M 566 402 L 1364 402"/>
-      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.92;1" dur="3.6s" repeatCount="indefinite"/>
+    <!-- Lane 1 Spine stops cleanly at committed; separate outcome divider for throw/unconfirmed -->
+    <line x1="90" y1="454" x2="870" y2="454" stroke="#D2D2D7" stroke-width="1.8"/>
+    <circle r="4.2" fill="#0071E3" filter="url(#p-bead)">
+      <animateMotion dur="4.2s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.2 1" path="M 90 454 L 870 454"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.92;1" dur="4.2s" repeatCount="indefinite"/>
     </circle>
 
-    <!-- Nodes ON TOP -->
-    <rect x="540" y="381" width="236" height="42" rx="8" fill="#0F2547" stroke="#60A5FA" stroke-width="1.1"/>
-    <text x="658" y="398" text-anchor="middle" class="mono" font-size="10.4" font-weight="700" fill="#E0F2FE">Optional: await io.inspect()</text>
-    <text x="658" y="414" text-anchor="middle" class="sans muted">Sync hosts omit inspect() for 1 check</text>
+    <!-- Lane 1 Nodes -->
+    <rect x="74" y="436" width="176" height="36" rx="8" fill="#F5F5F7" stroke="#E5E5EA" stroke-width="1"/>
+    <text x="162" y="458" text-anchor="middle" class="mono code">JSON.parse(pin)</text>
 
-    <polygon points="816,386 832,402 816,418 800,402" fill="#38BDF8" stroke="#E0F2FE" stroke-width="1.3" class="snap-glow"/>
-    <text x="816" y="406" text-anchor="middle" class="mono snap-lbl">C</text>
+    <circle cx="294" cy="454" r="15" fill="#0071E3"/>
+    <text x="294" y="458" text-anchor="middle" class="sans chk-num">C1</text>
 
-    <rect x="856" y="381" width="320" height="42" rx="8" fill="#0D2C36" stroke="#2DD4BF" stroke-width="1.1"/>
-    <text x="1016" y="398" text-anchor="middle" class="mono" font-size="10.3" font-weight="700" fill="#CCFBF1">Mandatory sync: decide(io.current())</text>
-    <text x="1016" y="414" text-anchor="middle" class="mono muted">pin===pin &amp;&amp; authorized &amp;&amp; prior==="clear"</text>
+    <rect x="348" y="436" width="236" height="36" rx="8" fill="#EDF5FF" stroke="#BBD7FC" stroke-width="1"/>
+    <text x="466" y="458" text-anchor="middle" class="mono code" fill="#0071E3">io.dispatch(op, revision)</text>
 
-    <rect x="1202" y="384" width="180" height="36" rx="8" fill="#092E28" stroke="#34D399" stroke-width="1.1"/>
-    <text x="1292" y="400" text-anchor="middle" class="mono" font-size="10.1" font-weight="700" fill="#6EE7B7">ACCEPT ⇒ same turn</text>
-    <text x="1292" y="413" text-anchor="middle" class="sans muted">REVISE/HOLD ⇒ abort</text>
+    <rect x="628" y="436" width="246" height="36" rx="8" fill="#ECF8F0" stroke="#B7E4C7" stroke-width="1"/>
+    <text x="751" y="458" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#1E8E3E">committed: true → "committed"</text>
 
-    <text x="538" y="436" class="sans muted">Never await after io.current(): every store read, CAS write, and dispatch starts synchronously on the exact verified turn</text>
+    <text x="898" y="458" text-anchor="middle" class="sans meta">or</text>
 
-    <!-- ==================== TRACK 2: LOCAL DISPATCH ==================== -->
-    <rect x="524" y="458" width="874" height="104" rx="11" fill="#091E2F" stroke="#1E7B73" stroke-width="1.1"/>
-    <text x="538" y="478" class="sans" font-size="12" font-weight="700" fill="#6EE7B7">TRACK 2: Local Mode (mode: "local" — single trusted writer)</text>
-    <rect x="1238" y="464" width="146" height="20" rx="10" fill="#0B3332" stroke="#34D399" stroke-width="1"/>
-    <text x="1311" y="478" text-anchor="middle" class="mono" font-size="10.1" font-weight="700" fill="#6EE7B7">1 BOUNDARY CHECK</text>
+    <rect x="922" y="436" width="284" height="36" rx="8" fill="#FCE8E6" stroke="#F4B8B4" stroke-width="1"/>
+    <text x="1064" y="458" text-anchor="middle" class="mono" font-size="10.6" font-weight="600" fill="#C5221F">throw / unconfirmed → reconcileRequired</text>
 
-    <!-- Spine + Packet BEHIND nodes -->
-    <line x1="566" y1="518" x2="1364" y2="518" stroke="#34D399" stroke-width="2" class="dash-flow"/>
-    <circle r="4.5" fill="#5BFADA" filter="url(#p-glow)">
-      <animateMotion dur="3.4s" begin="0.7s" repeatCount="indefinite" path="M 566 518 L 1364 518"/>
-      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.92;1" dur="3.4s" begin="0.7s" repeatCount="indefinite"/>
+    <!-- ==================== LANE 2: SHARED CAS MODE ==================== -->
+    <rect x="56" y="498" width="1168" height="108" rx="12" fill="#FFFFFF" stroke="#E5E5EA" stroke-width="1" filter="url(#p-shadow)"/>
+    <text x="74" y="520" class="sans" font-size="12" font-weight="600" fill="#1D1D1F">Shared CAS Mode</text>
+    <text x="188" y="520" class="mono meta">mode: "shared" • key: "fi/operations/&lt;op&gt;"</text>
+
+    <!-- Lane 2 Spine + Smooth Bead BEHIND nodes -->
+    <line x1="90" y1="554" x2="1190" y2="554" stroke="#D2D2D7" stroke-width="1.8"/>
+    <circle r="4.4" fill="#1E8E3E" filter="url(#p-bead)">
+      <animateMotion dur="6.2s" begin="0.5s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.2 1" path="M 90 554 L 1190 554"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.94;1" dur="6.2s" begin="0.5s" repeatCount="indefinite"/>
     </circle>
 
-    <!-- Nodes ON TOP -->
-    <rect x="540" y="497" width="174" height="42" rx="8" fill="#0B2732" stroke="#2DD4BF" stroke-width="1"/>
-    <text x="627" y="514" text-anchor="middle" class="mono" font-size="10.3" font-weight="700" fill="#CCFBF1">JSON.parse(pin)</text>
-    <text x="627" y="530" text-anchor="middle" class="sans muted">Validate callbacks</text>
-
-    <polygon points="756,502 772,518 756,534 740,518" fill="#34D399" stroke="#D1FAE5" stroke-width="1.3" class="snap-glow"/>
-    <text x="756" y="522" text-anchor="middle" class="mono snap-lbl">C1</text>
-
-    <rect x="798" y="497" width="212" height="42" rx="8" fill="#0B2D2C" stroke="#5BFADA" stroke-width="1.2"/>
-    <text x="904" y="514" text-anchor="middle" class="mono" font-size="10.3" font-weight="700" fill="#5BFADA">await io.dispatch(op, rev)</text>
-    <text x="904" y="530" text-anchor="middle" class="sans muted">Wrapped in fail-closed try/catch</text>
-
-    <rect x="1038" y="497" width="160" height="42" rx="8" fill="#092E28" stroke="#34D399" stroke-width="1.1"/>
-    <text x="1118" y="514" text-anchor="middle" class="mono" font-size="10.1" font-weight="700" fill="#6EE7B7">committed === true</text>
-    <text x="1118" y="530" text-anchor="middle" class="mono muted">effect: "committed"</text>
-
-    <rect x="1220" y="497" width="162" height="42" rx="8" fill="#2A141C" stroke="#FB7185" stroke-width="1.1"/>
-    <text x="1301" y="514" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#FDA4AF">throw / !committed</text>
-    <text x="1301" y="530" text-anchor="middle" class="mono muted">reconcileRequired: true</text>
-
-    <text x="538" y="553" class="sans muted">Rejects before dispatch ⇒ effect: "not_started", reconcileRequired: false • Dispatch throw ⇒ HOLD { effect: "unknown", reconcileRequired: true }</text>
-
-    <!-- ==================== TRACK 3: SHARED CAS DISPATCH ==================== -->
-    <rect x="524" y="576" width="874" height="144" rx="11" fill="#0A1A2B" stroke="#5BFADA" stroke-width="1.3"/>
-    <text x="538" y="596" class="sans" font-size="12" font-weight="700" fill="#5BFADA">TRACK 3: Shared CAS Mode (mode: "shared" — conditional store + atomic dispatchIfCurrent)</text>
-    <rect x="1238" y="582" width="146" height="20" rx="10" fill="#0C353C" stroke="#5BFADA" stroke-width="1"/>
-    <text x="1311" y="596" text-anchor="middle" class="mono" font-size="10.1" font-weight="700" fill="#5BFADA">4 BOUNDARY CHECKS</text>
-
-    <!-- Spine + Packet BEHIND nodes -->
-    <line x1="560" y1="636" x2="1374" y2="636" stroke="#5BFADA" stroke-width="2" class="dash-flow"/>
-    <circle r="4.5" fill="#5BFADA" filter="url(#p-glow)">
-      <animateMotion dur="4.4s" begin="0.3s" repeatCount="indefinite" path="M 560 636 L 1374 636"/>
-      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.06;0.94;1" dur="4.4s" begin="0.3s" repeatCount="indefinite"/>
-    </circle>
-
-    <!-- C1 -> store.get -->
-    <polygon points="560,620 576,636 560,652 544,636" fill="#5BFADA" stroke="#ECFDF5" stroke-width="1.2" class="snap-glow"/>
-    <text x="560" y="640" text-anchor="middle" class="mono snap-lbl">C1</text>
-    <rect x="590" y="616" width="142" height="40" rx="7" fill="#0D2638" stroke="#38BDF8" stroke-width="1"/>
-    <text x="661" y="633" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#E0F2FE">store.get(key)</text>
-    <text x="661" y="647" text-anchor="middle" class="sans muted">state:"open", no owner</text>
+    <!-- C1 -> store.get(open) -->
+    <circle cx="88" cy="554" r="14" fill="#0071E3"/>
+    <text x="88" y="558" text-anchor="middle" class="sans chk-num">C1</text>
+    <rect x="118" y="536" width="174" height="36" rx="8" fill="#F5F5F7" stroke="#E5E5EA" stroke-width="1"/>
+    <text x="205" y="558" text-anchor="middle" class="mono code">store.get (open)</text>
 
     <!-- C2 -> CAS store.put -->
-    <polygon points="762,620 778,636 762,652 746,636" fill="#5BFADA" stroke="#ECFDF5" stroke-width="1.2" class="snap-glow"/>
-    <text x="762" y="640" text-anchor="middle" class="mono snap-lbl">C2</text>
-    <rect x="792" y="616" width="154" height="40" rx="7" fill="#0D2638" stroke="#FBBF24" stroke-width="1.1"/>
-    <text x="869" y="633" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#FDE68A">CAS store.put</text>
-    <text x="869" y="647" text-anchor="middle" class="mono muted">ifVersion → claimed</text>
+    <circle cx="330" cy="554" r="14" fill="#0071E3"/>
+    <text x="330" y="558" text-anchor="middle" class="sans chk-num">C2</text>
+    <rect x="360" y="536" width="214" height="36" rx="8" fill="#FEF7E0" stroke="#F6D98C" stroke-width="1"/>
+    <text x="467" y="558" text-anchor="middle" class="mono code" fill="#92400E">CAS store.put(ifVersion)</text>
 
     <!-- C3 -> store.get verify -->
-    <polygon points="976,620 992,636 976,652 960,636" fill="#5BFADA" stroke="#ECFDF5" stroke-width="1.2" class="snap-glow"/>
-    <text x="976" y="640" text-anchor="middle" class="mono snap-lbl">C3</text>
-    <rect x="1006" y="616" width="140" height="40" rx="7" fill="#0D2638" stroke="#38BDF8" stroke-width="1"/>
-    <text x="1076" y="633" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#E0F2FE">store.get</text>
-    <text x="1076" y="647" text-anchor="middle" class="sans muted">verify ownsClaim</text>
+    <circle cx="612" cy="554" r="14" fill="#0071E3"/>
+    <text x="612" y="558" text-anchor="middle" class="sans chk-num">C3</text>
+    <rect x="642" y="536" width="206" height="36" rx="8" fill="#F5F5F7" stroke="#E5E5EA" stroke-width="1"/>
+    <text x="745" y="558" text-anchor="middle" class="mono code">store.get (ownsClaim)</text>
 
     <!-- C4 -> dispatchIfCurrent -->
-    <polygon points="1176,620 1192,636 1176,652 1160,636" fill="#5BFADA" stroke="#ECFDF5" stroke-width="1.2" class="snap-glow"/>
-    <text x="1176" y="640" text-anchor="middle" class="mono snap-lbl">C4</text>
-    <rect x="1206" y="616" width="176" height="40" rx="7" fill="#092E28" stroke="#34D399" stroke-width="1.2"/>
-    <text x="1294" y="633" text-anchor="middle" class="mono" font-size="9.9" font-weight="700" fill="#6EE7B7">dispatchIfCurrent(claim)</text>
-    <text x="1294" y="647" text-anchor="middle" class="mono muted">admitted + committed</text>
+    <circle cx="886" cy="554" r="14" fill="#1E8E3E"/>
+    <text x="886" y="558" text-anchor="middle" class="sans chk-num">C4</text>
+    <rect x="916" y="536" width="290" height="36" rx="8" fill="#ECF8F0" stroke="#B7E4C7" stroke-width="1.2"/>
+    <text x="1061" y="558" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#1E8E3E">dispatchIfCurrent(claim) → committed</text>
 
-    <!-- Shared CAS Safety & Reconcile Bar -->
-    <rect x="538" y="668" width="846" height="40" rx="8" fill="#1F121D" stroke="#F43F5E" stroke-width="1"/>
-    <text x="550" y="684" class="mono" font-size="10" fill="#FDE68A">Key: "fi/operations/&lt;op&gt;"  •  ownsClaim(): key, contract, revision, state:"claimed", owner===attempt, version &gt; ifVersion</text>
-    <text x="550" y="700" class="sans" font-size="10" fill="#FDA4AF">Post-put abort / unconfirmed CAS / dispatch throw ⇒ HOLD { effect: "unknown", reconcileRequired: true } (never downgrade to local retry)</text>
-  </g>
-
-  <!-- ===================================================================== -->
-  <!-- FOOTER LEGEND                                                         -->
-  <!-- ===================================================================== -->
-  <g id="pipe-footer">
-    <rect x="24" y="744" width="1392" height="24" rx="7" fill="#081326" stroke="#1E3566" stroke-width="1"/>
-    <polygon points="46,750 52,756 46,762 40,756" fill="#5BFADA"/>
-    <text x="60" y="760" class="sans muted">C# = checked(start) boundary confirmation (optional async inspect() + mandatory synchronous current() before resource call)</text>
-    <text x="1398" y="760" text-anchor="end" class="mono muted">Fabric Intent v6.0.2  •  pi/decision.mjs • references/verification.md</text>
+    <!-- Safety Note -->
+    <text x="74" y="594" class="sans meta"><tspan font-weight="600" fill="#C5221F">Fail-closed recovery:</tspan> Any unconfirmed CAS, abort after putStarted, or exception returns <tspan class="mono" fill="#1D1D1F">HOLD { effect: "unknown", reconcileRequired: true }</tspan>.</text>
   </g>
 </svg>
