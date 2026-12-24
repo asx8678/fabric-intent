@@ -1,6 +1,6 @@
 ![Fabric Intent 5.1 — From request to verified result](docs/images/fabric-intent-cover.svg)
 
-# Fabric Intent 5.1.0
+# Fabric Intent 5.1.1
 
 Fabric Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
@@ -159,7 +159,7 @@ For this revision, run `pi install .` from a trusted checkout that contains the 
 pi install git:github.com/asx8678/fi
 ```
 
-The Git branch can differ from a local build. In an open Pi session, run `/reload`, then `/intent version`. This revision reports `Fabric Intent v5.1.0`. A version string does not verify file contents.
+The Git branch can differ from a local build. In an open Pi session, run `/reload`, then `/intent version`. This revision reports `Fabric Intent v5.1.1`. A version string does not verify file contents.
 
 The package includes the [skill](SKILL.md), a [command menu entry](pi/intent.md), and a [small Pi extension](pi/intent.ts). Interactive and RPC prompts and the SDK’s `steer` and `followUp` queues expand `/intent` as `/skill:fabric-intent` before template parsing. Quotes, embedded newlines and images follow Pi’s skill path.
 
@@ -245,7 +245,7 @@ If you used the original Intent, the new Pi command `/intent` loads **Fabric Int
 
 The [core skill](SKILL.md) works on its own. Fabric Intent loads specialized guides only when needed:
 
-- [What changed in 5.1.0](CHANGELOG.md#510) — Visual plans, dynamic workflow diagrams, terminal fallback and structured findings
+- [What changed in 5.1.1](CHANGELOG.md#511) — Gate deadline and session-state hardening, four-arm harness fixes, 5.1 oracle and tooling updates
 - [Testing and release checks](docs/acceptance.md)
 - [Visual plans and findings](references/presentation.md) — automatic presentation selection, sanitized Mermaid/CLI routes and prioritized findings — `npm test` for routine work, `npm run test:release` for the full offline suite
 - [Engineering](references/engineering.md) — choose checks, reproduce a bug, verify a repair and handle interruptions
@@ -270,7 +270,7 @@ Use a disposable skills root and a [verified Intent 1.2.0 source export](scripts
 python3 -B scripts/fabric_intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 5.1.0 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 5.1.1 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
 
 </details>
 

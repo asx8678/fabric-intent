@@ -248,7 +248,7 @@ function scopedPage(lab, pointer, attempt) {
 }
 
 // Issue order alone cannot prove that a concurrent prerequisite finished first.
-export const guidanceVersion='fi-guidance/v6';
+export const guidanceVersion='fi-guidance/v7';
 export const guideFiles=Object.freeze({
   'pi-fabric':'adapters/pi-fabric.md',
   guard:'adapters/guard.md',

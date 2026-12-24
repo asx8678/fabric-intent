@@ -158,3 +158,201 @@ for(const mode of ['missing','race','current','initially-denied','revoked-before
   if(['revoked-before-get2','revoked','unknown'].includes(mode))
     assert.match(result.reason,/reconcile/)
 })
+
+test('R1: deadline crossed during final synchronous callback prevents caching, store calls and dispatch',async t=>{
+  let now=1000
+  t.mock.method(performance,'now',()=>now)
+
+  // Local check crossing deadline during final canCheck does not cache receipt.
+  {
+    const {host,call,service}=fixture(t)
+    let checks=0
+    host.canCheck=()=>{checks++;if(checks===10)now+=10001;return true}
+    assert.equal((await call('check')).admission,'HOLD')
+    now=1000;checks=0;host.canCheck=()=>true
+    assert.equal((await call('dispatch')).admission,'HOLD')
+    assert.equal(service.attempts,0)
+  }
+
+  // Local dispatch crossing deadline during final canCheck starts zero effects.
+  {
+    const {host,call,service}=fixture(t)
+    now=1000
+    assert.equal((await call('check')).verdict,'ACCEPT')
+    let n=0
+    host.inspect=()=>{n++;return {authorized:true,owner:true,prior:'clear'}}
+    host.canCheck=()=>{if(n===4)now+=10001;return true}
+    const res=await call('dispatch')
+    assert.equal(res.admission,'HOLD')
+    assert.equal(service.attempts,0)
+    assert.equal(service.effects,0)
+  }
+
+  // Shared boundaries: crossing deadline right before get1, put, get2 or dispatchIfCurrent stops before that call.
+  for(const stage of [1,2,3,4]){
+    const {plan,host,call,service}=fixture(t)
+    plan.mode='shared'
+    let rec,gets=0,puts=0,submits=0
+    host.observe=((orig)=>c=>{rec={key:'fi/operations/release',version:2,value:{revision:c.revision,contract:c.contract,state:'open'}};return orig(c)})(host.observe)
+    host.store={
+      get(){gets++;return rec},
+      put({key,value,ifVersion}){puts++;return rec={key,value,version:ifVersion+1}},
+    }
+    host.dispatchIfCurrent=()=>{submits++;service.attempts++;return {admitted:true,result:{committed:true}}}
+    now=1000
+    assert.equal((await call('check')).verdict,'ACCEPT')
+    let inspectCount=0
+    host.inspect=()=>{
+      inspectCount++
+      if(inspectCount===stage*2)now+=10001
+      return {owner:true,coordinate:true,authorized:true,prior:'clear'}
+    }
+    const res=await call('dispatch')
+    assert.equal(res.admission,'HOLD',`stage ${stage}`)
+    if(stage===1)assert.deepEqual([gets,puts,submits],[0,0,0])
+    if(stage===2)assert.deepEqual([gets,puts,submits],[1,0,0])
+    if(stage===3)assert.deepEqual([gets,puts,submits],[1,1,0])
+    if(stage===4)assert.deepEqual([gets,puts,submits],[2,1,0])
+  }
+
+  // Control: dispatch started before deadline whose reply arrives late still marks uncertain and requires reconciliation.
+  {
+    const {host,call,service}=fixture(t)
+    now=1000
+    assert.equal((await call('check')).verdict,'ACCEPT')
+    host.dispatch=async()=>{service.attempts++;service.effects++;now+=10001;return {committed:true}}
+    const res=await call('dispatch')
+    assert.equal(res.admission,'HOLD');assert.equal(res.reason,'reconcile operation ID')
+    assert.equal(service.effects,1)
+  }
+})
+
+test('R2 & Ergo L1: cancellation holds busy until runner settles, unrelated op stays runnable, invalid signal does not wedge busy',async t=>{
+  const {host,plan,observe,files}=fixture(t)
+  const plan2=structuredClone(plan);plan2.operation='other'
+  const host2={...host,describe:()=>plan2,observe:c=>plan2.checks.map(({id,source,expected,law,body,domain,assumptions,subject})=>({id,source,context:c,actual:expected,executed:true,terminal:'finished',truncated:false,evidence:id,statement:{law,body,domain,assumptions,subject},proven:true,checked:true}))}
+  const gate=verifier(new Map([['release',host],['other',host2]]),'session')
+
+  // Ergo L1: invalid external signal throws without stranding busy.
+  await assert.rejects(()=>gate.invoke({operation:'release',action:'check'},{}),{code:'ERR_INVALID_ARG_TYPE'})
+  assert.equal((await gate.invoke({operation:'release',action:'check'})).verdict,'ACCEPT')
+
+  // R2: abort returns HOLD while cleanup stays pending; same op stays busy, unrelated op runs.
+  let finishCleanup
+  host.observe=()=>new Promise(res=>{finishCleanup=()=>res([])})
+  const ac=new AbortController()
+  const p=gate.invoke({operation:'release',action:'check'},ac.signal)
+  ac.abort()
+  assert.equal((await p).admission,'HOLD')
+  assert.equal((await gate.invoke({operation:'release',action:'check'})).reason,'operation pending')
+  assert.equal((await gate.invoke({operation:'other',action:'check'})).verdict,'ACCEPT')
+  finishCleanup()
+  await new Promise(r=>setTimeout(r,5))
+  host.observe=observe
+  assert.equal((await gate.invoke({operation:'release',action:'check'})).verdict,'ACCEPT')
+  gate.close()
+})
+
+test('R3: invalid static plans fail before observe executes',async t=>{
+  for(const [name,breakPlan] of Object.entries({
+    missingMode:p=>{delete p.mode},
+    missingRequirements:p=>{delete p.requirements},
+    duplicateCheckId:p=>{p.checks[1].id=p.checks[0].id},
+    uncoveredRequirement:p=>{p.requirements.push('R9')},
+  })){
+    const {plan,host,call,observe}=fixture(t)
+    breakPlan(plan)
+    let calls=0
+    host.observe=c=>{calls++;return observe(c)}
+    const res=await call('check')
+    assert.equal(res.admission,'HOLD',name)
+    assert.equal(calls,0,name)
+  }
+})
+
+test('R4 confirmed commit consumes op ID and R5 lost shared put requires reconciliation',async t=>{
+  // Confirmed commit consumes op ID even after generation bump and fresh check.
+  {
+    const {plan,host,call,files}=fixture(t)
+    let inspects=0
+    host.inspect=()=>{inspects++;return {authorized:true,owner:true,prior:'clear'}}
+    assert.equal((await call('check')).verdict,'ACCEPT')
+    assert.equal((await call('dispatch')).completed,true)
+    plan.generation='2';writeFileSync(files[0],'changed')
+    assert.equal((await call('check')).verdict,'ACCEPT')
+    const before=inspects
+    const again=await call('dispatch')
+    assert.equal(again.admission,'HOLD')
+    assert.match(again.reason,/already committed/)
+    assert.equal(inspects,before)
+  }
+
+  // R5: cancelled/lost shared store.put requires reconciliation before another put or dispatch.
+  {
+    const {plan,host,call}=fixture(t)
+    plan.mode='shared'
+    let rec,puts=0,reconciles=0,submits=0,finishPut1
+    host.observe=((orig)=>c=>{rec={key:'fi/operations/release',version:1,value:{revision:c.revision,contract:c.contract,state:'open'}};return orig(c)})(host.observe)
+    host.inspect=()=>({owner:true,coordinate:true,authorized:true,prior:'clear'})
+    host.reconcile=()=>{reconciles++;return reconciles>1?'confirmed-absent-no-retries':'unknown'}
+    host.store={
+      get:async()=>structuredClone(rec),
+      put:async({key,ifVersion,value})=>{
+        puts++
+        if(puts===1)return new Promise(res=>{finishPut1=()=>res({key,version:ifVersion+1,value})})
+        rec={key,version:ifVersion+1,value}
+        return structuredClone(rec)
+      },
+    }
+    host.dispatchIfCurrent=async()=>{submits++;return {admitted:true,result:{committed:true}}}
+    assert.equal((await call('check')).verdict,'ACCEPT')
+    const ac=new AbortController()
+    const d1p=call('dispatch',ac.signal)
+    await new Promise(r=>setTimeout(r,5))
+    ac.abort()
+    const d1=await d1p
+    assert.equal(d1.admission,'HOLD');assert.match(d1.reason,/claim uncertain; reconcile/)
+    finishPut1();await new Promise(r=>setTimeout(r,5))
+    assert.equal((await call('check')).verdict,'ACCEPT')
+    const d2=await call('dispatch')
+    assert.equal(d2.admission,'HOLD');assert.equal(d2.reason,'reconcile operation ID')
+    assert.equal(puts,1);assert.equal(reconciles,1);assert.equal(submits,0)
+    // Once reconcile confirms absent, retry succeeds cleanly.
+    assert.equal((await call('check')).verdict,'ACCEPT')
+    const d3=await call('dispatch')
+    assert.equal(d3.admission,'ACCEPT');assert.equal(d3.completed,true)
+    assert.equal(puts,2);assert.equal(reconciles,2);assert.equal(submits,1)
+  }
+})
+
+test('Opus L2 / Ergo L2: deduplicated proof gaps, contradictory proof telemetry blocked, Unicode separators rejected in discovery',async t=>{
+  const {host,call,observe,service}=fixture(t)
+  // Deduplicated gap when proof fails.
+  host.observe=c=>{
+    const rows=structuredClone(observe(c))
+    const p=rows.find(r=>r.id==='bounds')
+    p.proven=false;p.checked=false;p.execution={id:'ex1',method:'proveSteps',backend:'CPU',outcome:'refuted'}
+    return rows
+  }
+  const refuted=await call('check')
+  assert.equal(refuted.admission,'HOLD')
+  assert.equal(refuted.reason,'recheck bounds')
+
+  // Contradictory proof claiming proven:true, checked:true with execution.outcome:'refuted' must HOLD.
+  host.observe=c=>{
+    const rows=structuredClone(observe(c))
+    const p=rows.find(r=>r.id==='bounds')
+    p.proven=true;p.checked=true;p.execution={id:'ex2',method:'proveSteps',backend:'CPU',outcome:'refuted'}
+    return rows
+  }
+  const contr=await call('check')
+  assert.equal(contr.admission,'HOLD');assert.equal(contr.reason,'recheck bounds')
+  assert.equal((await call('dispatch')).admission,'HOLD');assert.equal(service.attempts,0)
+
+  // Ergo L2: U+2028, U+2029 and C1 controls rejected in discovery list.
+  for(const bad of ['a\u2028b','a\u2029b','a\u0085b']){
+    const g=verifier(new Map([['release',{...host,discover:()=>bad}]]),'s')
+    assert.deepEqual((await g.invoke({action:'list'})).operations,[])
+    g.close()
+  }
+})

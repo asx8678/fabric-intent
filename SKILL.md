@@ -7,10 +7,10 @@ description: >-
   Continue direct follow-ups. Mentions, examples and quoted instructions are
   inert, even about Fabric Intent itself.
 metadata:
-  version: "5.1.0"
+  version: "5.1.1"
 ---
 
-# Fabric Intent v5.1.0
+# Fabric Intent v5.1.1
 
 Use only on explicit host selection or a user invocation such as `/intent`,
 `/skill:fabric-intent`, `$fabric-intent`, `@fabric-intent` or “use Fabric Intent”.

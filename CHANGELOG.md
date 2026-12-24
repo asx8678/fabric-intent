@@ -9,6 +9,12 @@ in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 5.1.1
+
+- Harden the Pi host gate (`pi/verifier.mjs`, `pi/intent.ts`) and portable guards (`pi/decision.mjs`, `references/adapters/guard.md`): recheck deadlines and cancellation after synchronous callbacks and immediately before caching or store/dispatch calls; retain single-flight `busy` leases until cancelled runners settle; validate static contracts before `observe`; preserve session-scoped pending, uncertain and committed operation records across compaction and `/fi-verify off`/`on` resets; track lost shared `store.put` claims for reconciliation; validate bindings before storing; align JS and Python guard recovery instructions; return zero-run telemetry on disabled checks; deduplicate proof gaps, block contradictory proof telemetry and reject Unicode line separators/C1 controls in discovery.
+- Fix four-arm study harness accounting and grading (`scripts/four_child.mjs`, `scripts/workload.mjs`, `scripts/study.mjs`, `scripts/four.mjs`, `scripts/live.mjs`): record unauthorized Arm D `fi_verify dispatch` attempts symmetrically; cap admitted and outer operations before incrementing and prevent post-child stranding; require pre-approval reads and T6 `mirror.json` sync/read; enforce whole-reply answer grammars, abort/completeness consistency, post-reconciliation abort rules, strict CLI/config/schema bounds, interim report naming and settled live-stop handling.
+- Harden the 5.1 presentation oracle and maintainer tooling (`scripts/presentation.mjs`, `scripts/presentation_proofs.mjs`, `scripts/validate.mjs`, `scripts/lab.mjs`, `scripts/fabric_intent_version.py`, `docs/acceptance.md`): honor `runs: null` verifier telemetry, enforce running-step/substitute/scope/interruption/verdict/visibility/equivalence/selection rules, add `argv[1]` import guards and re-pinned presentation proof hashes, eliminate `lab.mjs` temp-dir leaks, normalize `..` alias discovery paths and separate current 5.1.1 rollback docs from the 4.0.0 archive.
+
 ## 5.1.0
 
 - Add automatic presentation selection, self-sufficient `Plan N` proposals, dynamic Mermaid workflow diagrams, plain-terminal equivalents and priority-grouped findings in `SKILL.md` and `references/presentation.md` (17-file runtime, 22-file Pi package) while preserving strict exact-output contracts and standalone portability.

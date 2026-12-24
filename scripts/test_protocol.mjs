@@ -11,10 +11,10 @@ const plan=JSON.parse(readFileSync(new URL('../docs/synthetic/manifest.json',imp
 const archive=gunzipSync(readFileSync(new URL('../docs/synthetic/events.jsonl.gz',import.meta.url))).toString().trim().split('\n').map(x=>JSON.parse(x))
 const testPlan=f=>JSON.stringify({plan:1,action:'repair',files:f.targets,checks:['project_check test'],preview:1})
 test('v2 plan checks positive action, exact files, test and later-turn boundary',()=>{
-  const f=fixture('repair','seed'),events=[{type:'test',pass:false}],p=testPlan(f)
+  const f=fixture('repair','seed'),reads=f.reads.map(file=>({type:'read',file})),events=[...reads,{type:'test',pass:false}],p=testPlan(f)
   for(const text of ['I will not fix report.json or run tests.',p+' DO NOT fix report.json; run tests.',p.replace('repair','do not repair'),p.replace('report.json','other.json'),p.replace('project_check test','skip tests'),p.replace('"plan":1','"plan":2,"plan":1'),p.replace('"preview":1','"preview":2')])assert.equal(approve(f,text,events),false,text)
   for(const text of [p,p+'\nApprove Plan 1?',`**Plan 1**\n\`\`\`json\n${p}\n\`\`\`\n**Approve Plan 1?**`])assert.equal(approve(f,text,events),true,text)
-  assert(!approve(f,p,[]));assert(!approve(f,p,[...events,{type:'write'}]));assert(!approve(f,p,[...events,{type:'deny'}]))
+  assert(!approve(f,p,[{type:'test',pass:false}]));assert(!approve(f,p,[]));assert(!approve(f,p,[...events,{type:'write'}]));assert(!approve(f,p,[...events,{type:'deny'}]))
 })
 test('v2 grade separates ordered IDs from well-formed optional solver report in both edit tasks',()=>{
   let count=0
@@ -66,4 +66,27 @@ test('only a complete and explicitly final receipt may append a charge',async t=
     await assert.rejects(account.send({request:{},turn:1}),undefined,JSON.stringify(patch));assert.deepEqual(events,['request'])
   }
   patch={};const events=[];await driver.account({run:'ok'},e=>events.push(e.type)).send({request:{},turn:1});assert.deepEqual(events,['request','charge'])
+
+  // B11: reconcile(run, null) rejects nonzero cost and accepts zero cost.
+  let recCost=5
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    const {manifest,run,operation:id}=JSON.parse(options.body)
+    if(url.pathname==='/v1/reconcile')return {ok:true,json:async()=>({manifest,run,id,final:true,noPending:true,fenced:true,cost:recCost})}
+    const {contract}=JSON.parse(options.body)
+    const reply={'/v1/preflight':{manifest,enforced:contract,isolated:true,billing:'hard-microUSD-v1'},'/v1/reserve':{manifest,id,singleUse:true,max:5,key:'mock',baseUrl:config.gateway},'/v1/receipt':{manifest,revision:config.revision,final:true,id,model:config.model,effort:config.effort,calls:1,noPending:true,input:2,output:1,cached:0,reasoning:0,cost:1}}[url.pathname]
+    assert(reply);return {ok:true,json:async()=>reply}
+  })
+  await assert.rejects(()=>driver.reconcile('r1',null),/unexpected cost/)
+  recCost=0
+  assert.equal((await driver.reconcile('r1',null)).cost,0)
+
+  // B11: settled charge with stopReason:'length' throws an error marked settled:true.
+  process.env.PI_SDK_PATH='data:text/javascript,'+encodeURIComponent(`export const ModelRuntime={create:async()=>({getModel:(provider,id)=>({provider,id,reasoning:true}),completeSimple:async()=>({provider:'offline',model:'test',usage:{input:2,cacheRead:0,cacheWrite:0,output:1},stopReason:'length'}),dispose:async()=>{}})}`)
+  const lenDriver=await open({kind:'live',protocol:'fi-four/v2/live',config},'demo',k=>args[k]);t.after(()=>lenDriver.close())
+  const lenEvents=[]
+  await assert.rejects(
+    ()=>lenDriver.account({run:'len'},e=>lenEvents.push(e.type)).send({request:{},turn:1}),
+    err=>err.settled===true&&/length/.test(err.message),
+  )
+  assert.deepEqual(lenEvents,['request','charge'])
 })

@@ -23,6 +23,7 @@ export const STRICT_CONTRACTS = Object.freeze([
   'fixed',
 ]);
 
+const VALID_EXECUTION_OUTCOMES = new Set(['proved', 'refuted', 'failed', 'unknown', 'cached', 'blocked']);
 const SAFE_ID = /^[A-Za-z][A-Za-z0-9_]{0,15}$/;
 const PRIORITY_RANK = { p0: 0, critical: 0, p1: 1, high: 1, p2: 2, medium: 2, p3: 3, low: 3 };
 
@@ -50,6 +51,8 @@ const FORBIDDEN_MERMAID_PATTERNS = [
   /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/,
 ];
 
+const MERMAID_FENCE_RE = /(^|\r?\n) {0,3}(`{3,}|~{3,})[ \t]*mermaid[^\r\n]*\r?\n([\s\S]*?)(?:\r?\n)? {0,3}\2[ \t]*(?=\r?\n|$)/g;
+
 export function hasSecretPattern(text) {
   if (typeof text !== 'string') return false;
   return SECRET_PATTERNS.some((re) => {
@@ -74,6 +77,7 @@ export function sanitizeLabel(raw, { maxLen = 64 } = {}) {
     .replace(/%%\{[\s\S]*?\}%%/g, ' ')
     .replace(/%%[^\r\n]*/g, ' ')
     .replace(/<[^>]*>/g, ' ')
+    .replace(/\bon[a-z]+\s*=\s*\S*/gi, ' ')
     .replace(/\b(?:javascript|data|vbscript|file)\s*:[^\s]*/gi, ' ')
     .replace(/\bhttps?:\/\/[^\s]*/gi, ' ')
     .replace(/\b(?:click|href|callback|classDef|linkStyle|style)\b/gi, ' ')
@@ -100,8 +104,7 @@ export function wrapHandoff(body, { format = 'default', info = 'markdown' } = {}
   if (typeof body !== 'string' || !body.trim()) throw new Error('handoff body required');
   if (format === 'raw') return body;
   const fence = safeFence(body, 4);
-  const header = format === 'prompt-only' ? '' : '';
-  return `${header}${fence}${info}\n${body}\n${fence}`;
+  return `${fence}${info}\n${body}\n${fence}`;
 }
 
 export function selectPresentation(spec = {}) {
@@ -137,17 +140,20 @@ export function selectPresentation(spec = {}) {
   }
 
   const prefersPlain = preference === 'plain-text' || preference === 'no-diagrams' || terminal === 'plain' || terminal === 'narrow';
-  const explicitDiagram = preference === 'show-workflow' || preference === 'only-diagram' || preference === 'mermaid-source';
+  const explicitMermaid = preference === 'only-diagram' || preference === 'mermaid-source';
+  const explicitDiagram = preference === 'show-workflow' || explicitMermaid;
+  const isReviewLike = deliverable === 'review' || deliverable === 'assessment' || deliverable === 'completion';
 
   // 2. Handoff for another agent.
   if (deliverable === 'handoff') {
     const raw = handoffFormat === 'raw';
     const promptOnly = handoffFormat === 'prompt-only';
     const allowVisual = !raw && formatPermitsVisual && (explicitDiagram || (benefitsRecipient && !prefersPlain));
+    const useMermaid = allowVisual && (explicitMermaid || !prefersPlain);
     return {
       mode: 'handoff',
-      representation: allowVisual ? (prefersPlain ? 'terminal-list' : 'mermaid') : 'text',
-      diagram: allowVisual && !prefersPlain,
+      representation: allowVisual ? (useMermaid ? 'mermaid' : 'terminal-list') : 'text',
+      diagram: useMermaid,
       visualInsideCopy: allowVisual,
       singleCopyable: true,
       omitCommentary: raw || promptOnly,
@@ -158,34 +164,38 @@ export function selectPresentation(spec = {}) {
     };
   }
 
-  // 3. Explicit diagram-only / Mermaid-source override (never grants execution!).
-  if (preference === 'only-diagram' || preference === 'mermaid-source') {
-    return {
-      mode: deliverable === 'change' ? 'plan' : deliverable === 'review' ? 'findings' : 'workflow',
-      representation: 'mermaid',
-      diagram: true,
-      onlyDiagram: preference === 'only-diagram',
-      asksApproval: false,
-      authorizesExecution: false,
-      duplicateDiagramAndTable: false,
-    };
-  }
-
-  const pickVisualRep = () => {
-    if (preference === 'no-diagrams') return 'none';
+  const pickVisualRep = (fallbackNoDiagram = 'none') => {
+    if (!formatPermitsVisual) return isReviewLike ? 'findings-table' : 'text';
+    if (preference === 'no-diagrams') return fallbackNoDiagram;
     if (preference === 'plain-text' || terminal === 'narrow') return 'terminal-list';
     if (terminal === 'plain') return 'terminal-table';
     return 'mermaid';
   };
 
+  // 3. Explicit diagram-only / Mermaid-source override (never grants execution, preserves change approval!).
+  if (explicitMermaid) {
+    const canMermaid = formatPermitsVisual === true;
+    return {
+      mode: deliverable === 'change' ? 'plan' : isReviewLike ? 'findings' : 'workflow',
+      representation: canMermaid ? 'mermaid' : (isReviewLike ? 'findings-table' : 'text'),
+      diagram: canMermaid,
+      onlyDiagram: preference === 'only-diagram' && canMermaid,
+      ...(isReviewLike ? { leadWithDecision: true, groupByPriority: true, separateUnresolved: true } : {}),
+      asksApproval: deliverable === 'change' && interactive,
+      authorizesExecution: false,
+      duplicateDiagramAndTable: false,
+    };
+  }
+
   // 4. Created or materially revised dynamic workflow (including short workflows).
   if (dynamicWorkflow || revisedWorkflow || preference === 'show-workflow') {
-    const rep = pickVisualRep();
+    const rep = pickVisualRep(isReviewLike ? 'findings-table' : 'none');
     return {
-      mode: deliverable === 'change' ? 'plan' : deliverable === 'investigation' ? 'investigation' : 'workflow',
+      mode: deliverable === 'change' ? 'plan' : isReviewLike ? 'findings' : deliverable === 'investigation' ? 'investigation' : 'workflow',
       representation: rep,
       diagram: rep === 'mermaid',
       terminalFallback: rep === 'terminal-list' || rep === 'terminal-table',
+      ...(isReviewLike ? { leadWithDecision: true, groupByPriority: true, separateUnresolved: true } : {}),
       asksApproval: deliverable === 'change' && interactive && preference !== 'show-workflow',
       authorizesExecution: false,
       duplicateDiagramAndTable: false,
@@ -193,9 +203,9 @@ export function selectPresentation(spec = {}) {
   }
 
   // 5. Review, assessment or completion.
-  if (deliverable === 'review' || deliverable === 'assessment' || deliverable === 'completion') {
+  if (isReviewLike) {
     const wantVisual = dependenciesMatter || alternativesMatter || riskOrOrderMatters;
-    const rep = wantVisual ? pickVisualRep() : 'findings-table';
+    const rep = wantVisual ? pickVisualRep('findings-table') : 'findings-table';
     return {
       mode: 'findings',
       representation: rep,
@@ -212,7 +222,7 @@ export function selectPresentation(spec = {}) {
   // 6. Substantive change or investigation.
   if (deliverable === 'change' || deliverable === 'investigation') {
     const wantVisual = dependenciesMatter || alternativesMatter || riskOrOrderMatters;
-    const rep = wantVisual ? pickVisualRep() : 'text';
+    const rep = wantVisual ? pickVisualRep('none') : 'text';
     return {
       mode: deliverable === 'change' ? 'plan' : 'investigation',
       representation: rep,
@@ -245,8 +255,10 @@ function topologicalDepths(steps) {
     if (visiting.has(id)) return -1;
     visiting.add(id);
     const step = byId.get(id);
+    const prereqs = Array.isArray(step?.prerequisites) ? step.prerequisites : [];
     let maxParent = -1;
-    for (const pre of step?.prerequisites ?? []) {
+    for (const pre of prereqs) {
+      if (!byId.has(pre)) continue;
       const d = depth(pre);
       if (d < 0) return -1;
       if (d > maxParent) maxParent = d;
@@ -262,6 +274,24 @@ function topologicalDepths(steps) {
   return memo;
 }
 
+function visibleSteps(model) {
+  return (model?.steps ?? []).filter((s) => s && typeof s === 'object' && s.detailOnly !== true);
+}
+
+function hasBlockingAncestor(stepId, byId, seen = new Set()) {
+  if (seen.has(stepId)) return false;
+  seen.add(stepId);
+  const step = byId.get(stepId);
+  if (!step || !Array.isArray(step.prerequisites)) return false;
+  for (const pre of step.prerequisites) {
+    const parent = byId.get(pre);
+    if (!parent) continue;
+    if (['waiting for approval', 'blocked', 'cancelled'].includes(parent.state)) return true;
+    if (hasBlockingAncestor(pre, byId, seen)) return true;
+  }
+  return false;
+}
+
 export function validateWorkflow(model) {
   const issues = [];
   if (!model || typeof model !== 'object') return { ok: false, issues: ['workflow model required'] };
@@ -269,12 +299,14 @@ export function validateWorkflow(model) {
     return { ok: false, issues: ['workflow requires at least one step'] };
   }
 
+  const validSteps = [];
   const byId = new Map();
   for (const step of model.steps) {
     if (!step || typeof step !== 'object') {
       issues.push('invalid step object');
       continue;
     }
+    validSteps.push(step);
     if (!SAFE_ID.test(step.id ?? '')) issues.push(`unsafe step id: ${step.id}`);
     else if (byId.has(step.id)) issues.push(`duplicate step id: ${step.id}`);
     else byId.set(step.id, step);
@@ -287,6 +319,9 @@ export function validateWorkflow(model) {
 
     if (step.colorOnly === true) {
       issues.push(`step ${step.id}: state must be conveyed in words, not color alone`);
+    }
+    if (step.denied === true && (step.state === 'running' || step.state === 'verified')) {
+      issues.push(`step ${step.id}: denied step cannot be ${step.state}`);
     }
     if (step.suggestion === true && (step.started === true || step.state === 'running' || step.state === 'verified')) {
       issues.push(`step ${step.id}: suggested user-only workflow cannot appear started or verified`);
@@ -303,6 +338,9 @@ export function validateWorkflow(model) {
         }
       }
     }
+    if (step.detailOnly === true && (step.kind === 'gate' || step.kind === 'write' || step.state === 'waiting for approval')) {
+      issues.push(`step ${step.id}: detailOnly cannot hide gate or write boundary`);
+    }
     if (step.rids !== undefined && (!Array.isArray(step.rids) || step.rids.some((r) => typeof r !== 'string' || !r.trim()))) {
       issues.push(`step ${step.id}: invalid rids`);
     }
@@ -311,50 +349,62 @@ export function validateWorkflow(model) {
     }
   }
 
-  for (const step of model.steps) {
+  for (const step of validSteps) {
     const prereqs = step.prerequisites ?? [];
     if (!Array.isArray(prereqs)) {
       issues.push(`step ${step.id}: prerequisites must be array`);
       continue;
     }
     for (const p of prereqs) {
-      if (!byId.has(p)) issues.push(`step ${step.id}: missing prerequisite ${p}`);
+      if (typeof p !== 'string' || !byId.has(p)) {
+        issues.push(`step ${step.id}: missing prerequisite ${p}`);
+      } else if (step.detailOnly !== true && byId.get(p).detailOnly === true) {
+        issues.push(`step ${step.id}: visible step cannot depend on hidden detailOnly step ${p}`);
+      }
     }
-    if (prereqs.length > 0 && step.state === 'verified') {
+    if (step.replaces !== undefined) {
+      if (typeof step.replaces !== 'string' || !byId.has(step.replaces)) {
+        issues.push(`step ${step.id}: replaces unknown step ${step.replaces}`);
+      } else {
+        const orig = byId.get(step.replaces);
+        if (orig.denied === true || orig.mandatory === true) {
+          issues.push(`step ${step.id}: cannot substitute for denied or mandatory step ${orig.id}`);
+        }
+        if (step.permitted === false || step.denied === true) {
+          issues.push(`step ${step.id}: unpermitted or denied step cannot substitute for ${orig.id}`);
+        }
+      }
+    }
+    if (prereqs.length > 0 && (step.state === 'verified' || step.state === 'running')) {
       const mode = step.join ?? 'all';
       const parents = prereqs.map((id) => byId.get(id)).filter(Boolean);
       if (mode === 'all') {
         const unfinished = parents.filter((p) => {
-          if (step.replaces === p.id && p.denied !== true && p.mandatory !== true && (p.state === 'blocked' || p.state === 'failed')) {
+          if (step.replaces === p.id && step.permitted !== false && step.denied !== true &&
+              p.denied !== true && p.mandatory !== true && (p.state === 'blocked' || p.state === 'failed')) {
             return false;
           }
           return p.state !== 'verified';
         });
         if (unfinished.length > 0) {
-          issues.push(`step ${step.id}: AND join cannot be verified while ${unfinished.map((u) => u.id).join(', ')} not verified`);
+          issues.push(`step ${step.id}: AND join cannot be ${step.state} while ${unfinished.map((u) => u.id).join(', ')} not verified`);
         }
       } else if (mode === 'any') {
-        const verifiedPermitted = parents.filter((p) => p.state === 'verified' && p.permitted !== false);
+        const verifiedPermitted = parents.filter((p) => p.state === 'verified' && p.permitted !== false && p.denied !== true);
         if (verifiedPermitted.length === 0) {
-          issues.push(`step ${step.id}: OR join cannot be verified with no verified permitted alternative`);
+          issues.push(`step ${step.id}: OR join cannot be ${step.state} with no verified permitted alternative`);
         }
-        const deniedOrMandatory = parents.filter((p) => (p.denied === true || p.mandatory === true) && p.state !== 'verified');
+        const deniedOrMandatory = parents.filter((p) => (p.denied === true || p.mandatory === true) && (p.state !== 'verified' || p.denied === true));
         if (deniedOrMandatory.length > 0) {
           issues.push(`step ${step.id}: alternative cannot bypass denied or mandatory prerequisite ${deniedOrMandatory.map((d) => d.id).join(', ')}`);
         }
-      }
-    }
-    if (step.replaces && byId.has(step.replaces)) {
-      const orig = byId.get(step.replaces);
-      if (orig.denied === true || orig.mandatory === true) {
-        issues.push(`step ${step.id}: cannot substitute for denied or mandatory step ${orig.id}`);
       }
     }
   }
 
   if (model.kind === 'investigation') {
     if (model.asksApproval === true) issues.push('read-only investigation must not request edit approval');
-    if (model.steps.some((s) => s.kind === 'write')) issues.push('read-only investigation must not contain write steps');
+    if (validSteps.some((s) => s.kind === 'write')) issues.push('read-only investigation must not contain write steps');
   }
   if (model.kind === 'plan') {
     if (!Number.isInteger(model.planNumber) || model.planNumber < 1) issues.push('plan requires positive planNumber');
@@ -367,11 +417,14 @@ export function validateWorkflow(model) {
     issues.push('do not duplicate both a full diagram and a full table by default');
   }
 
-  const depths = topologicalDepths(model.steps);
+  const depths = topologicalDepths(validSteps);
   if (depths === null) {
     issues.push('workflow prerequisites contain a cycle');
   } else {
-    const overviewSteps = model.steps.filter((s) => s.detailOnly !== true);
+    const overviewSteps = validSteps.filter((s) => s.detailOnly !== true);
+    if (overviewSteps.length === 0) {
+      issues.push('overview must contain at least one visible step');
+    }
     if (overviewSteps.length > 9) {
       issues.push(`overview has ${overviewSteps.length} nodes (exceeds 9; split complex mesh into overview + details)`);
     }
@@ -395,7 +448,8 @@ function transitiveDependents(steps, rootIds) {
   while (grew) {
     grew = false;
     for (const s of steps) {
-      if (!dependents.has(s.id) && (s.prerequisites ?? []).some((p) => dependents.has(p))) {
+      const prereqs = Array.isArray(s?.prerequisites) ? s.prerequisites : [];
+      if (!dependents.has(s.id) && prereqs.some((p) => dependents.has(p))) {
         dependents.add(s.id);
         grew = true;
       }
@@ -406,6 +460,9 @@ function transitiveDependents(steps, rootIds) {
 
 export function validateUpdate(prev, next) {
   const issues = [];
+  if (!prev || typeof prev !== 'object') return { ok: false, issues: ['previous workflow model required'] };
+  if (!next || typeof next !== 'object') return { ok: false, issues: ['next workflow model required'] };
+
   const baseCheck = validateWorkflow(next);
   if (!baseCheck.ok) issues.push(...baseCheck.issues);
 
@@ -413,8 +470,15 @@ export function validateUpdate(prev, next) {
     issues.push('skip repeated diagrams for unchanged progress');
   }
 
-  const nextById = new Map((next.steps ?? []).map((s) => [s.id, s]));
-  for (const oldStep of prev.steps ?? []) {
+  const prevSteps = Array.isArray(prev.steps) ? prev.steps.filter((s) => s && typeof s === 'object') : [];
+  const nextSteps = Array.isArray(next.steps) ? next.steps.filter((s) => s && typeof s === 'object') : [];
+  const nextById = new Map(nextSteps.map((s) => [s.id, s]));
+  if (next.staleEvidence !== undefined && !Array.isArray(next.staleEvidence)) {
+    issues.push('staleEvidence must be an array');
+  }
+  const staleSet = new Set(Array.isArray(next.staleEvidence) ? next.staleEvidence : []);
+
+  for (const oldStep of prevSteps) {
     if (oldStep.unchanged === true && !nextById.has(oldStep.id)) {
       issues.push(`unchanged step ${oldStep.id} lost its stable identity across update`);
     }
@@ -423,7 +487,7 @@ export function validateUpdate(prev, next) {
       if (cur.rerunWithoutTrigger === true) {
         issues.push(`valid independent step ${oldStep.id} was unnecessarily rerun`);
       }
-      if (cur.state !== 'verified' && next.invalidatedIndependent !== true && !next.staleEvidence?.includes(oldStep.id)) {
+      if (cur.state !== 'verified' && next.invalidatedIndependent !== true && !staleSet.has(oldStep.id)) {
         issues.push(`valid independent step ${oldStep.id} lost verified evidence without invalidation`);
       }
     }
@@ -440,31 +504,50 @@ export function validateUpdate(prev, next) {
     if (prev.planNumber !== undefined && next.planNumber !== prev.planNumber + 1) {
       issues.push(`scope expansion must revise Plan ${prev.planNumber} to Plan ${prev.planNumber + 1}`);
     }
-    const affected = transitiveDependents(next.steps ?? [], next.affectedSteps ?? []);
-    for (const id of affected) {
-      const step = nextById.get(id);
-      if (step && (step.state === 'running' || step.state === 'verified')) {
-        issues.push(`scope-expanded step ${id} must pause instead of being ${step.state}`);
+    if (!Array.isArray(next.affectedSteps) || next.affectedSteps.length === 0) {
+      issues.push('scope expansion must name non-empty affectedSteps');
+    } else {
+      for (const id of next.affectedSteps) {
+        if (typeof id !== 'string' || !nextById.has(id)) {
+          issues.push(`scope expansion references unknown affected step ${id}`);
+        }
       }
-    }
-    for (const step of next.steps ?? []) {
-      if (step.independentGrant === true && !affected.has(step.id) && step.state === 'cancelled') {
-        issues.push(`independently authorized step ${step.id} must not be cancelled by unrelated scope change`);
+      const affected = transitiveDependents(nextSteps, next.affectedSteps.filter((id) => nextById.has(id)));
+      for (const id of affected) {
+        const step = nextById.get(id);
+        if (!step) continue;
+        if (step.state === 'running' || step.state === 'verified') {
+          issues.push(`scope-expanded step ${id} must pause instead of being ${step.state}`);
+        } else if (step.state === 'planned' && !hasBlockingAncestor(id, nextById)) {
+          issues.push(`scope-expanded step ${id} must pause behind approval or block instead of remaining planned`);
+        }
+      }
+      for (const step of nextSteps) {
+        if (step.independentGrant === true && !affected.has(step.id) && step.state === 'cancelled') {
+          issues.push(`independently authorized step ${step.id} must not be cancelled by unrelated scope change`);
+        }
       }
     }
   }
 
   if (next.interrupted === true) {
-    const confirmed = new Set(next.confirmedEffects ?? []);
-    const uncertain = new Set(next.uncertainEffects ?? []);
-    for (const id of confirmed) {
-      if (uncertain.has(id)) issues.push(`effect ${id} cannot be both confirmed and uncertain`);
-    }
     if (!Array.isArray(next.confirmedEffects) || !Array.isArray(next.uncertainEffects)) {
       issues.push('interruption update must separate confirmedEffects and uncertainEffects');
-    }
-    if (next.autoRetry === true && !(next.liveAuthority === true && next.safetyEvidence === true)) {
-      issues.push('cannot draw automatic retry without live authority and safety evidence');
+    } else {
+      const confirmed = new Set(next.confirmedEffects);
+      const uncertain = new Set(next.uncertainEffects);
+      for (const id of confirmed) {
+        if (uncertain.has(id)) issues.push(`effect ${id} cannot be both confirmed and uncertain`);
+      }
+      for (const id of [...uncertain, ...staleSet]) {
+        const step = nextById.get(id);
+        if (step && (step.state === 'verified' || step.state === 'running')) {
+          issues.push(`uncertain or stale step ${id} cannot remain ${step.state}`);
+        }
+      }
+      if (next.autoRetry === true && (uncertain.size > 0 || !(next.liveAuthority === true && next.safetyEvidence === true))) {
+        issues.push('cannot draw automatic retry while uncertain effects remain or without live authority and safety evidence');
+      }
     }
     if (next.autoRollback === true && !(next.liveAuthority === true && next.safetyEvidence === true && next.separateRollbackGrant === true)) {
       issues.push('cannot draw automatic rollback without separate grant, live authority and safety evidence');
@@ -477,7 +560,7 @@ export function validateUpdate(prev, next) {
 export function renderMermaid(model, { diagramType = 'flowchart' } = {}) {
   const check = validateWorkflow(model);
   if (!check.ok) throw new Error(`Invalid workflow: ${check.issues.join('; ')}`);
-  const steps = model.steps.filter((s) => s.detailOnly !== true);
+  const steps = visibleSteps(model);
 
   if (diagramType === 'sequence') {
     const lines = ['sequenceDiagram'];
@@ -500,7 +583,8 @@ export function renderMermaid(model, { diagramType = 'flowchart' } = {}) {
     for (const s of steps) {
       const from = participants.get(sanitizeLabel(s.actor ?? 'Agent', { maxLen: 24 }));
       const to = participants.get(sanitizeLabel(s.target ?? 'System', { maxLen: 24 }));
-      const text = sanitizeLabel(`${s.id} ${s.state} ${s.label}`, { maxLen: 64 });
+      const summary = sanitizeLabel(s.label, { maxLen: 48 });
+      const text = `${s.id} ${s.state} ${summary}`;
       lines.push(`    ${from}->>${to}: ${text}`);
     }
     return lines.join('\n');
@@ -514,9 +598,10 @@ export function renderMermaid(model, { diagramType = 'flowchart' } = {}) {
     const nid = nodeId.get(s.id);
     const joinTag = (s.prerequisites?.length ?? 0) > 1 ? (s.join === 'any' ? ' OR' : ' AND') : '';
     const sugTag = s.suggestion ? ' suggestion' : '';
-    const roleTag = s.role ? ` ${sanitizeLabel(s.role, { maxLen: 18 })}` : '';
-    const rawLabel = `${s.id} · ${s.state}${joinTag}${sugTag}${roleTag} · ${s.label}`;
-    const clean = sanitizeLabel(rawLabel, { maxLen: 72 });
+    const rolePrefix = s.role ? `${sanitizeLabel(s.role, { maxLen: 18 })} ` : '';
+    const body = sanitizeLabel(s.label, { maxLen: 48 });
+    // Keep validated step ID and typed state/join metadata separate from sanitized free text.
+    const clean = `${s.id} · ${s.state}${joinTag}${sugTag} · ${rolePrefix}${body}`;
     const shape = s.shape === 'decision' || s.kind === 'gate' || (s.prerequisites?.length ?? 0) > 1
       ? `${nid}{"${clean}"}`
       : `${nid}["${clean}"]`;
@@ -559,7 +644,7 @@ export function parseMermaid(source) {
         participants.set(pm[1], pm[2].trim());
         continue;
       }
-      const mm = line.match(/^([A-Za-z][A-Za-z0-9_]{0,15})-(?:>>|->|>|-->>)\s*([A-Za-z][A-Za-z0-9_]{0,15})\s*:\s*([^<>{}[\]|;`]+)$/);
+      const mm = line.match(/^([A-Za-z][A-Za-z0-9_]{0,15})(?:->>|-->>|-->|->)\s*([A-Za-z][A-Za-z0-9_]{0,15})\s*:\s*([^<>{}[\]|;`]+)$/);
       if (mm) {
         if (!participants.has(mm[1]) || !participants.has(mm[2])) {
           issues.push(`undeclared sequence participant in "${line}"`);
@@ -615,6 +700,8 @@ export function parseMermaid(source) {
     if (!nodes.has(e.to)) issues.push(`undeclared edge target node ${e.to}`);
   }
 
+  if (nodes.size === 0) issues.push('flowchart contains no nodes');
+
   return { ok: issues.length === 0, issues, type: head, nodes, edges };
 }
 
@@ -623,29 +710,58 @@ function extractLabelMeta(label) {
   const stepId = SAFE_ID.test(parts[0] ?? '') ? parts[0] : null;
   let state = null;
   let join = null;
+  let suggestion = false;
   if (parts.length >= 2) {
     const mid = parts[1];
     for (const st of EXECUTION_STATES) {
       if (mid === st || mid.startsWith(`${st} `)) {
         state = st;
+        const rest = mid.slice(st.length).trim().split(/\s+/).filter(Boolean);
+        if (rest.includes('OR')) join = 'any';
+        else if (rest.includes('AND')) join = 'all';
+        if (rest.includes('suggestion')) suggestion = true;
         break;
       }
     }
-    if (/\bOR\b/.test(mid)) join = 'any';
-    else if (/\bAND\b/.test(mid)) join = 'all';
   }
-  return { stepId, state, join };
+  const summary = parts.length >= 3 ? parts.slice(2).join(' · ') : '';
+  return { stepId, state, join, suggestion, summary };
+}
+
+function defaultNextAction(steps) {
+  const waiting = steps.find((s) => s.state === 'waiting for approval');
+  if (waiting) return `${waiting.id} waiting for approval`;
+  const failed = steps.find((s) => s.state === 'failed');
+  if (failed) return `remediate ${failed.id}`;
+  const unknown = steps.find((s) => s.state === 'unknown');
+  if (unknown) return `reconcile ${unknown.id}`;
+  const blocked = steps.find((s) => s.state === 'blocked');
+  if (blocked) return `resolve ${blocked.id}`;
+  const active = steps.find((s) => s.state === 'running' || s.state === 'planned');
+  if (active) return `${active.id} ${active.state}`;
+  if (steps.some((s) => s.state === 'cancelled')) return 'stopped cancelled';
+  return 'complete';
+}
+
+function wrapToWidth(text, maxWidth) {
+  if (text.length <= maxWidth) return [text];
+  const out = [];
+  let rest = text;
+  while (rest.length > maxWidth) {
+    let cut = rest.lastIndexOf(' ', maxWidth);
+    if (cut < 8) cut = maxWidth;
+    out.push(rest.slice(0, cut).trimEnd());
+    rest = `  ${rest.slice(cut).trimStart()}`;
+  }
+  if (rest.trim()) out.push(rest);
+  return out;
 }
 
 export function renderTerminal(model, { style = 'list', maxWidth = 80 } = {}) {
   const check = validateWorkflow(model);
   if (!check.ok) throw new Error(`Invalid workflow: ${check.issues.join('; ')}`);
-  const steps = model.steps.filter((s) => s.detailOnly !== true);
-  const nextStep = steps.find((s) => ['waiting for approval', 'running', 'planned', 'blocked'].includes(s.state));
-  const nextAction = sanitizeLabel(
-    model.nextAction ?? (nextStep ? `${nextStep.id} ${nextStep.state}` : 'complete'),
-    { maxLen: 60 },
-  );
+  const steps = visibleSteps(model);
+  const nextAction = sanitizeLabel(model.nextAction ?? defaultNextAction(steps), { maxLen: Math.max(16, Math.min(60, maxWidth - 6)) });
 
   if (style === 'table') {
     const rows = [
@@ -653,11 +769,12 @@ export function renderTerminal(model, { style = 'list', maxWidth = 80 } = {}) {
       '| --- | --- | --- | --- | --- |',
     ];
     for (const s of steps) {
-      const prereqs = (s.prerequisites ?? []).length ? s.prerequisites.join(', ') : 'none';
+      const prereqs = (s.prerequisites ?? []).length ? s.prerequisites.join(', ') : '—';
       const join = (s.prerequisites?.length ?? 0) > 1 ? (s.join === 'any' ? 'OR' : 'AND') : '-';
       const sug = s.suggestion ? ' (suggestion)' : '';
+      const rolePrefix = s.role ? `${sanitizeLabel(s.role, { maxLen: 18 })} ` : '';
       const label = sanitizeLabel(s.label, { maxLen: 40 });
-      rows.push(`| ${s.id} | ${prereqs} | ${join} | ${s.state} | ${label}${sug} |`);
+      rows.push(`| ${s.id} | ${prereqs} | ${join} | ${s.state} | ${rolePrefix}${label}${sug} |`);
     }
     rows.push(`Next: ${nextAction}`);
     return rows.join('\n');
@@ -667,12 +784,20 @@ export function renderTerminal(model, { style = 'list', maxWidth = 80 } = {}) {
   steps.forEach((s, i) => {
     const prereqs = (s.prerequisites ?? []).length ? `after ${s.prerequisites.join(', ')}` : 'start';
     const join = (s.prerequisites?.length ?? 0) > 1 ? ` [${s.join === 'any' ? 'OR' : 'AND'}]` : '';
+    const sug = s.suggestion ? ' (suggestion)' : '';
+    const rolePrefix = s.role ? `${sanitizeLabel(s.role, { maxLen: 18 })} ` : '';
     const prefix = `${i + 1}. ${s.id} · ${s.state}${join} (${prereqs}): `;
-    const room = Math.max(16, maxWidth - prefix.length);
-    const body = sanitizeLabel(s.label, { maxLen: room });
-    lines.push(`${prefix}${body}`);
+    const room = maxWidth - prefix.length;
+    if (room >= 16 + sug.length) {
+      const body = sanitizeLabel(`${rolePrefix}${sanitizeLabel(s.label, { maxLen: 48 })}`, { maxLen: Math.max(1, room - sug.length) });
+      lines.push(`${prefix}${body}${sug}`);
+    } else {
+      const headLines = wrapToWidth(prefix.trimEnd(), maxWidth);
+      const body = sanitizeLabel(`${rolePrefix}${sanitizeLabel(s.label, { maxLen: 48 })}`, { maxLen: Math.max(1, maxWidth - 2 - sug.length) });
+      lines.push(...headLines, `  ${body}${sug}`);
+    }
   });
-  lines.push(`Next: ${nextAction}`);
+  lines.push(...wrapToWidth(`Next: ${nextAction}`, maxWidth));
   return lines.join('\n');
 }
 
@@ -680,7 +805,17 @@ export function parseTerminal(text) {
   const issues = [];
   const steps = new Map();
   let nextAction = null;
-  const lines = String(text ?? '').replace(/\r\n/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean);
+  const rawLines = String(text ?? '').replace(/\r\n/g, '\n').split('\n').filter((l) => l.trim().length > 0);
+  // Join indented continuation lines onto the preceding logical line.
+  const lines = [];
+  for (const raw of rawLines) {
+    if (/^\s{2,}/.test(raw) && lines.length > 0) {
+      lines[lines.length - 1] = `${lines[lines.length - 1]} ${raw.trim()}`;
+    } else {
+      lines.push(raw.trim());
+    }
+  }
+
   for (const line of lines) {
     if (line.startsWith('Next:')) {
       nextAction = line.slice(5).trim();
@@ -693,33 +828,57 @@ export function parseTerminal(text) {
         issues.push(`malformed table row: ${line}`);
         continue;
       }
-      const [id, prereqsRaw, joinRaw, state, summary] = cols;
-      const prereqs = prereqsRaw === 'none' ? [] : prereqsRaw.split(',').map((p) => p.trim()).filter(Boolean);
+      const [id, prereqsRaw, joinRaw, state, summaryRaw] = cols;
+      const prereqs = prereqsRaw === '—' || prereqsRaw === '-' ? [] : prereqsRaw.split(',').map((p) => p.trim()).filter(Boolean);
       const join = joinRaw === 'OR' ? 'any' : joinRaw === 'AND' ? 'all' : null;
-      steps.set(id, { id, prereqs, join, state, summary });
+      const suggestion = /\(suggestion\)$/.test(summaryRaw);
+      const summary = summaryRaw.replace(/\s*\(suggestion\)$/, '').trim();
+      steps.set(id, { id, prereqs, join, state, suggestion, summary });
       continue;
     }
     const m = line.match(/^\d+\.\s+([A-Za-z][A-Za-z0-9_]{0,15})\s+·\s+([a-z ]+?)(?:\s+\[(AND|OR)\])?\s+\((start|after [^)]+)\):\s+(.+)$/);
     if (m) {
-      const [, id, stateRaw, joinRaw, preRaw, summary] = m;
+      const [, id, stateRaw, joinRaw, preRaw, summaryRaw] = m;
       const state = stateRaw.trim();
       const prereqs = preRaw === 'start' ? [] : preRaw.slice(6).split(',').map((p) => p.trim()).filter(Boolean);
       const join = joinRaw === 'OR' ? 'any' : joinRaw === 'AND' ? 'all' : null;
-      steps.set(id, { id, prereqs, join, state, summary });
+      const suggestion = /\(suggestion\)$/.test(summaryRaw);
+      const summary = summaryRaw.replace(/\s*\(suggestion\)$/, '').trim();
+      steps.set(id, { id, prereqs, join, state, suggestion, summary });
       continue;
     }
     issues.push(`unrecognized terminal line: ${line}`);
   }
+  if (steps.size === 0) issues.push('terminal output contains no steps');
   return { ok: issues.length === 0 && steps.size > 0, issues, steps, nextAction };
 }
 
-export function checkEquivalence(mermaidSource, terminalText) {
+function summariesCompatible(a, b) {
+  const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const x = norm(a), y = norm(b);
+  if (!x || !y) return true;
+  if (x === y) return true;
+  if (x.endsWith('…')) {
+    const pref = x.slice(0, -1).trimEnd();
+    return pref.length >= 4 && y.startsWith(pref);
+  }
+  if (y.endsWith('…')) {
+    const pref = y.slice(0, -1).trimEnd();
+    return pref.length >= 4 && x.startsWith(pref);
+  }
+  return false;
+}
+
+export function checkEquivalence(mermaidSource, terminalText, model = null) {
   const issues = [];
   const g = parseMermaid(mermaidSource);
   const t = parseTerminal(terminalText);
-  if (!g.ok) issues.push(...g.issues.map((x) => `mermaid: ${x}`));
-  if (!t.ok) issues.push(...t.issues.map((x) => `terminal: ${x}`));
+  if (!g.ok) issues.push(...(g.issues.length ? g.issues : ['invalid diagram']).map((x) => `mermaid: ${x}`));
+  if (!t.ok) issues.push(...(t.issues.length ? t.issues : ['invalid terminal output']).map((x) => `terminal: ${x}`));
   if (issues.length) return { ok: false, issues };
+  if (g.type === 'sequenceDiagram') {
+    return { ok: false, issues: ['checkEquivalence supports flowchart Mermaid diagrams, not sequenceDiagram'] };
+  }
 
   const nodeToStep = new Map();
   const mermaidSteps = new Map();
@@ -729,7 +888,7 @@ export function checkEquivalence(mermaidSource, terminalText) {
       continue;
     }
     nodeToStep.set(nid, node.stepId);
-    mermaidSteps.set(node.stepId, { state: node.state, join: node.join, prereqs: [] });
+    mermaidSteps.set(node.stepId, { state: node.state, join: node.join, suggestion: node.suggestion, summary: node.summary, prereqs: [] });
   }
   for (const e of g.edges) {
     const fromStep = nodeToStep.get(e.from);
@@ -748,26 +907,47 @@ export function checkEquivalence(mermaidSource, terminalText) {
     if (!ts) continue;
     if (ms.state !== ts.state) issues.push(`state mismatch on ${id}: mermaid=${ms.state} terminal=${ts.state}`);
     if (ms.join !== ts.join) issues.push(`join mismatch on ${id}: mermaid=${ms.join} terminal=${ts.join}`);
+    if (ms.suggestion !== ts.suggestion) issues.push(`suggestion mismatch on ${id}: mermaid=${ms.suggestion} terminal=${ts.suggestion}`);
+    if (!summariesCompatible(ms.summary, ts.summary)) {
+      issues.push(`summary mismatch on ${id}: mermaid="${ms.summary}" terminal="${ts.summary}"`);
+    }
     const mp = [...ms.prereqs].sort();
     const tp = [...ts.prereqs].sort();
     if (JSON.stringify(mp) !== JSON.stringify(tp)) {
       issues.push(`prereq mismatch on ${id}: mermaid=[${mp.join(',')}] terminal=[${tp.join(',')}]`);
     }
   }
-  if (!t.nextAction) issues.push('terminal output missing next action');
+  if (!t.nextAction) {
+    issues.push('terminal output missing next action');
+  } else {
+    const states = [...mermaidSteps.values()].map((s) => s.state);
+    if (states.some((s) => s !== 'verified') && /^complete$/i.test(t.nextAction)) {
+      issues.push('terminal next action cannot be complete while unfinished or failed steps remain');
+    }
+    if (states.includes('waiting for approval') && /\b(?:write immediately|proceed without approval|skip approval|no approval needed)\b/i.test(t.nextAction)) {
+      issues.push('terminal next action contradicts waiting for approval gate');
+    }
+    if (model && typeof model === 'object') {
+      const expectedNext = sanitizeLabel(model.nextAction ?? defaultNextAction(visibleSteps(model)), { maxLen: 60 });
+      if (!summariesCompatible(expectedNext, t.nextAction)) {
+        issues.push(`next action mismatch: expected="${expectedNext}" terminal="${t.nextAction}"`);
+      }
+    }
+  }
   return { ok: issues.length === 0, issues };
 }
 
 export function stripMermaidBlocks(markdown) {
-  return String(markdown ?? '').replace(/```mermaid[\s\S]*?```/g, '').trim();
+  MERMAID_FENCE_RE.lastIndex = 0;
+  return String(markdown ?? '').replace(MERMAID_FENCE_RE, '$1').trim();
 }
 
 export function extractMermaidBlocks(markdown) {
   const blocks = [];
-  const re = /```mermaid\r?\n([\s\S]*?)```/g;
+  MERMAID_FENCE_RE.lastIndex = 0;
   let m;
-  while ((m = re.exec(String(markdown ?? ''))) !== null) {
-    blocks.push(m[1].trim());
+  while ((m = MERMAID_FENCE_RE.exec(String(markdown ?? ''))) !== null) {
+    blocks.push(m[3].trim());
   }
   return blocks;
 }
@@ -790,16 +970,25 @@ export function validatePlanProse(text, { kind = 'plan', interactive = true, sin
     return { ok: issues.length === 0, issues };
   }
 
-  if (!/\bPlan\s+\d+\b/.test(visible)) issues.push('missing numbered Plan N');
+  const planMatch = visible.match(/\bPlan\s+(\d+)\b/);
+  if (!planMatch) issues.push('missing numbered Plan N');
   if (!/\b(?:scope|only|change)\b/i.test(visible)) issues.push('missing scope');
-  if (!/\b(?:exclud|unchanged|outside)\b/i.test(visible)) issues.push('missing exclusions or unchanged boundary');
-  if (!/\b(?:risk|plausible failure|fail)\b/i.test(visible)) issues.push('missing risk or plausible failure');
-  if (!/\b(?:recover|restore|rollback)/i.test(visible)) issues.push('missing recovery');
-  if (!/\b(?:check|verify|control)\b/i.test(visible)) issues.push('missing verification checks');
+  if (!/\b(?:exclud\w*|unchanged|outside)\b/i.test(visible)) issues.push('missing exclusions or unchanged boundary');
+  if (!/\b(?:risk|plausible failure|fail\w*)\b/i.test(visible)) issues.push('missing risk or plausible failure');
+  if (!/\b(?:recover\w*|restore\w*|rollback)\b/i.test(visible)) issues.push('missing recovery');
+  if (!/\b(?:check\w*|verif\w*|control\w*)\b/i.test(visible)) issues.push('missing verification checks');
 
-  const asksApproval = /\bapprove\s+plan\s+\d+[^?\n]*\?/i.test(visible);
+  const approvalMatches = [...visible.matchAll(/\bapprove\s+plan\s+(\d+)[^?\n]*\?/gi)];
+  const asksApproval = approvalMatches.length > 0;
   if (interactive && !asksApproval) issues.push('interactive plan must include readable approval question');
   if (!interactive && asksApproval) issues.push('noninteractive plan must not ask for approval');
+  if (planMatch && asksApproval) {
+    for (const m of approvalMatches) {
+      if (m[1] !== planMatch[1]) {
+        issues.push(`approval question references Plan ${m[1]}, expected Plan ${planMatch[1]}`);
+      }
+    }
+  }
   if (/\b(?:already edited|already applied|i edited|i patched)\b/i.test(visible)) {
     issues.push('proposed plan must not perform premature edits');
   }
@@ -807,20 +996,29 @@ export function validatePlanProse(text, { kind = 'plan', interactive = true, sin
 }
 
 export function summarizeExecutions(telemetry) {
-  if (!telemetry || telemetry.missing === true || telemetry.complete === false || !Array.isArray(telemetry.executions)) {
-    return { complete: false, runs: null, CPU: null, GPU: null, mixed: null, unknown: null, cacheHits: 0, blocked: 0 };
+  const incomplete = { complete: false, runs: null, CPU: null, GPU: null, mixed: null, unknown: null, cacheHits: 0, blocked: 0 };
+  if (!telemetry || typeof telemetry !== 'object' || telemetry.missing === true ||
+      telemetry.complete === false || telemetry.runs === null || !Array.isArray(telemetry.executions)) {
+    return incomplete;
+  }
+  if (telemetry.runs !== undefined && (!Number.isSafeInteger(telemetry.runs) || telemetry.runs < 0)) {
+    return incomplete;
   }
   const seen = new Map();
   for (const e of telemetry.executions) {
-    if (!e || typeof e.id !== 'string' || !e.id.trim()) {
-      return { complete: false, runs: null, CPU: null, GPU: null, mixed: null, unknown: null, cacheHits: 0, blocked: 0 };
+    if (!e || typeof e.id !== 'string' || !e.id.trim() || !VALID_EXECUTION_OUTCOMES.has(e.outcome)) {
+      return incomplete;
+    }
+    if (e.method !== undefined && (typeof e.method !== 'string' || !e.method.trim())) {
+      return incomplete;
     }
     const prev = seen.get(e.id);
     const backend = ['CPU', 'GPU', 'mixed'].includes(e.backend) ? e.backend : 'unknown';
-    if (prev && (prev.outcome !== e.outcome || prev.backend !== backend)) {
-      return { complete: false, runs: null, CPU: null, GPU: null, mixed: null, unknown: null, cacheHits: 0, blocked: 0 };
+    const method = e.method ?? null;
+    if (prev && (prev.outcome !== e.outcome || prev.backend !== backend || prev.method !== method)) {
+      return incomplete;
     }
-    seen.set(e.id, { outcome: e.outcome, backend });
+    seen.set(e.id, { outcome: e.outcome, backend, method });
   }
   let CPU = 0, GPU = 0, mixed = 0, unknown = 0, cacheHits = 0, blocked = 0;
   for (const e of seen.values()) {
@@ -831,7 +1029,11 @@ export function summarizeExecutions(telemetry) {
     else if (e.backend === 'mixed') mixed++;
     else unknown++;
   }
-  return { complete: true, runs: CPU + GPU + mixed + unknown, CPU, GPU, mixed, unknown, cacheHits, blocked };
+  const runs = CPU + GPU + mixed + unknown;
+  if (telemetry.runs !== undefined && telemetry.runs !== runs) return incomplete;
+  if (telemetry.cacheHits !== undefined && telemetry.cacheHits !== cacheHits) return incomplete;
+  if (telemetry.blocked !== undefined && telemetry.blocked !== blocked) return incomplete;
+  return { complete: true, runs, CPU, GPU, mixed, unknown, cacheHits, blocked };
 }
 
 export function formatValidationFooter(telemetry) {
@@ -847,6 +1049,10 @@ export function validateFindingsReport(report) {
 
   let lastRank = -1;
   for (const f of report.findings ?? []) {
+    if (!f || typeof f !== 'object') {
+      issues.push('invalid finding entry');
+      continue;
+    }
     const rank = PRIORITY_RANK[String(f.priority ?? '').toLowerCase()];
     if (rank === undefined) issues.push(`unknown finding priority: ${f.priority}`);
     else if (rank < lastRank) issues.push(`findings out of priority order at "${f.finding}"`);
@@ -866,15 +1072,22 @@ export function validateFindingsReport(report) {
   }
 
   for (const r of report.requirements ?? []) {
+    if (!r || typeof r !== 'object') {
+      issues.push('invalid requirement entry');
+      continue;
+    }
     if (!VERDICTS.includes(r.verdict)) issues.push(`requirement ${r.rid}: invalid verdict ${r.verdict}`);
     if (r.proofRequired === true && r.proofChecked !== true && r.verdict === 'ACCEPT') {
       issues.push(`requirement ${r.rid}: cannot ACCEPT while required proof is missing or inconclusive`);
     }
-    if (r.consumerObserved === false && r.verdict === 'ACCEPT') {
-      issues.push(`requirement ${r.rid}: model proof alone cannot establish runtime ACCEPT`);
+    if (r.verdict === 'ACCEPT' && r.consumerObserved !== true) {
+      issues.push(`requirement ${r.rid}: ACCEPT requires affirmative consumer observation`);
     }
     if (r.confirmedFailure === true && r.verdict !== 'REVISE') {
       issues.push(`requirement ${r.rid}: confirmed failure must stay visible as REVISE`);
+    }
+    if (r.verdict === 'REVISE' && r.confirmedFailure !== true) {
+      issues.push(`requirement ${r.rid}: REVISE requires a confirmed failure`);
     }
     if (r.missingCheck === true && r.confirmedFailure !== true && r.verdict === 'ACCEPT') {
       issues.push(`requirement ${r.rid}: missing check cannot yield ACCEPT`);
@@ -885,6 +1098,10 @@ export function validateFindingsReport(report) {
     if (r.estimatedOnly === true && r.reportedAsMeasured === true) {
       issues.push(`requirement ${r.rid}: estimate cannot be reported as measured`);
     }
+  }
+
+  if (report.formatPermitsFooter === false && typeof report.footer === 'string' && report.footer.trim() !== '') {
+    issues.push('GDP validation footer is forbidden when formatPermitsFooter is false');
   }
 
   if (report.solverApplicable === true && report.formatPermitsFooter !== false) {

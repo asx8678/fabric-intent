@@ -192,13 +192,22 @@ def discover(roots, *, legacy=False):
     if not roots:
         name = 'intent' if legacy else SKILL_NAME
         roots = [Path.home() / directory / name for directory in SKILL_DIRS]
-    found = []
+    found, seen = [], []
     for root in roots:
-        root = root.expanduser().absolute()
+        raw = root.expanduser().absolute()
         try:
-            root.lstat()
+            raw_stat = raw.lstat()
         except FileNotFoundError:
             continue
+        if '..' in raw.parts or '.' in raw.parts:
+            norm = Path(os.path.abspath(raw))
+            try:
+                norm_stat = norm.lstat()
+                root = norm if (norm_stat.st_dev, norm_stat.st_ino) == (raw_stat.st_dev, raw_stat.st_ino) else raw
+            except FileNotFoundError:
+                root = raw
+        else:
+            root = raw
         location = skill_location(root)
         if location and not legacy:
             base, relative = location
@@ -212,7 +221,10 @@ def discover(roots, *, legacy=False):
                         or not primary.is_dir() or not target.samefile(primary)):
                     raise ValueError(f'unexpected skill alias link: {root}')
                 root = primary
-        if root not in found:
+        info = root.lstat()
+        ident = (info.st_dev, info.st_ino)
+        if ident not in seen:
+            seen.append(ident)
             found.append(root)
     if not found:
         raise ValueError('missing: ' + ', '.join(map(str, roots)))

@@ -2,8 +2,10 @@
 // Tests deterministic mechanisms and packaged examples, not live model behavior.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { verifier } from '../pi/verifier.mjs';
 import { fileURLToPath } from 'node:url';
 import {
   checkEquivalence,
@@ -636,4 +638,224 @@ test('delivered Mermaid examples in references/presentation.md and README.md pas
       assert.ok(parsed.nodes.size <= 9, `${rel} mermaid block #${i + 1} exceeds 9 nodes`);
     }
   }
+});
+
+// 11. P1: Real verifier interrupted telemetry (runs: null), invalid outcomes, conflicting methods & totals
+test('P1: interrupted verifier telemetry with runs:null withholds footer and rejects invalid/conflicting records', async () => {
+  const dir = mkdtempSync(join(realpathSync(tmpdir()), 'fi-pres-p1-'));
+  try {
+    const file = join(dir, 'in.txt');
+    writeFileSync(file, 'v1');
+    const stmt = { law: 'L', body: 'x<=1', domain: 'nat', assumptions: 'none', subject: 's' };
+    const plan = {
+      operation: 'op', task: 't', contract: 'c', scope: 's', target: 'tgt', generation: '1',
+      mode: 'local', engineering: true, inputs: [file], requirements: ['R1', 'R2'],
+      checks: [
+        { id: 'a', rid: 'R1', kind: 'assertion', source: 's1', expected: 'ok' },
+        { id: 'p', rid: 'R2', kind: 'proof', source: 'GDP', expected: 'proven', ...stmt },
+      ],
+    };
+    const g1 = verifier(new Map([['op', { describe: () => plan, canCheck: () => true, observe: () => { throw Error('interrupted'); } }]]), 's1');
+    const r1 = await g1.invoke({ operation: 'op', action: 'check' });
+    g1.close();
+    const g2 = verifier(new Map([['op', { describe: () => plan, canCheck: () => true, observe: (_c, _s, rec) => {
+      rec('R2', { id: 'e1', method: 'proveSteps', backend: 'CPU', outcome: 'failed' });
+      throw Error('partial');
+    } }]]), 's2');
+    const r2 = await g2.invoke({ operation: 'op', action: 'check' });
+    g2.close();
+
+    assert.equal(r1.telemetry.runs, null);
+    assert.equal(r2.telemetry.runs, null);
+    assert.equal(formatValidationFooter(r1.telemetry), null);
+    assert.equal(formatValidationFooter(r2.telemetry), null);
+    assert.equal(validateFindingsReport({
+      decisionFirst: true, solverApplicable: true, telemetry: r1.telemetry,
+      footer: 'GDP validation — 0 runs | CPU: 0 | GPU: 0 | mixed: 0 | unknown: 0', footerIsLast: true,
+    }).ok, false);
+    assert.equal(validateFindingsReport({
+      decisionFirst: true, solverApplicable: true, telemetry: r2.telemetry,
+      footer: 'GDP validation — 1 runs | CPU: 1 | GPU: 0 | mixed: 0 | unknown: 0', footerIsLast: true,
+    }).ok, false);
+    assert.equal(validateFindingsReport({
+      decisionFirst: true, solverApplicable: true, telemetry: r2.telemetry,
+      footer: null, telemetryGapReported: true,
+    }).ok, true);
+
+    // Valid documented outcome 'unknown' still counts as a run; unrecognized outcomes, method conflicts & mismatched totals fail.
+    assert.equal(summarizeExecutions({ runs: 1, executions: [{ id: 'u1', method: 'proveSteps', backend: 'CPU', outcome: 'unknown' }] }).runs, 1);
+    assert.equal(summarizeExecutions({ executions: [{ id: 'bad1', method: 'm1', backend: 'CPU', outcome: 'bogus' }] }).complete, false);
+    assert.equal(summarizeExecutions({
+      executions: [
+        { id: 'dup', method: 'm1', backend: 'CPU', outcome: 'proved' },
+        { id: 'dup', method: 'm2', backend: 'CPU', outcome: 'proved' },
+      ],
+    }).complete, false);
+    assert.equal(summarizeExecutions({ runs: 5, executions: [{ id: 'e1', backend: 'CPU', outcome: 'proved' }] }).complete, false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// 12. P2 / Grok L1-L3 / Kimi L2: workflow & update safety boundaries and null/shape guards
+test('P2: workflow and update reject premature runs, bad scope/interruption updates, denied substitutes and malformed inputs', () => {
+  // Running write directly behind waiting gate must fail.
+  assert.equal(validateWorkflow({
+    steps: [
+      { id: 'G1', kind: 'gate', state: 'waiting for approval', label: 'Approve' },
+      { id: 'S1', kind: 'write', state: 'running', prerequisites: ['G1'], label: 'Write' },
+    ],
+  }).ok, false);
+
+  // AND-join substitute with permitted: false must fail (Kimi L2 / Grok L3).
+  assert.equal(validateWorkflow({
+    steps: [
+      { id: 'S2', state: 'blocked', optional: true, label: 'Staging' },
+      { id: 'S2a', state: 'verified', replaces: 'S2', permitted: false, prerequisites: ['S2'], label: 'Denied sub' },
+    ],
+  }).ok, false);
+
+  // OR join with verified + denied parent must fail.
+  assert.equal(validateWorkflow({
+    steps: [
+      { id: 'A', state: 'blocked', label: 'A' },
+      { id: 'B', state: 'verified', denied: true, label: 'B' },
+      { id: 'J', state: 'verified', join: 'any', prerequisites: ['A', 'B'], label: 'Join' },
+    ],
+  }).ok, false);
+
+  // Scope expansion with absent/empty affectedSteps or unblocked planned affected step (Grok L2) must fail.
+  const prev = {
+    kind: 'plan', planNumber: 1,
+    steps: [
+      { id: 'S3', state: 'verified', label: 'Inspect' },
+      { id: 'S4', state: 'planned', prerequisites: ['S3'], label: 'Write' },
+    ],
+  };
+  assert.equal(validateUpdate(prev, { kind: 'plan', planNumber: 2, scopeChanged: true, affectedSteps: [], steps: prev.steps }).ok, false);
+  assert.equal(validateUpdate(prev, { kind: 'plan', planNumber: 2, scopeChanged: true, affectedSteps: ['MISSING'], steps: prev.steps }).ok, false);
+  assert.equal(validateUpdate(prev, { kind: 'plan', planNumber: 2, scopeChanged: true, affectedSteps: ['S4'], steps: prev.steps }).ok, false);
+  // Control: planned step behind a waiting-for-approval gate passes.
+  assert.equal(validateUpdate(prev, {
+    kind: 'plan', planNumber: 2, scopeChanged: true, affectedSteps: ['S4'],
+    steps: [
+      { id: 'S3', state: 'verified', label: 'Inspect' },
+      { id: 'G2', kind: 'gate', state: 'waiting for approval', prerequisites: ['S3'], label: 'Approve Plan 2' },
+      { id: 'S4', state: 'planned', prerequisites: ['G2'], label: 'Write' },
+    ],
+  }).ok, true);
+
+  // Interrupted step remaining verified, or autoRetry while uncertainEffects open (Grok L1), must fail.
+  assert.equal(validateUpdate(prev, {
+    kind: 'plan', planNumber: 1, scopeChanged: false, interrupted: true,
+    confirmedEffects: [], uncertainEffects: ['S4'], staleEvidence: ['S4'],
+    steps: [{ id: 'S3', state: 'verified', label: 'Inspect' }, { id: 'S4', state: 'verified', prerequisites: ['S3'], label: 'Write' }],
+  }).ok, false);
+  assert.equal(validateUpdate(prev, {
+    kind: 'plan', planNumber: 1, scopeChanged: false, interrupted: true,
+    confirmedEffects: [], uncertainEffects: ['S4'], autoRetry: true, liveAuthority: true, safetyEvidence: true,
+    steps: [{ id: 'S3', state: 'verified', label: 'Inspect' }, { id: 'S4', state: 'unknown', prerequisites: ['S3'], label: 'Write' }],
+  }).ok, false);
+
+  // Malformed shapes return structured diagnostics instead of throwing.
+  assert.equal(validateWorkflow({ steps: [null] }).ok, false);
+  assert.equal(validateWorkflow({ steps: [{ id: 'S1', state: 'planned', prerequisites: 123, label: 'x' }] }).ok, false);
+  assert.equal(validateUpdate(prev, null).ok, false);
+  assert.equal(validateUpdate(prev, {
+    steps: [{ id: 'S1', state: 'planned', label: 'x' }],
+    interrupted: true, confirmedEffects: 1, uncertainEffects: [],
+  }).ok, false);
+  assert.equal(validateUpdate(prev, {
+    steps: [{ id: 'S1', state: 'planned', label: 'x' }],
+    staleEvidence: 42,
+  }).ok, false);
+});
+
+// 13. P3-P6 & 5.1 prose, label, terminal and selection fixes
+test('P3-P6: report verdicts, shared visibility, equivalence, selection constraints and prose/label edge cases', () => {
+  // P3: ACCEPT requires consumerObserved === true; REVISE requires confirmedFailure === true; forbidden footer rejected.
+  assert.equal(validateFindingsReport({
+    decisionFirst: true, requirements: [{ rid: 'R1', verdict: 'ACCEPT', proofRequired: true, proofChecked: true }],
+  }).ok, false);
+  assert.equal(validateFindingsReport({
+    decisionFirst: true, requirements: [{ rid: 'R1', verdict: 'REVISE', missingCheck: true, confirmedFailure: false }],
+  }).ok, false);
+  assert.equal(validateFindingsReport({
+    decisionFirst: true, solverApplicable: true, formatPermitsFooter: false,
+    footer: 'GDP validation — 1 runs | CPU: 1 | GPU: 0 | mixed: 0 | unknown: 0',
+  }).ok, false);
+
+  // P4: detailOnly cannot hide gates, write boundaries, visible prerequisites, or produce empty overview.
+  assert.equal(validateWorkflow({
+    steps: [
+      { id: 'A', kind: 'gate', state: 'waiting for approval', detailOnly: true, label: 'Approve' },
+      { id: 'B', kind: 'write', state: 'planned', prerequisites: ['A'], label: 'Write' },
+    ],
+  }).ok, false);
+  assert.equal(validateWorkflow({ steps: [{ id: 'A', state: 'planned', detailOnly: true, label: 'Hidden' }] }).ok, false);
+  assert.equal(checkEquivalence('flowchart TD', 'Next: complete').ok, false);
+
+  // P5: contradictory labels/nextAction rejected, failed step does not say Next: complete, sequenceDiagram handled, -->> vs --->>.
+  const gateModel = {
+    steps: [
+      { id: 'S1', state: 'waiting for approval', label: 'Confirm plan' },
+      { id: 'S2', state: 'planned', prerequisites: ['S1'], label: 'Apply change' },
+    ],
+  };
+  const gateMermaid = renderMermaid(gateModel);
+  assert.equal(checkEquivalence(gateMermaid, '1. S1 · waiting for approval (start): No approval needed\n2. S2 · planned (after S1): Apply change\nNext: write immediately').ok, false);
+  assert.doesNotMatch(renderTerminal({ steps: [{ id: 'S1', state: 'failed', label: 'Check failed' }] }), /Next: complete/);
+  const seq = renderMermaid(gateModel, { diagramType: 'sequence' });
+  const seqEq = checkEquivalence(seq, renderTerminal(gateModel));
+  assert.equal(seqEq.ok, false);
+  assert.equal(parseMermaid('sequenceDiagram\n    participant P1 as A\n    participant P2 as B\n    P1-->>P2: reply').ok, true);
+  assert.equal(parseMermaid('sequenceDiagram\n    participant P1 as A\n    participant P2 as B\n    P1--->>P2: bad').ok, false);
+
+  // P6: formatPermitsVisual, revised completion flags, mermaid-source handoff on plain terminal, review+no-diagrams, only-diagram approval.
+  assert.equal(selectPresentation({ deliverable: 'change', dynamicWorkflow: true, formatPermitsVisual: false }).diagram, false);
+  assert.equal(selectPresentation({ deliverable: 'review', dependenciesMatter: true, formatPermitsVisual: false }).diagram, false);
+  const revComp = selectPresentation({ deliverable: 'completion', revisedWorkflow: true });
+  assert.equal(revComp.mode, 'findings');
+  assert.equal(revComp.leadWithDecision, true);
+  assert.equal(revComp.groupByPriority, true);
+  assert.equal(revComp.separateUnresolved, true);
+  assert.equal(selectPresentation({ deliverable: 'handoff', preference: 'mermaid-source', benefitsRecipient: true, terminal: 'plain' }).representation, 'mermaid');
+  assert.equal(selectPresentation({ deliverable: 'review', dependenciesMatter: true, preference: 'no-diagrams' }).representation, 'findings-table');
+  const onlyDiagChange = selectPresentation({ deliverable: 'change', preference: 'only-diagram' });
+  assert.equal(onlyDiagChange.asksApproval, true);
+  assert.equal(onlyDiagChange.authorizesExecution, false);
+
+  // 5.1 prose, fences, labels, terminal wrapping, suggestion & 'none' ID.
+  assert.equal(validatePlanProse('Plan 1: scope a.js only, unchanged b.js. Risk: fail. Recovery: restore. Check: verify. Approve Plan 2?', { kind: 'plan', interactive: true }).ok, false);
+  assert.equal(validatePlanProse('Plan 1: scope a.js only, exclude b.js. Risk: fail. Recovery: restore. Check: verify. Approve Plan 1?', { kind: 'plan', interactive: true }).ok, true);
+  assert.equal(stripMermaidBlocks('Before\n````mermaid\nflowchart TD\n````\nAfter'), 'Before\n\nAfter');
+  assert.equal(stripMermaidBlocks('Before\n~~~mermaid\nflowchart TD\n~~~\nAfter'), 'Before\n\nAfter');
+  const edgeModel = {
+    steps: [
+      { id: 'style', state: 'planned', role: 'sec-AND-ops', label: 'Fix onclick=submit handler' },
+      { id: 'none', state: 'planned', suggestion: true, label: undefined },
+      { id: 'ABCDEFGHIJKLMN', state: 'planned', label: 'First branch' },
+      { id: 'OPQRSTUVWXYZAB', state: 'planned', label: 'Second branch' },
+      { id: 'S3', state: 'waiting for approval', prerequisites: ['ABCDEFGHIJKLMN', 'OPQRSTUVWXYZAB'], label: 'Confirm the long planned step label' },
+      { id: 'S4', state: 'planned', prerequisites: ['none'], label: 'After none step' },
+    ],
+  };
+  const edgeM = renderMermaid(edgeModel);
+  const edgeP = parseMermaid(edgeM);
+  assert.equal(edgeP.ok, true, edgeP.issues.join('; '));
+  assert.equal(edgeP.nodes.get('N1').stepId, 'style');
+  assert.equal(edgeP.nodes.get('N1').join, null);
+  assert.ok(!edgeM.includes('undefined'));
+  const edgeList = renderTerminal(edgeModel, { style: 'list', maxWidth: 72 });
+  assert.ok(edgeList.includes('(suggestion)'));
+  for (const line of edgeList.split('\n')) assert.ok(line.length <= 72, `line > 72: ${line}`);
+  const edgeTable = renderTerminal(edgeModel, { style: 'table' });
+  assert.deepEqual(parseTerminal(edgeTable).steps.get('S4').prereqs, ['none']);
+  assert.equal(checkEquivalence(edgeM, edgeList, edgeModel).ok, true);
+  assert.equal(checkEquivalence(edgeM, edgeTable, edgeModel).ok, true);
+  // Tight inline suggestion wraps instead of over-truncating label.
+  const tightSug = { steps: [{ id: 'S1', state: 'waiting for approval', suggestion: true, label: 'Optional council review step' }] };
+  const tightList = renderTerminal(tightSug, { style: 'list', maxWidth: 54 });
+  for (const line of tightList.split('\n')) assert.ok(line.length <= 54, `tight suggestion line > 54: ${line}`);
+  assert.equal(checkEquivalence(renderMermaid(tightSug), tightList, tightSug).ok, true);
 });

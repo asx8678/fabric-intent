@@ -153,3 +153,8 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn('references/presentation.md', readme)
         self.assertIn('```mermaid', readme)
         self.assertIn('Terminal equivalent', readme)
+        acceptance = (root / 'docs/acceptance.md').read_text(encoding='utf-8')
+        self.assertIn(f'## Current rollback ({release.release_version()})', acceptance)
+        self.assertIn('models over validated inputs', acceptance.split('## 5.0 verification contract')[0])
+        hist = acceptance.split('## Historical record: FI 4.0.0 acceptance contract', 1)[1]
+        self.assertEqual(re.findall(r'^## ', hist, re.M), [])

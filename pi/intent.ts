@@ -1,17 +1,24 @@
 import { verifier } from './verifier.mjs';
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
+type SessionState = {
+  busy: Map<string, symbol>;
+  uncertain: Set<string>;
+  committed: Set<string>;
+};
+
 export default function (pi: ExtensionAPI) {
   // Only installed, trusted host code can supply a binding. User/model payloads
   // cannot select executables, expectations, proof providers or effect handlers.
   let gate: ReturnType<typeof verifier> | undefined;
   let binding: any;
   let session: string | undefined;
+  let sessionState: SessionState | undefined;
   let registered = false;
   function stop() { gate?.close(); gate = undefined; }
-  function enable() {
+  function enable(prepared?: ReturnType<typeof verifier>) {
     if (!binding || !session || gate) return;
-    gate = verifier(binding, session);
+    gate = prepared ?? verifier(binding, session, sessionState);
     if (registered) return;
     registered = true;
     pi.registerTool({
@@ -22,19 +29,36 @@ export default function (pi: ExtensionAPI) {
         action: { type: 'string', enum: ['list', 'check', 'dispatch'] },
       }, required: ['action'], additionalProperties: false } as any,
       async execute(_id, args, signal, _progress, ctx) {
+        const disabled = args?.action === 'check'
+          ? { admission: 'HOLD', reason: 'disabled', failed: [], telemetry: { runs: 0, cacheHits: 0, blocked: 0, executions: [] } }
+          : { admission: 'HOLD', reason: 'disabled', failed: [] };
         const result = gate && session === ctx.sessionManager.getSessionId()
-          ? await gate.invoke(args, signal) : { admission: 'HOLD', reason: 'disabled' };
+          ? await gate.invoke(args, signal) : disabled;
         return {content: [{type: 'text' as const, text: JSON.stringify(result)}], details: result};
       },
     });
   }
-  pi.on('session_start', (_e, ctx) => { stop(); session = ctx.sessionManager.getSessionId(); binding = undefined; });
-  pi.on('session_shutdown', () => { stop(); session = undefined; binding = undefined; });
+  pi.on('session_start', (_e, ctx) => {
+    stop();
+    session = ctx.sessionManager.getSessionId();
+    binding = undefined;
+    sessionState = { busy: new Map(), uncertain: new Set(), committed: new Set() };
+  });
+  pi.on('session_shutdown', () => {
+    stop();
+    session = undefined;
+    binding = undefined;
+    sessionState = undefined;
+  });
+  // Compaction and /fi-verify off/on drop cached check evidence while preserving
+  // session-scoped pending, uncertain and committed operation state.
   pi.on('session_compact', () => { const active = !!gate; stop(); if (active) enable(); });
   pi.events.on('fi:bind:v1', (value: any) => {
     if (!session || value?.session !== session || binding || typeof value?.binding?.get !== 'function') return;
+    const candidate = verifier(value.binding, session, sessionState);
     binding = value.binding;
-    if (value.enabled === true) enable();
+    if (value.enabled === true) enable(candidate);
+    else candidate.close();
   });
   pi.events.on('fi:status:v1', (reply: any) => {
     if (typeof reply === 'function') reply({ enabled: !!gate, operations: gate?.operations ?? [] });

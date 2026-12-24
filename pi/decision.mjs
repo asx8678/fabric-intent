@@ -29,7 +29,7 @@ function evaluate(c, rows) {
 
 async function guarded(pin, io) {
   const hold = reason => ({admission: "HOLD", reason});
-  let c, admission, claim;
+  let c, admission, claim, putStarted = false;
   if (typeof pin !== "string") return hold("invalid pin");
   try { c = JSON.parse(pin); } catch { return hold("invalid pin"); }
   const shared = c?.mode === "shared";
@@ -44,7 +44,8 @@ async function guarded(pin, io) {
   };
   try {
     const {store, attempt} = shared ? io : {};
-    if (shared && (!store || typeof attempt !== "string" || !attempt.trim() || !/^[a-zA-Z0-9_-]+$/.test(c.operation)))
+    if (shared && (!store || typeof store.get !== "function" || typeof store.put !== "function" ||
+        typeof attempt !== "string" || !attempt.trim() || !/^[a-zA-Z0-9_-]+$/.test(c.operation)))
       return hold("coordination");
     admission = confirm(await io.inspect());
     if (admission !== "ACCEPT") return {admission};
@@ -58,19 +59,20 @@ async function guarded(pin, io) {
       const ifVersion = entry.version, value = {...entry.value, state: "claimed", owner: attempt};
       admission = confirm(await io.inspect());
       if (admission !== "ACCEPT") return {admission};
+      putStarted = true;
       const saved = await store.put({key, ifVersion, value});
       const owns = row => matches(row) && row.value.state === "claimed" && row.value.owner === attempt;
       if (!owns(saved) || saved.version <= ifVersion) return hold("claim uncertain; reconcile");
       claim = {key, owner: attempt, version: saved.version, operation: c.operation,
         contract: c.contract, revision: c.revision};
       admission = confirm(await io.inspect());
-      if (admission !== "ACCEPT") return {admission};
+      if (admission !== "ACCEPT") return hold("claim written; reconcile");
       const current = await store.get({key});
-      if (!owns(current) || current.version !== claim.version) return hold("check owner");
+      if (!owns(current) || current.version !== claim.version) return hold("check owner; reconcile");
     }
     admission = confirm(await io.inspect());
-    if (admission !== "ACCEPT") return {admission};
-  } catch { return hold("inspection or claim uncertain; reconcile"); }
+    if (admission !== "ACCEPT") return claim ? hold("claim written; reconcile") : {admission};
+  } catch { return hold(claim ? "claim written; reconcile" : putStarted ? "claim uncertain; reconcile" : "inspection or store read failed"); }
   if (!shared) return {admission, result: await io.dispatch(c.operation, c.revision)};
   const reply = await io.dispatchIfCurrent(claim);
   if (reply?.admitted !== true) return hold("shared dispatch not confirmed; reconcile");

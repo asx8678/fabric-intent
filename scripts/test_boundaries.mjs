@@ -118,3 +118,106 @@ test('proof telemetry is independent of verdict, deduplicated, and never inferre
   host.observe=(c,s,record)=>{record('R2',receipt);throw Error('runner stopped')}
   const partial=(await call('check')).telemetry;assert.equal(partial.runs,null);assert.equal(partial.executions[0].id,'p1')
 })
+
+test('intent.ts preserves pending/uncertain state across compaction and off/on, rejects bad binding without lockout, and returns telemetry when disabled',async()=>{
+  const {default:extension}=await import('../pi/intent.ts')
+  const events={},bus={},cmds={};let tool
+  extension({on:(n,f)=>events[n]=f,events:{on:(n,f)=>bus[n]=f},registerCommand:(n,c)=>cmds[n]=c,registerTool:t=>tool=t})
+  const ctx={sessionManager:{getSessionId:()=>'sess-safe'},ui:{notify(){}}}
+  events.session_start({},ctx)
+
+  // Invalid binding throws before being stored, so a later valid binding still succeeds.
+  assert.throws(()=>bus['fi:bind:v1']({session:'sess-safe',binding:new Map([['bad op',{}]]),enabled:false}),/bad binding/)
+  let status;bus['fi:status:v1'](v=>{status=v});assert.deepEqual(status,{enabled:false,operations:[]})
+
+  const plan={...base,requirements:['R1'],checks:[assertion],mode:'local',task:'verify',target:'preview',scope:'local',generation:'1',inputs:[input],engineering:false}
+  let entered=0,committed=0,reconciles=0
+  const pendingResolvers=[]
+  const host={
+    canCheck:()=>true,describe:()=>plan,
+    observe:c=>plan.checks.map(k=>({context:c,source:k.source,id:k.id,actual:'yes',evidence:randomUUID(),terminal:'finished',executed:true,truncated:false})),
+    inspect:()=>({owner:true,authorized:true,prior:committed?'committed':'clear'}),
+    reconcile:()=>{reconciles++;return 'unknown'},
+    dispatch:()=>{entered++;return new Promise(res=>pendingResolvers.push(()=>{committed++;res({committed:true})}))},
+  }
+  bus['fi:bind:v1']({session:'sess-safe',binding:new Map([[base.operation,host]]),enabled:true})
+  bus['fi:status:v1'](v=>{status=v});assert.deepEqual(status,{enabled:true,operations:[base.operation]})
+
+  const invoke=(args)=>tool.execute(randomUUID(),args,undefined,null,ctx).then(r=>r.details)
+  assert.equal((await invoke({operation:base.operation,action:'check'})).verdict,'ACCEPT')
+  const d1=invoke({operation:base.operation,action:'dispatch'})
+  await new Promise(r=>setTimeout(r,5))
+  // Compaction during pending dispatch must preserve busy and uncertain state.
+  events.session_compact({},ctx)
+  assert.equal((await invoke({operation:base.operation,action:'check'})).reason,'operation pending')
+  // Off/on during pending dispatch must also preserve busy and uncertain state.
+  await cmds['fi-verify'].handler('off',ctx)
+  const disabledCheck=await invoke({operation:base.operation,action:'check'})
+  assert.equal(disabledCheck.admission,'HOLD');assert.equal(disabledCheck.reason,'disabled')
+  assert.deepEqual(disabledCheck.telemetry,{runs:0,cacheHits:0,blocked:0,executions:[]})
+  await cmds['fi-verify'].handler('on',ctx)
+  assert.equal((await invoke({operation:base.operation,action:'check'})).reason,'operation pending')
+
+  pendingResolvers.forEach(fn=>fn())
+  const d1Res=await d1
+  await new Promise(r=>setTimeout(r,5))
+  assert.equal(d1Res.admission,'HOLD') // lifetime aborted by compaction/off
+  assert.equal(entered,1);assert.equal(committed,1)
+  // After settlement, op remains uncertain across reset until reconciled.
+  assert.equal((await invoke({operation:base.operation,action:'check'})).verdict,'ACCEPT')
+  assert.equal((await invoke({operation:base.operation,action:'dispatch'})).reason,'reconcile operation ID')
+  assert.equal(entered,1);assert.equal(reconciles,1)
+})
+
+test('portable JS guarded preserves recovery reasons and validates shared store before inspect',async()=>{
+  const pin=JSON.stringify({...base,mode:'shared',requirements:['R1'],checks:[assertion]})
+  const rows=[{...base,...assertion,ref:'r1',status:'observed',actual:'yes'}]
+  const baseLive=()=>({pin,rows,authorized:true,coordinate:true,prior:'clear'})
+  const openRow=()=>({key:'fi/operations/preview',version:1,value:{contract:'1',revision:'original',state:'open'}})
+
+  // Store omitted: fails before first inspect.
+  let inspectCalls=0
+  const noStore=await guarded(pin,{attempt:'a1',current:baseLive,inspect:async()=>{inspectCalls++;return baseLive()},dispatchIfCurrent:async()=>({admitted:true})})
+  assert.deepEqual(noStore,{admission:'HOLD',reason:'coordination'});assert.equal(inspectCalls,0)
+
+  // Missing store entry: not claimable without throwing.
+  const missing=await guarded(pin,{attempt:'a1',current:baseLive,inspect:async()=>baseLive(),store:{get:async()=>null,put:async()=>openRow()},dispatchIfCurrent:async()=>({admitted:true})})
+  assert.deepEqual(missing,{admission:'HOLD',reason:'not claimable'})
+
+  // Stale put response: claim uncertain; reconcile.
+  const stalePut=await guarded(pin,{attempt:'a1',current:baseLive,inspect:async()=>baseLive(),store:{get:async()=>openRow(),put:async a=>({key:a.key,version:1,value:a.value})},dispatchIfCurrent:async()=>({admitted:true})})
+  assert.deepEqual(stalePut,{admission:'HOLD',reason:'claim uncertain; reconcile'})
+
+  // Revoke after put: claim written; reconcile.
+  let n=0,live=baseLive(),row=openRow()
+  const revAfterPut=await guarded(pin,{attempt:'a1',current:()=>live,inspect:async()=>{if(++n===3)live={...live,authorized:false};return live},store:{get:async()=>row,put:async a=>(row={key:a.key,version:2,value:a.value})},dispatchIfCurrent:async()=>({admitted:true})})
+  assert.deepEqual(revAfterPut,{admission:'HOLD',reason:'claim written; reconcile'})
+
+  // Shared dispatch returns admitted:false.
+  row=openRow()
+  const notAdm=await guarded(pin,{attempt:'a1',current:baseLive,inspect:async()=>baseLive(),store:{get:async()=>row,put:async a=>(row={key:a.key,version:2,value:a.value})},dispatchIfCurrent:async()=>({admitted:false})})
+  assert.deepEqual(notAdm,{admission:'HOLD',reason:'shared dispatch not confirmed; reconcile'})
+})
+
+test('Ergo L3/L4 & Kimi L1: lab.mjs does not leak temp dirs when host paths unset; validate/presentation_proofs import cleanly without argv[1]',async()=>{
+  const {execFileSync}=await import('node:child_process')
+  const {tmpdir}=await import('node:os')
+  const {join}=await import('node:path')
+  // Ergo L3: unset host env fails with AssertionError and leaks zero fi-host-* dirs.
+  const before=new Set(fs.readdirSync(tmpdir()).filter(n=>n.startsWith('fi-host-')))
+  let errText=''
+  try{
+    execFileSync(process.execPath,['--input-type=module','-e','import {host} from "./scripts/lab.mjs"; await host({},()=>{});'],{
+      env:{PATH:process.env.PATH,TMPDIR:tmpdir()},encoding:'utf8',stdio:'pipe',
+    })
+    assert.fail('expected host() to fail when PI_SDK_PATH/PI_FABRIC_PATH unset')
+  }catch(e){errText=String(e.stderr)}
+  assert.match(errText,/set PI_SDK_PATH and PI_FABRIC_PATH/)
+  const leaked=fs.readdirSync(tmpdir()).filter(n=>n.startsWith('fi-host-')&&!before.has(n))
+  assert.deepEqual(leaked,[])
+
+  // Ergo L4 & Kimi L1: importing CLI modules via node -e (no process.argv[1]) must not crash.
+  for(const mod of ['./scripts/validate.mjs','./scripts/presentation_proofs.mjs']){
+    execFileSync(process.execPath,['--input-type=module','-e',`import ${JSON.stringify(mod)}`],{encoding:'utf8',stdio:'pipe'})
+  }
+})

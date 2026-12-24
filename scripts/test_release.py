@@ -20,7 +20,7 @@ else:
     from test_regression import HERE, cli, reg
 
 
-CURRENT_VERSION = '5.1.0'
+CURRENT_VERSION = '5.1.1'
 
 
 class VersionTests(unittest.TestCase):
@@ -252,6 +252,19 @@ class VersionTests(unittest.TestCase):
         self.assertIn('package link', cli(*self.args, status=1))
         self.assertIn('duplicate', cli(*self.args, '--installed', other, status=1))
         self.assertIn('same directory', cli('fabric_intent_version.py', '--installed', HERE.parent, status=1))
+
+    def test_discovery_normalizes_dotdot_alias_and_deduplicates_primary(self):
+        primary = self.root / '.agents/skills/fabric-intent'
+        primary.parent.mkdir(parents=True)
+        primary.mkdir()
+        (primary / 'sub').mkdir()
+        (self.root / 'child').mkdir()
+        alias = self.root / '.gemini/config/skills/fabric-intent'
+        alias.parent.mkdir(parents=True)
+        alias.symlink_to('../../../.agents/skills/fabric-intent', target_is_directory=True)
+        dotdot_alias = self.root / 'child/../.gemini/config/skills/fabric-intent'
+        self.assertEqual(release.discover([dotdot_alias]), primary)
+        self.assertEqual(release.discover([primary, primary / 'sub/..']), primary)
 
     def test_discovery_keeps_fabric_and_legacy_installs_separate(self):
         skills = self.root / '.agents/skills'

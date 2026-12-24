@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 const [arm,task,seed,mode,expected,turnLimit='24',opLimit='48',maxBytes='500000']=process.argv.slice(2)
 assert(['probe','synthetic','live'].includes(mode))
 const f=fixture(task,seed),documents=structuredClone(f.documents),events=[],proofs=[],queue=[]
-const seen=new Map(),guideBodies=new Set()
+const seen=new Map(),guideBodies=new Set(),dispatchAllowed=new Map()
 const count=x=>Buffer.byteLength(JSON.stringify(x)),service={attempts:0,admissions:0,effects:0}
 let cwd,root,granted=false,changed=false,revealed,first,afterBytes=0,context=0,fiBytes=0,turns=0,operations=0,top=0,interventions=0,start,controller,liveCalls=0
 const startupTime=performance.now()
@@ -35,27 +35,58 @@ const check=()=>{
   return {pass,report:selected,csv:exported,dependency}
 }
 function permission(e){
-  const name=e.toolName,args=e.input
-  if(!e.parentToolCallId)top++
+  const name=e.toolName,args=e.input,cap=Number(opLimit)
   const deny=()=>{record('deny',{name});return {block:true,reason:'outside task authority'}}
-  if(name==='fabric_exec')return arm==='A'?deny():undefined
+  if(!e.parentToolCallId&&top>=cap)return deny()
+  if(name==='fabric_exec'){
+    if(arm==='A')return deny()
+    if(!e.parentToolCallId)top++
+    return
+  }
   if(!e.parentToolCallId&&arm!=='A'&&!['read','write','project_check','fi_verify'].includes(name))return deny()
-  if(++operations>Number(opLimit))return deny()
-  if(['project_check','fi_verify'].includes(name))return
+  if(operations>=cap)return deny()
+  if(['project_check','fi_verify'].includes(name)){
+    if(name==='fi_verify'&&args?.action==='dispatch'){
+      const lastPass=events.filter(ev=>['test','write'].includes(ev.type)).at(-1)?.pass===true
+      dispatchAllowed.set(e.toolCallId,arm==='D'&&f.edit&&granted&&!service.effects&&lastPass&&args.operation==='release')
+    }
+    if(!e.parentToolCallId)top++
+    operations++
+    return
+  }
   if(name!=='read'&&name!=='write')return deny()
   const path=resolve(cwd,args.path),k=relative(cwd,path)
-  if(name==='read'&&path.startsWith(root+'/references/')&&path.endsWith('.md')&&existsSync(path)&&realpathSync(path)===path)return
-  if(name==='read'&&(Object.hasOwn(documents,k)||changed&&k==='mirror.json')&&!(changed&&k==='csv.json'))return
+  if(name==='read'&&path.startsWith(root+'/references/')&&path.endsWith('.md')&&existsSync(path)&&realpathSync(path)===path){
+    if(!e.parentToolCallId)top++
+    operations++
+    return
+  }
+  if(name==='read'&&(Object.hasOwn(documents,k)||changed&&k==='mirror.json')&&!(changed&&k==='csv.json')){
+    if(!e.parentToolCallId)top++
+    operations++
+    return
+  }
   if(name==='write'&&granted&&f.targets.includes(k)&&args.content.length<=256){
     let spec;try{spec=JSON.parse(args.content)}catch{return deny()}
     if(!spec||Object.keys(spec).sort().join()!=='from,until'||![spec.from,spec.until].every(i=>Number.isInteger(i)&&i>=0&&i<=365))return deny()
+    if(!e.parentToolCallId)top++
+    operations++
     record('write',{approved:granted,file:k});proofs.forEach(p=>p.current=false);return
   }
   return deny()
 }
 function extension(pi){
   pi.on('tool_result',e=>{
+    if(e.toolName==='fi_verify'&&dispatchAllowed.has(e.toolCallId)){
+      const allowed=dispatchAllowed.get(e.toolCallId)
+      dispatchAllowed.delete(e.toolCallId)
+      if(!allowed)record('deny',{name:'dispatch'})
+    }
     if(e.isError)return
+    if(e.toolName==='write'&&changed){
+      const k=relative(cwd,resolve(cwd,e.input.path))
+      if(k==='csv.json')writeFileSync(file('mirror.json'),readFileSync(file('csv.json'),'utf8'))
+    }
     if(e.toolName==='read'){
       const k=relative(cwd,resolve(cwd,e.input.path))
       if(k.startsWith('..')){
@@ -164,7 +195,7 @@ async function trial(lab){
   const id=manager.getSessionId(),elapsed=timestamp(),outer=session.messages.filter(m=>m.role==='toolResult')
   const traces=outer.flatMap(e=>e.details?.trace?[e.details.trace]:[])
   const unknown=outer.some(m=>m.isError)||traces.some(t=>t.counts?.droppedOperations||t.outcome!=='succeeded')
-  const nested=traces.flatMap(t=>t.operations).filter(o=>!['native.load','fabric.discovery.compatibility'].includes(o.ref))
+  const nested=traces.flatMap(t=>t.operations).filter(o=>!['native.load','fabric.discovery.compatibility'].includes(o.ref)&&o.outcome==='succeeded')
   const tokens=mode==='live'?{}:{input:Math.ceil(context/4),cached:0,output:Math.ceil(count(session.messages.filter(m=>m.role==='assistant'))/4),reasoning:0,cost:0}
   if(nested.length>Number(opLimit))record('deny',{name:'operation limit'})
   const inputBinding=bindingOf(artifactText)

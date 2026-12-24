@@ -24,6 +24,7 @@ export async function open(plan,digest,opt){
     const receipt=await post('/v1/reconcile',{run,operation:id},AbortSignal.timeout(10000))
     assert(receipt.manifest===digest&&receipt.run===run&&receipt.id===id&&receipt.final===true&&receipt.noPending===true&&receipt.fenced===true)
     assert(Number.isSafeInteger(receipt.cost)&&receipt.cost>=0&&receipt.cost<=c.perTurnMicroUSD)
+    if(id===null)assert.equal(receipt.cost,0,'unexpected cost with no open request')
     return receipt
   }
   const {ModelRuntime}=await import(process.env.PI_SDK_PATH)
@@ -32,9 +33,10 @@ export async function open(plan,digest,opt){
   const [provider,id]=c.model.split('/'),model=runtime.getModel(provider,id)
   assert(model&&model.id===id&&model.provider===provider&&model.reasoning,'no exact model')
   return {reconcile,close:async()=>{await runtime.dispose();rmSync(base,{recursive:true,force:true})},account(r,append){
-    const signal=AbortSignal.timeout(c.deadlineMs),usage={input:0,cached:0,output:0,reasoning:0,cost:0,model:c.model,effort:c.effort}
+    const runSignal=AbortSignal.timeout(c.deadlineMs),usage={input:0,cached:0,output:0,reasoning:0,cost:0,model:c.model,effort:c.effort}
     let n=0
-    return {async send({request,turn}){
+    return {async send({request,turn},externalSignal){
+      const signal=externalSignal?AbortSignal.any([runSignal,externalSignal]):runSignal
       assert(++n===turn&&turn<=c.turns&&Buffer.byteLength(JSON.stringify(request))<=c.contextBytes)
       signal.throwIfAborted();const call=r.run+':'+turn
       append({type:'request',turn,id:call})
@@ -58,7 +60,10 @@ export async function open(plan,digest,opt){
       // An invalid receipt leaves both the outstanding request and usage intact.
       for(const k of fields)usage[k]+=m[k]
       append({type:'charge',id:call,cost:m.cost,usage:{input:m.input,output:m.output,cached:m.cached,reasoning:m.reasoning}})
-      assert(['stop','toolUse'].includes(result.stopReason));return result
+      if(!['stop','toolUse'].includes(result.stopReason)){
+        throw Object.assign(Error('unsupported stopReason: '+result.stopReason),{settled:true})
+      }
+      return result
     },finish(turns){assert.equal(n,turns);return usage}}
   }}
 }

@@ -64,6 +64,7 @@ export function scripted(next){
   }
 }
 export async function host({arm='D',profile='additive',kernel='typescript',setup,actions={},extension,expected,transport,permissions},run){
+  environment()
   const base=mkdtempSync(join(tmpdir(),'fi-host-')),cwd=join(base,'work'), agentDir=join(base,'profile')
   const sdk=process.env.PI_SDK_PATH, fabric=process.env.PI_FABRIC_PATH
   const env={HOME:base,USERPROFILE:base,PI_CODING_AGENT_DIR:agentDir,PI_OFFLINE:'1',PI_PACKAGE_DIR:resolve(sdk,'../..')}
@@ -71,7 +72,7 @@ export async function host({arm='D',profile='additive',kernel='typescript',setup
   const pkg=join(base,skill||'empty'), useFabric=enabled&&arm!=='plain'
   let runtime,session
   try {
-    environment(); Object.assign(process.env,env);mkdirSync(cwd);mkdirSync(agentDir)
+    Object.assign(process.env,env);mkdirSync(cwd);mkdirSync(agentDir)
     const digest=skill?stage(arm,pkg):null
     if(expected!==undefined)assert.equal(digest,expected,'package drift')
     await setup?.({cwd,base,pkg})

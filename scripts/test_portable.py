@@ -50,3 +50,78 @@ class PythonGuard(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(scope['evaluate'](json.loads(pin), [dict(rows[0], actual='wrong')]), 'REVISE')
                 self.assertEqual(scope['evaluate'](json.loads(pin), []), 'HOLD')
                 self.assertEqual((await scope['guarded'](pin, dict(io, current=None)))['admission'], 'HOLD')
+
+    async def test_shared_recovery_and_precondition_parity(self):
+        source = (Path(__file__).resolve().parents[1] / 'references/adapters/guard.md').read_text()
+        block = source.split('<!-- example:python-guard -->')[1].split('```python\n')[1].split('```')[0]
+        scope = {}
+        exec(compile(block, 'portable-python', 'exec'), scope)
+        guarded = scope['guarded']
+        contract = dict(operation='op', contract='c', revision='rev')
+        check = dict(rid='R1', id='one', source='trusted', expected='ok')
+        pin = json.dumps(dict(contract, mode='shared', checks=[check], requirements=['R1']))
+        rows = [dict(contract, **check, actual='ok', ref='r', status='observed')]
+        def make_live():
+            return dict(pin=pin, rows=rows, authorized=True, prior='clear', coordinate=True)
+        def open_row():
+            return dict(key='fi/operations/op', version=1, value=dict(contract, state='open'))
+
+        # Store omitted fails with coordination and zero inspect calls.
+        inspect_calls = 0
+        async def inspect_count():
+            nonlocal inspect_calls
+            inspect_calls += 1
+            return make_live()
+        res_no_store = await guarded(pin, dict(inspect=inspect_count, current=make_live, attempt='a1',
+                                               dispatchIfCurrent=lambda c: {'admitted': True}))
+        self.assertEqual(res_no_store, {'admission': 'HOLD', 'reason': 'coordination'})
+        self.assertEqual(inspect_calls, 0)
+
+        # Missing store entry returns not claimable without throwing.
+        async def inspect_ok():
+            return make_live()
+        async def get_none(_):
+            return None
+        async def put_unused(a):
+            return open_row()
+        async def submit_ok(_):
+            return {'admitted': True, 'result': True}
+        res_missing = await guarded(pin, dict(inspect=inspect_ok, current=make_live, attempt='a1',
+                                              store=dict(get=get_none, put=put_unused), dispatchIfCurrent=submit_ok))
+        self.assertEqual(res_missing, {'admission': 'HOLD', 'reason': 'not claimable'})
+
+        # Stale put response returns claim uncertain; reconcile.
+        async def get_open(_):
+            return open_row()
+        async def put_stale(a):
+            return dict(key=a['key'], version=1, value=a['value'])
+        res_stale = await guarded(pin, dict(inspect=inspect_ok, current=make_live, attempt='a1',
+                                            store=dict(get=get_open, put=put_stale), dispatchIfCurrent=submit_ok))
+        self.assertEqual(res_stale, {'admission': 'HOLD', 'reason': 'claim uncertain; reconcile'})
+
+        # Revoke after put returns claim written; reconcile.
+        row = open_row()
+        live = make_live()
+        n = 0
+        async def inspect_revoke():
+            nonlocal n
+            n += 1
+            if n == 3:
+                live['authorized'] = False
+            return live.copy()
+        async def get_row(_):
+            return row.copy()
+        async def put_row(a):
+            row.update(version=2, value=a['value'])
+            return row.copy()
+        res_rev = await guarded(pin, dict(inspect=inspect_revoke, current=lambda: live, attempt='a1',
+                                          store=dict(get=get_row, put=put_row), dispatchIfCurrent=submit_ok))
+        self.assertEqual(res_rev, {'admission': 'HOLD', 'reason': 'claim written; reconcile'})
+
+        # Shared dispatch admitted: False returns shared dispatch not confirmed; reconcile.
+        row = open_row()
+        async def submit_false(_):
+            return {'admitted': False}
+        res_not_adm = await guarded(pin, dict(inspect=inspect_ok, current=make_live, attempt='a1',
+                                              store=dict(get=get_row, put=put_row), dispatchIfCurrent=submit_false))
+        self.assertEqual(res_not_adm, {'admission': 'HOLD', 'reason': 'shared dispatch not confirmed; reconcile'})

@@ -12,7 +12,7 @@ const families={alias:2,verdict:1,fresh:5,join:5,fence:3,delivery:4,reserve:3,gr
 const counts=Object.keys(families).slice(0,17)
 const proofFile=join(root,'scripts/fi_proofs.mjs')
 const presentationProofFile=join(root,'scripts/presentation_proofs.mjs')
-const presentationSource='16a4a656f42cf4fc412710f527850e28026cc1e1209a2f1064f2303f97504c0b'
+const presentationSource='c994bfb1fa70e7f0e76f9864fbca70d6d9afd08aa571101d54c50fca9167c645'
 const presentationFamilies={strictFormat:2,nonAuthority:3,joinRules:2,scopePlan:4,interruption:2,verdictHonesty:3,publicIsolation:1}
 function requirePresentationCoverage(rows,revision){
   const seen=new Set();let proved=0,refuted=0
@@ -28,7 +28,7 @@ function requirePresentationCoverage(rows,revision){
     else {assert(r.proven===true&&r.checked===true&&!r.stuck,'unchecked presentation proof');proved+=r.names.length}
   }
   assert.equal(proved,17);assert.equal(refuted,7)
-  assert.equal(sha(rows.map(row=>JSON.stringify(row)+'\n').join('')),'4c2f763e7e2b95ce4a702a3c570cd4d29e6e406e868b301145ecf58b44fdb9bf','substituted presentation statements')
+  assert.equal(sha(rows.map(row=>JSON.stringify(row)+'\n').join('')),'3ddc31180f000ff3ec19a1b2afc75d1d19bc3b72336b7a1f24f4a4ccf78ff7a1','substituted presentation statements')
   return {proved,refuted}
 }
 export function preflight(){
@@ -100,7 +100,7 @@ function main(){
       for(const args of [['scripts/regression.py','selftest'],['scripts/verify_fixture.py','selftest'],['-m','unittest','discover','-s','scripts','-v']]){
         const text=run(['python3','-B',...args],120,true)
         if(args[0]==='-m'){
-          assert(Number(text.match(/Ran (\d+) tests/)?.[1])>=181&&/\nOK\s*$/.test(text),'empty or skipped Python controls')
+          assert(Number(text.match(/Ran (\d+) tests/)?.[1])>=184&&/\nOK\s*$/.test(text),'empty or skipped Python controls')
         }
         console.log(args.join(' '),text.trim().slice(-160))
       }
@@ -110,10 +110,11 @@ function main(){
       for(const family of ['relational','trial-control'])for(const verdict of ['true','false']){
         assert.equal(out.split(`GDP-${family} ${verdict}`).length-1,2,'missing checked positive or negative control')
       }
-      console.log('integration',testReport(out,196),'CPU date calls',8,'relational',4,'trial controls',4)
+      for(const required of ['R1: deadline crossed','P1: interrupted verifier telemetry','B3-B10: pre-approval reads','Ergo L3/L4'])assert(out.includes(required),'missing required control: '+required)
+      console.log('integration',testReport(out,219),'CPU date calls',8,'relational',4,'trial controls',4)
       console.log(run([process.execPath,'scripts/archive.mjs','verify']).trim())
     }
     assert.equal(preflight(),revision);assert.equal(fingerprint(),start,'candidate changed during validation');console.log('bound candidate',start)
   }finally{rmSync(base,{recursive:true,force:true})}
 }
-if(import.meta.url===pathToFileURL(process.argv[1]).href)main()
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main()
