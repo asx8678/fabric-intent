@@ -1,119 +1,246 @@
-<svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 208" width="960" height="208" role="img" aria-labelledby="vk-title vk-desc">
-  <title id="vk-title">Fabric Intent verification outcomes</title>
-  <desc id="vk-desc">Accept when all required checks match. Revise when complete evidence shows a mismatch. Hold when the evidence is unresolved.</desc>
+<svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300" role="img" aria-labelledby="vk-title vk-desc">
+  <title id="vk-title">Fabric Intent — expected rows, observed rows, verdict</title>
+  <desc id="vk-desc">A row count of 41 instead of 42 gives REVISE. A count of 42 gives ACCEPT. A missing count gives HOLD. These verdicts describe the evidence, not permission to write.</desc>
 
   <style>
     :root {
-      --ink: #0b0d12;
-      --accept: #2440d8;
-      --revise: #4f6fe6;
-      --hold: #4b66a4;
-      --sweep: #8fa8ff;
+      --paper: #f3f7f6; --ink: #10191b; --text: #34464b; --muted: #53686c;
+      --hair: #c9d6d7; --line: #9db2b4; --teal: #096f79; --trace: #0a8792;
+      --thread: #4f9ea6; --fault: #b64014;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --ink: #f2f5fa;
-        --accept: #819bff;
-        --revise: #a9bfff;
-        --hold: #c3d4f5;
-        --sweep: #ffffff;
+        --paper: #071317; --ink: #eef6f6; --text: #bdd0d3; --muted: #88a2a6;
+        --hair: #1f363e; --line: #35525a; --teal: #5fd0d8; --trace: #4bcdd6;
+        --thread: #7fb7bd; --fault: #ff7a45;
       }
     }
-
-    .label {
-      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      font-size: 27px;
-      font-weight: 600;
-      letter-spacing: -0.015em;
-      fill: var(--ink);
-      text-anchor: middle;
-    }
-
-    .ink-line {
-      fill: none;
-      stroke: var(--ink);
-      stroke-width: 4;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-    .accent {
-      fill: none;
-      stroke-width: 4.6;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-    .accept-check { stroke: var(--accept); }
-    .revise-arrow { stroke: var(--revise); stroke-width: 4.4; }
-    .hold-bars    { stroke: var(--hold); }
-
-    .sweep {
-      stroke: var(--sweep);
-      opacity: 0;
-      stroke-dasharray: 100 100;
-    }
-
+    text { font-family: Arial, sans-serif; }
+    .caption { font-size: 22px; font-weight: 600; fill: var(--muted); }
+    .value { font-size: 56px; font-weight: 700; letter-spacing: -1.5px; fill: var(--ink); }
+    .v-fault { fill: var(--fault); } .v-match { fill: var(--teal); } .v-miss { fill: var(--muted); }
+    .word { font-size: 30px; font-weight: 700; letter-spacing: 2px; }
+    .sub { font-size: 21px; font-weight: 400; fill: var(--muted); }
+    .w-accept { fill: var(--teal); } .w-revise { fill: var(--fault); } .w-hold { fill: var(--text); }
+    .hair { fill: none; stroke: var(--hair); stroke-width: 1; }
+    .sep { fill: none; stroke: var(--hair); stroke-width: 1; }
+    .coll { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+    .lens-arc { fill: none; stroke: var(--line); stroke-width: 1; }
+    .ticks { fill: none; stroke: var(--line); stroke-width: 5; stroke-dasharray: .32 1.68; }
+    .glass { fill: url(#glass); stroke: var(--line); stroke-width: 1.1; }
+    .lens-line { fill: none; stroke: var(--line); stroke-width: .9; }
+    .orbit { fill: none; stroke: var(--hair); stroke-width: 1.1; }
+    .node-e { fill: var(--teal); }
+    .node-o { fill: var(--thread); }
+    .exp { fill: none; stroke: var(--teal); stroke-width: 1.6; }
+    .obs { fill: none; stroke: var(--thread); stroke-width: 1.6; }
+    .obs-miss { fill: none; stroke: var(--muted); stroke-width: 1.25; stroke-dasharray: 1.6 5; opacity: .75; }
+    .branch { fill: none; stroke: var(--fault); stroke-width: 2.2; stroke-linecap: round; }
+    .beam { opacity: 0; }
+    .trace { opacity: 0; fill: none; stroke-width: 3.6; stroke-linecap: round; stroke-dasharray: 100 101; }
+    .ping { opacity: 0; fill: none; stroke-width: 1.4; }
     @media (max-width: 600px) {
-      .label { font-size: 35px; }
+      .caption { font-size: 26px; }
+      .value { font-size: 60px; }
+      .word { font-size: 33px; }
+      .sub { font-size: 25px; }
     }
 
-    /* The three gestures share one clock, followed by a quiet interval. */
     @media (prefers-reduced-motion: no-preference) {
-      .sweep { animation: confirm 8s linear infinite; }
-      .revise, .hold-bars {
-        transform-origin: 0 0;
-        animation: revise 8s cubic-bezier(0.77, 0, 0.175, 1) infinite;
-      }
-      .hold-bars { animation-name: pause; }
+      .beam { animation: beam 10s linear infinite; }
+      .t1 { animation: tr1 10s linear infinite; }
+      .t1b { animation: tr1b 10s linear infinite; }
+      .t2 { animation: tr2 10s linear infinite; }
+      .t3 { animation: tr3 10s linear infinite; }
+      .p1 { animation: ping1 10s linear infinite; }
+      .p2 { animation: ping2 10s linear infinite; }
+      .p3 { animation: ping3 10s linear infinite; }
 
-      @keyframes confirm {
-        0%        { stroke-dashoffset: 100; opacity: 0; }
-        3%        { opacity: 0.95; }
-        11%       { stroke-dashoffset: 0; opacity: 0.95; }
-        18%, 100% { stroke-dashoffset: 0; opacity: 0; }
+      @keyframes beam {
+        0% { opacity: 0; transform: translateX(0); }
+        1.5% { opacity: .55; }
+        58% { opacity: .55; transform: translateX(888px); }
+        60% { opacity: 0; transform: translateX(888px); }
+        100% { opacity: 0; transform: translateX(888px); }
       }
-      @keyframes revise {
-        0%, 10%   { transform: rotate(0deg); }
-        26%, 100% { transform: rotate(180deg); }
+      @keyframes tr1 {
+        0%, 4% { opacity: 0; stroke-dashoffset: 100; }
+        6% { opacity: .95; }
+        15% { opacity: .95; stroke-dashoffset: 0; }
+        19%, 100% { opacity: 0; stroke-dashoffset: 0; }
       }
-      @keyframes pause {
-        0%, 23%   { transform: scaleY(1); }
-        30%       { transform: scaleY(0.32); }
-        39%, 100% { transform: scaleY(1); }
+      @keyframes tr1b {
+        0%, 12% { opacity: 0; stroke-dashoffset: 100; }
+        14% { opacity: 1; }
+        21% { opacity: 1; stroke-dashoffset: 0; }
+        24%, 100% { opacity: 0; stroke-dashoffset: 0; }
+      }
+      @keyframes tr2 {
+        0%, 21% { opacity: 0; stroke-dashoffset: 100; }
+        23% { opacity: .95; }
+        32% { opacity: .95; stroke-dashoffset: 0; }
+        36%, 100% { opacity: 0; stroke-dashoffset: 0; }
+      }
+      @keyframes tr3 {
+        0%, 40% { opacity: 0; stroke-dashoffset: 100; }
+        42% { opacity: .95; }
+        51% { opacity: .95; stroke-dashoffset: 0; }
+        56%, 100% { opacity: 0; stroke-dashoffset: 0; }
+      }
+      @keyframes ping1 {
+        0%, 5% { opacity: 0; } 9% { opacity: .75; } 17%, 100% { opacity: 0; }
+      }
+      @keyframes ping2 {
+        0%, 22% { opacity: 0; } 26% { opacity: .75; } 34%, 100% { opacity: 0; }
+      }
+      @keyframes ping3 {
+        0%, 41% { opacity: 0; } 45% { opacity: .6; } 53%, 100% { opacity: 0; }
       }
     }
-
-    /* The README can select the still frame even if the embed omits the preference. */
     :root:target * { animation: none; }
   </style>
 
-  <g transform="translate(160 76)">
-    <g class="sym accept">
-      <path class="ink-line" d="M 16.9 -36.3 A 40 40 0 1 0 38.6 -10.4"/>
-      <path class="accent accept-check" d="M -15 1 L -2 14 L 36 -27"/>
-      <path class="accent sweep" d="M -15 1 L -2 14 L 36 -27" pathLength="100"/>
+  <defs>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="var(--teal)" stop-opacity=".16"/>
+      <stop offset="1" stop-color="var(--teal)" stop-opacity=".02"/>
+    </linearGradient>
+    <linearGradient id="beamGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="var(--trace)" stop-opacity="0"/>
+      <stop offset=".5" stop-color="var(--trace)" stop-opacity=".7"/>
+      <stop offset="1" stop-color="var(--trace)" stop-opacity="0"/>
+    </linearGradient>
+
+    <g id="lens-core">
+      <path class="lens-arc" d="M-67.6 142A48 48 0 0 1 15.6 142M15.6 190A48 48 0 0 1 -67.6 190"/>
+      <path class="ticks" d="M-74 143.6A53 53 0 0 1 22 143.6M22 188.4A53 53 0 0 1 -74 188.4" pathLength="64"/>
+      <ellipse class="glass" cx="-26" cy="166" rx="20" ry="38"/>
+      <ellipse class="lens-line" cx="-26" cy="166" rx="13" ry="29"/>
+      <ellipse class="lens-line" cx="-26" cy="166" rx="6" ry="20" opacity=".7"/>
     </g>
-    <text class="label" y="97">Accept</text>
+    <g id="exp-geo">
+      <path d="M-132 140C-102 130 -76 156 -46 158"/>
+      <path d="M-132 142C-102 138 -76 162 -46 162"/>
+      <path d="M-132 144C-102 148 -76 156 -46 166"/>
+      <path d="M-132 146C-100 138 -74 170 -46 170"/>
+    </g>
+    <g id="obs-geo">
+      <path d="M-132 194C-102 204 -76 176 -46 174"/>
+      <path d="M-132 192C-102 196 -76 170 -46 170"/>
+      <path d="M-132 190C-102 186 -76 176 -46 166"/>
+      <path d="M-132 188C-100 196 -74 162 -46 162"/>
+    </g>
+    <g id="out-geo">
+      <path d="M-6 158C12 158 32 156 50 164"/>
+      <path d="M-6 162C14 160 32 166 50 166"/>
+      <path d="M-6 166C14 166 32 164 50 166"/>
+      <path d="M-6 170C14 170 32 160 50 168"/>
+    </g>
+    <circle id="orbit" cx="82" cy="166" r="34" pathLength="100" stroke-dasharray="42 6 18 6 20 8"/>
+    <g id="glyph-accept">
+      <circle class="coll" r="26" stroke="var(--teal)" stroke-width="2.6"/>
+      <path class="coll" d="M-10.5 1L-3.5 8L11.5 -10" stroke="var(--teal)" stroke-width="3"/>
+    </g>
+    <g id="glyph-revise">
+      <g class="coll" stroke="var(--fault)" stroke-width="2.6">
+        <path d="M-25 -8A26 26 0 0 1 25 -8M17 -12L25 -8L28 -17"/>
+        <path d="M25 8A26 26 0 0 1 -25 8M-17 12L-25 8L-28 17"/>
+      </g>
+    </g>
+    <path id="glyph-hold-arc" d="M18.4 18.4A26 26 0 1 1 18.4 -18.4" fill="none" stroke="var(--text)" stroke-width="2.7" stroke-linecap="round"/>
+  </defs>
+
+  <rect width="960" height="300" fill="var(--paper)"/>
+  <path class="sep" d="M330 32V282M630 32V282"/>
+  <path class="hair" d="M322 32H338M622 32H638M322 282H338M622 282H638"/>
+
+  <!-- Revise: expected rows 42, observed rows 41 -->
+  <g transform="translate(180 0)">
+    <text class="caption" x="-74" y="44" text-anchor="middle">Expected</text>
+    <text class="caption" x="74" y="44" text-anchor="middle">Observed</text>
+    <text class="value" x="-74" y="102" text-anchor="middle">42</text>
+    <text class="value v-fault" x="74" y="102" text-anchor="middle">41</text>
+
+    <use href="#lens-core"/>
+    <use href="#exp-geo" class="exp"/>
+    <use href="#obs-geo" class="obs"/>
+    <use href="#out-geo" class="exp"/>
+    <circle class="node-e" cx="-132" cy="142" r="4"/>
+    <circle class="node-o" cx="-132" cy="192" r="4"/>
+    <path class="branch" d="M-132 192C-82 192 -76 166 -26 166S-6 210 32 210"/>
+    <circle cx="32" cy="210" r="4" fill="var(--paper)" stroke="var(--fault)" stroke-width="2"/>
+
+    <use href="#orbit" class="orbit"/>
+    <use href="#glyph-revise" transform="translate(82 166)"/>
+    <text class="word w-revise" x="0" y="253" text-anchor="middle">REVISE</text>
+    <text class="sub" x="0" y="281" text-anchor="middle">One row short</text>
+
+    <g class="trace t1" stroke="var(--trace)">
+      <path pathLength="100" d="M-132 142C-102 138 -76 162 -46 162"/>
+      <path pathLength="100" d="M-132 192C-102 196 -76 170 -46 170"/>
+      <path pathLength="100" d="M-6 162C14 160 32 166 50 166"/>
+    </g>
+    <path class="trace t1b" pathLength="100" stroke="var(--fault)" d="M-132 192C-82 192 -76 166 -26 166S-6 210 32 210"/>
+    <circle class="ping p1" cx="82" cy="166" r="40" stroke="var(--fault)"/>
   </g>
 
-  <g transform="translate(480 76)">
-    <g class="sym revise">
-      <g class="rev-top">
-        <path class="ink-line" d="M -37.6 -13.7 A 40 40 0 0 1 37.6 -13.7"/>
-        <path class="accent revise-arrow" d="M 41 -30 L 37.6 -13.7 L 22 -20"/>
-      </g>
-      <g class="rev-bot">
-        <path class="ink-line" d="M 37.6 13.7 A 40 40 0 0 1 -37.6 13.7"/>
-        <path class="accent revise-arrow" d="M -41 30 L -37.6 13.7 L -22 20"/>
-      </g>
+  <!-- Accept: expected rows 42, observed rows 42 -->
+  <g transform="translate(480 0)">
+    <text class="caption" x="-74" y="44" text-anchor="middle">Expected</text>
+    <text class="caption" x="74" y="44" text-anchor="middle">Observed</text>
+    <text class="value" x="-74" y="102" text-anchor="middle">42</text>
+    <text class="value v-match" x="74" y="102" text-anchor="middle">42</text>
+
+    <use href="#lens-core"/>
+    <use href="#exp-geo" class="exp"/>
+    <use href="#obs-geo" class="obs"/>
+    <use href="#out-geo" class="exp"/>
+    <circle class="node-e" cx="-132" cy="142" r="4"/>
+    <circle class="node-o" cx="-132" cy="192" r="4"/>
+
+    <use href="#orbit" class="orbit"/>
+    <use href="#glyph-accept" transform="translate(82 166)"/>
+    <text class="word w-accept" x="0" y="253" text-anchor="middle">ACCEPT</text>
+    <text class="sub" x="0" y="281" text-anchor="middle">Row count matches</text>
+
+    <g class="trace t2" stroke="var(--trace)">
+      <path pathLength="100" d="M-132 142C-102 138 -76 162 -46 162"/>
+      <path pathLength="100" d="M-132 190C-102 186 -76 176 -46 166"/>
+      <path pathLength="100" d="M-6 162C14 160 32 166 50 166"/>
     </g>
-    <text class="label" y="97">Revise</text>
+    <circle class="ping p2" cx="82" cy="166" r="40" stroke="var(--teal)"/>
   </g>
 
-  <g transform="translate(800 76)">
-    <g class="sym hold">
-      <path class="ink-line" d="M -22.9 -32.8 A 40 40 0 0 0 -22.9 32.8 M 22.9 -32.8 A 40 40 0 0 1 22.9 32.8"/>
-      <path class="accent hold-bars" d="M -8 -14 V 14 M 8 -14 V 14"/>
+  <!-- Hold: expected rows 42, no observation -->
+  <g transform="translate(780 0)">
+    <text class="caption" x="-74" y="44" text-anchor="middle">Expected</text>
+    <text class="caption" x="74" y="44" text-anchor="middle">Observed</text>
+    <text class="value" x="-74" y="102" text-anchor="middle">42</text>
+    <text class="value v-miss" x="74" y="102" text-anchor="middle">—</text>
+
+    <use href="#lens-core"/>
+    <use href="#exp-geo" class="exp"/>
+    <use href="#obs-geo" class="obs-miss"/>
+    <use href="#out-geo" class="exp"/>
+    <circle class="node-e" cx="-132" cy="142" r="4"/>
+    <circle cx="-132" cy="192" r="4.5" fill="var(--paper)" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="2 3"/>
+
+    <use href="#orbit" class="orbit"/>
+    <use href="#glyph-hold-arc" transform="translate(82 166)"/>
+    <path d="M77.5 157V175M86.5 157V175" fill="none" stroke="var(--text)" stroke-width="2.7" stroke-linecap="round"/>
+    <circle cx="108" cy="166" r="2.6" fill="none" stroke="var(--muted)" stroke-width="1.4" stroke-dasharray="1.2 2.6"/>
+    <text class="word w-hold" x="0" y="253" text-anchor="middle">HOLD</text>
+    <text class="sub" x="0" y="281" text-anchor="middle">No count reported</text>
+
+    <g class="trace t3" stroke="var(--trace)">
+      <path pathLength="100" d="M-132 142C-102 138 -76 162 -46 162"/>
+      <path pathLength="100" d="M-6 162C14 160 32 166 50 166"/>
     </g>
-    <text class="label" y="97">Hold</text>
+    <circle class="ping p3" cx="82" cy="166" r="40" stroke="var(--muted)"/>
+  </g>
+
+  <g class="beam">
+    <path d="M36 36V274" stroke="url(#beamGrad)" stroke-width="1.4"/>
+    <path class="hair" d="M31 36H41M31 274H41M36 36V42M36 268V274"/>
   </g>
 </svg>

@@ -1,636 +1,438 @@
-<svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-labelledby="title desc">
-  <title id="title">Fabric Intent · How a missing order survives a row count</title>
-  <desc id="desc">Six scenes follow a March export. The count alone leaves the ID check on hold. A second copy of order 12 replaces 31, so the complete comparison calls for revision. Fresh evidence matches after correction. A separate host check prevents an unauthorized write. With permission and a clear prior record, the example host writes and confirms the commit.</desc>
+<svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 584" width="960" height="584" role="img" aria-labelledby="title desc">
+  <title id="title">Fabric Intent — 42 rows, one missing order</title>
+  <desc id="desc">The March report and CSV both have 42 rows. Without ID checks the result is HOLD. Order 12 appears twice in the CSV and 31 is missing: REVISE. After correction, all 42 IDs match and the report and time zone are unchanged: ACCEPT. The host blocks the write until it has permission and confirms no prior write. A receipt confirms the commit.</desc>
+
   <style>
     :root {
-      --paper: #f5f7fc; --ink: #101826; --text: #394961; --quiet: #53637b;
-      --trace: #254adc; --thread: #6288fa; --hair: #bbc9e3; --wash: #e2e9ff;
-      --fault: #be4121; --period: 36s;
+      --paper: #f3f7f6; --ink: #10191b; --text: #34464b; --muted: #53686c;
+      --hair: #c9d6d7; --line: #9db2b4; --teal: #096f79; --trace: #0a8792;
+      --thread: #4f9ea6; --fault: #b64014;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --paper: #111927; --ink: #f4f7ff; --text: #c6d2ec; --quiet: #a1b3d2;
-        --trace: #91afff; --thread: #7596ff; --hair: #405477; --wash: #203568;
-        --fault: #ff9974;
+        --paper: #071317; --ink: #eef6f6; --text: #bdd0d3; --muted: #88a2a6;
+        --hair: #1f363e; --line: #35525a; --teal: #5fd0d8; --trace: #4bcdd6;
+        --thread: #7fb7bd; --fault: #ff7a45;
       }
     }
-    text { fill: var(--ink); font: 500 25px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; }
-    .headline { font-size: 48px; font-weight: 650; letter-spacing: -1.65px; }
-    .body { fill: var(--text); font-weight: 400; font-size: 26px; letter-spacing: -.3px; }
-    .stage, .outcome { font-size: 23px; font-weight: 600; }
-    .stage { fill: var(--quiet); }
-    .num { font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace; font-size: 21px; }
-    .value { font-size: 70px; letter-spacing: -3px; font-weight: 600; }
-    .axis { font-size: 22px; font-weight: 550; fill: var(--quiet); }
-    .blue { color: var(--trace); fill: var(--trace); }
-    .red { color: var(--fault); fill: var(--fault); }
-    .line { fill: none; stroke: var(--hair); stroke-width: 1.6; }
-    .filament { fill: none; stroke: url(#silk); stroke-width: 1.85; }
-    .special { fill: none; stroke-width: 3.6; stroke-linecap: round; }
-    .hidden { opacity: 0; }
+    text { font-family: Arial, sans-serif; }
+    .num { font-family: "SFMono-Regular", Consolas, monospace; font-size: 29px; font-weight: 700; }
+    .stage { font-family: "SFMono-Regular", Consolas, monospace; font-size: 19px; font-weight: 600; letter-spacing: 1.2px; fill: var(--teal); }
+    .headline { font-size: 47px; font-weight: 700; letter-spacing: -1.2px; fill: var(--ink); }
+    .body { font-size: 27px; font-weight: 400; fill: var(--text); }
+    .verdict { font-size: 32px; font-weight: 700; letter-spacing: 1px; }
+    .sub-fault { font-size: 24px; font-weight: 600; fill: var(--fault); }
+    .v-accept { fill: var(--teal); } .v-revise { fill: var(--fault); } .v-hold { fill: var(--text); }
+    .rail-label { font-size: 23px; font-weight: 600; fill: var(--text); }
+    .count { font-size: 64px; font-weight: 700; fill: var(--ink); }
+    .count-label { font-size: 22px; fill: var(--muted); }
+    .gate { font-size: 22px; font-weight: 600; fill: var(--text); }
+    .axis { font-family: "SFMono-Regular", Consolas, monospace; font-size: 22px; font-weight: 600; fill: var(--text); }
+    .order { font-size: 74px; font-weight: 700; letter-spacing: -2px; fill: var(--ink); }
+    .order-unit { font-size: 20px; fill: var(--muted); }
+    .tag { font-size: 21px; fill: var(--text); }
+    .step { font-size: 20px; font-weight: 600; fill: var(--ink); opacity: .65; }
+    .s3 { opacity: 1; }
+    .id-fault { fill: var(--fault); } .id-ok { fill: var(--teal); }
+    .hair { fill: none; stroke: var(--hair); stroke-width: 1; }
+    .ring-out { fill: none; stroke: var(--line); stroke-width: 1.6; }
+    .ring-in { fill: none; stroke: var(--hair); stroke-width: 1.2; }
+    .ring-ticks { fill: none; stroke: var(--line); stroke-width: 6; stroke-dasharray: .29 1.71; }
+    .mark { fill: none; stroke: var(--line); stroke-width: 1.3; stroke-linecap: round; }
+    .dial-ticks { fill: none; stroke: var(--teal); stroke-width: 10; stroke-dasharray: .12 .88; }
+    .dial-arc { fill: none; stroke: var(--teal); stroke-width: 2.2; stroke-linecap: round; }
+    .dial-base { fill: none; stroke: var(--hair); stroke-width: 8; }
+    .scope-pulse { fill: none; stroke: var(--teal); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 9 111; opacity: 0; }
+    .web { fill: none; stroke: var(--teal); stroke-width: 1.85; opacity: .63; }
+    .split { fill: none; stroke: var(--fault); stroke-width: 4; stroke-linecap: round; }
+    .match-line { fill: none; stroke: var(--teal); stroke-width: 4; stroke-linecap: round; }
+    .splitA, .splitB, .th31, .stop-trace { stroke-dasharray: 100 101; }
+    .stop-trace { fill: none; stroke: var(--trace); stroke-width: 2.2; stroke-linecap: round; }
+    .lens-glass { fill: url(#glass); stroke: var(--line); stroke-width: 1.2; }
+    .lens-line { fill: none; stroke: var(--line); stroke-width: 1; }
+    .lens-ticks { fill: none; stroke: var(--line); stroke-width: 5; stroke-dasharray: .28 1.72; }
+    .ray { fill: none; stroke: var(--teal); stroke-width: 1.8; opacity: .8; }
+    .axis-line { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 6; opacity: .55; }
+    .stop-bar { fill: none; stroke: var(--fault); stroke-width: 3.2; stroke-linecap: round; }
+    .write-pulse { fill: none; stroke: var(--teal); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 12 108; opacity: 0; }
+    .rule { fill: none; stroke: var(--hair); stroke-width: 1; }
+    .clock-line { fill: none; stroke: var(--teal); stroke-width: 2.6; transform: scaleX(.4167); transform-origin: 48px 560px; }
+    .clock-hair { fill: none; stroke: var(--line); stroke-width: 1; }
+    .playhead { fill: var(--teal); transform: translateX(360px); }
+    .b1, .b4, .b5, .b6, .p1, .p2, .p4, .p5, .p6, .optics, .rescan, .counter { opacity: 0; }
     @media (max-width: 600px) {
-      .axis, .stage, .outcome, .num { font-size: 27px; }
-      .body { font-size: 28px; }
+      .body { font-size: 29px; } .step, .stage { font-size: 22px; }
+      .num { font-size: 31px; } .gate, .rail-label, .count-label { font-size: 25px; }
     }
 
-    /* Six observations, six seconds each. The unanimated plate is the counterexample. */
+    /* Six 6 s slots; each panel, instrument and index mark shares its slot. The still is step 3. */
     @media (prefers-reduced-motion: no-preference) {
-      .cue, .month, .totals, .mistake, .correct, .denied, .verified {
-        animation: cue var(--period) linear infinite;
+      .b1, .p1, .s1 { --slot: 0s; }
+      .p2, .s2 { --slot: -30s; }
+      .b3, .p3, .s3 { --slot: -24s; }
+      .b4, .p4, .s4 { --slot: -18s; }
+      .b5, .p5, .s5 { --slot: -12s; }
+      .b6, .p6, .s6 { --slot: -6s; }
+      .b1, .b3, .b4, .b5, .b6, .p1, .p2, .p3, .p4, .p5, .p6 { animation: scene 36s linear var(--slot) infinite; }
+      .step { animation: index 36s linear var(--slot) infinite; }
+      .result { animation: result 36s cubic-bezier(.23,1,.32,1) var(--slot) infinite; }
+      .clock-line { animation: clock 36s linear infinite; }
+      .playhead { animation: play 36s linear infinite; }
+      .scope-pulse { animation: scopePulse 36s linear infinite; }
+      .rails { animation: rails 36s linear infinite; }
+      .measure { animation: measure 36s linear infinite; }
+      .counter { animation: counter 36s linear infinite; }
+      .pairs { animation: pairs 36s linear infinite; }
+      .reveal { animation: reveal 36s linear infinite; }
+      .splitA { animation: splitA 36s linear infinite; }
+      .splitB { animation: splitB 36s linear infinite; }
+      .orphan { animation: orphan 36s linear infinite; }
+      .rescan { animation: rescan 36s linear infinite; stroke-dasharray: 24 500; }
+      .th31 { animation: th31 36s linear infinite; }
+      .optics { animation: optics 36s linear infinite; }
+      .stop-trace { animation: stopTrace 36s linear infinite; }
+      .gate-clip { animation: grant 36s linear infinite; }
+      .auth-pass { animation: authPass 36s linear infinite; }
+      .write-pulse { animation: writePulse 36s linear infinite; }
+      .receipt { animation: receipt 36s cubic-bezier(.23,1,.32,1) infinite; }
+
+      @keyframes scene { 0%, 16%, 100% { opacity: 1; } 16.4%, 99.73% { opacity: 0; } }
+      @keyframes index { 0%, 16.1%, 100% { opacity: 1; } 16.66%, 99.45% { opacity: .65; } }
+      @keyframes result { 0%, 7% { opacity: 0; transform: translateY(6px); } 8.5%, 100% { opacity: 1; transform: translateY(0); } }
+      @keyframes clock { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+      @keyframes play { from { transform: translateX(0); } to { transform: translateX(864px); } }
+      @keyframes scopePulse {
+        0% { opacity: 1; stroke-dashoffset: 0; }
+        10% { opacity: 1; stroke-dashoffset: -91; }
+        11%, 100% { opacity: 0; stroke-dashoffset: -91; }
       }
-      .s1, .month    { animation-delay: -36s; }
-      .s2, .totals   { animation-delay: -30s; }
-      .s3, .mistake  { animation-delay: -24s; }
-      .s4, .correct  { animation-delay: -18s; }
-      .s5, .denied   { animation-delay: -12s; }
-      .s6, .verified { animation-delay: -6s; }
-      .ports { animation: sample var(--period) linear infinite; }
-      .paired { animation: compare var(--period) linear infinite; }
-      .optics { animation: host var(--period) linear infinite; }
-      .scan { animation: scan var(--period) linear infinite; }
-      .pairs { animation: connect var(--period) cubic-bezier(.23,1,.32,1) infinite; }
-      .wrong { animation: cross var(--period) ease-in-out infinite; }
-      .restored { animation: repair var(--period) ease-in-out infinite; }
-      .incoming { animation: send var(--period) cubic-bezier(.23,1,.32,1) infinite; }
-      .leaving { animation: write var(--period) ease-out infinite; }
-      .receipt { animation: receipt var(--period) ease-out infinite; }
-      .playhead { animation: time var(--period) linear infinite; }
-      .finding {
-        animation: reveal var(--period) cubic-bezier(.23,1,.32,1) infinite;
-        animation-delay: inherit;
+      /* Count both rails, then keep every port stationary during the ID checks. */
+      @keyframes rails { 0%, 16.35%, 66.5%, 100% { opacity: 0; } 17%, 66% { opacity: 1; } }
+      @keyframes measure { 0%, 16.7% { transform: translateY(-342px); } 21.5%, 100% { transform: translateY(0); } }
+      @keyframes counter { 0%, 20.5%, 33.15%, 100% { opacity: 0; } 21.6%, 32.5% { opacity: 1; } }
+      @keyframes pairs { 0%, 33.1%, 66.5%, 100% { opacity: 0; } 33.7%, 66% { opacity: 1; } }
+      @keyframes reveal { 0%, 33.3% { transform: translateX(-380px); } 37.6%, 100% { transform: translateX(0); } }
+      @keyframes splitA { 0%, 34% { stroke-dashoffset: 101; } 37%, 100% { stroke-dashoffset: 0; } }
+      @keyframes splitB { 0%, 36.2% { stroke-dashoffset: 101; } 40%, 100% { stroke-dashoffset: 0; } }
+      @keyframes orphan { 0%, 38.6% { opacity: 0; } 40%, 100% { opacity: 1; } }
+      @keyframes th31 { 0%, 50.5% { stroke-dashoffset: 101; } 54.5%, 100% { stroke-dashoffset: 0; } }
+      @keyframes rescan {
+        0%, 50% { opacity: 0; stroke-dashoffset: 24; }
+        51%, 55% { opacity: 1; }
+        56%, 100% { opacity: 0; stroke-dashoffset: -390; }
       }
-      .elapsed { animation: month var(--period) linear infinite; }
-      .digits { animation: total var(--period) steps(6, end) infinite; }
-      .measured { animation: measure var(--period) steps(1, end) infinite; }
-      .rescan, .signal { stroke-dasharray: 24 420; }
-      .rescan { animation: check-ids var(--period) linear infinite; }
-      .signal { animation: transmit var(--period) linear infinite; }
-      @keyframes check-ids {
-        0%,51% { stroke-dashoffset: 24; opacity: 0; }
-        52%,56% { opacity: 1; }
-        57%,100% { stroke-dashoffset: -380; opacity: 0; }
+      /* The light stops at the host. The commit label waits for the return pulse. */
+      @keyframes optics { 0%, 66.4%, 99.7%, 100% { opacity: 0; } 66.9%, 99.2% { opacity: 1; } }
+      @keyframes stopTrace { 0%, 67.2% { stroke-dashoffset: 101; } 73%, 100% { stroke-dashoffset: 0; } }
+      @keyframes grant { 0%, 85% { transform: translateX(-46px); } 86%, 100% { transform: translateX(0); } }
+      @keyframes authPass { 0%, 83.6% { opacity: 0; } 85%, 100% { opacity: 1; } }
+      @keyframes writePulse {
+        0%, 85% { opacity: 0; stroke-dashoffset: 12; }
+        86%, 90.5% { opacity: 1; }
+        91%, 100% { opacity: 0; stroke-dashoffset: -99; }
       }
-      @keyframes transmit {
-        0%,70%,83% { stroke-dashoffset: 24; opacity: 0; }
-        71%,74%,84%,87% { opacity: 1; }
-        75%,88%,100% { stroke-dashoffset: -310; opacity: 0; }
-      }
-      @keyframes cue {
-        0%, 15.6%, 100% { opacity: 1; }
-        16.65%, 99.4% { opacity: 0; }
-      }
-      @keyframes reveal {
-        0%, 6.4% { opacity: 0; transform: translateY(7px); }
-        8%, 100% { opacity: 1; transform: translateY(0); }
-      }
-      @keyframes month { 0%,1% { stroke-dashoffset: 1; } 12%,100% { stroke-dashoffset: 0; } }
-      /* Six lots of seven rows. Clip between adjacent samples on the curved rails. */
-      @keyframes total { 0%,17% { transform: translateY(0); } 23%,100% { transform: translateY(-600px); } }
-      @keyframes measure {
-        0%,17% { transform: translateY(-340px); }
-        18% { transform: translateY(-294px); }
-        19% { transform: translateY(-237px); }
-        20% { transform: translateY(-170px); }
-        21% { transform: translateY(-103px); }
-        22% { transform: translateY(-46px); }
-        23%,100% { transform: translateY(0); }
-      }
-      @keyframes sample { 0%,16%,66.67%,100% { opacity: 0; } 17%,65.5% { opacity: 1; } }
-      @keyframes compare { 0%,33%,66.67%,100% { opacity: 0; } 34%,65.5% { opacity: 1; } }
-      @keyframes host { 0%,66%,100% { opacity: 0; } 67%,98.8% { opacity: 1; } }
-      @keyframes scan { 0%,1% { transform: rotate(0deg); } 12%,100% { transform: rotate(300deg); } }
-      @keyframes connect { 0%,33.5% { transform: translateX(-400px); } 39%,100% { transform: translateX(0); } }
-      @keyframes cross { 0%,36%,51%,100% { stroke-dashoffset: 1; } 40%,48% { stroke-dashoffset: 0; } }
-      @keyframes repair { 0%,50% { stroke-dashoffset: 1; } 54%,100% { stroke-dashoffset: 0; } }
-      @keyframes send { 0%,67% { transform: translateX(-300px); } 72%,100% { transform: translateX(0); } }
-      @keyframes write { 0%,85% { transform: translateX(-130px); } 88%,100% { transform: translateX(0); } }
-      @keyframes receipt { 0%,88% { opacity: 0; } 89.5%,100% { opacity: 1; } }
-      @keyframes time { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+      @keyframes receipt { 0%, 90.8% { opacity: 0; } 92%, 100% { opacity: 1; } }
     }
     :root:target * { animation: none; }
   </style>
+
   <defs>
-    <linearGradient id="silk">
-      <stop stop-color="var(--trace)"/><stop offset=".35" stop-color="var(--thread)"/>
-      <stop offset=".6" stop-color="var(--trace)"/><stop offset="1" stop-color="var(--thread)"/>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="var(--teal)" stop-opacity=".18"/>
+      <stop offset="1" stop-color="var(--teal)" stop-opacity=".03"/>
     </linearGradient>
-    <linearGradient id="glass">
-      <stop stop-color="var(--wash)" stop-opacity=".1"/>
-      <stop offset="1" stop-color="var(--thread)" stop-opacity=".24"/>
-    </linearGradient>
-    <clipPath id="pair-sweep"><rect class="pairs" x="-200" y="-180" width="400" height="360"/></clipPath>
-    <clipPath id="in-sweep"><rect class="incoming" x="-200" y="-119" width="266" height="238"/></clipPath>
-    <clipPath id="out-sweep"><rect class="leaving" x="60" y="-119" width="122" height="238"/></clipPath>
-    <clipPath id="row-sweep"><rect class="measured" x="0" y="-170" width="200" height="340"/></clipPath>
-    <clipPath id="readout"><rect x="-140" y="-46" width="280" height="80"/></clipPath>
-    <g id="tally">
-      <text class="value" y="17">0</text><text class="value" y="117">7</text>
-      <text class="value" y="217">14</text><text class="value" y="317">21</text>
-      <text class="value" y="417">28</text><text class="value" y="517">35</text>
-      <text class="value" y="617">42</text>
+    <radialGradient id="field" cx="27%" cy="46%" r="48%">
+      <stop stop-color="var(--teal)" stop-opacity=".09"/>
+      <stop offset="1" stop-color="var(--teal)" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="row-sweep"><rect class="measure" x="-190" y="-171" width="380" height="342"/></clipPath>
+    <clipPath id="pair-sweep"><rect class="reveal" x="-190" y="-171" width="380" height="342"/></clipPath>
+    <clipPath id="permission"><rect class="gate-clip" x="130" y="222" width="314" height="88"/></clipPath>
+    <path id="rail" d="M75.2 -161.3A178 178 0 0 1 75.2 161.3" pathLength="41.01" fill="none" stroke-width="5.5" stroke-linecap="round" stroke-dasharray=".01 .99"/>
+    <!-- One path per unchanged order. IDs 12 and 31 are drawn separately. -->
+    <g id="web-paths">
+      <path data-order="1" d="M-75.2 -161.3C-39.9 -161.3 -38.1 -46.8 16.9 -46.8S39.9 -161.3 75.2 -161.3"/>
+      <path data-order="2" d="M-84 -156.9C-44.5 -156.9 -38.5 -45.5 16.5 -45.5S44.5 -156.9 84 -156.9"/>
+      <path data-order="3" d="M-92.6 -152C-49.1 -152 -39 -44.1 16 -44.1S49.1 -152 92.6 -152"/>
+      <path data-order="4" d="M-100.9 -146.7C-53.5 -146.7 -39.6 -42.5 15.4 -42.5S53.5 -146.7 100.9 -146.7"/>
+      <path data-order="5" d="M-108.8 -140.9C-57.7 -140.9 -40.2 -40.9 14.8 -40.9S57.7 -140.9 108.8 -140.9"/>
+      <path data-order="6" d="M-116.4 -134.6C-61.7 -134.6 -40.9 -39 14.1 -39S61.7 -134.6 116.4 -134.6"/>
+      <path data-order="7" d="M-123.7 -128C-65.6 -128 -41.6 -37.1 13.4 -37.1S65.6 -128 123.7 -128"/>
+      <path data-order="8" d="M-130.6 -121C-69.2 -121 -42.3 -35.1 12.7 -35.1S69.2 -121 130.6 -121"/>
+      <path data-order="9" d="M-137.1 -113.5C-72.7 -113.5 -43.1 -32.9 11.9 -32.9S72.7 -113.5 137.1 -113.5"/>
+      <path data-order="10" d="M-143.2 -105.8C-75.9 -105.8 -43.9 -30.7 11.1 -30.7S75.9 -105.8 143.2 -105.8"/>
+      <path data-order="11" d="M-148.8 -97.7C-78.9 -97.7 -44.7 -28.3 10.3 -28.3S78.9 -97.7 148.8 -97.7"/>
+      <path data-order="13" d="M-158.7 -80.7C-84.1 -80.7 -46.5 -23.4 8.5 -23.4S84.1 -80.7 158.7 -80.7"/>
+      <path data-order="14" d="M-162.9 -71.8C-86.3 -71.8 -47.5 -20.8 7.5 -20.8S86.3 -71.8 162.9 -71.8"/>
+      <path data-order="15" d="M-166.6 -62.7C-88.3 -62.7 -48.4 -18.2 6.6 -18.2S88.3 -62.7 166.6 -62.7"/>
+      <path data-order="16" d="M-169.8 -53.3C-90 -53.3 -49.4 -15.5 5.6 -15.5S90 -53.3 169.8 -53.3"/>
+      <path data-order="17" d="M-172.5 -43.9C-91.4 -43.9 -50.4 -12.7 4.6 -12.7S91.4 -43.9 172.5 -43.9"/>
+      <path data-order="18" d="M-174.7 -34.3C-92.6 -34.3 -51.4 -9.9 3.6 -9.9S92.6 -34.3 174.7 -34.3"/>
+      <path data-order="19" d="M-176.3 -24.5C-93.4 -24.5 -52.4 -7.1 2.6 -7.1S93.4 -24.5 176.3 -24.5"/>
+      <path data-order="20" d="M-177.4 -14.8C-94 -14.8 -53.4 -4.3 1.6 -4.3S94 -14.8 177.4 -14.8"/>
+      <path data-order="21" d="M-177.9 -4.9C-94.3 -4.9 -54.5 -1.4 0.5 -1.4S94.3 -4.9 177.9 -4.9"/>
+      <path data-order="22" d="M-177.9 4.9C-94.3 4.9 -55.5 1.4 -0.5 1.4S94.3 4.9 177.9 4.9"/>
+      <path data-order="23" d="M-177.4 14.8C-94 14.8 -56.6 4.3 -1.6 4.3S94 14.8 177.4 14.8"/>
+      <path data-order="24" d="M-176.3 24.5C-93.4 24.5 -57.6 7.1 -2.6 7.1S93.4 24.5 176.3 24.5"/>
+      <path data-order="25" d="M-174.7 34.3C-92.6 34.3 -58.6 9.9 -3.6 9.9S92.6 34.3 174.7 34.3"/>
+      <path data-order="26" d="M-172.5 43.9C-91.4 43.9 -59.6 12.7 -4.6 12.7S91.4 43.9 172.5 43.9"/>
+      <path data-order="27" d="M-169.8 53.3C-90 53.3 -60.6 15.5 -5.6 15.5S90 53.3 169.8 53.3"/>
+      <path data-order="28" d="M-166.6 62.7C-88.3 62.7 -61.6 18.2 -6.6 18.2S88.3 62.7 166.6 62.7"/>
+      <path data-order="29" d="M-162.9 71.8C-86.3 71.8 -62.5 20.8 -7.5 20.8S86.3 71.8 162.9 71.8"/>
+      <path data-order="30" d="M-158.7 80.7C-84.1 80.7 -63.5 23.4 -8.5 23.4S84.1 80.7 158.7 80.7"/>
+      <path data-order="32" d="M-148.8 97.7C-78.9 97.7 -65.3 28.3 -10.3 28.3S78.9 97.7 148.8 97.7"/>
+      <path data-order="33" d="M-143.2 105.8C-75.9 105.8 -66.1 30.7 -11.1 30.7S75.9 105.8 143.2 105.8"/>
+      <path data-order="34" d="M-137.1 113.5C-72.7 113.5 -66.9 32.9 -11.9 32.9S72.7 113.5 137.1 113.5"/>
+      <path data-order="35" d="M-130.6 121C-69.2 121 -67.7 35.1 -12.7 35.1S69.2 121 130.6 121"/>
+      <path data-order="36" d="M-123.7 128C-65.6 128 -68.4 37.1 -13.4 37.1S65.6 128 123.7 128"/>
+      <path data-order="37" d="M-116.4 134.6C-61.7 134.6 -69.1 39 -14.1 39S61.7 134.6 116.4 134.6"/>
+      <path data-order="38" d="M-108.8 140.9C-57.7 140.9 -69.8 40.9 -14.8 40.9S57.7 140.9 108.8 140.9"/>
+      <path data-order="39" d="M-100.9 146.7C-53.5 146.7 -70.4 42.5 -15.4 42.5S53.5 146.7 100.9 146.7"/>
+      <path data-order="40" d="M-92.6 152C-49.1 152 -71 44.1 -16 44.1S49.1 152 92.6 152"/>
+      <path data-order="41" d="M-84 156.9C-44.5 156.9 -71.5 45.5 -16.5 45.5S44.5 156.9 84 156.9"/>
+      <path data-order="42" d="M-75.2 161.3C-39.9 161.3 -71.9 46.8 -16.9 46.8S39.9 161.3 75.2 161.3"/>
     </g>
-    <g id="rail">
-      <path class="line" d="M78.7 -168.9L83.1 -178.2
-          M87.9 -164.3L90.7 -169.5
-          M97 -159.1L100 -164.2
-          M105.6 -153.6L109 -158.4
-          M113.9 -147.5L117.5 -152.2
-          M121.9 -140.9L128.6 -148.7
-          M129.5 -134L133.6 -138.2
-          M136.7 -126.7L141 -130.7
-          M143.5 -118.8L148.1 -122.6
-          M149.9 -110.8L154.7 -114.3
-          M155.8 -102.3L164.4 -108
-          M161.2 -93.5L166.3 -96.4
-          M166.2 -84.5L171.4 -87.2
-          M170.6 -75.2L175.9 -77.5
-          M174.4 -65.6L179.9 -67.7
-          M177.8 -55.8L187.6 -58.9
-          M180.6 -46L186.3 -47.4
-          M182.9 -35.9L188.7 -37
-          M184.6 -25.7L190.4 -26.5
-          M185.7 -15.5L191.6 -16
-          M186.3 -5.1L196.6 -5.4
-          M186.3 5.1L192.1 5.3
-          M185.7 15.5L191.6 16
-          M184.6 25.7L190.4 26.5
-          M182.9 35.9L188.7 37
-          M180.6 46L190.6 48.5
-          M177.8 55.8L183.4 57.6
-          M174.4 65.6L179.9 67.7
-          M170.6 75.2L175.9 77.5
-          M166.2 84.5L171.4 87.2
-          M161.2 93.5L170.2 98.7
-          M155.8 102.3L160.7 105.5
-          M149.9 110.8L154.7 114.3
-          M143.5 118.8L148.1 122.6
-          M136.7 126.7L141 130.7
-          M129.5 134L136.7 141.4
-          M121.9 140.9L125.7 145.4
-          M113.9 147.5L117.5 152.2
-          M105.6 153.6L109 158.4
-          M97 159.1L100 164.2
-          M87.9 164.3L92.8 173.4
-          M78.7 168.9L81.2 174.2"/>
-      <path clip-path="url(#row-sweep)" fill="var(--trace)" d="M71.8 -161.3a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M80.5 -156.9a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M89.1 -152a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M97.5 -146.7a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M105.3 -140.9a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M113 -134.6a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M120.3 -128a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M127.1 -121a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M133.7 -113.5a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M139.8 -105.8a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M145.4 -97.7a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M150.6 -89.3a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M155.3 -80.7a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M159.5 -71.8a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M163.2 -62.7a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M166.4 -53.3a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M169.1 -43.9a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M171.3 -34.3a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M172.9 -24.5a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M174 -14.8a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M174.5 -4.9a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M174.5 4.9a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M174 14.8a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M172.9 24.5a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M171.3 34.3a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M169.1 43.9a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M166.4 53.3a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M163.2 62.7a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M159.5 71.8a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M155.3 80.7a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M150.6 89.3a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M145.4 97.7a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M139.8 105.8a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M133.7 113.5a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M127.1 121a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M120.3 128a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M113 134.6a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M105.3 140.9a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M97.5 146.7a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M89.1 152a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M80.5 156.9a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0
-          M71.8 161.3a3.45 3.45 0 1 0 6.9 0a3.45 3.45 0 1 0 -6.9 0"/>
+    <path id="twelve" pathLength="100" d="M-154 -89.3C-81.6 -89.3 -45.6 -25.9 9.4 -25.9S81.6 -89.3 154 -89.3"/>
+    <path id="thirty-one" pathLength="100" d="M-154 89.3C-81.6 89.3 -64.4 25.9 -9.4 25.9S81.6 89.3 154 89.3"/>
+    <g id="pause" fill="none" stroke="var(--text)" stroke-width="2.6">
+      <circle r="16"/><path d="M-5 -8V8M5 -8V8"/>
     </g>
-    <g id="lens">
-      <path class="line" d="M34 0L40 0
-          M33.8 12.8L36.8 13.1
-          M33.3 25.4L36.2 26
-          M32.3 37.7L35.2 38.6
-          M31.1 49.6L33.8 50.8
-          M29.4 61L34.6 64
-          M27.5 71.7L29.9 73.5
-          M25.3 81.6L27.5 83.6
-          M22.8 90.7L24.8 92.9
-          M20 98.7L21.7 101.1
-          M17 105.7L20 110.9
-          M13.8 111.5L15 114.2
-          M10.5 116L11.4 118.9
-          M7.1 119.3L7.7 122.3
-          M3.6 121.3L3.9 124.3
-          M0 122L0 128
-          M-3.6 121.3L-3.9 124.3
-          M-7.1 119.3L-7.7 122.3
-          M-10.5 116L-11.4 118.9
-          M-13.8 111.5L-15 114.2
-          M-17 105.7L-20 110.9
-          M-20 98.7L-21.7 101.1
-          M-22.8 90.7L-24.8 92.9
-          M-25.3 81.6L-27.5 83.6
-          M-27.5 71.7L-29.9 73.5
-          M-29.4 61L-34.6 64
-          M-31.1 49.6L-33.8 50.8
-          M-32.3 37.7L-35.2 38.6
-          M-33.3 25.4L-36.2 26
-          M-33.8 12.8L-36.8 13.1
-          M-34 0L-40 0
-          M-33.8 -12.8L-36.8 -13.1
-          M-33.3 -25.4L-36.2 -26
-          M-32.3 -37.7L-35.2 -38.6
-          M-31.1 -49.6L-33.8 -50.8
-          M-29.4 -61L-34.6 -64
-          M-27.5 -71.7L-29.9 -73.5
-          M-25.3 -81.6L-27.5 -83.6
-          M-22.8 -90.7L-24.8 -92.9
-          M-20 -98.7L-21.7 -101.1
-          M-17 -105.7L-20 -110.9
-          M-13.8 -111.5L-15 -114.2
-          M-10.5 -116L-11.4 -118.9
-          M-7.1 -119.3L-7.7 -122.3
-          M-3.6 -121.3L-3.9 -124.3
-          M0 -122L0 -128
-          M3.6 -121.3L3.9 -124.3
-          M7.1 -119.3L7.7 -122.3
-          M10.5 -116L11.4 -118.9
-          M13.8 -111.5L15 -114.2
-          M17 -105.7L20 -110.9
-          M20 -98.7L21.7 -101.1
-          M22.8 -90.7L24.8 -92.9
-          M25.3 -81.6L27.5 -83.6
-          M27.5 -71.7L29.9 -73.5
-          M29.4 -61L34.6 -64
-          M31.1 -49.6L33.8 -50.8
-          M32.3 -37.7L35.2 -38.6
-          M33.3 -25.4L36.2 -26
-          M33.8 -12.8L36.8 -13.1"/>
-      <ellipse rx="30" ry="115" fill="url(#glass)" stroke="var(--thread)" stroke-width="1.8"/>
-      <ellipse rx="22" ry="105" fill="none" stroke="var(--thread)" stroke-width="1.3"/>
-    </g>
-    <g id="pass" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M6-14A15 15 0 1 0 14-4M-6 0l5 5 15-16"/>
-    </g>
-    <g id="wait" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round">
-      <path d="M-9-12A15 15 0 0 0-9 12M9-12A15 15 0 0 1 9 12M-3-5V5M3-5V5"/>
-    </g>
-    <g id="revise" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M-14-5A15 15 0 0 1 14-5M8-8l6 3 1-7M14 5A15 15 0 0 1-14 5M-8 8l-6-3-1 7"/>
+    <g id="check" fill="none" stroke="var(--teal)" stroke-width="2.6" stroke-linecap="round">
+      <circle r="16"/><path d="M-8 1L-3 6L9 -7"/>
     </g>
   </defs>
-  <rect width="960" height="540" rx="24" fill="var(--paper)"/>
 
-  <!-- A half-open month: 31 daily intervals and 42 illustrative order times. -->
-  <g class="month hidden" transform="translate(244 272)" text-anchor="middle">
-    <text class="axis" x="-99" y="-189">Apr 1</text>
-    <text class="axis" x="99" y="-189">Mar 1</text>
-    <path class="line" d="M88.5 -153.3L97 -168
-        M113 -136.2L118.1 -142.4
-        M134.3 -115.3L140.4 -120.5
-        M151.8 -91.1L158.6 -95.2
-        M164.9 -64.3L172.4 -67.2
-        M173.4 -35.6L181.2 -37.2
-        M176.9 -6L184.9 -6.2
-        M175.4 23.8L192.2 26.1
-        M168.9 53L176.5 55.4
-        M157.6 80.6L164.7 84.3
-        M141.8 106L148.2 110.8
-        M121.9 128.3L127.5 134.1
-        M98.6 147L103.1 153.6
-        M72.5 161.5L75.8 168.8
-        M44.4 171.3L48.6 187.8
-        M14.9 176.4L15.6 184.3
-        M-14.9 176.4L-15.6 184.3
-        M-44.4 171.3L-46.4 179.1
-        M-72.5 161.5L-75.8 168.8
-        M-98.6 147L-103.1 153.6
-        M-121.9 128.3L-127.5 134.1
-        M-141.8 106L-155.4 116.1
-        M-157.6 80.6L-164.7 84.3
-        M-168.9 53L-176.5 55.4
-        M-175.4 23.8L-183.3 24.9
-        M-176.9 -6L-184.9 -6.2
-        M-173.4 -35.6L-181.2 -37.2
-        M-164.9 -64.3L-172.4 -67.2
-        M-151.8 -91.1L-166.3 -99.8
-        M-134.3 -115.3L-140.4 -120.5
-        M-113 -136.2L-118.1 -142.4
-        M-88.5 -153.3L-97 -168"/>
-    <path class="special" stroke="var(--hair)" d="M85.5 -148.1A171 171 0 1 1 -85.5 -148.1"/>
-    <path class="special elapsed" stroke="var(--trace)" stroke-dasharray="1" pathLength="1" d="M85.5 -148.1A171 171 0 1 1 -85.5 -148.1"/>
-    <path class="line" d="M71.5 -123.8A143 143 0 1 1 -71.5 -123.8"/>
-    <path fill="var(--trace)" d="M66.6 -123.8a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M81.4 -114a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M94.9 -102.4a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M106.9 -89.2a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M117.1 -74.6a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M125.4 -58.8a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M131.7 -42.1a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M135.9 -24.8a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M137.9 -7.1a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M137.7 10.7a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M135.3 28.3a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M130.7 45.5a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M123.9 62a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M115.2 77.6a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M104.6 91.9a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M92.4 104.8a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M78.6 116.1a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M63.5 125.6a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M47.3 133.1a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M30.4 138.6a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M12.9 141.9a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-4.9 143a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-22.7 141.9a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-40.2 138.6a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-57.1 133.1a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-73.3 125.6a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-88.4 116.1a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-102.2 104.8a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-114.4 91.9a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-125 77.6a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-133.7 62a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-140.5 45.5a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-145.1 28.3a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-147.5 10.7a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-147.7 -7.1a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-145.7 -24.8a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-141.5 -42.1a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-135.2 -58.8a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-126.9 -74.6a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-116.7 -89.2a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-104.7 -102.4a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0
-        M-91.2 -114a4.9 4.9 0 1 0 9.8 0a4.9 4.9 0 1 0 -9.8 0"/>
-    <circle cx="85.5" cy="-148.1" r="7" fill="var(--trace)"/>
-    <circle cx="-85.5" cy="-148.1" r="7" stroke="var(--trace)" stroke-width="3" fill="var(--paper)"/>
-    <g class="scan">
-      <path d="M61-106L98-170" stroke="var(--trace)" stroke-width="2"/>
-      <circle cx="71.5" cy="-123.8" r="11" class="line" style="stroke:var(--trace)"/>
-    </g>
-    <text class="value" y="8">42</text>
-    <text class="axis" y="46">orders</text>
+  <rect width="960" height="584" fill="var(--paper)"/>
+  <rect width="960" height="584" fill="url(#field)"/>
+  <g transform="translate(-22 -28)">
+  <!-- Leave space in the instrument's scale for the two readouts. -->
+  <g aria-hidden="true" transform="translate(284 298)">
+    <path class="ring-out" d="M-138 -158A210 210 0 0 0 -138 158M138 -158A210 210 0 0 1 138 158"/>
+    <path class="ring-ticks" pathLength="200" d="M-133 -152A202 202 0 0 0 -133 152M133 -152A202 202 0 0 1 133 152"/>
+    <path class="ring-in" d="M-129 -144A193 193 0 0 0 -129 144M129 -144A193 193 0 0 1 129 144"/>
+    <path class="mark" d="M0 -210V-192M0 192V210M-220 0H-197M197 0H220"/>
   </g>
 
-  <!-- Rails show record positions. A thread joins a report ID to its occurrence in the CSV. -->
-  <g transform="translate(244 273)" text-anchor="middle">
-    <g class="ports">
-      <text class="axis" x="-105" y="-192">Report</text>
-      <text class="axis" x="105" y="-192">CSV</text>
-      <use href="#rail" transform="scale(-1 1)"/><use href="#rail"/>
+  <!-- 01 Scope -->
+  <g class="b1">
+    <path class="dial-base" d="M168 306A116 116 0 0 1 400 306"/>
+    <path class="dial-ticks" d="M152 306A132 132 0 0 1 416 306" pathLength="31"/>
+    <path class="dial-arc" d="M168 306A116 116 0 0 1 400 306"/>
+    <path class="scope-pulse" pathLength="100" d="M168 306A116 116 0 0 1 400 306"/>
+    <circle cx="168" cy="306" r="6.5" fill="var(--teal)"/>
+    <circle cx="400" cy="306" r="6.5" fill="var(--paper)" stroke="var(--teal)" stroke-width="2.2"/>
+    <text class="axis" x="168" y="342" text-anchor="middle">Mar 1</text>
+    <text class="axis" x="400" y="342" text-anchor="middle">Apr 1</text>
+    <text class="order" x="284" y="284" text-anchor="middle">42</text>
+    <text class="order-unit" x="284" y="316" text-anchor="middle">orders</text>
+    <g transform="translate(166 394)">
+      <path d="M0 3L4 7L11 -1" fill="none" stroke="var(--teal)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text class="tag" x="18" y="6">Report unchanged</text>
     </g>
-    <g class="totals hidden">
-      <g clip-path="url(#readout)">
-        <g class="digits">
-          <use href="#tally" x="-81"/><use href="#tally" x="81"/>
+    <g transform="translate(166 424)">
+      <path d="M0 3L4 7L11 -1" fill="none" stroke="var(--teal)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text class="tag" x="18" y="6">Time zone unchanged</text>
+    </g>
+  </g>
+
+  <!-- 02–04: two rails of 42 samples on a common, fixed coordinate system. -->
+  <g transform="translate(284 298)">
+    <g class="rails" text-anchor="middle">
+      <text class="rail-label" x="-76" y="-166">Report</text>
+      <text class="rail-label" x="76" y="-166">CSV</text>
+      <g transform="scale(.9)">
+        <g clip-path="url(#row-sweep)">
+          <use href="#rail" transform="scale(-1 1)" stroke="var(--teal)"/>
+          <use href="#rail" stroke="var(--thread)"/>
         </g>
       </g>
-      <path d="M-13-12h26M-13 3h26" stroke="var(--thread)" stroke-width="4" stroke-linecap="round"/>
-      <text class="axis" y="62">rows</text>
     </g>
-    <g class="paired">
-      <g fill="none" clip-path="url(#pair-sweep)">
-        <g id="matches" class="filament" opacity=".75">
-          <path data-order="1" d="M-75.2 -161.3C-39.9 -161.3 -38.1 -46.8 16.9 -46.8S39.9 -161.3 75.2 -161.3"/>
-          <path data-order="2" d="M-84 -156.9C-44.5 -156.9 -38.5 -45.5 16.5 -45.5S44.5 -156.9 84 -156.9"/>
-          <path data-order="3" d="M-92.6 -152C-49.1 -152 -39 -44.1 16 -44.1S49.1 -152 92.6 -152"/>
-          <path data-order="4" d="M-100.9 -146.7C-53.5 -146.7 -39.6 -42.5 15.4 -42.5S53.5 -146.7 100.9 -146.7"/>
-          <path data-order="5" d="M-108.8 -140.9C-57.7 -140.9 -40.2 -40.9 14.8 -40.9S57.7 -140.9 108.8 -140.9"/>
-          <path data-order="6" d="M-116.4 -134.6C-61.7 -134.6 -40.9 -39 14.1 -39S61.7 -134.6 116.4 -134.6"/>
-          <path data-order="7" d="M-123.7 -128C-65.6 -128 -41.6 -37.1 13.4 -37.1S65.6 -128 123.7 -128"/>
-          <path data-order="8" d="M-130.6 -121C-69.2 -121 -42.3 -35.1 12.7 -35.1S69.2 -121 130.6 -121"/>
-          <path data-order="9" d="M-137.1 -113.5C-72.7 -113.5 -43.1 -32.9 11.9 -32.9S72.7 -113.5 137.1 -113.5"/>
-          <path data-order="10" d="M-143.2 -105.8C-75.9 -105.8 -43.9 -30.7 11.1 -30.7S75.9 -105.8 143.2 -105.8"/>
-          <path data-order="11" d="M-148.8 -97.7C-78.9 -97.7 -44.7 -28.3 10.3 -28.3S78.9 -97.7 148.8 -97.7"/>
-          <path data-order="13" d="M-158.7 -80.7C-84.1 -80.7 -46.5 -23.4 8.5 -23.4S84.1 -80.7 158.7 -80.7"/>
-          <path data-order="14" d="M-162.9 -71.8C-86.3 -71.8 -47.5 -20.8 7.5 -20.8S86.3 -71.8 162.9 -71.8"/>
-          <path data-order="15" d="M-166.6 -62.7C-88.3 -62.7 -48.4 -18.2 6.6 -18.2S88.3 -62.7 166.6 -62.7"/>
-          <path data-order="16" d="M-169.8 -53.3C-90 -53.3 -49.4 -15.5 5.6 -15.5S90 -53.3 169.8 -53.3"/>
-          <path data-order="17" d="M-172.5 -43.9C-91.4 -43.9 -50.4 -12.7 4.6 -12.7S91.4 -43.9 172.5 -43.9"/>
-          <path data-order="18" d="M-174.7 -34.3C-92.6 -34.3 -51.4 -9.9 3.6 -9.9S92.6 -34.3 174.7 -34.3"/>
-          <path data-order="19" d="M-176.3 -24.5C-93.4 -24.5 -52.4 -7.1 2.6 -7.1S93.4 -24.5 176.3 -24.5"/>
-          <path data-order="20" d="M-177.4 -14.8C-94 -14.8 -53.4 -4.3 1.6 -4.3S94 -14.8 177.4 -14.8"/>
-          <path data-order="21" d="M-177.9 -4.9C-94.3 -4.9 -54.5 -1.4 0.5 -1.4S94.3 -4.9 177.9 -4.9"/>
-          <path data-order="22" d="M-177.9 4.9C-94.3 4.9 -55.5 1.4 -0.5 1.4S94.3 4.9 177.9 4.9"/>
-          <path data-order="23" d="M-177.4 14.8C-94 14.8 -56.6 4.3 -1.6 4.3S94 14.8 177.4 14.8"/>
-          <path data-order="24" d="M-176.3 24.5C-93.4 24.5 -57.6 7.1 -2.6 7.1S93.4 24.5 176.3 24.5"/>
-          <path data-order="25" d="M-174.7 34.3C-92.6 34.3 -58.6 9.9 -3.6 9.9S92.6 34.3 174.7 34.3"/>
-          <path data-order="26" d="M-172.5 43.9C-91.4 43.9 -59.6 12.7 -4.6 12.7S91.4 43.9 172.5 43.9"/>
-          <path data-order="27" d="M-169.8 53.3C-90 53.3 -60.6 15.5 -5.6 15.5S90 53.3 169.8 53.3"/>
-          <path data-order="28" d="M-166.6 62.7C-88.3 62.7 -61.6 18.2 -6.6 18.2S88.3 62.7 166.6 62.7"/>
-          <path data-order="29" d="M-162.9 71.8C-86.3 71.8 -62.5 20.8 -7.5 20.8S86.3 71.8 162.9 71.8"/>
-          <path data-order="30" d="M-158.7 80.7C-84.1 80.7 -63.5 23.4 -8.5 23.4S84.1 80.7 158.7 80.7"/>
-          <path data-order="32" d="M-148.8 97.7C-78.9 97.7 -65.3 28.3 -10.3 28.3S78.9 97.7 148.8 97.7"/>
-          <path data-order="33" d="M-143.2 105.8C-75.9 105.8 -66.1 30.7 -11.1 30.7S75.9 105.8 143.2 105.8"/>
-          <path data-order="34" d="M-137.1 113.5C-72.7 113.5 -66.9 32.9 -11.9 32.9S72.7 113.5 137.1 113.5"/>
-          <path data-order="35" d="M-130.6 121C-69.2 121 -67.7 35.1 -12.7 35.1S69.2 121 130.6 121"/>
-          <path data-order="36" d="M-123.7 128C-65.6 128 -68.4 37.1 -13.4 37.1S65.6 128 123.7 128"/>
-          <path data-order="37" d="M-116.4 134.6C-61.7 134.6 -69.1 39 -14.1 39S61.7 134.6 116.4 134.6"/>
-          <path data-order="38" d="M-108.8 140.9C-57.7 140.9 -69.8 40.9 -14.8 40.9S57.7 140.9 108.8 140.9"/>
-          <path data-order="39" d="M-100.9 146.7C-53.5 146.7 -70.4 42.5 -15.4 42.5S53.5 146.7 100.9 146.7"/>
-          <path data-order="40" d="M-92.6 152C-49.1 152 -71 44.1 -16 44.1S49.1 152 92.6 152"/>
-          <path data-order="41" d="M-84 156.9C-44.5 156.9 -71.5 45.5 -16.5 45.5S44.5 156.9 84 156.9"/>
-          <path data-order="42" d="M-75.2 161.3C-39.9 161.3 -71.9 46.8 -16.9 46.8S39.9 161.3 75.2 161.3"/>
+    <g class="counter" text-anchor="middle">
+      <text class="count" x="-76" y="8">42</text>
+      <text class="count" x="76" y="8">42</text>
+      <path d="M-12 -21H12M-12 -10H12" stroke="var(--teal)" stroke-width="4"/>
+      <text class="rail-label" y="49">rows</text>
+      <use href="#pause" y="94"/>
+    </g>
+    <g class="pairs">
+      <text class="count-label" x="-76" y="183" text-anchor="middle">42 rows</text>
+      <text class="count-label" x="76" y="183" text-anchor="middle">42 rows</text>
+      <g transform="scale(.9)">
+        <g clip-path="url(#pair-sweep)">
+          <use class="web" href="#web-paths"/>
+          <use class="rescan" href="#web-paths" fill="none" stroke="var(--teal)" stroke-width="2.6"/>
         </g>
-        <use href="#matches" class="rescan hidden"/>
+        <path d="M-164 -89.3H-210M164 -89.3H210M-172 89.3H-210M172 89.3H210" class="hair"/>
       </g>
-      <path class="special" stroke="var(--trace)" d="M-154 -89.3C-81.6 -89.3 -45.6 -25.9 9.4 -25.9S81.6 -89.3 154 -89.3"/>
-      <g class="blue">
-        <circle cx="-154" cy="-89.3" r="6"/><circle cx="154" cy="-89.3" r="6"/>
+    </g>
+    <g transform="scale(.9)">
+      <!-- 03: report order 12 has two targets. Order 31 has none. -->
+      <g class="b3">
+        <use class="split splitA" href="#twelve"/>
+        <path class="split splitB" pathLength="100" d="M-154 -89.3C-70 -89.3 70 89.3 154 89.3"/>
+        <g fill="var(--fault)">
+          <circle cx="-154" cy="-89.3" r="7"/><circle cx="154" cy="-89.3" r="7"/>
+          <circle cx="154" cy="89.3" r="7"/>
+        </g>
+        <circle cx="154" cy="89.3" r="12" fill="none" stroke="var(--fault)" stroke-width="1.6"/>
+        <g class="orphan">
+          <circle cx="-154" cy="89.3" r="9" fill="var(--paper)" stroke="var(--fault)" stroke-width="3"/>
+          <circle cx="-154" cy="89.3" r="15" fill="none" stroke="var(--fault)" stroke-width="1.6" stroke-dasharray="3 4"/>
+          <path d="M-139 89.3H-113" stroke="var(--fault)" stroke-width="2" stroke-dasharray="3 4"/>
+          <text class="num id-fault" x="-221" y="99" text-anchor="end">31</text>
+        </g>
+        <text class="num id-fault" x="-221" y="-80" text-anchor="end">12</text>
+        <text class="num id-fault" x="221" y="-80">12</text>
+        <text class="num id-fault" x="221" y="99">12</text>
       </g>
-      <text class="num blue" x="-179" y="-89.3" dy="7" text-anchor="end">12</text>
-      <text class="num blue" x="179" y="-89.3" dy="7" text-anchor="start">12</text>
-    </g>
-    <g class="mistake">
-      <path d="M-154 89.3C-81.6 89.3 -64.4 25.9 -9.4 25.9S81.6 89.3 154 89.3" stroke="var(--fault)" stroke-dasharray="4 5" fill="none" stroke-width="1.7"/>
-      <path class="wrong special" d="M-154 -89.3C-70 -89.3 70 89.3 154 89.3" stroke="var(--fault)" stroke-dasharray="1" pathLength="1"/>
-      <circle cx="-154" cy="89.3" r="8" fill="var(--paper)" stroke="var(--fault)" stroke-width="3"/>
-      <circle cx="154" cy="89.3" r="7" fill="var(--fault)"/>
-      <text class="num red" x="-179" y="89.3" dy="7" text-anchor="end">31</text>
-      <text class="num red" x="179" y="89.3" dy="7" text-anchor="start">12</text>
-    </g>
-    <g class="correct hidden">
-      <path class="restored special" stroke="var(--trace)" d="M-154 89.3C-81.6 89.3 -64.4 25.9 -9.4 25.9S81.6 89.3 154 89.3" stroke-dasharray="1" pathLength="1"/>
-      <circle cx="-154" cy="89.3" r="6" fill="var(--trace)"/><circle cx="154" cy="89.3" r="6" fill="var(--trace)"/>
-      <text class="num blue" x="-179" y="89.3" dy="7" text-anchor="end">31</text>
-      <text class="num blue" x="179" y="89.3" dy="7" text-anchor="start">31</text>
-    </g>
-  </g>
-
-  <!-- The optics are a metaphor for two distinct decisions, not a built-in host gate. -->
-  <g class="optics hidden" transform="translate(244 270)" text-anchor="middle">
-    <text class="axis" x="-100" y="-164">Evidence</text>
-    <text class="axis" x="79" y="-164">Authority</text>
-    <path d="M-201 0H200" class="line" stroke-dasharray="4 6"/>
-    <use href="#lens" x="-91"/><use href="#lens" x="61"/>
-    <g fill="none" clip-path="url(#in-sweep)">
-      <path id="rays" class="filament" opacity=".72" d="M-194 -112C-154 -107 -154 -31 -91 -26S-5 -79 61 -73
-          M-194 -106.5C-154 -101.8 -154 -31.6 -91 -24.7S-5 -77.8 61 -69.4
-          M-194 -101.1C-154 -96.6 -154 -32.2 -91 -23.5S-5 -76.4 61 -65.9
-          M-194 -95.6C-154 -91.3 -154 -32.7 -91 -22.2S-5 -75 61 -62.3
-          M-194 -90.1C-154 -86.1 -154 -33 -91 -20.9S-5 -73.4 61 -58.8
-          M-194 -84.7C-154 -80.9 -154 -33.2 -91 -19.7S-5 -71.5 61 -55.2
-          M-194 -79.2C-154 -75.7 -154 -33.1 -91 -18.4S-5 -69.4 61 -51.6
-          M-194 -73.8C-154 -70.5 -154 -32.7 -91 -17.1S-5 -67 61 -48.1
-          M-194 -68.3C-154 -65.2 -154 -32.1 -91 -15.9S-5 -64.2 61 -44.5
-          M-194 -62.8C-154 -60 -154 -31.1 -91 -14.6S-5 -61 61 -41
-          M-194 -57.4C-154 -54.8 -154 -29.9 -91 -13.3S-5 -57.5 61 -37.4
-          M-194 -51.9C-154 -49.6 -154 -28.3 -91 -12S-5 -53.5 61 -33.8
-          M-194 -46.4C-154 -44.4 -154 -26.4 -91 -10.8S-5 -49.1 61 -30.3
-          M-194 -41C-154 -39.1 -154 -24.1 -91 -9.5S-5 -44.4 61 -26.7
-          M-194 -35.5C-154 -33.9 -154 -21.6 -91 -8.2S-5 -39.3 61 -23.1
-          M-194 -30C-154 -28.7 -154 -18.8 -91 -7S-5 -33.9 61 -19.6
-          M-194 -24.6C-154 -23.5 -154 -15.7 -91 -5.7S-5 -28.2 61 -16
-          M-194 -19.1C-154 -18.3 -154 -12.4 -91 -4.4S-5 -22.2 61 -12.5
-          M-194 -13.7C-154 -13 -154 -9 -91 -3.2S-5 -16 61 -8.9
-          M-194 -8.2C-154 -7.8 -154 -5.5 -91 -1.9S-5 -9.7 61 -5.3
-          M-194 -2.7C-154 -2.6 -154 -1.8 -91 -0.6S-5 -3.2 61 -1.8
-          M-194 2.7C-154 2.6 -154 1.8 -91 0.6S-5 3.2 61 1.8
-          M-194 8.2C-154 7.8 -154 5.5 -91 1.9S-5 9.7 61 5.3
-          M-194 13.7C-154 13 -154 9 -91 3.2S-5 16 61 8.9
-          M-194 19.1C-154 18.3 -154 12.4 -91 4.4S-5 22.2 61 12.5
-          M-194 24.6C-154 23.5 -154 15.7 -91 5.7S-5 28.2 61 16
-          M-194 30C-154 28.7 -154 18.8 -91 7S-5 33.9 61 19.6
-          M-194 35.5C-154 33.9 -154 21.6 -91 8.2S-5 39.3 61 23.1
-          M-194 41C-154 39.1 -154 24.1 -91 9.5S-5 44.4 61 26.7
-          M-194 46.4C-154 44.4 -154 26.4 -91 10.8S-5 49.1 61 30.3
-          M-194 51.9C-154 49.6 -154 28.3 -91 12S-5 53.5 61 33.8
-          M-194 57.4C-154 54.8 -154 29.9 -91 13.3S-5 57.5 61 37.4
-          M-194 62.8C-154 60 -154 31.1 -91 14.6S-5 61 61 41
-          M-194 68.3C-154 65.2 -154 32.1 -91 15.9S-5 64.2 61 44.5
-          M-194 73.8C-154 70.5 -154 32.7 -91 17.1S-5 67 61 48.1
-          M-194 79.2C-154 75.7 -154 33.1 -91 18.4S-5 69.4 61 51.6
-          M-194 84.7C-154 80.9 -154 33.2 -91 19.7S-5 71.5 61 55.2
-          M-194 90.1C-154 86.1 -154 33 -91 20.9S-5 73.4 61 58.8
-          M-194 95.6C-154 91.3 -154 32.7 -91 22.2S-5 75 61 62.3
-          M-194 101.1C-154 96.6 -154 32.2 -91 23.5S-5 76.4 61 65.9
-          M-194 106.5C-154 101.8 -154 31.6 -91 24.7S-5 77.8 61 69.4
-          M-194 112C-154 107 -154 31 -91 26S-5 79 61 73"/>
-      <use href="#rays" class="signal hidden"/>
-    </g>
-    <use class="blue" href="#pass" x="-91" y="161"/>
-    <g class="denied hidden">
-      <path class="special" stroke="var(--fault)" d="M61-92V92"/>
-      <use href="#wait" class="red" x="61" y="161"/>
-      <circle cx="174" r="12" class="line"/>
-    </g>
-    <g class="verified hidden">
-      <use href="#pass" class="blue" x="61" y="161"/>
-      <path class="filament" clip-path="url(#out-sweep)" opacity=".72" d="M61 -73C108 -67 120 -6 168 0
-          M61 -69.4C108 -63.7 120 -5.7 168 0
-          M61 -65.9C108 -60.5 120 -5.4 168 0
-          M61 -62.3C108 -57.2 120 -5.1 168 0
-          M61 -58.8C108 -53.9 120 -4.8 168 0
-          M61 -55.2C108 -50.7 120 -4.5 168 0
-          M61 -51.6C108 -47.4 120 -4.2 168 0
-          M61 -48.1C108 -44.1 120 -4 168 0
-          M61 -44.5C108 -40.9 120 -3.7 168 0
-          M61 -41C108 -37.6 120 -3.4 168 0
-          M61 -37.4C108 -34.3 120 -3.1 168 0
-          M61 -33.8C108 -31 120 -2.8 168 0
-          M61 -30.3C108 -27.8 120 -2.5 168 0
-          M61 -26.7C108 -24.5 120 -2.2 168 0
-          M61 -23.1C108 -21.2 120 -1.9 168 0
-          M61 -19.6C108 -18 120 -1.6 168 0
-          M61 -16C108 -14.7 120 -1.3 168 0
-          M61 -12.5C108 -11.4 120 -1 168 0
-          M61 -8.9C108 -8.2 120 -0.7 168 0
-          M61 -5.3C108 -4.9 120 -0.4 168 0
-          M61 -1.8C108 -1.6 120 -0.1 168 0
-          M61 1.8C108 1.6 120 0.1 168 0
-          M61 5.3C108 4.9 120 0.4 168 0
-          M61 8.9C108 8.2 120 0.7 168 0
-          M61 12.5C108 11.4 120 1 168 0
-          M61 16C108 14.7 120 1.3 168 0
-          M61 19.6C108 18 120 1.6 168 0
-          M61 23.1C108 21.2 120 1.9 168 0
-          M61 26.7C108 24.5 120 2.2 168 0
-          M61 30.3C108 27.8 120 2.5 168 0
-          M61 33.8C108 31 120 2.8 168 0
-          M61 37.4C108 34.3 120 3.1 168 0
-          M61 41C108 37.6 120 3.4 168 0
-          M61 44.5C108 40.9 120 3.7 168 0
-          M61 48.1C108 44.1 120 4 168 0
-          M61 51.6C108 47.4 120 4.2 168 0
-          M61 55.2C108 50.7 120 4.5 168 0
-          M61 58.8C108 53.9 120 4.8 168 0
-          M61 62.3C108 57.2 120 5.1 168 0
-          M61 65.9C108 60.5 120 5.4 168 0
-          M61 69.4C108 63.7 120 5.7 168 0
-          M61 73C108 67 120 6 168 0"/>
-      <g class="receipt">
-        <circle cx="174" r="25" fill="var(--wash)"/>
-        <use href="#pass" class="blue" x="174"/>
+      <!-- 04: same ports, new evidence. The other 40 threads stay in place. -->
+      <g class="b4">
+        <use class="match-line" href="#twelve"/>
+        <use class="th31 match-line" href="#thirty-one"/>
+        <g fill="var(--teal)">
+          <circle cx="-154" cy="-89.3" r="7"/><circle cx="154" cy="-89.3" r="7"/>
+          <circle cx="-154" cy="89.3" r="7"/><circle cx="154" cy="89.3" r="7"/>
+        </g>
+        <text class="num id-ok" x="-221" y="-80" text-anchor="end">12</text>
+        <text class="num id-ok" x="221" y="-80">12</text>
+        <text class="num id-ok" x="-221" y="99" text-anchor="end">31</text>
+        <text class="num id-ok" x="221" y="99">31</text>
       </g>
     </g>
   </g>
 
-  <g transform="translate(504 113)">
-    <g class="cue s1 hidden">
-      <text class="stage"><tspan class="num blue">01</tspan><tspan x="52">Fabric Intent</tspan></text>
-      <text class="headline" y="86">The request</text>
-      <text class="body" y="146">“Export every March order.<tspan x="0" dy="36">Keep the report and its</tspan><tspan x="0" dy="36">time zone unchanged.”</tspan></text>
-      <text class="outcome blue" y="305">Mar 1 ≤ date &lt; Apr 1</text>
+  <!-- Shared two-gate optics for beats 05 and 06 -->
+  <g class="optics">
+    <path class="axis-line" d="M132 268H440"/>
+    <g class="ray" clip-path="url(#permission)">
+      <path d="M132 232C168 232 180 248 214 256C246 262 250 276 284 268C310 262 322 252 354 256C388 260 408 244 440 244"/>
+      <path d="M132 244C166 246 184 258 214 262C246 266 254 270 284 268C312 268 326 258 354 262C386 266 410 254 440 254"/>
+      <path d="M132 258C164 260 184 266 214 268C244 270 256 268 284 268C312 268 326 266 354 268C386 270 412 264 440 264"/>
+      <path d="M132 272C164 276 184 274 214 274C244 278 256 270 284 268C312 266 326 274 354 274C386 278 414 276 440 274"/>
+      <path d="M132 286C166 290 186 282 214 280C246 278 256 268 284 268C314 268 326 282 354 280C386 282 416 288 440 284"/>
     </g>
-    <g class="cue s2 hidden">
-      <text class="stage"><tspan class="num blue">02</tspan><tspan x="52">Coverage</tspan></text>
-      <text class="headline" y="86">42 rows each</text>
-      <text class="body" y="146">Both counts agree, but<tspan x="0" dy="36">the order IDs haven’t</tspan><tspan x="0" dy="36">been checked yet.</tspan></text>
-      <g class="finding">
-        <use class="blue" href="#wait" x="15" y="297"/>
-        <text class="outcome blue" x="46" y="305">Hold</text>
-      </g>
-    </g>
-    <g class="cue s3">
-      <text class="stage"><tspan class="num blue">03</tspan><tspan x="52">Identity check</tspan></text>
-      <text class="headline" y="86">One ID repeats</text>
-      <text class="body" y="146">Order 12 appears twice.<tspan x="0" dy="36">Order 31 is missing. Both</tspan><tspan x="0" dy="36">files still have 42 rows.</tspan></text>
-      <g class="finding">
-        <use class="red" href="#revise" x="15" y="297"/>
-        <text class="outcome red" x="46" y="305">Revise</text>
-      </g>
-    </g>
-    <g class="cue s4 hidden">
-      <text class="stage"><tspan class="num blue">04</tspan><tspan x="52">Fresh evidence</tspan></text>
-      <text class="headline" y="86">All 42 match</text>
-      <text class="body" y="146">A new export restores<tspan x="0" dy="36">order 31. The report and</tspan><tspan x="0" dy="36">time zone are unchanged.</tspan></text>
-      <g class="finding">
-        <use class="blue" href="#pass" x="15" y="297"/>
-        <text class="outcome blue" x="46" y="305">Accept</text>
-      </g>
-    </g>
-    <g class="cue s5 hidden">
-      <text class="stage"><tspan class="num blue">05</tspan><tspan x="52">Permission</tspan></text>
-      <text class="headline" y="86">No write yet</text>
-      <text class="body" y="146">The checks pass, but the<tspan x="0" dy="36">host still needs permission</tspan><tspan x="0" dy="36">to write the file.</tspan></text>
-      <g class="finding">
-        <use class="red" href="#wait" x="15" y="297"/>
-        <text class="outcome red" x="46" y="305">Hold</text>
-      </g>
-    </g>
-    <g class="cue s6 hidden">
-      <text class="stage"><tspan class="num blue">06</tspan><tspan x="52">Local dispatch</tspan></text>
-      <text class="headline" y="86">A separate receipt</text>
-      <text class="body" y="146">With permission and no<tspan x="0" dy="36">prior write, the host saves</tspan><tspan x="0" dy="36">the file and confirms it.</tspan></text>
-      <g class="finding">
-        <use class="blue" href="#pass" x="15" y="297"/>
-        <text class="outcome blue" x="46" y="305">Committed</text>
-      </g>
+    <path class="lens-ticks" d="M158.3 229A68 68 0 0 1 269.7 229M269.7 307A68 68 0 0 1 158.3 307" pathLength="72"/>
+    <path class="lens-ticks" d="M298.3 229A68 68 0 0 1 409.7 229M409.7 307A68 68 0 0 1 298.3 307" pathLength="72"/>
+    <ellipse class="lens-glass" cx="214" cy="268" rx="24" ry="58"/>
+    <ellipse class="lens-line" cx="214" cy="268" rx="15" ry="44"/>
+    <ellipse class="lens-line" cx="214" cy="268" rx="7" ry="30" opacity=".7"/>
+    <ellipse class="lens-glass" cx="354" cy="268" rx="24" ry="58"/>
+    <ellipse class="lens-line" cx="354" cy="268" rx="15" ry="44"/>
+    <ellipse class="lens-line" cx="354" cy="268" rx="7" ry="30" opacity=".7"/>
+    <text class="gate" x="214" y="176" text-anchor="middle">Evidence</text>
+    <text class="gate" x="354" y="176" text-anchor="middle">Authority</text>
+    <g transform="translate(214 361)">
+      <circle r="14" fill="none" stroke="var(--teal)" stroke-width="2"/>
+      <path d="M-6.5 1L-2 5.5L7 -5.5" fill="none" stroke="var(--teal)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
     </g>
   </g>
-  <g transform="translate(48 495)">
-    <path d="M0 0H864" stroke="var(--hair)" stroke-width="3"/>
-    <path class="playhead" d="M0 0H864" stroke="var(--trace)" stroke-width="3" transform="scale(.5 1)"/>
-    <path d="M144-3v6m144-6v6m144-6v6m144-6v6m144-6v6" stroke="var(--paper)" stroke-width="7"/>
+
+  <!-- 05 Permission gate blocks the write -->
+  <g class="b5">
+    <ellipse cx="354" cy="268" rx="27" ry="61" fill="none" stroke="var(--fault)" stroke-width="1.4" stroke-dasharray="3 5"/>
+    <path class="stop-trace" pathLength="100" d="M132 268H396"/>
+    <path class="stop-bar" d="M398 224V312M391 224H405M391 312H405"/>
+    <g transform="translate(354 361)">
+      <circle r="14" fill="none" stroke="var(--fault)" stroke-width="2"/>
+      <path d="M-4 -7V7M4 -7V7" fill="none" stroke="var(--fault)" stroke-width="2.4" stroke-linecap="round"/>
+    </g>
+    <text class="sub-fault" x="284" y="418" text-anchor="middle">No write</text>
+  </g>
+
+  <!-- 06 Permission and no prior write: host writes, receipt returns -->
+  <g class="b6">
+    <g class="auth-pass" transform="translate(354 361)">
+      <circle r="14" fill="none" stroke="var(--teal)" stroke-width="2"/>
+      <path d="M-6.5 1L-2 5.5L7 -5.5" fill="none" stroke="var(--teal)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <path id="return" d="M398 268H422Q440 268 440 286V392Q440 410 422 410H365" pathLength="100" fill="none"/>
+    <use href="#return" stroke="var(--line)" stroke-width="1.6"/>
+    <use class="write-pulse" href="#return"/>
+    <g class="receipt">
+      <rect x="219" y="391" width="30" height="38" rx="2" fill="none" stroke="var(--teal)" stroke-width="2.4"/>
+      <path d="M226 401H242M226 409H242M226 417H236" stroke="var(--teal)" stroke-width="2"/>
+      <text class="gate" x="262" y="418">Receipt</text>
+    </g>
+  </g>
+  </g>
+
+  <!-- The verdict follows the signal. Only the final receipt confirms a write. -->
+  <path class="rule" d="M524 358H912"/>
+  <g class="p1">
+    <text class="stage" x="524" y="119">01 · SCOPE</text>
+    <text class="headline" x="524" y="188">March orders</text>
+    <text class="body" x="524" y="246">Export every March order.</text>
+    <text class="body" x="524" y="281">Keep the report and its</text>
+    <text class="body" x="524" y="316">time zone unchanged.</text>
+    <text class="verdict v-accept" x="524" y="420" style="font-size:26px;letter-spacing:0">Mar 1 ≤ date &lt; Apr 1</text>
+  </g>
+  <g class="p2">
+    <text class="stage" x="524" y="119">02 · ROW COUNT</text>
+    <text class="headline" x="524" y="188">42 rows each</text>
+    <text class="body" x="524" y="246">The totals match, but the</text>
+    <text class="body" x="524" y="281">order IDs haven’t been</text>
+    <text class="body" x="524" y="316">checked yet.</text>
+    <g class="result">
+      <use href="#pause" x="542" y="409"/>
+      <text class="verdict v-hold" x="579" y="420">HOLD</text>
+    </g>
+  </g>
+  <g class="p3">
+    <text class="stage" x="524" y="119">03 · IDENTITY CHECK</text>
+    <text class="headline" x="524" y="188">One ID repeats</text>
+    <text class="body" x="524" y="246">The CSV lists order 12 twice.</text>
+    <text class="body" x="524" y="281">Order 31 is missing, even</text>
+    <text class="body" x="524" y="316">though the count is right.</text>
+    <g class="result">
+      <path d="M527 404A16 16 0 0 1 557 404M548 400L557 404L560 395M557 414A16 16 0 0 1 527 414M536 418L527 414L524 423" fill="none" stroke="var(--fault)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <text class="verdict v-revise" x="579" y="420">REVISE</text>
+    </g>
+  </g>
+  <g class="p4">
+    <text class="stage" x="524" y="119">04 · FRESH EVIDENCE</text>
+    <text class="headline" x="524" y="188">All 42 match</text>
+    <text class="body" x="524" y="246">Each ID now appears once.</text>
+    <text class="body" x="524" y="281">The report and its time</text>
+    <text class="body" x="524" y="316">zone are unchanged.</text>
+    <g class="result">
+      <use href="#check" x="542" y="409"/>
+      <text class="verdict v-accept" x="579" y="420">ACCEPT</text>
+    </g>
+  </g>
+  <g class="p5">
+    <text class="stage" x="524" y="119">05 · PERMISSION</text>
+    <text class="headline" x="524" y="188">Write blocked</text>
+    <text class="body" x="524" y="246">The checks pass. The host</text>
+    <text class="body" x="524" y="281">still needs permission to</text>
+    <text class="body" x="524" y="316">write the CSV.</text>
+    <g class="result">
+      <use href="#pause" x="542" y="409"/>
+      <text class="verdict v-hold" x="579" y="420">HOLD</text>
+    </g>
+  </g>
+  <g class="p6">
+    <text class="stage" x="524" y="119">06 · HOST WRITE</text>
+    <text class="headline" x="524" y="188">Save the CSV</text>
+    <text class="body" x="524" y="246">The host has permission</text>
+    <text class="body" x="524" y="281">and finds no prior write.</text>
+    <text class="body" x="524" y="316">It saves the file.</text>
+    <g class="receipt">
+      <use href="#check" x="542" y="409"/>
+      <text class="verdict v-accept" x="579" y="420">COMMITTED</text>
+    </g>
+  </g>
+
+  <!-- Integrated six-stage index and 36s clock -->
+  <g aria-hidden="true" transform="translate(0 -36)">
+    <path class="clock-hair" d="M48 560H912"/>
+    <path class="clock-line" d="M48 560H912"/>
+    <path class="clock-hair" d="M48 555V565M192 555V565M336 555V565M480 555V565M624 555V565M768 555V565M912 555V565"/>
+    <circle class="playhead" cx="48" cy="560" r="4.5"/>
+    <text class="step s1" x="120" y="592" text-anchor="middle">Scope</text>
+    <text class="step s2" x="264" y="592" text-anchor="middle">Totals</text>
+    <text class="step s3" x="408" y="592" text-anchor="middle">IDs</text>
+    <text class="step s4" x="552" y="592" text-anchor="middle">Recheck</text>
+    <text class="step s5" x="696" y="592" text-anchor="middle">Permission</text>
+    <text class="step s6" x="840" y="592" text-anchor="middle">Receipt</text>
   </g>
 </svg>

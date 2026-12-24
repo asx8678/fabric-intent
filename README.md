@@ -32,7 +32,7 @@ You can also say **use Fabric Intent**, select the skill in your host, or use `$
 
 ## What counts as verified?
 
-Suppose the first fix brings the CSV back to **42 rows**. Is the missing order really there? Each thread below connects an order in the report to a row in the export.
+The first fix brings the CSV back to **42 rows**. Does it contain the same **42 orders**? Follow the threads from the report to the CSV and look for order **31**.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/intent-in-motion.svg#still">
@@ -40,13 +40,13 @@ Suppose the first fix brings the CSV back to **42 rows**. Is the missing order r
 </picture>
 
 <details>
-<summary>Follow the six steps · 36 seconds</summary>
+<summary>Read the six steps · 36-second loop</summary>
 
 1. **Scope.** Include orders from the start of March up to, but not including, the start of April. Preserve the report and its time zone.
 2. **Hold.** Both counts reach 42. The required check of order IDs is still missing.
 3. **Revise.** The orange thread traces a second copy of order 12 to the row where order 31 belongs.
 4. **Accept.** On the corrected revision, every order appears exactly once. Fresh checks also confirm that the report and time zone are unchanged.
-5. **Check permission.** The two lenses represent evidence and authority. The first check passes. Without permission for the write, the second stops it.
+5. **Check permission.** The evidence passes, but the host has no permission to write. The file stays untouched.
 6. **Confirm the write.** In this example the host now has permission, confirms no prior write, and returns a commit receipt. If that receipt were missing, the effect would be unknown. Check what happened before retrying.
 
 </details>
@@ -62,9 +62,11 @@ The skill guides the agent. Only the host or service can enforce permissions. Th
 <details>
 <summary>Try the three verdicts in Node.js</summary>
 
+This example checks **only the row count**, so 42 rows earn `ACCEPT`. To catch the duplicate above, the plan must also require a comparison of order IDs.
+
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/verification-dispatch-pipeline.svg#still">
-  <img src="assets/verification-dispatch-pipeline.svg" alt="Accept when all checks match. Revise when complete evidence shows a mismatch. Hold when evidence is incomplete." width="100%">
+  <img src="assets/verification-dispatch-pipeline.svg" alt="The expected count is 42. Observing 41 rows gives REVISE, 42 gives ACCEPT, and no observation gives HOLD." width="100%">
 </picture>
 
 Save as `check.mjs` in the repository root and run `node check.mjs`:
