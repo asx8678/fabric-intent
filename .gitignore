@@ -1,5 +1,4 @@
 .pi/
 .jev-fabric-native/
+node_modules/
 .DS_Store
-__pycache__/
-*.py[cod]
