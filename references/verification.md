@@ -45,6 +45,34 @@ Running imported code or checking a workspace needs its own authority.
 Document abstractions such as saturating subtraction, rounding or excluded
 restored states. Check supporting invariants and assumptions independently.
 
+Verified example (`gdp-wired` 0.75.0, runnable with Bun or Node via ESM):
+
+```js
+import { rule, nat, when, proveSteps } from 'gdp-wired';
+
+const cap = rule('monthly_cap')
+  .params({ limit: nat })
+  .inputs({ delta: nat })
+  .state({ used: 0 })
+  .step(({ limit, delta, used }) => ({
+    used: when(used.plus(delta).atMost(limit), used.plus(delta), used),
+  }));
+
+const bounded = cap.law('used_within_limit', ({ used, limit }) => used.atMost(limit));
+const monotonic = cap.stepLaw('used_never_decreases', (prev, next) => next.used.atLeast(prev.used));
+
+const ok = proveSteps(cap, [bounded], [monotonic], { from: 'any' });
+// Require ok.checked === true && ok.proven === true && !ok.assumes
+
+// Plausible defect challenge: drop the guard and confirm refutation (stuck === 'sat')
+const buggy = rule('monthly_cap_buggy')
+  .params({ limit: nat })
+  .inputs({ delta: nat })
+  .state({ used: 0 })
+  .step(({ delta, used }) => ({ used: used.plus(delta) }));
+const bad = proveSteps(buggy, [buggy.law('used_within_limit', ({ used, limit }) => used.atMost(limit))], [], { from: 'any' });
+```
+
 Match each required statement to the actual subject, revision, method,
 domain, law body and assumptions. Require nonempty coverage and both
 `checked === true` and `proven === true` for each required proof. Inspect
@@ -94,16 +122,37 @@ If a required tool is unavailable, prohibited or inconclusive, name the
 missing prerequisite and next decisive check. Continue all independent work.
 Do not substitute a different proof obligation or weaken a claim to obtain a pass.
 
-## Bound operations
+## Bound operations and telemetry accounting
 
 When Pi exposes `fi_verify` (in Fabric, typically `extensions.fi_verify`),
-inspect its current contract. Use `{action:"list"}` for visible operations.
-A check with `{action:"check",operation}` requires input access. A later
-`{action:"dispatch",operation}` needs separate live authority for that effect.
-Never enable a gate, invent an operation or replace a required binding on
-your own. An ACCEPT admission is distinct from a confirmed commit. Reconcile
-uncertain results before retries. Without a binding use permitted checks
-directly and keep any required bound operation on HOLD.
+inspect its current contract. Every action returns `{action, status, reason, ...}`:
+
+- `{action:"list"}` returns `status: "OK" | "HOLD"` and `operations`.
+- `{action:"check", operation}` requires input access and returns
+  `status: "ACCEPT" | "REVISE" | "HOLD"`, `attempt`, `observed`, deduplicated
+  `failed` requirement IDs and `telemetry: {runs, cacheHits, blocked, executions}`.
+- `{action:"dispatch", operation}` needs separate live authority and returns
+  `status: "ACCEPT" | "REVISE" | "HOLD"`, `attempt`,
+  `effect: "not_started" | "unknown" | "committed"`, `reconcileRequired` and
+  `failed`.
+
+Never enable a gate, invent an operation or replace a required binding on your
+own. An `ACCEPT` admission is distinct from `effect: "committed"`. Whenever
+`reconcileRequired` is true, reconcile the operation ID before any retry.
+Without a binding use permitted checks directly and keep any required bound
+operation on HOLD.
+
+When summarizing solver runs across checks or workers:
+
+1. Never sum per-check `telemetry.runs` values blindly.
+2. Deduplicate real runs by `execution.id` across `telemetry.executions`.
+3. Exclude entries whose `outcome` is `"cached"` or `"blocked"`. Include
+   `"proved"`, `"refuted"`, `"failed"` and `"unknown"` runs in the total.
+4. Tally each unique real run once by its normalized `backend` (`CPU`, `GPU`,
+   `mixed` or `unknown`).
+5. If any check reports `telemetry.runs === null`, hits ledger saturation, or
+   shows conflicting metadata for the same `execution.id`, explain the gap and
+   omit the `GDP validation — ...` summary line.
 
 ## Portable JavaScript
 
@@ -115,7 +164,8 @@ you control. Keep required GDP proofs, host gates and permissions in force.
 
 - Pin the exact JSON of `{operation,contract,revision,mode,requirements,checks}`
   before checking. Use a stable operation ID, mode `local` or `shared`, distinct
-  requirement IDs and checks `{rid,id,source,expected}` with unique check IDs.
+  non-sparse requirement IDs and checks `{rid,id,source,expected}` with unique
+  check IDs.
 - Call `evaluate(plan, rows)` on reconciled evidence. Each row needs
   `{operation,contract,revision,rid,id,source,ref,status,actual}`. Use unique
   references, canonical nonempty strings and `status: "observed"` only after
@@ -123,11 +173,19 @@ you control. Keep required GDP proofs, host gates and permissions in force.
   or conflicts on HOLD. A complete mismatch yields REVISE. Matching rows
   yield ACCEPT for the comparison alone.
 - For a dependent effect, call `await guarded(pin, io)` only with trusted host
-  callbacks. Both `inspect()` and synchronous `current()` must freshly obtain
-  `{pin,rows,authorized,prior,coordinate}` from live evidence and authority.
-  Require `prior: "clear"` from the service. With one writer use
-  `dispatch(operation,revision)`. For shared work require coordination
-  permission, unique `attempt`, versioned `store.get` and conditional `store.put`
-  plus atomic `dispatchIfCurrent(claim)` checking the exact owner and version.
-  Recheck at actual use after any yield. Hold if these guarantees are missing.
-  Confirm delivery independently and reconcile uncertain effects before retry.
+  callbacks. Synchronous `current()` is always required and must freshly obtain
+  `{pin,rows,authorized,prior,coordinate}` from live evidence and authority
+  immediately before each resource call. Portable callers with an asynchronous
+  check source may also supply `inspect()`; `guarded()` then awaits `inspect()`
+  and confirms synchronously with `current()` (Pi's verifier supplies
+  synchronous `host.inspect()` directly through `current()` without an extra
+  snapshot). Require `prior: "clear"` from the service. With one writer use
+  `dispatch(operation,revision)` returning `{committed: true}` on confirmed
+  commit. For shared work require coordination permission, unique `attempt`,
+  versioned `store.get` and conditional `store.put` plus atomic
+  `dispatchIfCurrent(claim)` checking exact owner/version and returning
+  `{admitted: true, result: {committed: true}}`. `guarded()` returns
+  `{action: "dispatch", status, reason, effect, reconcileRequired, result?}`
+  and converts dispatch exceptions into fail-closed `HOLD` with
+  `reconcileRequired: true`. Confirm delivery independently and reconcile
+  uncertain effects before retry.

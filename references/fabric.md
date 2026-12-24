@@ -34,16 +34,17 @@ If reuse justifies persistence and the project write is authorized, inspect
 `programs.list` and `programs.get` first. Where supported, `programs.save` takes
 a name, code and optional description and input schema. It creates a versioned
 candidate under `.pi/fabric/programs/`. Run an approved version with
-`programs.run({ref,input})`. Use the returned versioned ref for repeatability,
+`programs.run({ref,input,requirePromoted:true})` (without `requirePromoted:true`,
+a bare name falls back to the latest candidate). Use the returned versioned ref for repeatability,
 including across authorized workers with the same project store. Recheck
 source, effects, kernel and caller authority. Only the user promotes or retires
 versions. Managed hosts can omit this provider and Schema enforcement can block
 save and run. Respect those limits. Branch-local `store` and `load` persist
 JSON in session history and do not share functions with workers.
 
-Check save and execution separately. On Fabric 0.154.2 the native JavaScript
-profile can save a candidate and then fail to parse it during execution.
-Prefer an inline helper there. Inspect existing effects before any retry.
+Check save and execution separately. On some native JavaScript profiles a saved
+candidate can fail to parse during execution; prefer an inline helper when that
+occurs. Inspect existing effects before any retry.
 Never silently switch profiles to get around a failure or a denial.
 
 ## Schema transactions
@@ -74,7 +75,8 @@ limits separately.
 
 Give each worker the goal, current scope, exclusions, inputs, stop conditions
 and only the access it needs. For file-only Pi reviews, limit tools and use
-`readOnly:true`, `shell:"deny"`, `recursive:false`, `worktree:false`. Check whether
+`readOnly:true`, `shell:"deny"`, `recursive:false`, `worktree:false`,
+`extensions:false`. Check whether
 even the launch persists data. Let independent reviewers reach their own
 conclusions. Resolve disagreement with a distinguishing observation.
 Keep an owner for each effect. Delegate writes only when workers can receive

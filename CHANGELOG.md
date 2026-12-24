@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to Fabric Intent are documented here.
+
+## [6.0.0] - 2026-12-24
+
+### Breaking changes
+- **Standardized `fi_verify` and `guarded()` responses:** all responses now return `{ action, status, reason, ... }` (`list` uses `OK`/`HOLD` + `operations`; `check` uses `ACCEPT`/`REVISE`/`HOLD` + `attempt`, `observed`, deduplicated `failed`, `telemetry`; `dispatch` and `guarded()` use `ACCEPT`/`REVISE`/`HOLD` + `effect: "not_started" | "unknown" | "committed"`, `reconcileRequired`).
+- **v2 host-binding handshake (`fi:ready:v2`, `fi:ready:query:v2`, `fi:bind:v2`, `fi:status:v2`):** replaces `fi:bind:v1`/`fi:status:v1` with readiness signaling, early-bind buffering matched against `session_start`, structural validation, and `ack` callbacks.
+- **Mandatory proof execution receipts:** removed the execution-less legacy v1 proof exception. Every engineering proof observation must carry a valid `execution: { id, method, backend, outcome }`.
+
+### Added & fixed
+- **Bounded saturating proof ledger (`PROOF_LEDGER_CAP = 4096`):** prevents unbounded growth in `sessionState.proofs` without evicting valid or poisoned IDs; unseen IDs fail closed at capacity while existing entries remain checkable and poisonable.
+- **Stronger proof-ID contradiction tracking:** binds execution IDs to `{ method, backend, revision }`, poisons IDs on cross-check or intra-check backend/revision/method/outcome conflicts and invalid proof rows (non-terminal, truncated, unexecuted, wrong statement, stale context), and captures late proof contradictions after timeout or abort.
+- **Reduced redundant fingerprinting:** cut snapshots from 3/6/10 to 2/2/5 (`check` / local `dispatch` / shared `dispatch`) by removing redundant back-to-back checks and giving Pi a direct synchronous `current()` path in `guarded()` while keeping fresh checks before every resource call.
+- **CAS confirmation & cancellation accuracy:** `putConfirmed` is set only after validating returned key, contract, revision, owner, claimed state and strictly increasing version; null CAS rejection followed by abort reports `"claim uncertain; reconcile operation ID"`, never `"claim written"`.
+- **Standalone & runtime hardening:** wrapped `guarded()` dispatch calls in `try/catch` to return fail-closed `HOLD`, fixed sparse-array `requirements` handling in `evaluate()`, restored `sharedState` `null`/frozen compatibility with `createSessionState()`, enforced canonical reviewer vs author identities, rejected thenables returned by synchronous host callbacks without unhandled rejections, validated `binding.keys`, added `promptSnippet` to `fi_verify`, and validated `/fi-verify` subcommands.
+- **Documentation:** added a verified local `gdp-wired` snippet and `telemetry.executions` / `runs: null` aggregation guidance to `references/verification.md`, noted `requirePromoted: true` and `extensions: false` in `references/fabric.md`, and set `"type": "module"` in `package.json`.
+
+## [5.1.3] - 2026-12-24
+- Session-wide proof ID contradiction tracking, method-pin validation, discovery-only bindings and portable evaluator guide.
+
+## [5.1.2] - 2026-12-24
+- Focused runtime tree on intent, dynamic tools and mandatory GDP-wired verification; removed Python, packaging and benchmark suites.
+
+## [5.1.1] - 2026-12-24
+- Hardened gate cancellation, shared CAS coordination and boundary checks.
