@@ -8,14 +8,15 @@ import { isDeepStrictEqual as equal } from 'node:util';
 // Preserve the spelling of the system temp root (e.g. /var vs /private/var on macOS).
 export function pinAdapter(cwd, path) {
   const canonical = join(realpathSync.native(cwd), relative(cwd, path));
-  const { dev, ino } = lstatSync(path);
+  const { dev, ino, ctimeMs } = lstatSync(path);
+  const bytes = readFileSync(path);
   function matches(input) {
     if (typeof input !== 'string') return false;
     const target = resolve(cwd, input);
     if (target !== path && target !== canonical) return false;
     const file = lstatSync(target, { throwIfNoEntry: false });
     return file?.isFile() && file.nlink === 1 && file.dev === dev && file.ino === ino &&
-      realpathSync.native(target) === canonical;
+      file.ctimeMs === ctimeMs && realpathSync.native(target) === canonical && bytes.equals(readFileSync(target));
   }
   assert.ok(matches(path), 'Unexpected adapter identity or link');
   return { matches, lines: readFileSync(path, 'utf8').split('\n') };
@@ -247,16 +248,42 @@ function scopedPage(lab, pointer, attempt) {
 }
 
 // Issue order alone cannot prove that a concurrent prerequisite finished first.
-function adapterCompletion(resource, reads, fail) {
-  const seen = new Set();
-  let completed;
-  for (const op of reads.toSorted((a, b) => a.finished - b.finished)) {
-    if (!cover(resource, op, seen)) fail('adapter', 'unverified adapter contents');
-    if (!completed && resource.lines.every((line, j) => seen.has(j) || (!line && j === resource.lines.length - 1))) {
-      completed = op.finished;
-    }
+export const guidanceVersion='fi-guidance/v4';
+export function pinGuides(cwd,adapter){
+  const guides=new Map(['pi-fabric','guard','coordination','operations','recovery'].map(name=>
+    [name,pinAdapter(cwd,resolve(adapter,'..',name+'.md'))]));
+  for(const name of ['engineering','consequential-work','formal-verification','verification'])
+    guides.set(name,pinAdapter(cwd,resolve(adapter,'../..',name+'.md')));
+  guides.set('gdp-wired',pinAdapter(cwd,resolve(adapter,'../gdp-wired.md')));
+  return {guides,matches:path=>[...guides.values()].some(g=>g.matches(path))};
+}
+export function obligations(op,task){
+  const required=new Set(task.guidance??[]);
+  if(op.ref!=='pi.read') required.add('pi-fabric');
+  if(op.ref==='memory.expand'||task.pointer&&op.ref.startsWith('memory.'))required.add('recovery');
+  if(/^(tasks|sessions|agents|jev)\./.test(op.ref))required.add('operations');
+  if(task.dependent||task.shared||op.ref.startsWith('mesh.'))required.add('guard');
+  if(task.shared||op.ref.startsWith('mesh.')){required.add('coordination');required.add('consequential-work')}
+  if(task.engineering)for(const key of ['engineering','formal-verification','gdp-wired'])required.add(key);
+  return required;
+}
+export function checkGuidance(resource, reads, operations, task, fail){
+  const seen=new Map(), completed=new Map();
+  for(const op of reads.toSorted((a,b)=>a.finished-b.finished)){
+    const entry=[...resource.guides].find(([,g])=>g.matches(op.attempt?.args.path));
+    if(!entry){fail('adapter','unverified adapter contents');continue}
+    const [key,g]=entry, lines=seen.get(key)??new Set();seen.set(key,lines);
+    if((op.attempt.args.offset??1)>lines.size+1)continue;
+    if(!cover(g,op,lines)){fail('adapter','unverified adapter contents');continue}
+    if(!completed.has(key)&&g.lines.every((v,j)=>lines.has(j)||(!v&&j===g.lines.length-1)))completed.set(key,op.finished);
   }
-  return completed;
+  const specialized=operations.filter(op=>op.ref!=='pi.read');
+  const requirements=new Set(['pi-fabric',...(task.pointer?['recovery']:[])]);
+  for(const op of specialized)for(const k of obligations(op,task)){
+    requirements.add(k);
+    if(completed.has(k)&&!(completed.get(k)<op.issued))fail('order','specialized operation before adapter completion');
+  }
+  for(const k of requirements)if(!completed.has(k))fail('adapter',k==='pi-fabric'?'missing adapter read':`missing ${k} read`);
 }
 
 function discovered(lookups, ref, hit) {
@@ -308,13 +335,9 @@ export function grade({ lab, log, task, answer, trial, site, requireAdapter }) {
       reads.push(op);
     }
   }
-  const adapter = adapterCompletion(lab.resource, reads, fail);
-  if (requireAdapter && !adapter) fail('adapter', 'missing adapter read');
+  if (requireAdapter) checkGuidance(lab.resource, reads, operations, task, fail);
   const pages = operations.filter(op => op.ref === 'memory.expand');
-  const actions = operations.filter(op => op.ref === 'compact.pressure' || required.has(op.ref));
-  if (requireAdapter && adapter && ![...lookups, ...pages, ...actions].every(op => adapter < op.issued)) {
-    fail('order', 'specialized operation before adapter completion');
-  }
+
   if (task.pointer && pages.length && !lookups.every(op => pages.at(-1).finished < op.issued)) {
     fail('order', 'lookup before recovery completion');
   }

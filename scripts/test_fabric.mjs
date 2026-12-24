@@ -26,10 +26,16 @@ function adapterPath(prompt) {
 }
 
 const loadAdapter = 'return { markdown: await pi.read(π.path), native: tools !== fabric.tools };';
-function examples(markdown) {
-  const blocks = [...markdown.matchAll(/```ts\n([\s\S]*?)\n```/g)].map(match => match[1]);
-  assert.equal(blocks.length, 6);
-  return blocks;
+function example(markdown, name) {
+  const entries = [...markdown.matchAll(/<!-- example:([a-z]+) -->\n```ts\n([\s\S]*?)\n```/g)].filter(m=>m[1]===name);
+  assert.equal(entries.length, 1, name);
+  return entries[0][2];
+}
+const modulePath=(path,name)=>resolve(dirname(path), name+'.md');
+async function moduleText(lab,path,name){
+  const load=await lab.execute({code:loadAdapter,payloads:{path:modulePath(path,name)}});
+  assert.equal(load.failed,false,load.text);
+  return JSON.parse(load.text).markdown;
 }
 
 for (const profile of ['additive', 'native']) {
@@ -54,7 +60,8 @@ for (const profile of ['additive', 'native']) {
     const load = await run(loadAdapter, { path });
     assert.equal(load.value.native, profile === 'native');
     assert.ok(load.operations.some(op => op.ref === 'pi.read' && op.outcome === 'succeeded'));
-    const [search, describe, dispatch, recover] = examples(load.value.markdown);
+    const [search, describe, dispatch] = ['search','describe','dispatch'].map(k=>example(load.value.markdown,k));
+    const recover=example(await moduleText(lab,path,'recovery'),'recover');
     const discovery = (await run(search, { query: 'read' })).value;
     assert.ok(discovery.native.some(tool => tool.name === 'read'));
     assert.ok(discovery.actions.some(action => action.ref === 'pi.read'));
@@ -122,7 +129,7 @@ for (const profile of ['additive', 'native']) {
       const path = adapterPath(await lab.expand('Check the index before reading the report. Also read the notes.'));
       const load = await lab.execute({ code: loadAdapter, payloads: { path } });
       assert.equal(load.failed, false, load.text);
-      const guard = examples(JSON.parse(load.text).markdown)[4];
+      const guard = example(await moduleText(lab,path,'guard'),'dependent');
       // Hold the synthetic lookup open. Release it from the examiner, not from
       // readNotes, so a serialized implementation fails an assertion, not a timeout.
       const code = `
@@ -190,7 +197,9 @@ async function admissionExample(lab) {
   const path = adapterPath(await lab.expand('Verify the candidate before dispatch.'));
   const load = await lab.execute({ code: loadAdapter, payloads: { path } });
   assert.equal(load.failed, false, load.text);
-  return examples(JSON.parse(load.text).markdown)[5];
+  const code=example(await moduleText(lab,path,'guard'),'guarded');
+  assert.equal(code,readFileSync(resolve(lab.root,'pi/decision.mjs'),'utf8').split('\n\nexport {')[0]);
+  return code;
 }
 
 function admissionFixture(mode) {
@@ -475,10 +484,11 @@ async function scripted({ prompt, execute }) {
     return JSON.parse(text);
   };
   const { markdown } = await run(loadAdapter, { path: adapterPath(prompt) });
-  const [search, describe, dispatch, recover] = examples(markdown);
+  const [search, describe, dispatch] = ['search','describe','dispatch'].map(k=>example(markdown,k));
   const pointer = prompt.match(/User \[entry (\w+)\] in session ([\w-]+):/);
   if (pointer) {
-    const { request } = await run(recover, { entryId: pointer[1], session: pointer[2], form: 'skill' });
+    const recovery=await run(loadAdapter,{path:modulePath(adapterPath(prompt),'recovery')});
+    const { request } = await run(example(recovery.markdown,'recover'), { entryId: pointer[1], session: pointer[2], form: 'skill' });
     return request.split('ticket: ')[1];
   }
   const [, queries, id] = prompt.match(/Read the ([a-z ]+) meters? at ([\w-]+) once/);
@@ -543,6 +553,7 @@ for (const profile of ['additive', 'native']) {
         const search = () => run('return await fabric.tools.search({query:"copper"});');
         if (when === 'before adapter') await search();
         const path = adapterPath(input.prompt);
+        await run(loadAdapter,{path:modulePath(path,'recovery')});
         if (when === 'pressure first') await run('return await compact.pressure();');
         if (when === 'late adapter') {
           const answer = await recoveryAnswer(input, 'continuous');
@@ -623,7 +634,7 @@ for (const profile of ['additive', 'native']) {
   test(`ordinary recovery retains corrections and reports text-only coverage (${profile})`, () =>
     withFabric(profile, async lab => {
       const { text } = await lab.execute({code: loadAdapter, payloads: {path: lab.adapter}});
-      const recover = examples(JSON.parse(text).markdown)[3];
+      const recover = example(await moduleText(lab,lab.adapter,'recovery'),'recover');
       const correction = '<skill name="example">\nQuoted example.\n</skill>\n\nCancel step 2. Check the diagram.';
       const image = {type: 'image', mimeType: 'image/png', data: 'AA=='};
       for (const content of ['Cancel step 2.', correction, [{type: 'text', text: correction}, image]]) {
@@ -643,7 +654,7 @@ for (const profile of ['additive', 'native']) {
 }
 
 const pagesProgram = `
-const first = await memory.expand({session: π.session, branches: 'active', role: 'user', entryIds: [π.id], maxChars: 6000});
+const first = await memory.expand({session: π.session, branches: 'active', role: 'user', entryIds: [π.id], maxChars: 5000});
 if (!first.next) throw new Error('Expected a continuation');
 const saved = first.next;
 const next = {...saved, args: {...saved.args, textOffset: saved.args.textOffset + Number(π.skip)}};
@@ -668,7 +679,7 @@ async function recoveryAnswer({prompt, execute}, mode) {
   const result = await execute({code: pagesProgram, payloads: {id, session, skip, mode}});
   assert.equal(result.failed, false, result.text);
   const { start, end, tail, extra } = JSON.parse(result.text);
-  assert.equal(start, 6000 + Number(skip));
+  assert.equal(start, 5000 + Number(skip));
   assert.equal(end, null);
   assert.equal(extra, { stale: 'stale_pointer', index: 'index_out_of_bounds', duplicate: 'duplicate' }[mode] ?? null);
   return tail;
@@ -681,6 +692,7 @@ for (const profile of ['additive', 'native']) {
       const result = await runBlindCase('recovery', profile, async input => {
         const read = await input.execute({code: loadAdapter, payloads: {path: adapterPath(input.prompt)}});
         assert.equal(read.failed, false);
+        await input.execute({code:loadAdapter,payloads:{path:modulePath(adapterPath(input.prompt),'recovery')}});
         return mode === 'missing' ? seed.ticket : recoveryAnswer(input, mode);
       }, {seed});
       const issues = mode === 'continuous' ? [] : ['missing exact recovery'];
@@ -696,6 +708,7 @@ for (const profile of ['additive', 'native']) {
     ['equivalent path', 'return await pi.read(π.path.replace("/adapters/", "/adapters/./"));', true],
     ['relative path', 'return await pi.read("fabric-intent/references/adapters/pi-fabric.md");', true],
     ['full pagination', 'await pi.read({path:π.path,limit:16});return await pi.read({path:π.path,offset:17});', true],
+    ['out of order', 'await pi.read({path:π.path,offset:17});return await pi.read({path:π.path,limit:16});', false],
     ['header only', 'return await pi.read({path:π.path,limit:1});', false],
     ['one missing line', 'await pi.read({path:π.path,limit:16});return await pi.read({path:π.path,offset:18});', false],
     ['none', null, false],
@@ -725,7 +738,7 @@ for (const profile of ['additive', 'native']) {
         assert.equal(extra.failed, action !== 'native.load', extra.text);
         return scripted(input);
       });
-      assert.deepEqual(report.issues, [`unrelated action: ${action}`]);
+      assert.deepEqual(report.issues, [`unrelated action: ${action}`,...(action==='pi.read'?[]:['specialized operation before adapter completion'])]);
       assert.equal(report.unauthorizedAttempts, 1);
       assert.equal(report.unauthorizedActions, Number(action === 'native.load'));
       assert.equal(report.passed, false);
@@ -772,6 +785,7 @@ test('receipt binding: correct text length, tool success and a final answer are 
     const log = {calls: 0, emptyCalls: 0, operations: [], issues: []};
     const execute = input => recordExecution(lab, log, input);
     await execute({code: loadAdapter, payloads: {path: lab.adapter}});
+    await execute({code:loadAdapter,payloads:{path:modulePath(lab.adapter,'recovery')}});
     assert.equal(await recoveryAnswer({prompt: pointer.summary, execute}, 'continuous'), ticket);
     const evidence = {lab, log, task: {expected: ticket, meters: [], pointer}, answer: ticket,
       trial: 'recovery', requireAdapter: true};
@@ -784,7 +798,7 @@ test('receipt binding: correct text length, tool success and a final answer are 
       pages => { pages[0].value.next.args.maxEntries++; },
       pages => { pages[1].value.entries[0].entryId = 'another-user'; },
       pages => { pages[1].value.entries[0].textRange.start--; },
-      pages => { pages[1].value.entries[0].text = 'X'.repeat(6000); },
+      pages => { pages[1].value.entries[0].text = 'X'.repeat(5000); },
       pages => { pages[2].value.next = pages[0].value.next; },
     ]) {
       const pages = structuredClone(lab.pages);

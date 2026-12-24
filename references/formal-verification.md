@@ -1,7 +1,6 @@
 # Prove the right claim
 
-Use for subtle domains, rules or histories. Choose a method for each claim,
-not a tool for the whole task. Tool use isn't evidence by itself.
+Run local GDP-wired for every substantive engineering claim. Choose the proof method per law. Missing checked proof blocks dependent acceptance. Tool use isn't evidence by itself.
 
 ## Define the domain before the check
 
@@ -56,7 +55,7 @@ Evidence for one doesn't settle the others.
   continuously enabled event from strong fairness for recurring opportunities.
   A fixed observation window or a safety property alone doesn't imply progress.
 
-For [eligible claims](../SKILL.md#establish-what-would-count), use the local
+For [engineering claims](../SKILL.md#establish-what-would-count), use the local
 [gdp-wired adapter](adapters/gdp-wired.md) during diagnosis as well as verification.
 Seek a legal counterexample on the baseline. Check the fix against the same law,
 any failing trace and a valid control. For example, if the latest search wins,

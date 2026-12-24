@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import subprocess
+import sys
 import unittest
 import zipfile
 from unittest import mock
@@ -18,7 +20,7 @@ else:
     from test_regression import HERE, cli, reg
 
 
-CURRENT_VERSION = '3.9.1'
+CURRENT_VERSION = '4.0.0'
 
 
 class VersionTests(unittest.TestCase):
@@ -31,6 +33,33 @@ class VersionTests(unittest.TestCase):
 
     def install(self):
         cli('fabric_intent_version.py', '--install', self.installed)
+
+    def test_isolated_391_upgrade_and_complete_rollback(self):
+        revision = 'b1782cc117a242e58d5b73f04acdf0335c1a6b86'
+        source = self.root / 'old'
+        def export(path):
+            out = source / path
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(subprocess.check_output(['git', '--no-replace-objects', 'show', revision + ':' + path],
+                            cwd=HERE.parent, env={**os.environ, 'GIT_NO_LAZY_FETCH': '1'}))
+        for path in ['scripts/fabric_intent_version.py', 'CHANGELOG.md', 'SKILL.md', 'agents/openai.yaml',
+                     'assets/icon.svg', 'pi/intent.ts', 'pi/intent.md', 'package.json']:
+            export(path)
+        for path in subprocess.check_output(['git', 'ls-tree', '-r', '--name-only', revision, 'references'],
+                                            cwd=HERE.parent, text=True).splitlines():
+            export(path)
+        for kind, flags in [('standalone', []), ('pi', ['--pi'])]:
+            dest = self.root / kind
+            old = [sys.executable, '-B', source / 'scripts/fabric_intent_version.py', *flags]
+            subprocess.check_output([*old, '--install', dest])
+            backup = dest.rename(self.root / (kind + '-backup'))
+            cli('fabric_intent_version.py', *flags, '--install', dest)
+            self.assertIn('Identical', cli('fabric_intent_version.py', *flags, '--installed', dest))
+            self.assertFalse((dest / 'scripts').exists() or (dest / 'docs').exists())
+            self.assertEqual((dest / 'pi').exists(), bool(flags))
+            dest.rename(self.root / (kind + '-candidate'))
+            backup.rename(dest)
+            self.assertIn(b'Identical', subprocess.check_output([*old, '--installed', dest]))
 
     def test_fresh_runtime_and_identity(self):
         self.assertIn('missing', cli(*self.args, status=1))
@@ -48,6 +77,8 @@ class VersionTests(unittest.TestCase):
             'references/handoff.md', 'references/verification.md', 'references/consequential-work.md',
             'references/engineering.md',
             'references/formal-verification.md', 'references/adapters/pi-fabric.md',
+            'references/adapters/guard.md', 'references/adapters/operations.md',
+            'references/adapters/coordination.md', 'references/adapters/recovery.md',
             'references/adapters/gdp-wired.md',
             'references/policies/gdp-wired.md',
         })
@@ -98,7 +129,7 @@ class VersionTests(unittest.TestCase):
         cli(*pi, '--install', staged, status=2)
         self.assertIn('Identical', cli(*check))
         self.assertIn('extra: package.json', cli('fabric_intent_version.py', '--installed', staged, status=1))
-        expected = release.RUNTIME | {'pi/intent.md', 'pi/intent.ts', 'package.json'}
+        expected = release.RUNTIME | {'pi/intent.md', 'pi/intent.ts', 'pi/decision.mjs', 'pi/verifier.mjs', 'package.json'}
         one, two = self.root / 'one.zip', self.root / 'two.zip'
         for target in (one, two):
             cli(*pi, '--package', target)

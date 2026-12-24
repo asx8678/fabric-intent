@@ -9,6 +9,13 @@ in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 4.0.0
+
+- Breaking acceptance policy: substantive engineering now requires checked local GDP-wired proofs and real consumer evidence. Missing proofs hold acceptance even without Pi. No automatic installs or package-manager policy changes.
+- Load guides by operation. Preserve the consent and interruption rules; adapt execution within the grant.
+- Add an opt-in, host-bound Pi verifier. Default off; no legacy operation is implicitly gated. Keep conditional shared admission and exact membership checks.
+- Add scripted delivery measurements and a separate four-arm offline-first protocol. Prior studies are not comparable or relabeled.
+
 ## 3.9.1
 
 - Recheck the shared claim after inspecting evidence. Shared dispatch now requires a host that can check the owner and version atomically at submission (`dispatchIfCurrent`). Without it, hold before claiming. Local dispatch is unchanged.

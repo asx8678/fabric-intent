@@ -1,6 +1,7 @@
 {
   "name": "fabric-intent",
-  "version": "3.9.1",
+  "version": "4.0.0",
+  "scripts": {"test": "node scripts/validate.mjs"},
   "private": true,
   "keywords": ["pi-package"],
   "peerDependencies": {

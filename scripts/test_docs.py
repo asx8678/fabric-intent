@@ -18,7 +18,8 @@ class DocumentationTests(unittest.TestCase):
     def test_local_links_and_anchors(self):
         root = release.ROOT
         pages = {p for p in release.RUNTIME if p.endswith('.md')} | {
-            'README.md', 'CHANGELOG.md', 'scripts/benchmark.md', 'docs/implementation.md'}
+            'README.md', 'CHANGELOG.md', 'scripts/benchmark.md', 'docs/implementation.md',
+            'docs/runtime.md', 'docs/acceptance.md', 'docs/four.md', 'docs/synthetic/report.md'}
         self.assertEqual(LINK.findall('[titled](README.md#install "Install")'), ['README.md#install'])
         for name in pages:
             page = root / name
@@ -47,6 +48,8 @@ class DocumentationTests(unittest.TestCase):
         self.assertNotRegex(install, r'(?i)\*\*required:.*gdp-wired')
         self.assertNotRegex(readme, r'(?i)\*\*to install:.*gdp-wired')
         self.assertIn('without [gdp-wired]', install)
+        self.assertIn('mandatory for substantive engineering', readme)
+        self.assertIn('Run local [GDP-wired]', (release.ROOT / 'SKILL.md').read_text())
         self.assertIn('cannot fulfill a required solver run', readme)
         self.assertIn('opt-in dependency policy', readme)
         for image, label in [('gdp-search.svg', 'Illustrative GPU search'), ('gdp-proof.svg', 'Proof kernel')]:
@@ -59,7 +62,7 @@ class DocumentationTests(unittest.TestCase):
     def test_fabric_routing_stays_in_the_conditional_adapter(self):
         root = release.ROOT
         core = (root / 'SKILL.md').read_text(encoding='utf-8')
-        adapter = (root / 'references/adapters/pi-fabric.md').read_text(encoding='utf-8')
+        adapter = (root / 'references/adapters/operations.md').read_text(encoding='utf-8')
         matrix = adapter.split('## Match the work', 1)[1].split('\n\nDirect checks', 1)[0]
         workflows = 'guide workflow graph council fusion rlm memory swarm schema jev advisor supervisor spec foreman ambient'
         self.assertCountEqual(re.findall(r'/skill:fabric-([a-z]+)', matrix), workflows.split())
@@ -68,11 +71,11 @@ class DocumentationTests(unittest.TestCase):
         self.assertIn('**Auto**', matrix)
         self.assertIn('**Suggest**', matrix)
         for cue in ('(await agents.self()).sessionId', 'agents.stop', 'sessions.stop', 'jev.stop', 'tasks.stop'):
-            self.assertIn(cue, adapter)
+            self.assertIn(cue, adapter + (root / 'references/adapters/recovery.md').read_text(encoding='utf-8'))
 
     def test_recovery_and_closure_limits_are_visible(self):
         core = ' '.join((release.ROOT / 'SKILL.md').read_text(encoding='utf-8').split())
-        adapter = ' '.join((release.ROOT / 'references/adapters/pi-fabric.md').read_text(encoding='utf-8').split())
+        adapter = ' '.join((release.ROOT / 'references/adapters/recovery.md').read_text(encoding='utf-8').split())
         self.assertIn('distinguish interim from final by ID', core)
         self.assertIn('without asking, waiting or acting', core)
         self.assertIn("doesn't itself cancel running work", core)

@@ -1,0 +1,6 @@
+{
+  "seed":"fi-four-example-1", "model":"openai-codex/gpt-6.3-astra", "effort":"max",
+  "profile":"additive", "deadlineMs":180000, "turns":24, "operations":48,
+  "contextBytes":500000, "responseTokens":2048, "perTurnMicroUSD":40000,
+  "perRunMicroUSD":960000, "totalMicroUSD":122880000, "retries":0
+}

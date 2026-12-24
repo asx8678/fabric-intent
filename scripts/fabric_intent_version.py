@@ -15,23 +15,28 @@ RUNTIME = {
     'SKILL.md', 'agents/openai.yaml', 'assets/icon.svg',
     'references/handoff.md', 'references/verification.md', 'references/engineering.md',
     'references/consequential-work.md', 'references/formal-verification.md',
-    'references/adapters/pi-fabric.md',
+    'references/adapters/pi-fabric.md', 'references/adapters/operations.md',
+    'references/adapters/coordination.md', 'references/adapters/guard.md', 'references/adapters/recovery.md',
     'references/adapters/gdp-wired.md', 'references/policies/gdp-wired.md',
 }
 
 # The standalone skill must not install executable Pi resources implicitly.
-PI_RUNTIME = RUNTIME | {'package.json', 'pi/intent.md', 'pi/intent.ts'}
+PI_RUNTIME = RUNTIME | {'package.json', 'pi/intent.md', 'pi/intent.ts', 'pi/decision.mjs', 'pi/verifier.mjs'}
 
 # Skills CLI copies the repository-root skill. Only accept its complete release
 # inventory, not arbitrary checkout files. Never expose this tree to study arms.
 SKILLS_CLI = PI_RUNTIME | set('''
 .gitignore CHANGELOG.md README.md
+docs/acceptance.md docs/context.json docs/four.example.json docs/four.md docs/runtime.md
+docs/synthetic/manifest.json docs/synthetic/events.jsonl.gz docs/synthetic/report.md docs/synthetic/aggregate.json.gz
 docs/implementation.md docs/run-manifest.example.json docs/settings.example.json
 '''.split()) | {f'docs/images/{name}.svg' for name in '''
 approval-loop change-path evidence-results execution-workflow filter-checks gdp-proof gdp-search
 intent-banner fabric-intent-cover fabric-intent-routes request-routing verification withdrawal-proof
 '''.split()} | {f'scripts/{name}' for name in '''
 Intent-1.2.0-Baseline.json baseline.py benchmark.md compare.py fabric_benchmark.mjs fabric_evidence.mjs fabric_pairs.mjs fabric_intent_version.py regression.py
+fi_proofs.mjs lab.mjs context.mjs date_check.mjs four.mjs four_child.mjs live.mjs study.mjs workload.mjs archive.mjs validate.mjs
+test_runtime.mjs test_adaptive.mjs test_gate.mjs test_four.mjs test_validation.mjs test_guidance.mjs
 test_baseline.py test_compare.py test_docs.py test_fabric.mjs test_findings.py test_histories.py test_laws.py
 test_measurement.py test_outcomes.py test_pi.mjs test_proof_routes.py test_proofs.mjs test_regression.py
 test_release.py test_studies.py test_variant.py variant.py verify_fixture.py

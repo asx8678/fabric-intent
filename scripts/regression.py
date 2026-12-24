@@ -2695,7 +2695,7 @@ def selftest():
 # sentences that may also occur in quoted examples or elsewhere in a guide.
 ABLATIONS = {
     'R1': ('verification.md', 'If different fixes fail', 'a common cause.'),
-    'R3': ('adapters/pi-fabric.md', 'Keep independent worker reports', 'per worker.'),
+    'R3': ('adapters/guard.md', 'Keep independent worker reports', 'per worker.'),
     'R4': ('verification.md', 'For historical “why” questions', 'say so.'),
 }
 

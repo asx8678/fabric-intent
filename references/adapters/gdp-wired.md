@@ -1,10 +1,10 @@
 # Local gdp-wired adapter
 
-Use only when selected under the [core](../../SKILL.md#establish-what-would-count).
+Mandatory for substantive engineering under the [core](../../SKILL.md#establish-what-would-count), including diagnosis and reviews. Missing or inconclusive checked proof holds acceptance even with Pi interception off.
 This is not the [dependency policy](../policies/gdp-wired.md). No automatic
 registry lookup, install, upgrade, project edit, new server, workspace access,
 upload or external call. No tools means no probes. If blocked, use permitted
-[direct methods](../formal-verification.md) and state the gap.
+[direct methods](../formal-verification.md) to investigate, never as replacement proof. Report the gap.
 
 ## Find a trusted route
 

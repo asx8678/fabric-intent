@@ -1,6 +1,6 @@
-![Fabric Intent 3.9 — From request to verified result](docs/images/fabric-intent-cover.svg)
+![Fabric Intent 4.0 — From request to verified result](docs/images/fabric-intent-cover.svg)
 
-# Fabric Intent 3.9.1
+# Fabric Intent 4.0.0
 
 Fabric Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
@@ -44,13 +44,19 @@ For code changes, Fabric Intent normally follows a gated loop: investigate read-
 
 ## How a repair adapts to the task
 
-Fabric Intent 3.9 asks the agent to work backward from the behavior you need. The [engineering guide](references/engineering.md) is loaded on demand. No new command, extension or service is required.
+Fabric Intent 4.0 asks the agent to work backward from the behavior you need. The [engineering guide](references/engineering.md) is loaded on demand. Within an approved scope the agent may invent or change its route; no workflow template is required.
 
 - **Report only:** check the missing order and both neighboring boundaries through the report. If a new test is needed, include it in the plan. After approval, show the original failure, repair the filter and rerun the same checks.
 - **Report and CSV:** if the export has its own filter, check the same orders in the exported file. A passing report cannot verify the CSV.
 - **Interrupted repair:** a passing test on an earlier working copy may no longer apply, even at the same Git commit. Match the tested contents, checks and configuration or rerun affected checks when permitted.
 
 If a fix fails, the agent should identify what another attempt would distinguish before retrying. It stops when the budget runs out or no useful authorized step remains. Without a test runner it describes the missing check rather than claiming it passed. These are instructions for the agent, not automatic test capture or tamper protection.
+
+## What changes for existing users
+
+The [4.0 policy](docs/acceptance.md) makes checked local GDP-wired execution mandatory for substantive engineering. It does not install software, grant new permissions or require proof for a lookup. If a check is unavailable, keep the affected conclusion open.
+
+[Pi host verification](docs/runtime.md) is separate and off by default. A trusted project binding can gate a specific operation; `/fi-verify status`, `/fi-verify on` and `/fi-verify off` inspect or change that session. Other tools are not intercepted. See the [measured scripted context](docs/context.json) and the [four-arm protocol and rehearsal](docs/four.md). These are not live model results.
 
 ## Why passing tests are not enough
 
@@ -82,7 +88,7 @@ For this revision, run `pi install .` from a trusted checkout that contains the 
 pi install git:github.com/asx8678/fi
 ```
 
-The Git branch can differ from a local build. In an open Pi session, run `/reload`, then `/intent version`. This revision reports `Fabric Intent v3.9.1`. A version string does not verify file contents.
+The Git branch can differ from a local build. In an open Pi session, run `/reload`, then `/intent version`. This revision reports `Fabric Intent v4.0.0`. A version string does not verify file contents.
 
 The package includes the [skill](SKILL.md), a [command menu entry](pi/intent.md), and a [small Pi extension](pi/intent.ts). Interactive and RPC prompts and the SDK’s `steer` and `followUp` queues expand `/intent` as `/skill:fabric-intent` before template parsing. Quotes, embedded newlines and images follow Pi’s skill path.
 
@@ -90,7 +96,7 @@ For an explicit invocation from another extension use `pi.sendUserMessage('/inte
 
 After compaction, complete text recovery doesn’t recover the images. Verify required attachments separately or ask for the missing material before acting on it.
 
-To stage an exact 14-file Pi package outside the checkout instead, use Python 3.10+ and a fresh directory under a private parent. These commands do **not** activate or replace a profile:
+To stage an exact 20-file Pi package outside the checkout instead, use Python 3.10+ and a fresh directory under a private parent. These commands do **not** activate or replace a profile:
 
 ```sh
 python3 -B scripts/fabric_intent_version.py --pi --install "$dest"
@@ -114,7 +120,7 @@ Choose **Project** when prompted. To install Fabric Intent across all your proje
 npx skills add asx8678/fi -g
 ```
 
-The Skills CLI can copy the **full source tree**, including maintainer scripts and benchmark answers. Never expose that tree to a study subject. For an **11-file runtime only**, use Python 3.10+ from a trusted checkout. Set `dest` to a new `fabric-intent` directory under an existing private skills directory outside this checkout:
+The Skills CLI can copy the **full source tree**, including maintainer scripts and benchmark answers. Never expose that tree to a study subject. For an **15-file runtime only**, use Python 3.10+ from a trusted checkout. Set `dest` to a new `fabric-intent` directory under an existing private skills directory outside this checkout:
 
 ```sh
 python3 -B scripts/fabric_intent_version.py --install "$dest"
@@ -138,7 +144,7 @@ You can install and use the core skill without [gdp-wired](https://gdpwired.dev)
 
 ## Formal verification with gdp-wired
 
-You don't have to ask for [gdp-wired](references/adapters/gdp-wired.md) by name. When a proof or counterexample would help, or a task or project requires it, Fabric Intent uses the first capable, trusted route your permissions allow. For npm, it uses normal resolution from the calling project. Purely visual or wording changes don't trigger discovery. No GPU is required.
+You don't have to ask for [gdp-wired](references/adapters/gdp-wired.md) by name. Execution is mandatory for substantive engineering, including design validation, debugging, review and workflow changes. Missing or inconclusive proof blocks acceptance even outside Pi or with interception off. Fabric Intent uses the first capable, trusted route your permissions allow. For npm, it uses normal resolution from the calling project. Purely visual or wording changes don't trigger discovery. No GPU is required.
 
 When the response format allows, Fabric Intent ends its final report with the number of GDP validation runs, the CPU/GPU split, and a short summary of what it checked, how, and what it found. It reports zero when no checks ran and lists mixed or unknown backends separately.
 
@@ -168,7 +174,7 @@ If you used the original Intent, the new Pi command `/intent` loads **Fabric Int
 
 The [core skill](SKILL.md) works on its own. Fabric Intent loads specialized guides only when needed:
 
-- [What changed in 3.9.1](CHANGELOG.md#391) — Shared claim checks, exact report IDs and package counts
+- [What changed in 4.0.0](CHANGELOG.md#400) — Mandatory engineering proofs, modular guidance and optional host gates
 - [Engineering](references/engineering.md) — choose checks, reproduce a bug, verify a repair and handle interruptions
 - [Pi Fabric adapter](references/adapters/pi-fabric.md) — dynamic discovery, execution, and recovery in Fabric
 - [Handoff and revision](references/handoff.md) — complex copyable prompts and revisions
@@ -191,6 +197,6 @@ Use a disposable skills root and a [verified Intent 1.2.0 source export](scripts
 python3 -B scripts/fabric_intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 3.9.1 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 4.0.0 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
 
 </details>

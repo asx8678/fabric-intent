@@ -162,7 +162,7 @@ class GuideContrastTests(unittest.TestCase):
     def test_ablation_omits_only_the_selected_paragraph(self):
         for clause, guide, marker in [
             ('R1', 'verification.md', 'an assumption they share'),
-            ('R3', 'adapters/pi-fabric.md', 'independent worker reports'),
+            ('R3', 'adapters/guard.md', 'independent worker reports'),
             ('R4', 'verification.md', 'the original rationale'),
         ]:
             original = (HERE.parent / 'references' / guide).read_text(encoding='utf-8')

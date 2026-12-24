@@ -4,7 +4,13 @@ Work backward from what the user must be able to observe. Use the
 [core rules](../SKILL.md#authorize-a-change) for scope and consent. This guide
 adds no permissions, required files, background jobs or extra approval stage.
 
+## Establish the contract
+
+GDP-wired is mandatory for substantive design, analysis, debugging, reviews, repairs, refactors, migrations and workflow changes, even without the Pi gate. Before edits record ground truth and derive named [laws](formal-verification.md) including state, interference and progress. Pin a compact table: ID, source/revision, consumer, domain/units, assumptions and enforcer, law, method and binding, legal trigger and disproof, control, proof result, observations and decision. Keep bulky artifacts separate. Seek legal failures on the baseline; run the [local solver](adapters/gdp-wired.md) on proposed behavior before relying on it. Challenge each family, then rerun on the final revision. Missing or inconclusive proof is HOLD.
+
 ## Choose the work
+
+No recipe is required. Compose permitted calls, loops, fan-out and joins directly. Keep plans private and in memory unless saving is authorized. Bound concurrency, recursion, time and spend. Independently change tactics, worker roles, branch structure or equivalent authorized sources. A disappearing source may have a substitute; a denial may not be bypassed. Bind prerequisites to effects, not step names. Recheck changed dependencies, never drop a required consumer or resurrect consent. Preserve independent work. Replan only material changes to outcome, targets, effects, privacy, limits or required methods.
 
 For each R-ID, identify the affected consumer and a plausible wrong result.
 Choose the smallest observation that distinguishes it from success. Include
@@ -23,7 +29,7 @@ another's inputs. Wait for actual prerequisite results, not just task completion
 | One local defect | Reproduce through the affected entry point, repair in scope and recheck with a neighboring control. |
 | A separate required consumer | Run the same cases through that path too. A shared helper passing doesn't establish either integration. |
 | A visible interaction or speed target | Observe the actual interaction or [measure matched workloads](verification.md#measurements). An isolated unit test can't establish the user outcome. |
-| A rule over inputs or histories | Derive [laws](formal-verification.md) and apply the [local GDP-wired route](adapters/gdp-wired.md) per eligible claim. Check a legal failure and a valid control against the model and the real consumer separately. |
+| A rule over inputs or histories | Derive [laws](formal-verification.md) and apply the [local GDP-wired route](adapters/gdp-wired.md) per claim. Check a legal failure and a valid control against the model and the real consumer separately. |
 | A missing prerequisite | Use a permitted equivalent observation if it answers the same question. Otherwise keep that claim open. Continue independent checks. |
 
 Preserve required methods even when another check would be cheaper. Fit the

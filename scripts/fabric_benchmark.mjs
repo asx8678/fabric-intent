@@ -2,7 +2,7 @@
 // Run serially in a disposable process; the Pi SDK reads environment at import time.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { grade, observeBridge, observePages, pinAdapter, recordExecution } from './fabric_evidence.mjs';
+import { grade, observeBridge, observePages, pinGuides, recordExecution } from './fabric_evidence.mjs';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -106,7 +106,7 @@ export async function withFabric(profile, examine, { taskControl = false, revisi
       await import(sdk);
     const settingsManager = SettingsManager.inMemory({ packages: [root], defaultProjectTrust: 'never' });
     const manager = SessionManager.create(cwd, join(agentDir, 'sessions', 'lab'));
-    const resource = revision === baseline ? null : pinAdapter(cwd, adapter);
+    const resource = revision === baseline ? null : pinGuides(cwd, adapter);
     const deliveries = [], pages = [];
     let events;
     const resourceLoader = new DefaultResourceLoader({

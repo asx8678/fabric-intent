@@ -1,6 +1,6 @@
 # Verification when the answer is not obvious
 
-Use only the checks that can change the decision. A safe read may be enough.
+Run [GDP-wired](adapters/gdp-wired.md) for every substantive engineering claim, regardless of level. Missing checked proof blocks acceptance. For optional checks choose only ones that can change the decision. A safe read may be enough.
 Don't add a test or rehearse a patch before [authorization](../SKILL.md#authorize-a-change).
 
 ## Acceptance contract
@@ -33,7 +33,7 @@ evidence means **HOLD**; a confirmed counterexample means **REVISE**; only a
 complete match means **ACCEPT**. Report individual failures even when another
 check is unresolved. A method that demonstrably didn't run fails that method,
 not necessarily the product. Apply this rule directly without Fabric; with
-Fabric use the [fixed evaluator](adapters/pi-fabric.md#fixed-acceptance-evaluator).
+Fabric use the [fixed evaluator](adapters/guard.md#fixed-acceptance-evaluator).
 A match establishes neither permission nor completion of the next action.
 
 ## Ground truth and coverage

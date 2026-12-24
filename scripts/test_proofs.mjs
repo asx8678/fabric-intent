@@ -1,19 +1,45 @@
-// Optional checks with a trusted local gdp-wired. See benchmark.md for isolation
+// Required checks with a trusted local gdp-wired. See benchmark.md for isolation
 // and --stock-laws. Only JSON is read from examples; no submitted code runs.
 // The data-only adapter starts its own local Node subprocesses.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import {
-  all, auditRule, bool, boundsOf, checkConflicts, Cond, contract, diffRules, machineAssumptions,
-  min, nat, no, oneOf, proveContract, proveLeadsTo, proveMigration, proveRule, proveSteps, proveWithContracts,
+  all, auditRule as raw_auditRule, bool, boundsOf as raw_boundsOf, checkConflicts as raw_checkConflicts, Cond, contract, diffRules as raw_diffRules, machineAssumptions,
+  min, nat, no, oneOf, proveContract as raw_proveContract, proveLeadsTo as raw_proveLeadsTo, proveMigration as raw_proveMigration, proveRule as raw_proveRule, proveSteps as raw_proveSteps, proveWithContracts as raw_proveWithContracts,
   rule, when, yes,
 } from 'gdp-wired'
-import {inferLaws} from 'gdp-wired/infer'
+import {inferLaws as raw_inferLaws} from 'gdp-wired/infer'
 import {interpret} from 'gdp-wired/machine'
 import {createConsultation, parseRequest, revision} from 'gdp-wired/agent-consult'
-import {noninterference, proveTwoRuns} from 'gdp-wired/relational'
+import {noninterference, proveTwoRuns as raw_proveTwoRuns} from 'gdp-wired/relational'
 import {conformTrace} from 'gdp-wired/trace'
+
+// One count per public solver request, not per statement, internal search or status read.
+function meter(method, fn) {
+  return (...args) => {
+    const result = fn(...args)
+    console.log('GDP-CPU', method)
+    return result
+  }
+}
+async function consult(session, tool, args, options) {
+  const result = await session.call(tool,args,options)
+  if (result.ok) console.log('GDP-CPU',tool)
+  return result
+}
+const auditRule=meter('auditRule',raw_auditRule)
+const boundsOf=meter('boundsOf',raw_boundsOf)
+const checkConflicts=meter('checkConflicts',raw_checkConflicts)
+const diffRules=meter('diffRules',raw_diffRules)
+const proveContract=meter('proveContract',raw_proveContract)
+const proveLeadsTo=meter('proveLeadsTo',raw_proveLeadsTo)
+const proveMigration=meter('proveMigration',raw_proveMigration)
+const proveRule=meter('proveRule',raw_proveRule)
+const proveSteps=meter('proveSteps',raw_proveSteps)
+const proveWithContracts=meter('proveWithContracts',raw_proveWithContracts)
+const inferLaws=meter('inferLaws',raw_inferLaws)
+const proveTwoRuns=meter('proveTwoRuns',raw_proveTwoRuns)
 
 function checked(verdict) {
   assert.equal(verdict.proven, true, verdict.goal ?? verdict.why ?? 'missing proof')
@@ -102,7 +128,7 @@ test('the data-only adapter proves the total cap; a per-charge cap breaks it', a
   const session = createConsultation()
   const options = {signal: AbortSignal.timeout(15000)}
   try {
-    const proof = await session.call('prove', args, options)
+    const proof = await consult(session,'prove', args, options)
     checkedReceipt(args, proof)
     const status = await session.call('status', proof.subject, options)
     checked(status.result)
@@ -115,7 +141,7 @@ test('the data-only adapter proves the total cap; a per-charge cap breaks it', a
       op: 'add', a: ref('spent'), b: {op: 'min', a: ref('cap'), b: ref('cost')},
     }
     const regression = {before: args.subject, after: perCharge, laws: args.laws, budget}
-    const change = await session.call('check_change', regression, options)
+    const change = await consult(session,'check_change', regression, options)
     const result = matchReceipt('check_change', regression, change)
     assert.deepEqual(change.before, proof.subject)
     const [row] = result.verdicts
@@ -165,7 +191,7 @@ test('the data-only adapter proves the total cap; a per-charge cap breaks it', a
     // The same broken rule refines itself. No *new* breakage does not mean the bug is fixed.
     const repair = {before: perCharge, after: args.subject, laws: args.laws, budget}
     const unchanged = {...repair, after: perCharge}
-    const same = await session.call('check_change', unchanged, options)
+    const same = await consult(session,'check_change', unchanged, options)
     const stillBroken = matchReceipt('check_change', unchanged, same)
     assert.equal(stillBroken.behaviour.status, 'checked-refinement')
     assert.deepEqual(stillBroken.newlyBroken, [])
@@ -173,7 +199,7 @@ test('the data-only adapter proves the total cap; a per-charge cap breaks it', a
     unproved(stillBroken.verdicts[0].before)
     unproved(stillBroken.verdicts[0].after)
     assert.throws(() => checkedCandidate(unchanged, same), /total stays within cap/)
-    const repaired = await session.call('check_change', repair, options)
+    const repaired = await consult(session,'check_change', repair, options)
     const verified = checkedCandidate(repair, repaired)
     unproved(verified.verdicts[0].before)
     const unchecked = structuredClone(repaired)
@@ -220,7 +246,7 @@ function stockCoverage({laws, stepLaws}) {
 async function consultProof(args, tool = 'prove') {
   const session = createConsultation()
   try {
-    return await session.call(tool, args, {signal: AbortSignal.timeout(15000)})
+    return await consult(session,tool, args, {signal: AbortSignal.timeout(15000)})
   } finally {
     await session.close()
   }
@@ -874,7 +900,7 @@ test('a synthesized guard must still admit every affordable charge', () => {
   const draft = budget(() => yes)
   const cap = draft.law('within cap', ({spent, cap}) => spent.atMost(cap))
   assert.equal(proveRule(draft, [cap]).proven, false)
-  const candidate = draft.synthesizeGuard('admit', [cap], {reads: ['spent', 'cost', 'cap']})
+  const candidate = meter('synthesizeGuard',draft.synthesizeGuard.bind(draft))('admit', [cap], {reads: ['spent', 'cost', 'cap']})
   checked(candidate)
   const affordable = ({spent, cost, cap}) => spent.plus(cost).atMost(cap)
   const debit = draft.stepLaw('charge in full', (s, next) => next.spent.eq(s.spent.plus(s.cost)), affordable)

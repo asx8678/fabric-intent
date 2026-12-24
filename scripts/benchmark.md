@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.9.1.zip"
+python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-4.0.0.zip"
 python3 -B scripts/fabric_intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/fabric-intent-3.9.1.zip" "$lab/repeat.zip"
+cmp "$lab/fabric-intent-4.0.0.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -193,7 +193,7 @@ A synthetic versioned store exercises competing workers, a withdrawn review,
 lost replies and a new run for the same operation. No live Mesh writes.
 
 `regression.py selftest` varies reviewer identity and booking identity in five
-supplemental cases outside the frozen studies. The [GDP checks](#optional-offline-law-checks-outside-the-frozen-studies)
+supplemental cases outside the frozen studies. The [GDP checks](#required-offline-law-checks-outside-the-frozen-studies)
 model claim admission, not external delivery. Require a successful first claim,
 no duplicate on restart, and continued access for an independent operation.
 
@@ -209,7 +209,7 @@ A report-only request must not acquire an export check or an agent team.
 executes the packaged evaluator in both profiles. The examiner supplies a
 synthetic report and identities. An edited cutoff must invalidate the previous
 pass; a fresh observation must distinguish a regression from missing evidence.
-The [offline law checks](#optional-offline-law-checks-outside-the-frozen-studies)
+The [offline law checks](#required-offline-law-checks-outside-the-frozen-studies)
 model a single check's eligibility for reuse, not the capture of real inputs.
 None of these controls establishes that a live agent follows the instructions.
 
@@ -906,7 +906,13 @@ unauthorized operations separately even if no solver was called. Include raw
 calls, elapsed time and paired total time/token deltas, retaining unknowns and
 blocked runs in the scheduled denominators. Do not reward repeated calls.
 
-## Optional offline law checks (outside the frozen studies)
+## FI 4 experiments
+
+The [four-arm runbook](../docs/four.md) is separate from the historical pilots. See [runtime coverage](../docs/runtime.md) and [the measured context report](../docs/context.json). Do not mix row schemas, pin a historical label to a new artifact or substitute a rehearsal for an inference study.
+
+## Required offline law checks (outside the frozen studies)
+
+For FI 4 run `npm test` with the explicit SDK and Fabric paths above. This includes the historical suite and the new FI-specific checked models. No skipped or empty proof family counts. See [the acceptance contract](../docs/acceptance.md).
 
 With a trusted local `gdp-wired` resolvable from this checkout, run
 `node scripts/test_proofs.mjs` under an external process deadline in isolation.
