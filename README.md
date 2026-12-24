@@ -1,7 +1,7 @@
 <h1>
   <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/fabric-intent-architecture.svg#still">
-    <img src="assets/fabric-intent-architecture.svg" alt="Fabric Intent" width="100%">
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/intent-loom.svg#still">
+    <img src="assets/intent-loom.svg" alt="Fabric Intent" width="100%">
   </picture>
 </h1>
 
