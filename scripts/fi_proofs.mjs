@@ -134,6 +134,69 @@ function alias(bad){
   return [r,[],[r.stepLaw('R6 exact opt-in expansion',(s,t)=>t.expand.iff(s.optIn.and(s.prefix.and(s.boundary).or(s.selected)))),
     r.stepLaw('R6 content unchanged',(s,t)=>t.attachments.eq(s.images).and(t.request.eq(s.body)))]]
 }
+// 5.0 decision boundaries. Inputs describe validated facts, not untrusted flags.
+// Runtime tests independently exercise the parsers, scheduler and actual stores.
+function boundary(bad){
+  const r=rule('Boundary').inputs({...event('inspect','call'),live:bool}).state({sample:off,used:off})
+    .step(s=>({sample:s.event.is('inspect').and(s.live),used:s.event.is('call').and(s.sample,bad?yes:s.live)}))
+  return [r,[],[
+    r.stepLaw('R1 sample only the immediately preceding inspection',(s,t)=>t.sample.iff(s.live.and(s.event.is('inspect')))),
+    r.stepLaw('R1 R5 check authority on resource turn',(s,t)=>t.used.iff(s.sample.and(s.live,s.event.is('call'))))]]
+}
+function access(bad){
+  const r=rule('Access').inputs({check:bool,cancel:bool,permit:bool,success:bool})
+    .state({cached:off,read:off,dispatch:off}).step(s=>{
+      const active=s.permit.and(s.cancel.not())
+      return {read:bad?yes:active.and(s.check.or(s.cached)),cached:s.check.and(active,s.success),
+        dispatch:active.and(s.check.not(),s.cached,s.success)}
+    })
+  return [r,[],[
+    r.stepLaw('R3 protected input eligibility',(s,t)=>t.read.iff(s.cancel.or(s.permit.not(),s.check.not().and(s.cached.not())).not())),
+    r.stepLaw('R3 retire previous receipt on replacement',(s,t)=>t.cached.iff(s.check.and(s.success,s.permit,s.cancel.not()))),
+    r.stepLaw('R3 require fresh evidence for dispatch',(s,t)=>t.dispatch.iff(s.cached.and(s.check.not(),s.permit,s.cancel.not(),s.success)))]]
+}
+// One execution identity, arbitrarily many observations. A distinct ID has its own cell.
+function accounting(bad){
+  const r=rule('Accounting').inputs(event('executed','blocked','cached')).state({seen:off,total:0})
+    .step(s=>({seen:s.seen.or(s.event.is('executed')),total:when(s.event.is('executed').and(bad?yes:s.seen.not()),s.total.plus(1),s.total)}))
+  return [r,[r.law('R6 count once per identity',s=>s.total.eq(when(s.seen,1,0)))],[
+    r.stepLaw('R6 ignore blocked and cached observations',(s,t)=>t.seen.iff(s.seen.or(s.event.is('executed'))))]]
+}
+function decision(name,inputs,actual,expected){
+  const r=rule(name).inputs(inputs).state({allow:off}).step(s=>({allow:actual(s)}))
+  return [r,[],[r.stepLaw(name,(s,t)=>t.allow.iff(expected(s)))]]
+}
+function policy(bad){
+  return decision('R2 proof requirement',{engineering:bool,explicit:bool,gate:bool},
+    s=>s.explicit.or(s.gate,bad?no:s.engineering),s=>s.engineering.or(s.explicit,s.gate))
+}
+function visibility(bad){
+  return decision('R4 only visible bindings',{active:bool,session:bool,visible:bool},
+    s=>s.active.and(s.visible,bad?yes:s.session),s=>s.session.and(s.active,s.visible))
+}
+function approval(bad){
+  return decision('R7 positive bounded plan',{positive:bool,targets:bool,checks:bool,reproduced:bool,early:bool},
+    s=>s.targets.and(s.checks,s.reproduced,s.early.not(),bad?yes:s.positive),
+    s=>s.positive.and(s.reproduced,s.early.not(),s.targets,s.checks))
+}
+function settlement(bad){
+  return decision('R8 final receipt',{flag:oneOf('true','false','textFalse','other'),valid:bool},
+    s=>s.valid.and(s.flag.is('true').or(bad?s.flag.is('textFalse'):no)),s=>s.flag.is('true').and(s.valid))
+}
+function scoring(bad){
+  return decision('R9 independent ID scoring',{ordered:bool,footer:oneOf('none','valid','invalid')},
+    s=>s.ordered.and(s.footer.is('none').or(bad?no:s.footer.is('valid'))),s=>s.footer.is('invalid').not().and(s.ordered))
+}
+function binding(bad){
+  return decision('R10 current statement and artifact identity',{law:bool,body:bool,derived:bool,receipt:bool},
+    s=>s.law.and(s.receipt,bad?yes:s.body.and(s.derived)),s=>s.body.and(s.law,s.derived,s.receipt))
+}
+const call=live=>({event:'call',live}),inspection={event:'inspect',live:true}
+const read={check:true,cancel:false,permit:true,success:true}
+const positive={positive:true,targets:true,checks:true,reproduced:true,early:false}
+const exact={law:true,body:true,derived:true,receipt:true}
+const visible={active:true,session:true,visible:true}
+
 const request={prefix:true,boundary:true,selected:false,optIn:true,images:1,body:17}
 const cases = [
   [alias,frames({...request,boundary:false}),frames(request),{expand:true,attachments:1,request:17}],
@@ -143,7 +206,16 @@ const cases = [
   [fence,frames(ticket('claim',1),ticket('inspect',2),ticket('invalidate',2),ticket('claim',3),ticket('submit',2)),frames(ticket('claim',1),ticket('claim',1,true),ticket('submit',2),ticket('submit',2)),{starts:1}],
   [delivery,frames('send','restart'),frames('send','drop','restart','absent','retry','commit','restart','retry','found'),{sends:2,effects:1,done:true}],
   [reserve,frames(cash('reserve',1),cash('resume')),frames(cash('reserve',1),cash('interrupt'),cash('resume'),cash('retry',1),cash('reserve',1)),{exposed:2,attempts:2},{cap:2}],
-  [group,slots('abd'),slots('abbdc'),{complete:true}]
+  [group,slots('abd'),slots('abbdc'),{complete:true}],
+  [boundary,frames(inspection,call(false)),frames(inspection,call(true)),{used:true}],
+  [access,frames({...read,permit:false}),frames(read,{...read,check:false}),{read:true,dispatch:true,cached:false}],
+  [accounting,frames('executed','executed'),frames('blocked','executed','cached','executed'),{total:1}],
+  [policy,frames({engineering:true,explicit:false,gate:false}),frames({engineering:true,explicit:false,gate:true}),{allow:true}],
+  [visibility,frames({...visible,session:false}),frames(visible),{allow:true}],
+  [approval,frames({...positive,positive:false}),frames(positive),{allow:true}],
+  [settlement,frames({flag:'textFalse',valid:true}),frames({flag:'true',valid:true}),{allow:true}],
+  [scoring,frames({ordered:true,footer:'valid'}),frames({ordered:true,footer:'none'}),{allow:true}],
+  [binding,frames({...exact,body:false}),frames(exact),{allow:true}]
 ]
 export function suite(report=()=>{}) {
   const rows=[]

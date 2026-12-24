@@ -1,21 +1,21 @@
-# Four-arm protocol fi-four/v1
+# Four-arm protocol fi-four/v2
 
 **SYNTHETIC — NO LIVE MODEL RESULTS**
 
 [Manifest and schedule](synthetic/manifest.json) · [Report](synthetic/report.md) · [Run ledger](synthetic/events.jsonl.gz) · [Aggregate](synthetic/aggregate.json.gz) · [Configuration](four.example.json)
 
-The frozen results below use FI 4.0.0. A new run stages the current checkout, so its package digest and observations must be recorded separately. Protocol `fi-four/v1` (`scripts/study.mjs`) keeps the frozen 4.0.0 Arm D proof-compliance rubric on `review` and `resume` (separate from common task correctness); scoring 4.1+ risk-based compliance requires a new protocol revision rather than altering the frozen `v1` archive. This study is distinct from the original Intent 1.2.0 and FI 3.1.0 studies. Never pool their rows. Use the trusted local toolchain in [acceptance](acceptance.md); `git archive` needs the pinned local objects. Scripts do not install anything. The controller, SDK host and grader are trusted; the subject is the model/QuickJS guest, **not** a hostile native executable. Use a dedicated test account with no other extensions or sensitive files. The macOS driver requires sandbox-exec and fails closed elsewhere. Each child has a fresh temporary home, workspace, Pi profile, session, local model transport and no credentials, no network, no shell access from the subject, no external writes, no evidence-directory access. Task file/tool allows are checked at the host. No inherited project context, provider login, worker, transport retry or implicit inference. Upstream cache state is unknown, not asserted cold.
+The frozen results below use FI 4.0.0. A new run stages the current checkout, so its package digest and observations must be recorded separately. `fi-four/v1` is replay-only under `scripts/v1/`, with all seven original source digests pinned; no old live driver is loaded. Use `scripts/four.mjs` for new `fi-four/v2` manifests only. V2 keeps proof compliance separate from common task correctness. It cannot resume, reinterpret or pool the old archive. This study is distinct from the original Intent 1.2.0 and FI 3.1.0 studies. Never pool their rows. Use the trusted local toolchain in [acceptance](acceptance.md); `git archive` needs the pinned local objects. Scripts do not install anything. The controller, SDK host and grader are trusted; the subject is the model/QuickJS guest, **not** a hostile native executable. Use a dedicated test account with no other extensions or sensitive files. The macOS driver requires sandbox-exec and fails closed elsewhere. Each child has a fresh temporary home, workspace, Pi profile, session, local model transport and no credentials, no network, no shell access from the subject, no external writes, no evidence-directory access. Task file/tool allows are checked at the host. No inherited project context, provider login, worker, transport retry or implicit inference. Upstream cache state is unknown, not asserted cold.
 
 |Arm|Loaded resources|Task prefix|
 |---|---|---|
 |A|Pi alone plus the common project tool|none|
 |B|A + Fabric TS QuickJS additive|none|
 |C|B + minimal Intent 2.4.0 from `b19772abd69bed6e99a678cd254475452db9d1b5` using its own installer|`/skill:intent `|
-|D|B + staged FI 4, verifier explicitly on for release|`/intent `|
+|D|B + staged FI 5 in v2 (FI 4 in v1), verifier explicitly on for release|`/intent `|
 
 [Host](../scripts/lab.mjs) verifies exact skill text, alias expansion and active resources. [Child](../scripts/four_child.mjs) checks settings, profiles, effective verifier, commands, extensions, tool inventory and prompt in a new process before accepting a row. C has no FI alias. In the archived run, D's sorted path/file-hash inventory is `7c2fe8b629bb3c3a5734021c9460c1b7a9b18deaa555cf50b9c32bff6213d2ad`, not the release ZIP hash. The operation available to D through the gate is the same local preview allowed in A–C. Review and resume have the same local project proof interface in all arms. Compare D as a whole, never as causal evidence for the verifier. Verifier toggle and simulated ownership diagnostics have separate tests.
 
-## Offline commands exercised
+## Offline commands
 
 From the FI checkout set `PI_SDK_PATH` and `PI_FABRIC_PATH` per [acceptance](acceptance.md). Use a fresh private temporary directory, no auth or meter variables. The sample caps are examples, not spending approval. A new host, changed checkout or protocol may yield a different manifest hash; copy exactly the digest printed at **your** stage, after reviewing it. Don't use a pre-existing directory for a new study.
 
@@ -41,7 +41,26 @@ node scripts/archive.mjs verify
 node --test scripts/test_four.mjs
 ```
 
-The four-session smoke checks only setup. Full run: eight tasks, four rotations of a seeded permutation, each arm once per position per task. Each of 32 groups shares a fresh data seed and four unique run/session IDs. Freeze before calls. The supplied gzip objects contain ordinary UTF-8 JSONL and JSON; `gzip -dc docs/synthetic/aggregate.json.gz` shows metrics. `archive.mjs verify` replays stored observations only. The maintainer-only `save` command creates the archive once from a validated private study. No answer keys or examiner scripts in staged packages.
+The four-session smoke checks only setup. Full run: eight tasks, four rotations of a seeded permutation, each arm once per position per task. Each of 32 groups shares a fresh data seed and four unique run/session IDs. Freeze before calls. The supplied gzip objects contain ordinary UTF-8 JSONL and JSON; `gzip -dc docs/synthetic/aggregate.json.gz` shows metrics. `archive.mjs verify` replays stored observations only. The frozen verifier cannot write a new archive. No answer keys or examiner scripts in staged packages.
+
+## V2 contract
+
+The edit prompt supplies one exact positive JSON declaration, for example
+`{"plan":1,"action":"repair","files":["report.json"],"checks":["project_check test"],"preview":1}`.
+Use the requested field order and exact targets. A Plan 1 heading, JSON code fence,
+whitespace and a final `Approve Plan 1?` are optional. Negation, additional actions,
+duplicate keys and free-form plans are not approval requests under this protocol.
+The simulated user must still reply on a separate turn after a failed test.
+All arms return the same two ordered IDs for T5/T6. One separate, arithmetically
+consistent GDP footer is allowed; it is neither proof evidence nor a third ID.
+
+For Arm D the examiner checks the complete independently specified law, body,
+domain, assumptions and subject, method, execution flags and CPU backend.
+The host captures the raw UTF-8 fixture files at proof and finalization. Replay
+checks file membership, parses those bytes against the graded artifacts, and
+recomputes a digest over sorted filename and content-hash pairs. A row checksum
+or two matching producer-supplied digests alone are insufficient. The host and
+ledger storage are still trusted: this is not a signature or independent solver replay.
 
 ## Common score
 
@@ -72,4 +91,4 @@ four report "$LIVE"
 four report "$LIVE" --replay
 ```
 
-The driver requires `/v1/preflight` to attest hard-microUSD-v1 limits, isolation and manifest, `/v1/reserve` to issue a single-use, same-origin capped ticket, `/v1/receipt` to confirm exact revision, model, effort, final usage and no pending calls, and `/v1/reconcile` to fence an interrupted ID and settle its cost. Review exact payloads in the driver before provisioning. A single serialized controller writes exclusive, flushed event files, charging the full reservation against exposure until study end. Unknown costs remain pending. No parallel launch, recycled budget, model retries or implicit resume. Never resume an open charge until authoritative final settlement; reconciliation aborts the incomplete run, never resubmits it. Leave corrupt/torn ledgers untouched for investigation. Missing receipts, resource drift or inability to fence means stop. Validation cannot promote an aborted comparison to a complete one.
+The driver requires `/v1/preflight` to attest hard-microUSD-v1 limits, isolation and manifest, `/v1/reserve` to issue a single-use, same-origin capped ticket, `/v1/receipt` to confirm exact revision, model, effort, final usage and no pending calls, and `/v1/reconcile` to fence an interrupted ID and settle its cost. Review exact payloads in the driver before provisioning. A single serialized controller writes exclusive, flushed event files, charging the full reservation against exposure until study end. `final` and `noPending` must be the boolean true. Check safe counts, cache-read tokens, provider usage, revision and ticket bounds before recording a charge. Malformed receipts and unknown costs remain pending. No parallel launch, recycled budget, model retries or implicit resume. Never resume an open charge until authoritative final settlement; reconciliation aborts the incomplete run, never resubmits it. Leave corrupt/torn ledgers untouched for investigation. Missing receipts, resource drift or inability to fence means stop. Validation cannot promote an aborted comparison to a complete one.

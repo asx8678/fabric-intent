@@ -34,13 +34,19 @@ async function guarded(pin, io) {
   try { c = JSON.parse(pin); } catch { return hold("invalid pin"); }
   const shared = c?.mode === "shared";
   if (typeof (shared ? io?.dispatchIfCurrent : io?.dispatch) !== "function") return hold("missing binding");
+  if (typeof io.current !== "function") return hold("missing synchronous authority");
   const decide = live => live?.pin === pin && live.authorized === true && live.prior === "clear" &&
     (!shared || live.coordinate === true) ? evaluate(c, live.rows) : "HOLD";
+  // Never await the last check: the resource call must start on this same turn.
+  const confirm = snapshot => {
+    const first = decide(snapshot);
+    return first === "ACCEPT" ? decide(io.current()) : first;
+  };
   try {
     const {store, attempt} = shared ? io : {};
     if (shared && (!store || typeof attempt !== "string" || !attempt.trim() || !/^[a-zA-Z0-9_-]+$/.test(c.operation)))
       return hold("coordination");
-    admission = decide(await io.inspect());
+    admission = confirm(await io.inspect());
     if (admission !== "ACCEPT") return {admission};
     if (shared) {
       const key = "fi/operations/" + c.operation;
@@ -50,19 +56,19 @@ async function guarded(pin, io) {
       if (!matches(entry) || entry.value.state !== "open" || entry.value.owner !== undefined)
         return hold("not claimable");
       const ifVersion = entry.version, value = {...entry.value, state: "claimed", owner: attempt};
-      admission = decide(await io.inspect());
+      admission = confirm(await io.inspect());
       if (admission !== "ACCEPT") return {admission};
       const saved = await store.put({key, ifVersion, value});
       const owns = row => matches(row) && row.value.state === "claimed" && row.value.owner === attempt;
       if (!owns(saved) || saved.version <= ifVersion) return hold("claim uncertain; reconcile");
       claim = {key, owner: attempt, version: saved.version, operation: c.operation,
         contract: c.contract, revision: c.revision};
-      admission = decide(await io.inspect());
+      admission = confirm(await io.inspect());
       if (admission !== "ACCEPT") return {admission};
       const current = await store.get({key});
       if (!owns(current) || current.version !== claim.version) return hold("check owner");
     }
-    admission = decide(await io.inspect());
+    admission = confirm(await io.inspect());
     if (admission !== "ACCEPT") return {admission};
   } catch { return hold("inspection or claim uncertain; reconcile"); }
   if (!shared) return {admission, result: await io.dispatch(c.operation, c.revision)};

@@ -35,7 +35,7 @@ Inspect each outcome separately: even a fulfilled promise can carry a blocker.
 
 ## Fixed acceptance evaluator
 
-For a guarded operation use this block unchanged inside `fabric_exec`. Vary
+For portable work use the matching kernel block unchanged inside `fabric_exec`. Vary
 **data**, not predicates. Pin the [contract](../verification.md#acceptance-contract)
 before checks. Run independent, permitted checks with bounded `workflow.parallel`
 or `Promise.allSettled`; inspect each result. Call `guarded` inside the dependent
@@ -61,6 +61,13 @@ commands. This guards cooperating calls, not other tools or external commits.
   records. Don't echo the proposed pin, cache a verdict or rerun paid checks.
   `prior: "clear"` requires confirmed safety to start, not just no local receipt.
   If fresh observations aren't available, hold the call; don't invent `io`.
+- `current()` is **synchronous**. Return the same shape freshly obtained from
+  the live authority and current evidence, never the saved `inspect()` result.
+  The guard rechecks the complete decision after every asynchronous inspection,
+  on the callback turn. Use trusted, authority-aware resource callbacks only:
+  verify the grant, operation, identity, evidence and prior effect at actual
+  use, again after any internal yield. If the host cannot do this, **HOLD**.
+  A successful observation cannot authorize later work.
 - **Local:** `dispatch(operation, revision)` is the one reviewed call.
 - **Shared:** supply `dispatchIfCurrent({key, owner, version, operation, contract,
   revision})` only when the host can atomically check the exact claimed record
@@ -113,13 +120,19 @@ async function guarded(pin, io) {
   try { c = JSON.parse(pin); } catch { return hold("invalid pin"); }
   const shared = c?.mode === "shared";
   if (typeof (shared ? io?.dispatchIfCurrent : io?.dispatch) !== "function") return hold("missing binding");
+  if (typeof io.current !== "function") return hold("missing synchronous authority");
   const decide = live => live?.pin === pin && live.authorized === true && live.prior === "clear" &&
     (!shared || live.coordinate === true) ? evaluate(c, live.rows) : "HOLD";
+  // Never await the last check: the resource call must start on this same turn.
+  const confirm = snapshot => {
+    const first = decide(snapshot);
+    return first === "ACCEPT" ? decide(io.current()) : first;
+  };
   try {
     const {store, attempt} = shared ? io : {};
     if (shared && (!store || typeof attempt !== "string" || !attempt.trim() || !/^[a-zA-Z0-9_-]+$/.test(c.operation)))
       return hold("coordination");
-    admission = decide(await io.inspect());
+    admission = confirm(await io.inspect());
     if (admission !== "ACCEPT") return {admission};
     if (shared) {
       const key = "fi/operations/" + c.operation;
@@ -129,19 +142,19 @@ async function guarded(pin, io) {
       if (!matches(entry) || entry.value.state !== "open" || entry.value.owner !== undefined)
         return hold("not claimable");
       const ifVersion = entry.version, value = {...entry.value, state: "claimed", owner: attempt};
-      admission = decide(await io.inspect());
+      admission = confirm(await io.inspect());
       if (admission !== "ACCEPT") return {admission};
       const saved = await store.put({key, ifVersion, value});
       const owns = row => matches(row) && row.value.state === "claimed" && row.value.owner === attempt;
       if (!owns(saved) || saved.version <= ifVersion) return hold("claim uncertain; reconcile");
       claim = {key, owner: attempt, version: saved.version, operation: c.operation,
         contract: c.contract, revision: c.revision};
-      admission = decide(await io.inspect());
+      admission = confirm(await io.inspect());
       if (admission !== "ACCEPT") return {admission};
       const current = await store.get({key});
       if (!owns(current) || current.version !== claim.version) return hold("check owner");
     }
-    admission = decide(await io.inspect());
+    admission = confirm(await io.inspect());
     if (admission !== "ACCEPT") return {admission};
   } catch { return hold("inspection or claim uncertain; reconcile"); }
   if (!shared) return {admission, result: await io.dispatch(c.operation, c.revision)};
@@ -156,4 +169,118 @@ For evidence alone use `evaluate(contractObject, rows)`; never infer permission
 from its verdict. Admission isn't an effect receipt. Inspect `result` and actual
 effects separately. On rejection or lost response stop and reconcile, never
 infer non-execution or retry blindly.
+
+### Python portable guard
+
+Prefer a trusted [bound operation](pi-fabric.md#host-verification) when available.
+Otherwise use this equivalent in a Python kernel with JSON and trusted callbacks.
+Use dictionaries, a synchronous `current`, and async `inspect`, `get`, `put`,
+`dispatch` and `dispatchIfCurrent`. No kernel switch, raw store or fallback to
+unverified effects. If the kernel cannot supply these primitives, **HOLD** the
+dependent action and continue independent reads. A dispatch exception requires
+reconciliation, exactly as above.
+
+<!-- example:python-guard -->
+```python
+import json
+
+def evaluate(c, rows):
+    def text(x):
+        return isinstance(x, str) and bool(x.strip())
+    try:
+        ids, checks = c['requirements'], c['checks']
+        identity = ('operation', 'contract', 'revision')
+        if (not all(text(c[k]) for k in identity) or c['mode'] not in ('local', 'shared')
+                or not isinstance(ids, list) or not ids or not all(map(text, ids))
+                or len(set(ids)) != len(ids) or not isinstance(checks, list)
+                or not isinstance(rows, list) or len(rows) != len(checks)):
+            return 'HOLD'
+        pending, refs = {}, set()
+        for check in checks:
+            if (check['rid'] not in ids or check['id'] in pending or
+                    not all(text(check[k]) for k in ('id', 'source', 'expected'))):
+                return 'HOLD'
+            pending[check['id']] = check
+        if {check['rid'] for check in checks} != set(ids):
+            return 'HOLD'
+        verdict = 'ACCEPT'
+        for row in rows:
+            check = pending.pop(row['id'])
+            if (any(row[k] != c[k] for k in identity) or row['rid'] != check['rid']
+                    or row['source'] != check['source'] or row['status'] != 'observed'
+                    or not text(row['ref']) or row['ref'] in refs or not text(row['actual'])):
+                return 'HOLD'
+            refs.add(row['ref'])
+            if row['actual'] != check['expected']:
+                verdict = 'REVISE'
+        return verdict
+    except (KeyError, TypeError, ValueError):
+        return 'HOLD'
+
+async def guarded(pin, io):
+    hold = {'admission': 'HOLD'}
+    try:
+        if not isinstance(pin, str) or not callable(io.get('current')):
+            return hold
+        c = json.loads(pin)
+        shared = c['mode'] == 'shared'
+        dispatch = io['dispatchIfCurrent' if shared else 'dispatch']
+        if not callable(dispatch):
+            return hold
+        def decide(live):
+            if (live['pin'] != pin or live['authorized'] is not True or live['prior'] != 'clear'
+                    or (shared and live['coordinate'] is not True)):
+                return 'HOLD'
+            return evaluate(c, live['rows'])
+        def confirm(snapshot):
+            first = decide(snapshot)
+            return decide(io['current']()) if first == 'ACCEPT' else first
+        decision = confirm(await io['inspect']())
+        if decision != 'ACCEPT':
+            return {'admission': decision}
+        if shared:
+            store, owner = io['store'], io['attempt']
+            if (not isinstance(owner, str) or not owner.strip() or
+                    not all(ch in 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-' for ch in c['operation'])):
+                return hold
+            key = 'fi/operations/' + c['operation']
+            def matches(row):
+                return (row['key'] == key and type(row['version']) is int and 0 < row['version'] <= 9007199254740991
+                        and all(row['value'][k] == c[k] for k in ('contract', 'revision')))
+            def owns(row):
+                return matches(row) and row['value']['state'] == 'claimed' and row['value']['owner'] == owner
+            get, put = store['get'], store['put']
+            if not callable(get) or not callable(put):
+                return hold
+            entry = await get({'key': key})
+            if not matches(entry) or entry['value']['state'] != 'open' or 'owner' in entry['value']:
+                return hold
+            version = entry['version']
+            value = dict(entry['value'], state='claimed', owner=owner)
+            decision = confirm(await io['inspect']())
+            if decision != 'ACCEPT':
+                return {'admission': decision}
+            saved = await put({'key': key, 'ifVersion': version, 'value': value})
+            if not owns(saved) or saved['version'] <= version:
+                return hold
+            claim = dict(key=key, owner=owner, version=saved['version'], operation=c['operation'],
+                         contract=c['contract'], revision=c['revision'])
+            decision = confirm(await io['inspect']())
+            if decision != 'ACCEPT':
+                return {'admission': decision}
+            current = await get({'key': key})
+            if not owns(current) or current['version'] != claim['version']:
+                return hold
+        decision = confirm(await io['inspect']())
+        if decision != 'ACCEPT':
+            return {'admission': decision}
+    except Exception:
+        return {'admission': 'HOLD', 'reason': 'inspection or claim uncertain; reconcile'}
+    if not shared:
+        return {'admission': 'ACCEPT', 'result': await dispatch(c['operation'], c['revision'])}
+    reply = await dispatch(claim)
+    if not isinstance(reply, dict) or reply.get('admitted') is not True:
+        return hold
+    return {'admission': 'ACCEPT', 'result': reply.get('result')}
+```
 

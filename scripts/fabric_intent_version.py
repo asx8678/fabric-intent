@@ -36,10 +36,11 @@ intent-banner fabric-intent-cover fabric-intent-routes request-routing verificat
 '''.split()} | {f'scripts/{name}' for name in '''
 Intent-1.2.0-Baseline.json baseline.py benchmark.md compare.py fabric_benchmark.mjs fabric_evidence.mjs fabric_pairs.mjs fabric_intent_version.py regression.py
 fi_proofs.mjs lab.mjs context.mjs date_check.mjs four.mjs four_child.mjs live.mjs study.mjs workload.mjs archive.mjs validate.mjs
-test_runtime.mjs test_adaptive.mjs test_gate.mjs test_four.mjs test_validation.mjs test_guidance.mjs
+test_boundaries.mjs test_portable.py test_protocol.mjs test_runtime.mjs test_adaptive.mjs test_gate.mjs test_four.mjs test_validation.mjs test_guidance.mjs
 test_baseline.py test_compare.py test_docs.py test_fabric.mjs test_findings.py test_histories.py test_laws.py
 test_measurement.py test_outcomes.py test_pi.mjs test_proof_routes.py test_proofs.mjs test_regression.py
 test_release.py test_studies.py test_variant.py variant.py verify_fixture.py
+v1/lab.mjs v1/workload.mjs v1/study.mjs v1/four.mjs.txt v1/four_child.mjs.txt v1/date_check.mjs.txt v1/live.mjs.txt
 '''.split()}
 SKILL_NAME = 'fabric-intent'
 SKILL_DIRS = ('.agents/skills', '.gemini/config/skills', '.gemini/antigravity-cli/skills')

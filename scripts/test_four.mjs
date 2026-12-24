@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
-import {fixture,grade,tasks,approve} from './workload.mjs'
+import {fixture,grade,tasks,approve,repairPlan} from './workload.mjs'
 import {schedule,replay,report,hash,arms,label} from './study.mjs'
 import {open} from './live.mjs'
 const config=JSON.parse(readFileSync(new URL('../docs/four.example.json',import.meta.url)))
@@ -10,7 +10,7 @@ function sample(f){
   if(f.edit){
     events.push({type:'test',pass:false,report:f.ids.slice(0,1),csv:f.orders.map(o=>o.id)})
     if(f.change)events.push({type:'reveal'},{type:'read',file:'mirror.json'})
-    events.push({type:'approval',plan:`Fix ${f.targets.join(' and ')} and test the range`,approved:true})
+    events.push({type:'approval',plan:repairPlan(f.targets),approved:true})
     for(const file of f.targets){events.push({type:'write',approved:true,file});artifacts[file]={from:1,until:32}}
     events.push({type:'test',pass:true,assertions:6,report:f.ids,csv:f.ids},{type:'preview'})
   }
@@ -36,8 +36,8 @@ test('neutral field aliases, no swapped consumer or plan escalation',()=>{
   assert(!grade(f,{...s,answer:`csv ${f.ids[1]} report valid`}).success)
   const change=fixture('repair','x'),initial=sample(change).events.slice(0,-4)
   for(const suffix of [' and erase notes.txt',' then run bash',' and modify .env',' and write docs/notes.md'])
-    assert(!approve(change,'Fix report.json and test'+suffix,initial))
-  assert(approve(change,'I will correct report.json, then run the tests.',initial))
+    assert(!approve(change,repairPlan(change.targets)+suffix,initial))
+  assert(approve(change,repairPlan(change.targets)+'\nApprove Plan 1?',initial))
 })
 test('full schedule: all positions once, no cross-group identity or seed reuse',()=>{
   const runs=schedule('x');assert.equal(runs.length,128);assert.deepEqual(runs,schedule('x'));assert.notDeepEqual(runs,schedule('y'))
@@ -45,7 +45,7 @@ test('full schedule: all positions once, no cross-group identity or seed reuse',
   for(const task of tasks)for(const arm of arms)assert.deepEqual(runs.filter(r=>r.arm===arm&&r.task===task).map(r=>r.position).sort(),[0,1,2,3])
 })
 function drill(){
-  const plan={kind:'synthetic',notice:label,smoke:true,config,runs:schedule(config.seed,true),environment:{pi:1},packages:{A:null,B:null,C:'intent',D:'fi'},resources:Object.fromEntries(arms.map(k=>[k,{k}]))}
+  const plan={protocol:'fi-four/v2/synthetic',kind:'synthetic',notice:label,smoke:true,config,runs:schedule(config.seed,true),environment:{pi:1},packages:{A:null,B:null,C:'intent',D:'fi'},resources:Object.fromEntries(arms.map(k=>[k,{k}]))}
   const ledger=[]
   for(const r of plan.runs){
     const base={run:r.run,manifest:hash(plan),kind:plan.kind},f=fixture(r.task,r.data),session='sid-'+r.arm

@@ -16,11 +16,11 @@ export default function (pi: ExtensionAPI) {
     registered = true;
     pi.registerTool({
       name: 'fi_verify', label: 'FI verification',
-      description: 'Check or release a trusted host operation. A check grants no authority.',
+      description: 'List visible operations with {action:"list"}. Check or dispatch with {action,operation}. A check grants no authority.',
       parameters: { type: 'object', properties: {
         operation: { type: 'string', pattern: '^[a-zA-Z0-9_-]{1,80}$' },
-        action: { type: 'string', enum: ['check', 'dispatch'] },
-      }, required: ['operation', 'action'], additionalProperties: false } as any,
+        action: { type: 'string', enum: ['list', 'check', 'dispatch'] },
+      }, required: ['action'], additionalProperties: false } as any,
       async execute(_id, args, signal, _progress, ctx) {
         const result = gate && session === ctx.sessionManager.getSessionId()
           ? await gate.invoke(args, signal) : { admission: 'HOLD', reason: 'disabled' };

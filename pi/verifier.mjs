@@ -8,18 +8,62 @@ const text=x=>typeof x==='string' && x.trim()!=='' && x.length<=4096
 const id=x=>text(x)&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)
 const hold=(reason,failed=[])=>({admission:'HOLD',reason,failed})
 const hash=x=>createHash('sha256').update(x).digest('hex')
-function fingerprint(paths){
+// Only the trusted runner knows execution identity. Rows and calls are not 1:1.
+function accounting(){
+  const receipts=new Map(),proofs=new Map(),covered=new Set()
+  let complete=true,finished=true
+  function begin(plan){
+    finished=false
+    for(const c of plan.checks)if(c.kind==='proof')proofs.set(c.id,c.rid)
+  }
+  function record(rid,e){
+    if(![...proofs.values()].includes(rid)||!id(e?.id)||!id(e.method)||
+       !['proved','refuted','failed','unknown','cached','blocked'].includes(e.outcome)){
+      complete=false;return
+    }
+    const backend=['CPU','GPU','mixed'].includes(e.backend)?e.backend:'unknown'
+    const prior=receipts.get(e.id)
+    if(prior){
+      if(prior.method!==e.method||prior.backend!==backend||prior.outcome!==e.outcome)complete=false
+      else if(!prior.requirements.includes(rid))prior.requirements.push(rid)
+    }else if(receipts.size<128){
+      receipts.set(e.id,{id:e.id,method:e.method,backend,outcome:e.outcome,requirements:[rid]})
+    }else complete=false
+  }
+  function finish(rows,context){
+    if(!Array.isArray(rows)||rows.length>64)return
+    for(const row of rows){
+      const rid=proofs.get(row?.id)
+      if(!rid)continue
+      if(!equal(row.context,context)||!row.execution){complete=false;continue}
+      covered.add(row.id);record(rid,row.execution)
+    }
+    finished=covered.size===proofs.size
+  }
+  function summary(){
+    const executions=[...receipts.values()].map(e=>({...e,requirements:[...e.requirements]}))
+    const cacheHits=executions.filter(e=>e.outcome==='cached').length
+    const blocked=executions.filter(e=>e.outcome==='blocked').length
+    return {runs:complete&&finished?executions.length-cacheHits-blocked:null,cacheHits,blocked,executions}
+  }
+  return {begin,record,finish,summary}
+}
+
+function fingerprint(paths,authorize){
   if(!Array.isArray(paths)||!paths.length||paths.length>128)throw Error('inputs')
   let total=0
   return hash(JSON.stringify(paths.map(p=>{
+    authorize()
     const stat=lstatSync(p,{bigint:true})
     if(!stat.isFile()||stat.nlink!==1n||realpathSync(p)!==p||(total+=Number(stat.size))>16_777_216)throw Error('input')
+    authorize()
     return [p,String(stat.dev),String(stat.ino),String(stat.ctimeNs),hash(readFileSync(p))]
   })))
 }
 // The binding owns the exhaustive dependency manifest, grant generation, independent
 // sources and service journal. Unknown/missing data never falls back to ambient tools.
-function snapshot(host,operation){
+function snapshot(host,operation,authorize){
+  authorize()
   const raw=host.describe(), plan=structuredClone(raw)
   if(plan.operation!==operation||![plan.task,plan.target,plan.scope,plan.contract,plan.generation].every(text)||
     !Array.isArray(plan.checks)||!plan.checks.length||plan.checks.length>64||
@@ -33,7 +77,7 @@ function snapshot(host,operation){
     if(!plan.checks.some(c=>c.kind==='assertion'))throw Error('consumer coverage')
     if(!plan.checks.some(c=>c.kind==='proof'))throw Error('proof coverage')
   }
-  plan.revision=fingerprint(plan.inputs)
+  plan.revision=fingerprint(plan.inputs,authorize)
   const pin=JSON.stringify(plan)
   if(pin.length>131072)throw Error('oversize')
   return {plan,pin}
@@ -42,8 +86,25 @@ export function verifier(binding,session){
   const operations=Object.freeze([...binding.keys()])
   if(!text(session)||!operations.length||operations.length>32||!operations.every(id))throw Error('bad binding')
   const lifetime=new AbortController(),busy=new Set(),cache=new Map(),uncertain=new Set()
-  const current=(host,op,pin,signal)=>!signal.aborted && binding.get(op)===host && snapshot(host,op).pin===pin
+  function list(){
+    if(lifetime.signal.aborted)return hold('disabled')
+    const visible=[]
+    for(const operation of operations){
+      try{
+        const host=binding.get(operation),description=host?.discover?.(session,operation)
+        if(binding.get(operation)===host&&text(description)&&description.length<=160&&!/[\x00-\x1f\x7f]/.test(description))
+          visible.push({operation,description})
+      }catch{} // Not explicitly visible. Never fingerprint inputs for discovery.
+    }
+    return lifetime.signal.aborted?hold('disabled'):{operations:visible}
+  }
   async function invoke(args,external){
+    if(args?.action==='list'&&Object.keys(args).length===1)return external?.aborted?hold('cancelled'):list()
+    const meter=accounting()
+    const result=await execute(args,external,meter)
+    return args?.action==='check'?{...result,telemetry:meter.summary()}:result
+  }
+  async function execute(args,external,meter){
     const {operation:op,action}=args??{}
     if(!operations.includes(op)||!['check','dispatch'].includes(action)||Object.keys(args).length!==2)return hold('unsupported request')
     if(busy.has(op))return hold('operation pending')
@@ -62,15 +123,26 @@ export function verifier(binding,session){
     }
     let claimed=false,blocked=false
     try {
-      const host=binding.get(op), {plan,pin}=snapshot(host,op)
+      // Every admitted attempt consumes the old receipt, even an aborted replacement.
+      const evidence=cache.get(op)
+      cache.delete(op)
+      signal.throwIfAborted()
+      const host=binding.get(op)
+      if(action==='dispatch'&&(!evidence||evidence.host!==host))return hold('run fresh checks')
+      const authorize=()=>{
+        if(signal.aborted||performance.now()>deadline||!host||binding.get(op)!==host||
+           host.canCheck?.(op)!==true||signal.aborted||binding.get(op)!==host)throw Error('input access denied')
+      }
+      const {plan,pin}=snapshot(host,op,authorize)
+      const current=()=>snapshot(host,op,authorize).pin===pin
       const attempt=randomUUID(), context={session,operation:op,contract:plan.contract,revision:plan.revision,attempt}
-      if(!current(host,op,pin,signal))return hold('revalidate inputs')
+      if(!current())return hold('revalidate inputs')
       if(action==='check'){
-        cache.delete(op)
-        if(host.canCheck?.(op)!==true)return hold('check not authorized')
-        // Trusted code observes the actual outputs, never the expected values passed by an agent.
-        const observations=await bounded(()=>host.observe(Object.freeze({...context}),signal))
-        if(!current(host,op,pin,signal)||host.canCheck(op)!==true)return hold('inputs or check grant changed')
+        authorize()
+        meter.begin(plan)
+        const observations=await bounded(()=>host.observe(Object.freeze({...context}),signal,meter.record))
+        meter.finish(observations,context)
+        if(!current())return hold('inputs or check grant changed')
         if(!Array.isArray(observations)||observations.length>64)return hold('repeat complete checks')
         const rows=[], failed=[], seen=new Set(),gaps=[]
         for(const o of observations){
@@ -90,8 +162,7 @@ export function verifier(binding,session){
         if(verdict==='ACCEPT')cache.set(op,{pin,rows,host})
         return {verdict,failed,attempt,observed:rows.length}
       }
-      const evidence=cache.get(op);cache.delete(op)
-      if(!evidence||evidence.pin!==pin||evidence.host!==host)return hold('run fresh checks')
+      if(evidence.pin!==pin)return hold('run fresh checks')
       if(uncertain.has(op)){
         if(typeof host.reconcile!=='function'||await bounded(()=>host.reconcile(op,signal))!=='confirmed-absent-no-retries')return hold('reconcile operation ID')
         uncertain.delete(op)
@@ -99,26 +170,26 @@ export function verifier(binding,session){
       const inspect=()=>{
         const state=host.inspect(op)
         let ok=false
-        try {ok=host.canCheck?.(op)===true&&current(host,op,pin,signal)&&performance.now()<=deadline&&state?.owner===true}catch {}
+        try {ok=current()&&state?.owner===true}catch {}
         return {pin,rows:evidence.rows,authorized:ok&&state?.authorized===true,prior:ok&&state?.prior==='clear'?'clear':'unknown',coordinate:ok&&state?.coordinate===true}
       }
-      const requireLive=()=>{
+      // guarded calls this synchronously after every awaited inspection, immediately
+      // before the store/dispatch callback; no other promise runs in between.
+      const confirm=()=>{
         const live=inspect()
-        if(!live.authorized||live.prior!=='clear'||(plan.mode==='shared'&&!live.coordinate)){
-          blocked=true
-          throw Error(plan.mode==='shared'&&!live.coordinate?'coordination':'live authority or prior')
-        }
+        if(!live.authorized||live.prior!=='clear'||(plan.mode==='shared'&&!live.coordinate))blocked=true
+        return live
       }
       const call=key=>typeof host[key]==='function'?async (...values)=>{
-        requireLive();uncertain.add(op)
+        uncertain.add(op)
         const answer=await host[key](...values,signal)
         return answer
       }:undefined
       const store=host.store&&{
-        get:a=>{requireLive();return host.store.get(a,signal)},
-        put:a=>{requireLive();claimed=true;return host.store.put(a,signal)},
+        get:a=>host.store.get(a,signal),
+        put:a=>{claimed=true;return host.store.put(a,signal)},
       }
-      const outcome=await bounded(()=>guarded(pin,{inspect,store,attempt,dispatch:call('dispatch'),dispatchIfCurrent:call('dispatchIfCurrent')}))
+      const outcome=await bounded(()=>guarded(pin,{inspect,current:confirm,store,attempt,dispatch:call('dispatch'),dispatchIfCurrent:call('dispatchIfCurrent')}))
       // Admission does not imply delivery. Even a timeout consumes the evidence.
       if(outcome.admission==='ACCEPT')return {admission:'ACCEPT',completed:outcome.result?.committed===true,attempt}
       if(!claimed&&blocked)return hold('recheck prerequisites and authority')

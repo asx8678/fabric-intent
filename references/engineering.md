@@ -6,7 +6,7 @@ adds no permissions, required files, background jobs or extra approval stage.
 
 ## Establish the contract
 
-Before edits, identify the expected behavior, its source, affected consumers and a control. Use the [core verification rules](../SKILL.md#establish-what-would-count) to choose evidence. A routine repair needs a reproducible check, not a proof table. For a rule over histories, state the assumptions, legal trigger and what would refute it. Keep any required proof bound to the final revision.
+Before edits, identify the expected behavior, its source, affected consumers and a control. Use the [core verification rules](../SKILL.md#establish-what-would-count) to choose evidence. Substantive engineering requires checked local GDP-wired proofs as well as independent consumer checks, even with interception off. For a rule over histories, state the assumptions, legal trigger and what would refute it. Keep any required proof bound to the final revision.
 
 ## Choose the work
 
@@ -29,7 +29,7 @@ another's inputs. Wait for actual prerequisite results, not just task completion
 | One local defect | Reproduce through the affected entry point, repair in scope and recheck with a neighboring control. |
 | A separate required consumer | Run the same cases through that path too. A shared helper passing doesn't establish either integration. |
 | A visible interaction or speed target | Observe the actual interaction or [measure matched workloads](verification.md#measurements). An isolated unit test can't establish the user outcome. |
-| A rule over inputs or histories | Derive [laws](formal-verification.md). Use [GDP-wired](adapters/gdp-wired.md) when useful or required. Check a legal failure and valid control against the real consumer, not just a model. |
+| A rule over inputs or histories | Derive [laws](formal-verification.md). Use [GDP-wired](adapters/gdp-wired.md) for substantive engineering. Check a legal failure and valid control against the real consumer, not just a model. |
 | A missing prerequisite | Use a permitted equivalent observation if it answers the same question. Otherwise keep that claim open. Continue independent checks. |
 
 Preserve required methods even when another check would be cheaper. Fit the

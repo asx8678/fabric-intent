@@ -7,9 +7,9 @@ import {spawnSync} from 'node:child_process'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {root,environment,sha,inventory} from './lab.mjs'
 const hash=x=>sha(JSON.stringify(x))
-const cpu='0.75.0',source='4b213adff3b4a08691423f30a30228361ea7ff2a3561cb31436ce75852c09d30'
-const families={alias:2,verdict:1,fresh:5,join:5,fence:3,delivery:4,reserve:3,group:6,A:3,B:3,writers:1,fair:1}
-const counts=Object.keys(families).slice(0,8)
+const cpu='0.75.0',source='31e152ed14008bab22d0796f5b4af7451b419d4efd3a754c04f66666316c0535'
+const families={alias:2,verdict:1,fresh:5,join:5,fence:3,delivery:4,reserve:3,group:6,boundary:2,access:3,accounting:2,policy:1,visibility:1,approval:1,settlement:1,scoring:1,binding:1,A:3,B:3,writers:1,fair:1}
+const counts=Object.keys(families).slice(0,17)
 const proofFile=join(root,'scripts/fi_proofs.mjs')
 export function preflight(){
   const url=import.meta.resolve('gdp-wired'),base=fileURLToPath(new URL('../../',url))
@@ -21,8 +21,8 @@ export function preflight(){
   assert.equal(realpathSync(fileURLToPath(url)),realpathSync(join(base,'dist/core/dsl.js')))
   assert.equal(sha(readFileSync(proofFile)),source,'review FI proof source and coverage pin')
   assert.equal(sha(readFileSync(join(root,'scripts/test_proofs.mjs'))),'669222c870235654fab2bb809f0107d5be00e6bf1a56fa37c50923f4b03b6aac')
-  assert.equal(sha(readFileSync(join(root,'scripts/test_validation.mjs'))),'a8c5221e261332a4de2db6212d225091ad7df079bbce226c9200e3e1df9ba613')
-  assert.equal(sha(readFileSync(join(root,'scripts/date_check.mjs'))),'b838da4078859f9fc8633fea2cf91811aa7defa685a84a985582a27f0a06a00c')
+  assert.equal(sha(readFileSync(join(root,'scripts/test_validation.mjs'))),'e06fd69c03e35da4f9fed31a44d12dbebdb9454b0d1f88f55fef71d8e5480cfa')
+  assert.equal(sha(readFileSync(join(root,'scripts/date_check.mjs'))),'0d95d2b2fcc64403ee9168c1592b641f556e8b9bc009ce8bbdd91b28ca99b30c')
   return hash([readFileSync(proofFile,'utf8'),cpu])
 }
 export function requireCoverage(rows,revision){
@@ -38,10 +38,10 @@ export function requireCoverage(rows,revision){
     if(r.broken){assert(counts.includes(r.subject)&&r.stuck==='sat'&&r.checked===false&&r.proven===false);refuted++}
     else {assert(r.proven===true&&r.checked===true&&!r.stuck,'unchecked required proof');proved+=r.names.length}
   }
-  assert.equal(proved,37);assert.equal(refuted,8)
+  assert.equal(proved,50);assert.equal(refuted,17)
   // Pin the reviewed family order and complete law identities independently of
   // names in the result. This is a coverage check, never proof of execution.
-  assert.equal(sha(rows.map(row=>JSON.stringify(row)+'\n').join('')),'ecee233478e5c1c6f70f8dff23d5259182a91e899d0030ecff2e7a748776e4ff','substituted statements')
+  assert.equal(sha(rows.map(row=>JSON.stringify(row)+'\n').join('')),'1bed10a8cee242eff5d806ef2c8d76cd6167b4b9d8c57155aa82b69bdda2f616','substituted statements')
   return {proved,refuted}
 }
 export function terminal(result){
@@ -76,17 +76,17 @@ function main(){
       for(const args of [['scripts/regression.py','selftest'],['scripts/verify_fixture.py','selftest'],['-m','unittest','discover','-s','scripts','-v']]){
         const text=run(['python3','-B',...args],120,true)
         if(args[0]==='-m'){
-          assert(Number(text.match(/Ran (\d+) tests/)?.[1])>=180&&/\nOK\s*$/.test(text),'empty or skipped Python controls')
+          assert(Number(text.match(/Ran (\d+) tests/)?.[1])>=181&&/\nOK\s*$/.test(text),'empty or skipped Python controls')
         }
         console.log(args.join(' '),text.trim().slice(-160))
       }
-      const suites=['test_pi','test_fabric','test_gate','test_adaptive','test_runtime','test_validation','test_four','test_guidance'].map(k=>'scripts/'+k+'.mjs')
+      const suites=['test_pi','test_fabric','test_gate','test_adaptive','test_runtime','test_validation','test_four','test_guidance','test_boundaries','test_protocol'].map(k=>'scripts/'+k+'.mjs')
       const out=run([process.execPath,'--test','--test-concurrency=1',...suites],240)
       assert.equal((out.match(/GDP-date true true/g)??[]).length,4);assert.equal((out.match(/GDP-date false false/g)??[]).length,4)
       for(const family of ['relational','trial-control'])for(const verdict of ['true','false']){
         assert.equal(out.split(`GDP-${family} ${verdict}`).length-1,2,'missing checked positive or negative control')
       }
-      console.log('integration',testReport(out,184),'CPU date calls',8,'relational',4,'trial controls',4)
+      console.log('integration',testReport(out,196),'CPU date calls',8,'relational',4,'trial controls',4)
       console.log(run([process.execPath,'scripts/archive.mjs','verify']).trim())
     }
     assert.equal(preflight(),revision);assert.equal(fingerprint(),start,'candidate changed during validation');console.log('bound candidate',start)

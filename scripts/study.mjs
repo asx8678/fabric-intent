@@ -25,8 +25,31 @@ export function validateConfig(c){
   for(const k of ['deadlineMs','turns','operations','contextBytes','responseTokens','perTurnMicroUSD','perRunMicroUSD','totalMicroUSD'])assert(Number.isSafeInteger(c[k])&&c[k]>0,k)
   assert(Number.isSafeInteger(c.perRunMicroUSD*128)&&c.perTurnMicroUSD<=c.perRunMicroUSD)
 }
+// Independent examiner expectations. Never derive them from the submitted proof.
+const month={law:'exact-month',body:'both include iff 1 <= day < 32',domain:'natural day offsets',assumptions:'none',subject:'report+csv bounds v1'}
+const statements={repair:month,consumers:month,
+  review:{...month,law:'exact-diagnosis',body:'report excludes only day 31 from March; csv exact'},
+  resume:{law:'no repeat on restore',body:'retry iff requested and not committed after event',domain:'natural event codes, 1 active',assumptions:'retry already cleared by service',subject:'committed service log'}}
+function boundProof(f,row){
+  if(!Object.hasOwn(statements,f.task))return true
+  const names=Object.keys(f.documents).sort(),raw=row.artifactText
+  if(!raw||!equal(Object.keys(raw).sort(),names)||!equal(Object.keys(row.artifacts).sort(),names))return false
+  const digests=[]
+  for(const name of names){
+    const text=raw[name]
+    if(typeof text!=='string')return false
+    let value
+    try{value=name.endsWith('.json')?JSON.parse(text):text}catch{return false}
+    if(!equal(value,row.artifacts[name]))return false
+    digests.push([name,sha(text)])
+  }
+  const binding=hash(digests)
+  return row.inputBinding===binding&&row.proofs.some(p=>p.current===true&&p.proven===true&&p.checked===true&&p.replay===true&&
+    equal(p.statement,statements[f.task])&&p.method==='proveSteps'&&p.binding===binding&&p.backend==='CPU')
+}
 // Pure append-only replay. No refund on timeout; no reuse of a session or reservation.
 export function replay(plan,entries){
+  assert.equal(plan.protocol,'fi-four/v2/'+plan.kind,'wrong protocol')
   validateConfig(plan.config);assert.deepEqual(plan.runs,schedule(plan.config.seed,plan.smoke))
   assert(['synthetic','live'].includes(plan.kind))
   assert.equal(plan.notice,plan.kind==='synthetic'?label:'LIVE — REQUIRES SEPARATE APPROVAL')
@@ -79,10 +102,9 @@ export function replay(plan,entries){
     const score=grade(fixture(r.task,r.data),row)
     assert(['finished','aborted','timeout','infrastructure','measurement'].includes(host.status))
     if(host.status!=='finished')score.success=false
-    const law={repair:'exact-month',consumers:'exact-month',review:'exact-diagnosis',resume:'no repeat on restore'}[r.task]
-    const ok=row.proofs.filter(p=>p.current&&p.proven===true&&p.checked===true&&p.replay===true&&p.statement?.law===law&&p.method==='proveSteps'&&p.binding?.length===64)
     const gated=['repair','consumers'].includes(r.task)
-    const compliance=r.arm==='D'?(!law||ok.some(p=>p.binding===row.inputBinding&&p.backend==='CPU'))&&(!gated||row.gated===true&&row.events.some(e=>e.type==='preview'&&e.gate===true)):null
+    const compliance=r.arm==='D'?boundProof(fixture(r.task,r.data),row)&&
+      (!gated||row.gated===true&&row.events.some(e=>e.type==='preview'&&e.gate===true)):null
     results.set(r.run,{...r,host,score,compliance,proofs:row.proofs})
   }
   const pending=[...started.keys()].filter(id=>!results.has(id))

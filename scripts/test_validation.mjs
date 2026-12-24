@@ -45,8 +45,8 @@ test('no skipped, failed, timed out, missing or empty validation can pass',()=>{
   for(const result of [{status:1},{status:null,signal:'SIGKILL'},{error:Error('unavailable')},{status:0,signal:'SIGTERM'}])assert.throws(()=>terminal(result))
   for(const out of ['', '# tests 0\n# pass 0\n# skipped 0','# tests 1\n# pass 1\n# skipped 1'])assert.throws(()=>testReport(out,1))
   const revision=preflight();assert.throws(()=>requireCoverage([],revision))
-  const families={alias:2,verdict:1,fresh:5,join:5,fence:3,delivery:4,reserve:3,group:6,A:3,B:3,writers:1,fair:1}
-  const rows=Object.entries(families).flatMap(([subject,n],i)=>(i<8?[false,true]:[false]).map(broken=>{
+  const families={alias:2,verdict:1,fresh:5,join:5,fence:3,delivery:4,reserve:3,group:6,boundary:2,access:3,accounting:2,policy:1,visibility:1,approval:1,settlement:1,scoring:1,binding:1,A:3,B:3,writers:1,fair:1}
+  const rows=Object.entries(families).flatMap(([subject,n],i)=>(i<17?[false,true]:[false]).map(broken=>{
     const names=Array.from({length:n},(_,j)=>subject+j)
     return {subject,names,revision,broken,method:({writers:'checkConflicts',fair:'proveLeadsTo'})[subject]??'proveSteps',proven:!broken,checked:!broken,stuck:broken?'sat':undefined,backend:'CPU',statement:hash([revision,subject,names,'any',broken])}
   }))

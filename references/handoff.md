@@ -34,7 +34,7 @@ Keep the actor, environment, permitted actions and limits distinct. State
 any grant the user gave the recipient, including its limits. For example,
 permission to run a synthetic staging dry run neither permits production
 access nor transfers your own edit approval. A role or copied prompt isn't
-proof of live access. Carry selected policies and required methods explicitly;
+proof of live access. For substantive engineering pass mandatory local GDP-wired proofs, broken and valid controls and final consumer checks to the recipient. Carry selected policies and required methods explicitly;
 don't assume shared skills or tools. Preserve whether review
 is before or after the action. Don't invent a checkpoint if timing is unspecified.
 Require confirmation only for a wider grant or a governing rule. Include

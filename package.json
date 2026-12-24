@@ -1,9 +1,9 @@
 {
   "name": "fabric-intent",
-  "version": "4.1.2",
+  "version": "5.0.0",
   "license": "MIT",
   "scripts": {
-    "test": "node --test scripts/test_gate.mjs scripts/test_adaptive.mjs scripts/test_guidance.mjs && python3 -B -m unittest discover -s scripts -p test_docs.py && python3 -B scripts/regression.py selftest",
+    "test": "node --test scripts/test_gate.mjs scripts/test_adaptive.mjs scripts/test_guidance.mjs scripts/test_boundaries.mjs scripts/test_four.mjs scripts/test_protocol.mjs && python3 -B -m unittest discover -s scripts -p test_docs.py && python3 -B -m unittest scripts.test_portable && python3 -B scripts/regression.py selftest",
     "test:release": "node scripts/validate.mjs",
     "benchmark:context": "node scripts/context.mjs"
   },

@@ -1,6 +1,6 @@
-![Fabric Intent 4.1 — From request to verified result](docs/images/fabric-intent-cover.svg)
+![Fabric Intent 5.0 — From request to verified result](docs/images/fabric-intent-cover.svg)
 
-# Fabric Intent 4.1.2
+# Fabric Intent 5.0.0
 
 Fabric Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
@@ -44,7 +44,7 @@ For code changes, Fabric Intent normally follows a gated loop: investigate read-
 
 ## How a repair adapts to the task
 
-Fabric Intent asks the agent to work backward from the behavior you need. Start with the [engineering guide](references/engineering.md) for repairs. Add verification guidance for linked checks, and load proof guides only when a proof is useful or required. Within an approved scope the agent may invent or change its route; no workflow template is required.
+Fabric Intent asks the agent to work backward from the behavior you need. Start with the [engineering guide](references/engineering.md) for repairs. Add verification guidance for linked checks, and load both proof guides for substantive engineering. Within an approved scope the agent may invent or change its route; no workflow template is required.
 
 - **Report only:** check the missing order and both neighboring boundaries through the report. If a new test is needed, include it in the plan. After approval, show the original failure, repair the filter and rerun the same checks.
 - **Report and CSV:** if the export has its own filter, check the same orders in the exported file. A passing report cannot verify the CSV.
@@ -54,9 +54,9 @@ If a fix fails, the agent should identify what another attempt would distinguish
 
 ## What changes for existing users
 
-In 4.1, ordinary repairs and reviews can be accepted without a solver. For the March bug, reproduce the missing order and verify the boundaries through the report and any affected export. For a payment retry, also consider whether **any** sequence of timeouts and restarts could charge twice. That's where a formal check helps. Proofs explicitly required by you, the project or a bound engineering gate remain mandatory.
+Checked local GDP-wired proofs are mandatory for substantive engineering, including reviews and repairs, with or without Pi. For the March bug, reproduce the missing order, prove the interval rule, challenge it with the old boundary and a valid control, then verify report and export membership independently. Keep investigating if blocked; do not accept a claim without its required proof. Pure lookups, version replies and wording-only edits proceed without a solver.
 
-[Pi host verification](docs/runtime.md) is separate and off by default. A trusted project binding can gate a specific operation; `/fi-verify status`, `/fi-verify on` and `/fi-verify off` inspect or change that session. Other tools are not intercepted. Turning the gate off does not waive a required proof. The archived [context measurements](docs/context.json) and [four-arm rehearsal](docs/four.md) describe 4.0, not live model results or a 4.1 comparison.
+[Pi host verification](docs/runtime.md) is separate and off by default. A trusted project binding can gate a specific operation; `/fi-verify status`, `/fi-verify on` and `/fi-verify off` inspect or change that session. Other tools are not intercepted. Turning the gate off does not waive a required proof. The archived [context measurements](docs/context.json) and [four-arm rehearsal](docs/four.md) describe 4.0, not live model results or a 5.0 comparison.
 
 ## Why passing tests are not enough
 
@@ -88,7 +88,7 @@ For this revision, run `pi install .` from a trusted checkout that contains the 
 pi install git:github.com/asx8678/fi
 ```
 
-The Git branch can differ from a local build. In an open Pi session, run `/reload`, then `/intent version`. This revision reports `Fabric Intent v4.1.2`. A version string does not verify file contents.
+The Git branch can differ from a local build. In an open Pi session, run `/reload`, then `/intent version`. This revision reports `Fabric Intent v5.0.0`. A version string does not verify file contents.
 
 The package includes the [skill](SKILL.md), a [command menu entry](pi/intent.md), and a [small Pi extension](pi/intent.ts). Interactive and RPC prompts and the SDK’s `steer` and `followUp` queues expand `/intent` as `/skill:fabric-intent` before template parsing. Quotes, embedded newlines and images follow Pi’s skill path.
 
@@ -144,9 +144,9 @@ You can install and use the core skill without [gdp-wired](https://gdpwired.dev)
 
 ## Formal verification with gdp-wired
 
-Fabric Intent uses [gdp-wired](references/adapters/gdp-wired.md) when a proof or counterexample can settle a rule, such as a spending cap, concurrent update or permission check. It uses the first trusted, capable route your permissions allow. For npm, resolution starts in the calling project. No GPU is required. If optional proof is unavailable or inconclusive, the agent can use other decisive evidence, but cannot claim a guarantee it hasn't established.
+Fabric Intent uses [gdp-wired](references/adapters/gdp-wired.md) for substantive engineering. It uses the first trusted, capable route your permissions allow. For npm, resolution starts in the calling project. No GPU is required. An unavailable or inconclusive required proof holds only dependent acceptance.
 
-For solver work or a required proof, the report includes the number of actual runs and the CPU/GPU split when the format allows. Blocked attempts don't count. Ordinary work has no solver footer.
+For solver work or a required proof, the report includes the number of actual runs and the CPU/GPU split when the format allows. Blocked attempts don't count. Pure lookups have no solver footer. Missing telemetry is not zero.
 
 Without tools, Fabric Intent skips discovery and uses the evidence available. A direct argument can settle a mathematical question, but it cannot fulfill a required solver run. Fabric Intent reports that gap separately.
 
@@ -174,7 +174,7 @@ If you used the original Intent, the new Pi command `/intent` loads **Fabric Int
 
 The [core skill](SKILL.md) works on its own. Fabric Intent loads specialized guides only when needed:
 
-- [What changed in 4.1.2](CHANGELOG.md#412) — Verifier hardening, adapter-first checks, doc fixes and MIT license
+- [What changed in 5.0.0](CHANGELOG.md#500) — Mandatory engineering proofs, guarded callbacks, scoped discovery and four-arm v2
 - [Testing and release checks](docs/acceptance.md) — `npm test` for routine work, `npm run test:release` for the full offline suite
 - [Engineering](references/engineering.md) — choose checks, reproduce a bug, verify a repair and handle interruptions
 - [Pi Fabric adapter](references/adapters/pi-fabric.md) — dynamic discovery, execution, and recovery in Fabric
@@ -198,7 +198,7 @@ Use a disposable skills root and a [verified Intent 1.2.0 source export](scripts
 python3 -B scripts/fabric_intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 4.1.2 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 5.0.0 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
 
 </details>
 

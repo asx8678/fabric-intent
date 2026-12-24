@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 export async function open(plan,digest,opt){
   const c=plan.config
-  assert.equal(plan.kind,'live');assert.equal(opt('approve'),digest)
+  assert.equal(plan.protocol,'fi-four/v2/live');assert.equal(plan.kind,'live');assert.equal(opt('approve'),digest)
   assert.equal(opt('model'),c.model);assert.equal(opt('effort'),c.effort)
   assert.equal(Number(opt('ceiling')),c.totalMicroUSD);assert(c.totalMicroUSD>0)
   assert(c.gateway&&process.env.FI_METER_TOKEN,'trusted capped meter unavailable')
@@ -47,10 +47,16 @@ export async function open(plan,digest,opt){
       const result=await runtime.completeSimple({...model,baseUrl:ticket.baseUrl},request,{apiKey:ticket.key,signal,reasoning:c.effort,maxTokens:c.responseTokens,maxRetries:0,sessionId:r.run,headers:{'x-fi-call':call}})
       assert.equal(result.provider,provider);assert.equal(result.model,id)
       const m=await post('/v1/receipt',{operation:call},signal)
-      assert(m.manifest===digest&&m.revision===c.revision&&m.final&&m.id===call&&m.model===c.model&&m.effort===c.effort&&m.calls===1&&m.noPending===true)
-      for(const k of ['input','output','reasoning','cached','cost']){assert(Number.isSafeInteger(m[k])&&m[k]>=0);usage[k]+=m[k]}
+      assert(m.manifest===digest&&m.revision===c.revision&&m.final===true&&m.id===call&&m.model===c.model&&m.effort===c.effort&&m.calls===1&&m.noPending===true)
+      const fields=['input','output','reasoning','cached','cost']
+      for(const k of fields)assert(Number.isSafeInteger(m[k])&&m[k]>=0&&Number.isSafeInteger(usage[k]+m[k]))
       assert(m.cost<=ticket.max&&m.cached<=m.input&&m.reasoning<=m.output)
-      assert.equal(result.usage.input+result.usage.cacheRead+result.usage.cacheWrite,m.input);assert.equal(result.usage.output,m.output)
+      const u=result.usage
+      for(const k of ['input','cacheRead','cacheWrite','output'])assert(Number.isSafeInteger(u[k])&&u[k]>=0)
+      assert.equal(u.input+u.cacheRead+u.cacheWrite,m.input);assert.equal(u.output,m.output)
+      assert.equal(u.cacheRead,m.cached)
+      // An invalid receipt leaves both the outstanding request and usage intact.
+      for(const k of fields)usage[k]+=m[k]
       append({type:'charge',id:call,cost:m.cost,usage:{input:m.input,output:m.output,cached:m.cached,reasoning:m.reasoning}})
       assert(['stop','toolUse'].includes(result.stopReason));return result
     },finish(turns){assert.equal(n,turns);return usage}}

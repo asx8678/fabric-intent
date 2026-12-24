@@ -13,7 +13,8 @@
 ## Optional Mesh coordination
 
 Default to `local` with one owner. Only for explicitly authorized sharing or
-recovery pass `store: mesh` and a unique `attempt` token in `io`; `coordinate`
+recovery use a trusted authority-aware store adapter (never raw `store: mesh`)
+and a unique `attempt` token in `io`. Revalidate inside each callback; `coordinate`
 must cover the exact reads and conditional write. Never downgrade a shared
 operation to local on failure. If Schema or permissions block it, hold that step.
 

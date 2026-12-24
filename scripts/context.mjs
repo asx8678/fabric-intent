@@ -35,9 +35,9 @@ async function measure(arm,route='fixed'){
         guides.recovery.push('recovery');guides.shared.push('guard','coordination')
       }
       if(route!=='fixed'){
-        // Ordinary cases only. Required proofs have their own coverage tests.
+        // Measure the same mandatory engineering routes that the examiner enforces.
         const ordinary=task=>[...obligations({ref:'project.check'},task)]
-        guides.review=ordinary({})
+        guides.review=ordinary({review:true})
         guides.repair=ordinary({engineering:true})
         guides.consumers=ordinary({engineering:true,linked:true})
       }

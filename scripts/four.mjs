@@ -9,7 +9,7 @@ import {arms,hash,label,replay,report,schedule,validateConfig} from './study.mjs
 import {preflight} from './validate.mjs'
 const [command='check',dest,...flags]=process.argv.slice(2), opt=k=>flags.find(s=>s.startsWith('--'+k+'='))?.slice(k.length+3)
 const folder=dest&&resolve(dest),path=k=>join(folder,k),example=join(root,'docs/four.example.json')
-const protocol='fi-four/v1',synthetic='synthetic',live='live'
+const protocol='fi-four/v2',synthetic='synthetic',live='live'
 const freeze=()=>Object.fromEntries(['study','workload','lab','four','four_child','date_check','live'].map(k=>[k,sha(readFileSync(join(root,'scripts',k+'.mjs')))]))
 const write=(p,v)=>writeFileSync(p,JSON.stringify(v,null,2)+'\n',{flag:'wx',mode:0o600,flush:true})
 const cost=(c,n)=>({sessions:n,perRunMicroUSD:c.perRunMicroUSD,maximumMicroUSD:Math.min(n*c.perRunMicroUSD,c.totalMicroUSD)})

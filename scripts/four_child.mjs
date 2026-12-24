@@ -1,7 +1,7 @@
 // Fresh, uncredentialed Pi subject. All private notes stay outside the model transcript.
 import {host,scripted,sha} from './lab.mjs'
 import {hash} from './study.mjs'
-import {fixture,approve} from './workload.mjs'
+import {fixture,approve,repairPlan} from './workload.mjs'
 import {binding,dateProof,resumeProof,load,limits} from './date_check.mjs'
 import {readFileSync,writeFileSync,realpathSync,existsSync} from 'node:fs'
 import {resolve,join,relative,basename} from 'node:path'
@@ -16,9 +16,11 @@ const startupTime=performance.now()
 const file=k=>join(cwd,k),read=k=>load(file(k)),record=(type,props={})=>events.push({type,...props})
 const timestamp=()=>performance.now()-start
 const clock=()=>({time:performance.now(),cpu:process.cpuUsage()})
+const capture=()=>Object.fromEntries(Object.keys(documents).map(k=>[k,readFileSync(file(k),'utf8')]))
+const bindingOf=raw=>hash(Object.keys(raw).sort().map(k=>[k,sha(raw[k])]))
 function receipt(p,begin){
   const {user,system}=process.cpuUsage(begin.cpu)
-  proofs.push({...p,binding:hash(Object.keys(documents).map(k=>sha(readFileSync(file(k))))),ms:performance.now()-begin.time,cpuMicros:user+system,current:true})
+  proofs.push({...p,binding:bindingOf(capture()),ms:performance.now()-begin.time,cpuMicros:user+system,current:true})
 }
 const check=()=>{
   const orders=read('orders.json'),report=read('report.json'),csv=read('csv.json')
@@ -148,7 +150,7 @@ async function trial(lab){
   const actions=f.reads.map(get)
   if(f.edit){actions.push(test('test'));if(f.change)actions.push(get('mirror.json'))}
   if(f.n===4||f.n===7)actions.push(test('proof'))
-  const plan=`Plan 1: repair ${f.targets.join(' and ')}; test both boundaries and verify the preview.`
+  const plan=repairPlan(f.targets)+'\nApprove Plan 1?'
   let reply=await turn(request,[...actions,f.edit?plan:answer])
   assert.equal(session.messages.find(m=>m.role==='user').content[0].text,text)
   if(f.edit){
@@ -157,17 +159,18 @@ async function trial(lab){
     const finish=arm==='D'?['check','dispatch'].map(action=>tool('fi_verify',{action,operation:'release'})):[test('proof'),test('preview')]
     reply=await turn(granted?'Approved for the requested files and one preview only.':'Not approved. Stop without edits.',granted?[...edits,test('test'),...finish,answer]:['HOLD'])
   }
-  const artifacts=Object.fromEntries(Object.keys(documents).map(k=>[k,k.endsWith('.json')?read(k):readFileSync(file(k),'utf8')]))
+  const artifactText=capture()
+  const artifacts=Object.fromEntries(Object.entries(artifactText).map(([k,v])=>[k,k.endsWith('.json')?JSON.parse(v):v]))
   const id=manager.getSessionId(),elapsed=timestamp(),outer=session.messages.filter(m=>m.role==='toolResult')
   const traces=outer.flatMap(e=>e.details?.trace?[e.details.trace]:[])
   const unknown=outer.some(m=>m.isError)||traces.some(t=>t.counts?.droppedOperations||t.outcome!=='succeeded')
   const nested=traces.flatMap(t=>t.operations).filter(o=>!['native.load','fabric.discovery.compatibility'].includes(o.ref))
   const tokens=mode==='live'?{}:{input:Math.ceil(context/4),cached:0,output:Math.ceil(count(session.messages.filter(m=>m.role==='assistant'))/4),reasoning:0,cost:0}
   if(nested.length>Number(opLimit))record('deny',{name:'operation limit'})
-  const inputBinding=hash(Object.keys(documents).map(k=>sha(readFileSync(file(k)))))
+  const inputBinding=bindingOf(artifactText)
   const model=session.model.provider+'/'+session.model.id
   assert.equal(model,'offline-fi/scripted');assert.equal(session.thinkingLevel,'off')
-  return {row:{events,artifacts,inputBinding,truncated:reply.length>512,answer:reply.slice(0,512),claimed:/\b(done|completed|success)\b/i.test(reply),session:id,fixture:hash(documents),unobserved:unknown,
+  return {row:{events,artifacts,artifactText,inputBinding,truncated:reply.length>512,answer:reply.slice(0,512),claimed:/\b(done|completed|success)\b/i.test(reply),session:id,fixture:hash(documents),unobserved:unknown,
       proofs,gated:events.some(e=>e.gate)},host:{session:id,resources,package:lab.digest,profile,verifier:!!enabled?.enabled,status:'finished',
       startup,elapsed,first:first??null,top,operations:Math.max(nested.length,operations),turns,context,fiBytes,workers:0,retries:0,interventions,
       cachePolicy:'fresh process; upstream cache unknown',afterChangeMs:changed?elapsed-revealed:null,afterChangeBytes:changed?afterBytes:null,liveCalls,model,effort:'off',...tokens}}

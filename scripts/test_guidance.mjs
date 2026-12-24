@@ -7,11 +7,12 @@ import {tmpdir} from 'node:os'
 import {checkGuidance,guidanceVersion,guidePath,pinGuides,obligations} from './fabric_evidence.mjs'
 import {root} from './lab.mjs'
 
-test('routine work omits proof guides without dropping linked or required checks',()=>{
+test('engineering always routes to proof; nonengineering lookups stay light',()=>{
   const required=task=>[...obligations({ref:'project.check'},task)]
   assert.deepEqual(required({}),['pi-fabric'])
-  assert.deepEqual(required({engineering:true}),['pi-fabric','engineering'])
-  assert.deepEqual(required({engineering:true,linked:true}),['pi-fabric','engineering','verification'])
+  for(const task of [{engineering:true},{engineering:true,proof:false},{review:true},{debugging:true},{repair:true},{workflowChange:true}])
+    assert.deepEqual(required(task),['pi-fabric','engineering','formal-verification','gdp-wired'])
+  assert.deepEqual(required({engineering:true,linked:true}),['pi-fabric','engineering','verification','formal-verification','gdp-wired'])
   assert.deepEqual(required({engineering:true,proof:true}),
     ['pi-fabric','engineering','formal-verification','gdp-wired'])
   assert.deepEqual(required({proof:true}),['pi-fabric','formal-verification','gdp-wired'])
@@ -53,7 +54,7 @@ test('guidance enforces adapter-first ordering, parallel modules, and task-level
   // Task-level obligations still apply when zero non-pi.read operations execute.
   const onlyAdapter=[readFor('pi-fabric',1,2)]
   const zeroOpIssues=[]
-  checkGuidance(resource,onlyAdapter,onlyAdapter,{engineering:true,linked:true,proof:true},(_,r)=>zeroOpIssues.push(r))
+  checkGuidance(resource,onlyAdapter,onlyAdapter,{engineering:true,linked:true},(_,r)=>zeroOpIssues.push(r))
   for(const missing of ['missing engineering read','missing verification read','missing formal-verification read','missing gdp-wired read'])
     assert(zeroOpIssues.includes(missing),`expected ${missing}, got ${zeroOpIssues}`)
   // Derive coverage per physical resource, not from the name or number of calls.

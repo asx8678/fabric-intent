@@ -9,6 +9,13 @@ in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 5.0.0
+
+- Breaking: substantive engineering requires checked local GDP-wired proofs and independent consumer evidence even with interception off. Preserve flexible workflows and non-engineering exemptions.
+- Portable guards now require a synchronous current-authority callback. Add an equivalent Python guard and host-bound operation instructions. Block premature input reads and retire evidence on cancelled replacement.
+- Expose explicitly visible operations per session and report sanitized solver executions, cache hits, blocked and missing telemetry.
+- Separate frozen v1 replay from fi-four/v2: structured plans, strict settlement, consistent answer formats and independent proof statement and input binding verification. No live comparison or billing is implied.
+
 ## 4.1.2
 
 - Guard shared `store.get` reads synchronously against revoked authority/coordination and separate pre-claim refusals from post-claim reconciliation `HOLD` diagnostics in `pi/verifier.mjs`.

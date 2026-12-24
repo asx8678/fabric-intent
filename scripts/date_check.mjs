@@ -38,18 +38,20 @@ export function resumeProof(broken=false){
   const v=proveSteps(r,[once],[law],{from:'any'})
   const replay=conformTrace(r,[{input:{commit:2,restart:1,retry:1},after:{delivered:0,again:1}},{input:{commit:1,restart:0,retry:0},after:{delivered:1,again:0}},{input:{commit:0,restart:1,retry:1},after:{delivered:1,again:0}}],{strict:true,laws:[once,law]})
   if(broken)assert.equal(v.stuck,'sat')
-  return {statement:{law:law.name,subject:'committed service log'},checked:v.checked===true&&!v.assumes,proven:v.proven===true,replay:replay.ok,method:'proveSteps',backend:'CPU'}
+  return {statement:{law:law.name,body:'retry iff requested and not committed after event',domain:'natural event codes, 1 active',assumptions:'retry already cleared by service',subject:'committed service log'},checked:v.checked===true&&!v.assumes,proven:v.proven===true,replay:replay.ok,method:'proveSteps',backend:'CPU'}
 }
 export function binding(files,expected,service,record=()=>{}){
   const checks=['report','csv'].map((id,i)=>({id,rid:'R'+(i+1),kind:'assertion',source:id,expected:JSON.stringify([...expected].sort())}))
   const plan={operation:'release',task:'month',contract:'v1',scope:'local-preview',target:'preview',generation:'1',inputs:files,
     mode:'local',requirements:['R1','R2','R3'],checks:[...checks,{id:'bounds',kind:'proof',source:'GDP',rid:'R3',expected:'proven',...statement}]}
-  return {describe:()=>plan,canCheck:()=>true,inspect:()=>({authorized:true,owner:true,prior:service.effects?'committed':'clear'}),
-    observe(context){
+  return {discover:()=> 'Verify both monthly consumers and preview once',describe:()=>plan,canCheck:()=>true,inspect:()=>({authorized:true,owner:true,prior:service.effects?'committed':'clear'}),
+    observe(context,signal,account){
       const [orders,report,csv]=files.map(load)
       const selected=orders.filter(o=>o.day>=report.from&&o.day<report.until).map(o=>o.id)
       const lines=['id',...orders.flatMap(o=>o.day<csv.until&&o.day>=csv.from?[o.id]:[])].join('\n')
-      const proof=dateProof(report,csv);record(proof)
+      const proof=dateProof(report,csv)
+      proof.execution={id:randomUUID(),method:proof.method,backend:proof.backend,outcome:proof.checked?'proved':'failed'}
+      account?.('R3',proof.execution);record(proof)
       return [selected,lines.split('\n').slice(1),null].map((ids,i)=>({context,id:plan.checks[i].id,source:['report','csv','GDP'][i],
         terminal:'finished',executed:true,truncated:false,evidence:randomUUID(),actual:ids?JSON.stringify(ids.sort()):'proven',...(!ids?proof:{})}))
     },

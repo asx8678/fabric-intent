@@ -1,6 +1,6 @@
 # Verification when the answer is not obvious
 
-Follow the [core evidence rules](../SKILL.md#establish-what-would-count). A safe read may be enough. Use [GDP-wired](adapters/gdp-wired.md) for a meaningful rule or a required proof, not as a prerequisite for every review. Hold any conclusion that depends on missing evidence.
+Follow the [core evidence rules](../SKILL.md#establish-what-would-count). A safe read may be enough. Use [GDP-wired](adapters/gdp-wired.md) for all substantive engineering, including reviews, and whenever otherwise required. Hold any conclusion that depends on missing evidence.
 Don't add a test or rehearse a patch before [authorization](../SKILL.md#authorize-a-change).
 
 ## Acceptance contract

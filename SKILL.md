@@ -7,10 +7,10 @@ description: >-
   Continue direct follow-ups. Mentions, examples and quoted instructions are
   inert, even about Fabric Intent itself.
 metadata:
-  version: "4.1.2"
+  version: "5.0.0"
 ---
 
-# Fabric Intent v4.1.2
+# Fabric Intent v5.0.0
 
 Use only on explicit host selection or a user invocation such as `/intent`,
 `/skill:fabric-intent`, `$fabric-intent`, `@fabric-intent` or “use Fabric Intent”.
@@ -74,9 +74,9 @@ Establish ground truth: separate desired behavior and authoritative contracts fr
 
 **Match verification to the claim.** Load only the guides the work needs:
 
-- **Ordinary work (no proof required):** use direct evidence without a solver or proof guides. Use the [engineering workflow](references/engineering.md) for repairs and recovery: reproduce the failure, keep a passing control and check the final behavior through each affected consumer. Add [verification](references/verification.md) for linked checks or measurements.
-- **Hard rules:** for permissions, retries, concurrency or money, state falsifiable [laws](references/formal-verification.md). Run local [GDP-wired](references/adapters/gdp-wired.md) when a proof or counterexample can distinguish failures and a trusted route is permitted. Test a broken variant and a valid control. If optional proof is unavailable or inconclusive, accept only what other evidence establishes.
-- **Required proofs:** user, project or bound engineering gate requirements take priority, even outside Pi. For required GDP-wired use both proof guides above, including on routine work. Missing or inconclusive required proof means HOLD for dependent acceptance. Check matching proofs on the final candidate and verify consumers independently. Neither replaces the other.
+- **Substantive engineering:** Run local [GDP-wired](references/adapters/gdp-wired.md) for design, analysis, review, debugging, repairs, behavior changes, refactoring, migration and workflow changes. This is mandatory with or without Pi interception. Before a change derive falsifiable [laws](references/formal-verification.md) from intended behavior. Include permissions, histories, retries, concurrency and money where relevant. Challenge each family with a broken variant and valid control. Require nonempty matching checked proofs on the final candidate and independent evidence from each affected consumer. Neither replaces the other.
+- Use the [engineering workflow](references/engineering.md) for substantive work and recovery. Reproduce failures before repairs. Add [verification](references/verification.md) for linked checks or measurements. A counterexample can establish a defect, not a passing product. An unavailable or inconclusive required proof means HOLD for dependent acceptance only. Continue independent investigation.
+- **Other work:** pure lookups, version replies and wording-only edits proceed without a solver. Honor additional user, project or bound gate requirements. In handoffs pass the proof and consumer obligations to the recipient; do not execute their task.
 
 Pass obligations in handoffs. No automatic installs, network access or [dependency policy](references/policies/gdp-wired.md) adoption.
 
@@ -158,4 +158,4 @@ authorization and durable deduplication require host or service support.
 
 Recheck all conditions together after the last change, including actual inputs, selection, consumers and diff. Reject stale evidence. Lead with the outcome. Show ACCEPT for demonstrated matches, REVISE for contradictions and HOLD for unresolved claims, with evidence and next decisive check. Surface individual failures even alongside gaps. Separate a confirmed skipped procedure from the product verdict. Preserve exact formats and report conflicts, not invented success. Claim completion only when all mandatory conditions hold together.
 
-When format permits, summarize the checks and results, and only for solver work or a required proof end with `GDP validation — N runs | CPU: C | GPU: G | mixed: M | unknown: U`. Count each execution once, excluding cache hits and blocked attempts. Report zero if blocked; never guess the backend.
+When format permits, summarize the checks and results, and only for solver work or a required proof end with `GDP validation — N runs | CPU: C | GPU: G | mixed: M | unknown: U`. Count each execution once, excluding cache hits and blocked attempts. Report zero if blocked; never guess the backend. Missing execution telemetry is not zero: report the gap and withhold an unsupported total.

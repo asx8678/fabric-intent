@@ -235,7 +235,8 @@ for (const profile of ['additive', 'native']) {
       const changed = matched({ contract: 'amended', checks: [{ ...plan.checks[0], expected: label }, ...plan.checks.slice(1)] });
       const code = `${source}
         const io = {
-          inspect: async () => ({ ...JSON.parse(π.live), rows: JSON.parse(π.rows) }),
+          current: () => ({ ...JSON.parse(π.live), rows: JSON.parse(π.rows) }),
+          inspect() { return this.current(); },
           dispatch: (op, rev) => fabric.tools.call({ref: π.target, args: {id: op + ':' + rev}}),
         };
         return await workflow.parallel([
@@ -379,7 +380,8 @@ for (const profile of ['additive', 'native']) {
         };
         const run = attempt => guarded(π.pin, {
           attempt, store: π.scenario === 'offline' ? null : store,
-          inspect: async () => {
+          inspect() { return this.current(); },
+          current: () => {
             const rows = JSON.parse(π.rows);
             if (π.scenario === 'no review' || (writes.length && π.scenario === 'review withdrawn')) rows.pop();
             if (π.scenario === 'revoked during inspection' && row.value.owner === attempt) invalidate();

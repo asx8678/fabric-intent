@@ -68,6 +68,25 @@ Refresh the relevant contract on drift. If absent or denied, don't install,
 reconfigure, retry via an alias or invent the missing fact. Distinguish a
 required procedure that didn't run from an unresolved product claim.
 
+## Host verification
+
+Use a trusted session binding when required. Discover and inspect `extensions.fi_verify` first. It may be absent before registration; while disabled or in a different session it returns HOLD. Do not enable it, guess hidden names or grant yourself access. The read-only list contains only operations the host explicitly makes visible. With permission, use the selected name for a separate check. In TypeScript:
+
+```ts
+const ref = 'extensions.fi_verify';
+return await fabric.tools.call({ref, args: {action:'list'}});
+// Later: await fabric.tools.call({ref, args: {action:'check', operation:π.operation}})
+```
+
+In Python:
+
+```python
+return await tools.call({'ref':'extensions.fi_verify', 'args':{'action':'list'}})
+# Later: await tools.call({'ref':'extensions.fi_verify','args':{'action':'check','operation':operation}})
+```
+
+Check the actual nested result. `verdict: ACCEPT` is evidence, not permission. Only a separate authorized invocation may use `action:'dispatch'` with that operation. Recheck authority and prior effects. `admission` and `completed` differ. Checks consume earlier evidence, even on cancellation. Read `telemetry.executions` by execution ID, excluding `cached` and `blocked`; a null `runs` means incomplete, not zero. Never infer counts from `observed`. If a required path or synchronous guard is unsupported, HOLD that action and continue independent reads.
+
 ## Route by operation, not by task name
 
 Read just the applicable module **before** crossing its boundary. Load several independent prerequisites together. These links are relative to this page:
