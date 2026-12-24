@@ -1,13 +1,16 @@
+function hasText(x) {
+  return typeof x === "string" && /[^\s\p{Cc}\p{Cf}]/u.test(x);
+}
+
 function evaluate(c, rows) {
-  const text = x => typeof x === "string" && /[^\s\x00-\x1f\x7f-\x9f]/u.test(x);
-  if (!c || ![c.operation, c.contract, c.revision].every(text) ||
+  if (!c || ![c.operation, c.contract, c.revision].every(hasText) ||
       !["local", "shared"].includes(c.mode) || !Array.isArray(c.requirements) ||
-      !c.requirements.length || !c.requirements.every(text) ||
+      !c.requirements.length || !c.requirements.every(hasText) ||
       !Array.isArray(c.checks) || !Array.isArray(rows) || rows.length !== c.checks.length) return "HOLD";
   const required = new Set(c.requirements), covered = new Set(), pending = new Map();
   if (required.size !== c.requirements.length) return "HOLD";
   for (const check of c.checks) {
-    if (!required.has(check?.rid) || ![check.id, check.source, check.expected].every(text) ||
+    if (!required.has(check?.rid) || ![check.id, check.source, check.expected].every(hasText) ||
         pending.has(check.id)) return "HOLD";
     covered.add(check.rid);
     pending.set(check.id, check);
@@ -18,8 +21,8 @@ function evaluate(c, rows) {
   for (const r of rows) {
     const check = pending.get(r?.id);
     if (!check || r.operation !== c.operation || r.contract !== c.contract || r.revision !== c.revision ||
-        r.rid !== check.rid || r.source !== check.source || !text(r.ref) || refs.has(r.ref) ||
-        r.status !== "observed" || !text(r.actual)) return "HOLD";
+        r.rid !== check.rid || r.source !== check.source || !hasText(r.ref) || refs.has(r.ref) ||
+        r.status !== "observed" || !hasText(r.actual)) return "HOLD";
     pending.delete(r.id);
     refs.add(r.ref);
     if (r.actual !== check.expected) verdict = "REVISE";
@@ -48,7 +51,7 @@ async function guarded(pin, io) {
   try {
     const {store, attempt} = shared ? io : {};
     if (shared && (!store || typeof store.get !== "function" || typeof store.put !== "function" ||
-        typeof attempt !== "string" || !attempt.trim() || !/^[a-zA-Z0-9_-]+$/.test(c.operation)))
+        !hasText(attempt) || !/^[a-zA-Z0-9_-]+$/.test(c.operation)))
       return hold("coordination");
     admission = confirm(await io.inspect());
     if (admission !== "ACCEPT") return {admission};
@@ -82,4 +85,4 @@ async function guarded(pin, io) {
   return {admission, result: reply.result};
 }
 
-export {evaluate, guarded}
+export {evaluate, guarded, hasText}

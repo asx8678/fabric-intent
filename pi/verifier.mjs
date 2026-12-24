@@ -2,27 +2,35 @@
 import {createHash, randomUUID} from 'node:crypto'
 import {lstatSync, readFileSync, realpathSync} from 'node:fs'
 import {isDeepStrictEqual as equal} from 'node:util'
-import {evaluate, guarded} from './decision.mjs'
+import {evaluate, guarded, hasText} from './decision.mjs'
 
-const text=x=>typeof x==='string' && x.trim()!=='' && x.length<=4096
+const text=x=>hasText(x)&&x.length<=4096
 const id=x=>text(x)&&/^[a-zA-Z0-9_-]{1,80}$/.test(x)
 const hold=(reason,failed=[])=>({admission:'HOLD',reason,failed})
 const hash=x=>createHash('sha256').update(x).digest('hex')
 const UNSAFE_DISCOVERY=/[\x00-\x1f\x7f-\x9f\u2028\u2029]/
-const CONTRADICTORY_PROOF_OUTCOMES=new Set(['refuted','failed','unknown','blocked'])
+const runnable=host=>['canCheck','describe','observe'].every(key=>typeof host?.[key]==='function')
+const proved=row=>row.checked===true&&row.proven===true&&!row.assumes&&
+  (row.replay===undefined||row.replay===true)&&
+  (!row.execution||!('method' in row)||row.method===row.execution.method)
+const receipt=e=>e!==null&&typeof e==='object'&&!Array.isArray(e)&&id(e.id)&&id(e.method)
 
 // Only the trusted runner knows execution identity. Rows and calls are not 1:1.
-function accounting(){
-  const receipts=new Map(),proofs=new Map(),covered=new Set(),conflicts=new Set()
+function accounting(history){
+  const receipts=new Map(),proofs=new Map(),covered=new Set(),reported=new Set(),used=new Set()
   let complete=true,finished=true
   function begin(plan){
     finished=false
     for(const c of plan.checks)if(c.kind==='proof')proofs.set(c.id,c.rid)
   }
-  function record(rid,e){
-    // Negative evidence survives missing telemetry and later claims of success.
-    if(id(e?.id)&&CONTRADICTORY_PROOF_OUTCOMES.has(e.outcome))conflicts.add(e.id)
-    if(![...proofs.values()].includes(rid)||!id(e?.id)||!id(e.method)||
+  function track(rid,e){
+    // An execution ID has one method and outcome for the whole session.
+    // Null is permanent. A real retry gets its own ID.
+    if(id(e?.id)){
+      const valid=receipt(e)&&e.outcome==='proved'&&(!history.has(e.id)||history.get(e.id)===e.method)
+      history.set(e.id,valid?e.method:null)
+    }
+    if(![...proofs.values()].includes(rid)||!receipt(e)||
        !['proved','refuted','failed','unknown','cached','blocked'].includes(e.outcome)){
       complete=false;return
     }
@@ -30,12 +38,15 @@ function accounting(){
     const prior=receipts.get(e.id)
     if(prior){
       const conflict=prior.method!==e.method||prior.outcome!==e.outcome
-      if(conflict)conflicts.add(e.id)
       if(conflict||prior.backend!==backend)complete=false
       else if(!prior.requirements.includes(rid))prior.requirements.push(rid)
     }else if(receipts.size<128){
       receipts.set(e.id,{id:e.id,method:e.method,backend,outcome:e.outcome,requirements:[rid]})
     }else complete=false
+  }
+  function record(rid,e){
+    reported.add(rid)
+    track(rid,e)
   }
   function finish(rows,context){
     if(!Array.isArray(rows)||rows.length>64)return
@@ -43,7 +54,8 @@ function accounting(){
       const rid=proofs.get(row?.id)
       if(!rid)continue
       if(!equal(row.context,context)||!row.execution){complete=false;continue}
-      covered.add(row.id);record(rid,row.execution)
+      covered.add(row.id);track(rid,row.execution)
+      if(id(row.execution.id)&&!proved(row))history.set(row.execution.id,null)
     }
     finished=covered.size===proofs.size
   }
@@ -53,8 +65,18 @@ function accounting(){
     const blocked=executions.filter(e=>e.outcome==='blocked').length
     return {runs:complete&&finished?executions.length-cacheHits-blocked:null,cacheHits,blocked,executions}
   }
-  const contradicts=e=>CONTRADICTORY_PROOF_OUTCOMES.has(e?.outcome)||conflicts.has(e?.id)
-  return {begin,record,finish,summary,contradicts}
+  function accepts(c,row){
+    if(!proved(row)||!equal(row.statement,{law:c.law,body:c.body,domain:c.domain,
+      assumptions:c.assumptions,subject:c.subject}))return false
+    const e=row.execution
+    // Legacy v1 runners may omit execution data entirely for unpinned proofs.
+    if(!('execution' in row))return !c.method&&!reported.has(c.rid)
+    if(!receipt(e)||e.outcome!=='proved'||history.get(e.id)!==e.method||
+       (c.method&&c.method!==e.method))return false
+    used.add(e.id)
+    return true
+  }
+  return {begin,record,finish,summary,accepts,used}
 }
 
 function fingerprint(paths,authorize,assertLive){
@@ -89,7 +111,8 @@ function snapshot(host,operation,authorize,assertLive){
     if(!c||!id(c.id)||!id(c.rid)||!required.has(c.rid)||checkIds.has(c.id)||!text(c.source)||!text(c.expected)||
       !['assertion','review','proof'].includes(c.kind)||
       (c.kind==='review'&&(!text(plan.author)||plan.author===c.source))||
-      (c.kind==='proof'&&![c.law,c.body,c.domain,c.assumptions,c.subject].every(text)))throw Error('binding')
+      (c.kind==='proof'&&(![c.law,c.body,c.domain,c.assumptions,c.subject].every(text)||
+        (Object.hasOwn(c,'method')&&!id(c.method)))))throw Error('binding')
     checkIds.add(c.id);covered.add(c.rid)
   }
   if(covered.size!==required.size)throw Error('binding')
@@ -106,17 +129,15 @@ function snapshot(host,operation,authorize,assertLive){
   return {plan,pin}
 }
 
-export function verifier(binding,session,sharedState){
+export function verifier(binding,session,sharedState={}){
   const operations=Object.freeze([...binding.keys()])
-  if(!text(session)||!operations.length||operations.length>32||!operations.every(id))throw Error('bad binding')
-  for(const operation of operations){
-    const host=binding.get(operation)
-    if(!['canCheck','describe','observe'].every(key=>typeof host?.[key]==='function'))throw Error('bad binding')
-  }
+  if(!text(session)||operations.length>32||!operations.every(id)||
+     !operations.some(op=>typeof binding.get(op)?.discover==='function'||runnable(binding.get(op))))throw Error('bad binding')
   const lifetime=new AbortController(),cache=new Map()
-  const busy=sharedState?.busy??new Map()
-  const uncertain=sharedState?.uncertain??new Set()
-  const committed=sharedState?.committed??new Set()
+  const busy=sharedState.busy??=new Map()
+  const uncertain=sharedState.uncertain??=new Set()
+  const committed=sharedState.committed??=new Set()
+  const history=sharedState.proofs??=new Map()
   function list(){
     if(lifetime.signal.aborted)return hold('disabled')
     const visible=[]
@@ -131,7 +152,7 @@ export function verifier(binding,session,sharedState){
   }
   async function invoke(args,external){
     if(args?.action==='list'&&Object.keys(args).length===1)return external?.aborted?hold('cancelled'):list()
-    const meter=accounting()
+    const meter=accounting(history)
     const result=await execute(args,external,meter)
     return args?.action==='check'?{...result,telemetry:meter.summary()}:result
   }
@@ -175,6 +196,7 @@ export function verifier(binding,session,sharedState){
       cache.delete(op)
       assertLive()
       const host=binding.get(op)
+      if(!runnable(host))return hold('missing runner')
       if(action==='dispatch'&&(!evidence||evidence.host!==host))return hold('run fresh checks')
       const authorize=()=>{
         assertLive()
@@ -183,7 +205,9 @@ export function verifier(binding,session,sharedState){
         if(binding.get(op)!==host)throw Error('input access denied')
       }
       const {plan,pin}=snapshot(host,op,authorize,assertLive)
-      const current=()=>snapshot(host,op,authorize,assertLive).pin===pin
+      // A different operation can contradict a proof while this dispatch waits.
+      const current=()=>snapshot(host,op,authorize,assertLive).pin===pin&&
+        (action==='check'||evidence.ids.every(key=>history.get(key)!=null))
       const attempt=randomUUID(), context={session,operation:op,contract:plan.contract,revision:plan.revision,attempt}
       if(!current())return hold('revalidate inputs')
       if(action==='check'){
@@ -197,10 +221,9 @@ export function verifier(binding,session,sharedState){
         const rows=[], failed=[], seen=new Set(), gaps=new Set()
         for(const o of observations){
           const c=plan.checks.find(c=>c.id===o?.id)
-          const proofContradiction=c?.kind==='proof'&&meter.contradicts(o.execution)
           if(!c||!equal(o.context,context)||!text(o.evidence)||seen.has(o.evidence)||o.source!==c.source||
             o.terminal!=='finished'||o.executed!==true||o.truncated!==false||!text(o.actual)||
-            (c.kind==='proof'&&(!equal(o.statement,{law:c.law,body:c.body,domain:c.domain,assumptions:c.assumptions,subject:c.subject})||o.proven!==true||o.checked!==true||o.assumes||(o.replay!==undefined&&o.replay!==true)||proofContradiction))){
+            (c.kind==='proof'&&!meter.accepts(c,o))){
             gaps.add(c?.id??'unbound');continue
           }
           seen.add(o.evidence)
@@ -211,7 +234,7 @@ export function verifier(binding,session,sharedState){
         const verdict=evaluate(plan,rows)
         assertLive()
         if(gaps.size||verdict==='HOLD')return hold('recheck '+([...gaps].join(',')||'contract coverage'),failed)
-        if(verdict==='ACCEPT')cache.set(op,{pin,rows,host})
+        if(verdict==='ACCEPT')cache.set(op,{pin,rows,host,ids:[...meter.used]})
         return {verdict,failed,attempt,observed:rows.length}
       }
       if(evidence.pin!==pin)return hold('run fresh checks')
