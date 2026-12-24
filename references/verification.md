@@ -22,6 +22,12 @@ export in the agreed time zone. Challenge the law with the inclusive end and
 a valid half-open interval. A migration may need both parity on valid behavior
 and a separate law for a known defect.
 
+Before observing results, give each requirement a checkable outcome and an
+authoritative source. Include refused cases and unchanged consumers. Keep
+different outputs and mandatory independent reviews as separate checks.
+Pin the target, inputs, contract and revision. Change the contract ID when
+scope or expectations change. Recheck affected claims on the final revision.
+
 ## Use local GDP-wired
 
 Prefer a trusted project binding, configured local tool or installed SDK.
@@ -47,6 +53,27 @@ conflicting, omitted, sampled-only or unchecked evidence for a universal claim.
 An exit code, cached label, generated certificate or unrelated law cannot
 establish it. A bounded search without a witness does not prove impossibility.
 
+### When a claim needs more
+
+- For data-only proofs, match the exact rule, revision, law bodies, premises,
+  names and counts to the receipt. A joint step verdict can repeat across
+  rows. Isolate the failing step with its supporting invariants before
+  assigning blame. For source checks inspect translation and replay coverage.
+  Limit sampled claims to the cases exercised.
+- For a failure, find a legal trigger. `why_not` searches invariants. For a
+  transition, check the step law and replay a reachable counterexample.
+  Induction failure alone can describe an unreachable state. With `conformTrace`
+  compare independent observations along a nonempty trace. For arbitrary
+  restores, check which invariants hold on load and use `from: "any"` where supported.
+- For `check_change`, match `receipt.before` and `receipt.subject` to baseline and
+  candidate under the same laws. Compare before/after verdicts and the joint
+  step result. Empty regression lists can hide an unchanged bug. Recheck the
+  full contract, including refusals. For `proveMigration` define the cross-version
+  `preserves` relation. For equivalence compare domains and both directions.
+- With multiple writers prove each one's own behavior, then check interference
+  over the shared bindings with `checkConflicts`. Require `checked` and
+  `provenConflictFree` to be true. Include all writers, aliases and nested laws.
+
 ## Test the connection
 
 For a reported defect reproduce it on the baseline whenever possible and
@@ -55,6 +82,11 @@ and check a healthy case. Compare the final implementation against independent
 expectations, including separate consumers and preserved behavior. Confirm
 selection and actual effects. For qualitative work assess the result directly
 and state exactly which formalizable parts the solver covered.
+
+For UI changes, render the actual target, exercise the affected interactions
+and inspect the result at relevant viewport sizes and states. For performance
+claims compare equivalent outputs on matched workloads, versions, hardware
+and cache conditions. Repeat measurements and report variability and tradeoffs.
 
 Report model evidence, implementation evidence and gaps separately. A
 counterexample can establish a defect even when product acceptance is on HOLD.
@@ -72,3 +104,30 @@ Never enable a gate, invent an operation or replace a required binding on
 your own. An ACCEPT admission is distinct from a confirmed commit. Reconcile
 uncertain results before retries. Without a binding use permitted checks
 directly and keep any required bound operation on HOLD.
+
+## Portable JavaScript
+
+For a reproducible decision without Pi, import `evaluate` and `guarded` from the
+trusted [decision module](../pi/decision.mjs). In a compatible `fabric_exec`
+kernel, include its declarations unchanged up to the export line and pass
+inputs as data. Never evaluate untrusted source. Use this only for the calls
+you control. Keep required GDP proofs, host gates and permissions in force.
+
+- Pin the exact JSON of `{operation,contract,revision,mode,requirements,checks}`
+  before checking. Use a stable operation ID, mode `local` or `shared`, distinct
+  requirement IDs and checks `{rid,id,source,expected}` with unique check IDs.
+- Call `evaluate(plan, rows)` on reconciled evidence. Each row needs
+  `{operation,contract,revision,rid,id,source,ref,status,actual}`. Use unique
+  references, canonical nonempty strings and `status: "observed"` only after
+  verifying provenance, terminal results and any required proofs. Leave gaps
+  or conflicts on HOLD. A complete mismatch yields REVISE. Matching rows
+  yield ACCEPT for the comparison alone.
+- For a dependent effect, call `await guarded(pin, io)` only with trusted host
+  callbacks. Both `inspect()` and synchronous `current()` must freshly obtain
+  `{pin,rows,authorized,prior,coordinate}` from live evidence and authority.
+  Require `prior: "clear"` from the service. With one writer use
+  `dispatch(operation,revision)`. For shared work require coordination
+  permission, unique `attempt`, versioned `store.get` and conditional `store.put`
+  plus atomic `dispatchIfCurrent(claim)` checking the exact owner and version.
+  Recheck at actual use after any yield. Hold if these guarantees are missing.
+  Confirm delivery independently and reconcile uncertain effects before retry.

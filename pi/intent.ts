@@ -5,6 +5,7 @@ type SessionState = {
   busy: Map<string, symbol>;
   uncertain: Set<string>;
   committed: Set<string>;
+  proofs: Map<string, string | null>;
 };
 
 export default function (pi: ExtensionAPI) {
@@ -29,7 +30,7 @@ export default function (pi: ExtensionAPI) {
         action: { type: 'string', enum: ['list', 'check', 'dispatch'] },
       }, required: ['action'], additionalProperties: false } as any,
       async execute(_id, args, signal, _progress, ctx) {
-        const disabled = args?.action === 'check'
+        const disabled = args && typeof args === 'object' && 'action' in args && args.action === 'check'
           ? { admission: 'HOLD', reason: 'disabled', failed: [], telemetry: { runs: 0, cacheHits: 0, blocked: 0, executions: [] } }
           : { admission: 'HOLD', reason: 'disabled', failed: [] };
         const result = gate && session === ctx.sessionManager.getSessionId()
@@ -42,7 +43,7 @@ export default function (pi: ExtensionAPI) {
     stop();
     session = ctx.sessionManager.getSessionId();
     binding = undefined;
-    sessionState = { busy: new Map(), uncertain: new Set(), committed: new Set() };
+    sessionState = { busy: new Map(), uncertain: new Set(), committed: new Set(), proofs: new Map() };
   });
   pi.on('session_shutdown', () => {
     stop();
@@ -51,7 +52,7 @@ export default function (pi: ExtensionAPI) {
     sessionState = undefined;
   });
   // Compaction and /fi-verify off/on drop cached check evidence while preserving
-  // session-scoped pending, uncertain and committed operation state.
+  // session-scoped operation state and proof contradictions.
   pi.on('session_compact', () => { const active = !!gate; stop(); if (active) enable(); });
   pi.events.on('fi:bind:v1', (value: any) => {
     if (!session || value?.session !== session || binding || typeof value?.binding?.get !== 'function') return;

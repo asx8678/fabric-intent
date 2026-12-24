@@ -27,11 +27,12 @@ pi install .
 ```
 
 Run `/reload` in an existing session and ask `/intent version`. This checkout
-reports `Fabric Intent v5.1.2`. Installing the default Git branch may select a
+reports `Fabric Intent v5.1.3`. Installing the default Git branch may select a
 different revision.
 
 For a standalone installation put [SKILL.md](SKILL.md), the `references/`
-directory, `agents/`, `assets/` and [LICENSE](LICENSE) together in a
+directory, [pi/decision.mjs](pi/decision.mjs), `agents/`, `assets/` and
+[LICENSE](LICENSE) together with their relative paths preserved in a
 `fabric-intent/` directory under the host's skills folder. No extension is
 needed. Use `/skill:fabric-intent` in Pi or `$fabric-intent`, `@fabric-intent`
 or “use Fabric Intent” where supported. The short `/intent` alias requires
@@ -39,26 +40,28 @@ the Pi package. The Pi extension preserves arguments and attachments.
 Programmatic messages opt in with `expandPromptTemplates: true` for trusted
 requests. A separate `/skill:intent` can coexist.
 
-## What changed in 5.1.2
+## What changed in 5.1.3
 
-- **You choose the goal and limits.** A clear request for scoped, reversible
-  work no longer requires a separate numbered approval round. Explicit
-  checkpoints, read-only limits and host permissions still apply. Ask for a
-  prompt and you get a handoff. Request a workflow diagram when it helps.
-- **The agent chooses the method.** Use a direct answer, build a temporary
-  helper or compose permitted tools and workers. The [Fabric notes](references/fabric.md)
-  explain discovery, persistence and recovery. No separate tool registry is
-  installed. Saving a reusable program writes project state.
-- **Evidence remains mandatory.** Substantive engineering requires a trusted
-  local [GDP-wired](https://github.com/monotykamary/gdp-wired) installation
-  or binding and independent checks of the affected outputs. If provisioning
-  is authorized, use npm in the intended project or an isolated tooling area.
-  The skill does not install or upgrade dependencies. Read the
-  [verification notes](references/verification.md) for proof scope and gaps.
-- This tree contains the skill and its Pi integration. There is no build,
-  test harness or packaging script to run. The
-  [5.1.1 tree](https://github.com/asx8678/fabric-intent/tree/8ca53646d421e352fabdb8b958559df2fcb5cc42)
-  remains available for older tooling.
+- **More room to choose the approach.** The model can solve a task directly,
+  invent a temporary tool or assemble a workflow from available capabilities.
+  Complex routes get a diagram or short dependency list. The
+  [Fabric guide](references/fabric.md) covers exact model selection, transactions,
+  job ownership, cancellation and recovery.
+- **Stronger proof checks.** The Pi verifier remembers contradictory execution
+  IDs across checks. It validates explicit outcomes, proof text and requested
+  methods. A fresh valid execution can still pass. Discovery works separately
+  from permission to read inputs or act.
+- **One portable evaluator.** Standalone and Pi installations share the same
+  JavaScript for comparing observations and guarding dependent operations.
+  The [verification guide](references/verification.md) covers its inputs,
+  troubleshooting, migration checks and independent evidence.
+
+Substantive engineering still requires local
+[GDP-wired](https://github.com/monotykamary/gdp-wired) and independent checks
+of affected consumers. If provisioning is authorized, use npm in the intended
+project or an isolated tooling area. The skill installs nothing automatically.
+There is no build step. The [5.1.1 tree](https://github.com/asx8678/fabric-intent/tree/8ca53646d421e352fabdb8b958559df2fcb5cc42)
+remains available for older tooling.
 
 ## Where enforcement happens
 
@@ -80,9 +83,10 @@ pi.events.emit('fi:status:v1', state => ctx.ui.notify(JSON.stringify(state), 'in
 ```
 
 The [verifier](pi/verifier.mjs) accepts a session-local map of operation IDs
-to trusted runners. Invalid bindings are rejected before registration. An
-optional synchronous `discover(session, operation)` publishes a short, safe
-description to `fi_verify` list. Only expose operations appropriate to this session.
+to trusted runners. A synchronous `discover(session, operation)` may publish
+a short, safe description without exposing inputs. Metadata-only entries can
+be listed. Private placeholders stay hidden. Registration needs at least one
+discovery function or usable runner. Only complete runners can perform checks.
 
 - `canCheck(operation)` synchronously grants access to inputs.
   `describe()` identifies the operation, task, contract, scope, target,
@@ -94,10 +98,13 @@ description to `fi_verify` list. Only expose operations appropriate to this sess
 - `observe(context, signal, record)` returns individual terminal observations.
   Bind each to its context, expected source, unique evidence ID and actual
   result. Proofs bind the exact statement, checked and proven flags, assumptions
-  and replay where relevant. Report `execution: {id,method,backend,outcome}`
-  per proof and call `record(rid,execution)` for additional attempts. Conflicting
-  proof outcomes under one ID cannot authorize dispatch. Missing accounting
-  leaves the run count unknown. Keep privileged checks independent of generated code.
+  and replay where relevant. Supply `execution: {id,method,backend,outcome}` per
+  proof and call `record(rid,execution)` for additional attempts. Use a unique
+  execution ID per run across the session. Only `outcome: "proved"` qualifies.
+  A proof check can pin `method` to require an exact execution method. A
+  conflicting ID invalidates dependent receipts, even on other operations.
+  Legacy unpinned proofs with no execution data still need the complete checked
+  statement. Their run count is unknown and ID tracking is unavailable.
 - `inspect(operation)` checks live authorization, ownership, prior effect and
   shared coordination permission. Local `dispatch(operation,revision,signal)`
   needs a single trusted writer. Shared work needs conditional store
@@ -107,7 +114,7 @@ description to `fi_verify` list. Only expose operations appropriate to this sess
   retry after an uncertain effect. Enforce commit-time authorization and durable
   deduplication at the service.
 - Rebind on session change. Compaction and gate toggles discard cached evidence
-  while retaining pending, uncertain and committed operations for that session.
+  while retaining proof history and pending, uncertain and committed operations.
   A restart needs service history. Honor the abort signal and bound blocking
   tasks externally. The gate's ten-second deadline cannot preempt synchronous work.
 
