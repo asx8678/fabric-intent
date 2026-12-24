@@ -249,13 +249,28 @@ function scopedPage(lab, pointer, attempt) {
 
 // Issue order alone cannot prove that a concurrent prerequisite finished first.
 export const guidanceVersion='fi-guidance/v4.1';
+export const guideFiles=Object.freeze({
+  'pi-fabric':'adapters/pi-fabric.md',
+  guard:'adapters/guard.md',
+  coordination:'adapters/coordination.md',
+  operations:'adapters/operations.md',
+  recovery:'adapters/recovery.md',
+  'gdp-wired':'adapters/gdp-wired.md',
+  engineering:'engineering.md',
+  'consequential-work':'consequential-work.md',
+  'formal-verification':'formal-verification.md',
+  verification:'verification.md',
+});
+export function guidePath(key){
+  const rel=guideFiles[key];
+  assert.ok(rel,`Unknown guide key: ${key}`);
+  return rel;
+}
 export function pinGuides(cwd,adapter){
-  const guides=new Map(['pi-fabric','guard','coordination','operations','recovery'].map(name=>
-    [name,pinAdapter(cwd,resolve(adapter,'..',name+'.md'))]));
-  for(const name of ['engineering','consequential-work','formal-verification','verification'])
-    guides.set(name,pinAdapter(cwd,resolve(adapter,'../..',name+'.md')));
-  guides.set('gdp-wired',pinAdapter(cwd,resolve(adapter,'../gdp-wired.md')));
-  return {guides,matches:path=>[...guides.values()].some(g=>g.matches(path))};
+  const references=resolve(adapter,'../..');
+  const guides=new Map(Object.entries(guideFiles).map(([name,rel])=>
+    [name,pinAdapter(cwd,resolve(references,rel))]));
+  return {version:guidanceVersion,guides,matches:path=>[...guides.values()].some(g=>g.matches(path))};
 }
 export function obligations(op,task){
   const required=new Set(task.guidance??[]);
@@ -270,17 +285,25 @@ export function obligations(op,task){
   return required;
 }
 export function checkGuidance(resource, reads, operations, task, fail){
-  const seen=new Map(), completed=new Map();
+  const seen=new Map(), completed=new Map(), firstRead=new Map();
   for(const op of reads.toSorted((a,b)=>a.finished-b.finished)){
     const entry=[...resource.guides].find(([,g])=>g.matches(op.attempt?.args.path));
     if(!entry){fail('adapter','unverified adapter contents');continue}
     const [key,g]=entry, lines=seen.get(key)??new Set();seen.set(key,lines);
+    const started=op.issued??op.finished;
+    if(Number.isFinite(started)&&(!firstRead.has(key)||started<firstRead.get(key)))firstRead.set(key,started);
     if((op.attempt.args.offset??1)>lines.size+1)continue;
     if(!cover(g,op,lines)){fail('adapter','unverified adapter contents');continue}
     if(!completed.has(key)&&g.lines.every((v,j)=>lines.has(j)||(!v&&j===g.lines.length-1)))completed.set(key,op.finished);
   }
   const specialized=operations.filter(op=>op.ref!=='pi.read');
-  const requirements=new Set(['pi-fabric',...(task.pointer?['recovery']:[])]);
+  const requirements=new Set(['pi-fabric',...(task.pointer?['recovery']:[]),...obligations({ref:'pi.read'},task)]);
+  if(completed.has('pi-fabric')){
+    const adapterDone=completed.get('pi-fabric');
+    for(const [key,started] of firstRead){
+      if(key!=='pi-fabric'&&!(adapterDone<started))fail('order','module read before adapter completion');
+    }
+  }
   for(const op of specialized)for(const k of obligations(op,task)){
     requirements.add(k);
     if(completed.has(k)&&!(completed.get(k)<op.issued))fail('order','specialized operation before adapter completion');

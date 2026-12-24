@@ -30,7 +30,8 @@ for(const [name,damage] of Object.entries({
   missing:r=>r.pop(),empty:r=>r.length=0,skip:r=>r[2].executed=false,truncated:r=>r[1].truncated=true,
   duplicate:r=>r.push(r[1]),forged:r=>r[0].evidence=r[1].evidence,session:r=>r[2].context.session='other',
   source:r=>r[1].source='worker',stale:r=>r[0].context={...r[0].context,revision:'wrong'},
-  failedReplay:r=>r[0].replay=false, assumption:r=>r[0].assumes='unverified',
+  failedReplay:r=>r[0].replay=false, replayNull:r=>r[0].replay=null, replayZero:r=>r[0].replay=0,
+  replayObject:r=>r[0].replay={ok:false}, assumption:r=>r[0].assumes='unverified',
   unchecked:r=>r[0].checked=false,unproven:r=>r[0].proven=false,substitution:r=>r[0].statement.body='true',
   partial:r=>delete r[0].statement.domain,absent:r=>r.shift(),replay:r=>r[1].context={...r[1].context,attempt:'yesterday'},
   setup:()=>{throw Error('private stack')},invented:r=>r[2].id='other',
@@ -39,8 +40,18 @@ for(const [name,damage] of Object.entries({
   host.observe=c=>{const rows=structuredClone(observe(c));damage(rows);return rows}
   assert.equal((await call('check')).admission,'HOLD');assert.equal((await call('dispatch')).admission,'HOLD');assert.equal(service.attempts,0)
 })
-for(const omit of ['assertion','proof'])test('engineering cannot omit '+omit+' from the binding',async t=>{
+test('proof replay accepts explicit true or omitted undefined',async t=>{
+  for(const replay of [undefined,true]){
+    const {host,call,service,observe}=fixture(t)
+    host.observe=c=>{const rows=structuredClone(observe(c));if(replay!==undefined)rows[0].replay=replay;return rows}
+    assert.equal((await call('check')).verdict,'ACCEPT')
+    assert.equal((await call('dispatch')).admission,'ACCEPT')
+    assert.equal(service.attempts,1)
+  }
+})
+for(const omit of ['assertion','proof'])for(const eng of [undefined,true])test(`engineering (${eng??'default'}) cannot omit ${omit} from the binding`,async t=>{
   const {plan,call,service}=fixture(t)
+  if(eng!==undefined)plan.engineering=eng
   plan.checks=plan.checks.filter(c=>c.kind!==omit)
   plan.requirements=plan.checks.map(c=>c.rid) // Complete on paper, incomplete for engineering.
   assert.equal((await call('check')).admission,'HOLD')
@@ -54,6 +65,11 @@ test('an independent review cannot stand in for a consumer assertion',async t=>{
   assert.equal((await call('check')).admission,'HOLD')
   assert.equal((await call('dispatch')).admission,'HOLD')
   assert.equal(service.attempts,0)
+  // Positive control: the exact same review+proof plan is valid when non-engineering.
+  plan.engineering=false
+  assert.equal((await call('check')).verdict,'ACCEPT')
+  assert.equal((await call('dispatch')).admission,'ACCEPT')
+  assert.equal(service.attempts,1)
 })
 test('wrong IDs with equal cardinality and individual contradiction next to a gap',async t=>{
   const {host,call,service,observe}=fixture(t)
@@ -111,17 +127,19 @@ test('cancelled in flight disregards late success, leaves unrelated checks runna
   const pending=call('check',ctrl.signal);ctrl.abort();release();assert.equal((await pending).admission,'HOLD');await call('dispatch');assert.equal(service.effects,0)
   host.observe=observe;assert.equal((await call('check')).verdict,'ACCEPT')
 })
-for(const mode of ['missing','race','current','revoked','unknown'])test('conditional admission '+mode,async t=>{
-  const {plan,host,call,service}=fixture(t);plan.mode='shared';let record,writes=0
+for(const mode of ['missing','race','current','initially-denied','revoked-before-get1','revoked-before-put','revoked-before-get2','revoked','unknown'])test('conditional admission '+mode,async t=>{
+  const {plan,host,call,service}=fixture(t);plan.mode='shared';let record,reads=0,writes=0
   host.observe=((observe)=>c=>{record={key:'fi/operations/release',version:2,value:{revision:c.revision,contract:c.contract,state:'open'}};return observe(c)})(host.observe)
-  let ownerRead=false,coordinate=true
+  let coordinate=mode==='initially-denied'?false:true,scheduled=false
+  const revokeLater=value=>{if(!scheduled){scheduled=true;queueMicrotask(()=>{coordinate=value})}}
   host.inspect=()=>{
-    // Withdraw after the guard sees the current claim, before the host call.
-    if(ownerRead&&coordinate===true&&(mode==='revoked'||mode==='unknown'))
-      queueMicrotask(()=>{coordinate=mode==='revoked'?false:undefined})
+    if(mode==='revoked-before-get1'&&reads===0&&writes===0)revokeLater(false)
+    if(mode==='revoked-before-put'&&reads===1&&writes===0)revokeLater(false)
+    if(mode==='revoked-before-get2'&&reads===1&&writes===1)revokeLater(false)
+    if((mode==='revoked'||mode==='unknown')&&reads===2&&writes===1)revokeLater(mode==='revoked'?false:undefined)
     return {owner:true,coordinate,authorized:true,prior:'clear'}
   }
-  host.store={get(){ownerRead=record.value.state==='claimed';return record},
+  host.store={get(){reads++;return record},
     put({key,value,ifVersion}){assert.equal(ifVersion,record.version);writes++;return record={key,value,version:ifVersion+1}}}
   if(mode!=='missing')host.dispatchIfCurrent=claim=>{
     service.attempts++;if(mode==='race')record.version++
@@ -129,7 +147,14 @@ for(const mode of ['missing','race','current','revoked','unknown'])test('conditi
     service.admissions++;service.effects++;return {admitted:true,result:{committed:true}}
   }
   await call('check');const result=await call('dispatch');assert.equal(result.admission,mode==='current'?'ACCEPT':'HOLD')
-  assert.equal(writes,Number(mode!=='missing'))
+  const expectedReads={missing:0,'initially-denied':0,'revoked-before-get1':0,'revoked-before-put':1,'revoked-before-get2':1,race:2,current:2,revoked:2,unknown:2}[mode]
+  const expectedWrites={missing:0,'initially-denied':0,'revoked-before-get1':0,'revoked-before-put':0,'revoked-before-get2':1,race:1,current:1,revoked:1,unknown:1}[mode]
+  assert.equal(reads,expectedReads,'unexpected shared store read count')
+  assert.equal(writes,expectedWrites,'unexpected shared store write count')
   assert.equal(service.attempts,Number(mode==='current'||mode==='race'))
   assert.equal(service.admissions,Number(mode==='current'));assert.equal(service.effects,service.admissions)
+  if(['initially-denied','revoked-before-get1','revoked-before-put'].includes(mode))
+    assert.equal(result.reason,'recheck prerequisites and authority')
+  if(['revoked-before-get2','revoked','unknown'].includes(mode))
+    assert.match(result.reason,/reconcile/)
 })

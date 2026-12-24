@@ -53,7 +53,7 @@ export function testReport(text,min){
   assert(metric('tests')>=min&&metric('tests')===metric('pass')&&metric('skipped')===0&&metric('todo')===0&&metric('cancelled')===0,'missing, failed or skipped tests')
   return metric('pass')
 }
-const fingerprint=()=>hash(['scripts','pi','references','docs','assets','agents'].map(dir=>inventory(join(root,dir)).filter(([name])=>!name.includes('__pycache__'))).concat(['package.json','SKILL.md','CHANGELOG.md','README.md'].map(file=>sha(readFileSync(join(root,file))))))
+const fingerprint=()=>hash(['scripts','pi','references','docs','assets','agents'].map(dir=>inventory(join(root,dir)).filter(([name])=>!name.includes('__pycache__'))).concat(['LICENSE','package.json','SKILL.md','CHANGELOG.md','README.md'].map(file=>sha(readFileSync(join(root,file))))))
 function main(){
   assert.equal(process.argv.length,2,'the release validator accepts no bypass flags')
   console.log('host',environment())
@@ -86,7 +86,7 @@ function main(){
       for(const family of ['relational','trial-control'])for(const verdict of ['true','false']){
         assert.equal(out.split(`GDP-${family} ${verdict}`).length-1,2,'missing checked positive or negative control')
       }
-      console.log('integration',testReport(out,171),'CPU date calls',8,'relational',4,'trial controls',4)
+      console.log('integration',testReport(out,184),'CPU date calls',8,'relational',4,'trial controls',4)
       console.log(run([process.execPath,'scripts/archive.mjs','verify']).trim())
     }
     assert.equal(preflight(),revision);assert.equal(fingerprint(),start,'candidate changed during validation');console.log('bound candidate',start)

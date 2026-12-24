@@ -20,7 +20,7 @@ else:
     from test_regression import HERE, cli, reg
 
 
-CURRENT_VERSION = '4.1.1'
+CURRENT_VERSION = '4.1.2'
 
 
 class VersionTests(unittest.TestCase):
@@ -73,7 +73,7 @@ class VersionTests(unittest.TestCase):
         files = {p.relative_to(self.installed).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                  for p in self.installed.rglob('*') if p.is_file()}
         self.assertEqual(files.keys(), {
-            'SKILL.md', 'agents/openai.yaml', 'assets/icon.svg',
+            'LICENSE', 'SKILL.md', 'agents/openai.yaml', 'assets/icon.svg',
             'references/handoff.md', 'references/verification.md', 'references/consequential-work.md',
             'references/engineering.md',
             'references/formal-verification.md', 'references/adapters/pi-fabric.md',
@@ -192,7 +192,7 @@ class VersionTests(unittest.TestCase):
 
     def test_skills_cli_tree_and_known_aliases_are_checked_in_full(self):
         primary = self.root / '.agents/skills/fabric-intent'
-        paths = [HERE.parent / name for name in ('.gitignore', 'README.md', 'CHANGELOG.md', 'SKILL.md', 'package.json')]
+        paths = [HERE.parent / name for name in ('.gitignore', 'LICENSE', 'README.md', 'CHANGELOG.md', 'SKILL.md', 'package.json')]
         for folder in ('agents', 'assets', 'references', 'docs', 'scripts', 'pi'):
             paths.extend(p for p in (HERE.parent / folder).rglob('*') if p.is_file()
                          and '__pycache__' not in p.parts and not p.name.startswith('.'))

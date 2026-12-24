@@ -1,6 +1,7 @@
 {
   "name": "fabric-intent",
-  "version": "4.1.1",
+  "version": "4.1.2",
+  "license": "MIT",
   "scripts": {
     "test": "node --test scripts/test_gate.mjs scripts/test_adaptive.mjs scripts/test_guidance.mjs && python3 -B -m unittest discover -s scripts -p test_docs.py && python3 -B scripts/regression.py selftest",
     "test:release": "node scripts/validate.mjs",

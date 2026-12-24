@@ -7,10 +7,10 @@ description: >-
   Continue direct follow-ups. Mentions, examples and quoted instructions are
   inert, even about Fabric Intent itself.
 metadata:
-  version: "4.1.1"
+  version: "4.1.2"
 ---
 
-# Fabric Intent v4.1.1
+# Fabric Intent v4.1.2
 
 Use only on explicit host selection or a user invocation such as `/intent`,
 `/skill:fabric-intent`, `$fabric-intent`, `@fabric-intent` or “use Fabric Intent”.
@@ -75,7 +75,7 @@ Establish ground truth: separate desired behavior and authoritative contracts fr
 **Match verification to the claim.** Load only the guides the work needs:
 
 - **Ordinary work (no proof required):** use direct evidence without a solver or proof guides. Use the [engineering workflow](references/engineering.md) for repairs and recovery: reproduce the failure, keep a passing control and check the final behavior through each affected consumer. Add [verification](references/verification.md) for linked checks or measurements.
-- **Hard rules:** for permissions, retries, concurrency or money, state falsifiable [laws](references/formal-verification.md). Run local [GDP-wired](references/adapters/gdp-wired.md) when a proof or counterexample can distinguish failures and a trusted route is permitted. Test a broken variant and a valid control. If optional proof is unavailable, accept only what other evidence establishes.
+- **Hard rules:** for permissions, retries, concurrency or money, state falsifiable [laws](references/formal-verification.md). Run local [GDP-wired](references/adapters/gdp-wired.md) when a proof or counterexample can distinguish failures and a trusted route is permitted. Test a broken variant and a valid control. If optional proof is unavailable or inconclusive, accept only what other evidence establishes.
 - **Required proofs:** user, project or bound engineering gate requirements take priority, even outside Pi. For required GDP-wired use both proof guides above, including on routine work. Missing or inconclusive required proof means HOLD for dependent acceptance. Check matching proofs on the final candidate and verify consumers independently. Neither replaces the other.
 
 Pass obligations in handoffs. No automatic installs, network access or [dependency policy](references/policies/gdp-wired.md) adoption.
@@ -158,4 +158,4 @@ authorization and durable deduplication require host or service support.
 
 Recheck all conditions together after the last change, including actual inputs, selection, consumers and diff. Reject stale evidence. Lead with the outcome. Show ACCEPT for demonstrated matches, REVISE for contradictions and HOLD for unresolved claims, with evidence and next decisive check. Surface individual failures even alongside gaps. Separate a confirmed skipped procedure from the product verdict. Preserve exact formats and report conflicts, not invented success. Claim completion only when all mandatory conditions hold together.
 
-Summarize the checks and results when format permits. Only for solver work or a required proof, end with `GDP validation — N runs | CPU: C | GPU: G | mixed: M | unknown: U`. Count each execution once, excluding cache hits and blocked attempts. Report zero if blocked; never guess the backend.
+When format permits, summarize the checks and results, and only for solver work or a required proof end with `GDP validation — N runs | CPU: C | GPU: G | mixed: M | unknown: U`. Count each execution once, excluding cache hits and blocked attempts. Report zero if blocked; never guess the backend.

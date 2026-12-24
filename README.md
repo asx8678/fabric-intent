@@ -1,6 +1,6 @@
 ![Fabric Intent 4.1 — From request to verified result](docs/images/fabric-intent-cover.svg)
 
-# Fabric Intent 4.1.1
+# Fabric Intent 4.1.2
 
 Fabric Intent is a skill for coding agents that keeps track of what you asked to change and what must stay the same. Tell the agent whether you want a handoff prompt for another agent, a read-only review, or a code change you approve before edits begin.
 
@@ -88,7 +88,7 @@ For this revision, run `pi install .` from a trusted checkout that contains the 
 pi install git:github.com/asx8678/fi
 ```
 
-The Git branch can differ from a local build. In an open Pi session, run `/reload`, then `/intent version`. This revision reports `Fabric Intent v4.1.1`. A version string does not verify file contents.
+The Git branch can differ from a local build. In an open Pi session, run `/reload`, then `/intent version`. This revision reports `Fabric Intent v4.1.2`. A version string does not verify file contents.
 
 The package includes the [skill](SKILL.md), a [command menu entry](pi/intent.md), and a [small Pi extension](pi/intent.ts). Interactive and RPC prompts and the SDK’s `steer` and `followUp` queues expand `/intent` as `/skill:fabric-intent` before template parsing. Quotes, embedded newlines and images follow Pi’s skill path.
 
@@ -96,7 +96,7 @@ For an explicit invocation from another extension use `pi.sendUserMessage('/inte
 
 After compaction, complete text recovery doesn’t recover the images. Verify required attachments separately or ask for the missing material before acting on it.
 
-To stage an exact 20-file Pi package outside the checkout instead, use Python 3.10+ and a fresh directory under a private parent. These commands do **not** activate or replace a profile:
+To stage an exact 21-file Pi package outside the checkout instead, use Python 3.10+ and a fresh directory under a private parent. These commands do **not** activate or replace a profile:
 
 ```sh
 python3 -B scripts/fabric_intent_version.py --pi --install "$dest"
@@ -120,7 +120,7 @@ Choose **Project** when prompted. To install Fabric Intent across all your proje
 npx skills add asx8678/fi -g
 ```
 
-The Skills CLI can copy the **full source tree**, including maintainer scripts and benchmark answers. Never expose that tree to a study subject. For a **15-file runtime only**, use Python 3.10+ from a trusted checkout. Set `dest` to a new `fabric-intent` directory under an existing private skills directory outside this checkout:
+The Skills CLI can copy the **full source tree**, including maintainer scripts and benchmark answers. Never expose that tree to a study subject. For a **16-file runtime only**, use Python 3.10+ from a trusted checkout. Set `dest` to a new `fabric-intent` directory under an existing private skills directory outside this checkout:
 
 ```sh
 python3 -B scripts/fabric_intent_version.py --install "$dest"
@@ -144,7 +144,7 @@ You can install and use the core skill without [gdp-wired](https://gdpwired.dev)
 
 ## Formal verification with gdp-wired
 
-Fabric Intent uses [gdp-wired](references/adapters/gdp-wired.md) when a proof or counterexample can settle a rule, such as a spending cap, concurrent update or permission check. It uses the first trusted, capable route your permissions allow. For npm, resolution starts in the calling project. No GPU is required. If optional proof is unavailable, the agent can use other decisive evidence, but cannot claim a guarantee it hasn't established.
+Fabric Intent uses [gdp-wired](references/adapters/gdp-wired.md) when a proof or counterexample can settle a rule, such as a spending cap, concurrent update or permission check. It uses the first trusted, capable route your permissions allow. For npm, resolution starts in the calling project. No GPU is required. If optional proof is unavailable or inconclusive, the agent can use other decisive evidence, but cannot claim a guarantee it hasn't established.
 
 For solver work or a required proof, the report includes the number of actual runs and the CPU/GPU split when the format allows. Blocked attempts don't count. Ordinary work has no solver footer.
 
@@ -174,7 +174,7 @@ If you used the original Intent, the new Pi command `/intent` loads **Fabric Int
 
 The [core skill](SKILL.md) works on its own. Fabric Intent loads specialized guides only when needed:
 
-- [What changed in 4.1.1](CHANGELOG.md#411) — Risk-based checks and stricter host verification
+- [What changed in 4.1.2](CHANGELOG.md#412) — Verifier hardening, adapter-first checks, doc fixes and MIT license
 - [Testing and release checks](docs/acceptance.md) — `npm test` for routine work, `npm run test:release` for the full offline suite
 - [Engineering](references/engineering.md) — choose checks, reproduce a bug, verify a repair and handle interruptions
 - [Pi Fabric adapter](references/adapters/pi-fabric.md) — dynamic discovery, execution, and recovery in Fabric
@@ -198,6 +198,10 @@ Use a disposable skills root and a [verified Intent 1.2.0 source export](scripts
 python3 -B scripts/fabric_intent_version.py --legacy --from "$export_dir" --install "$dest"
 ```
 
-Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 4.1.1 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
+Set both paths to your test locations. To rehearse an upgrade in that disposable profile, stop active sessions, move the entire existing `intent` directory outside all skills roots as a backup, and install 4.1.2 into a fresh `fabric-intent` directory. To roll back, stop the host, move the new `fabric-intent` directory aside, and restore the entire backup.
 
 </details>
+
+## License
+
+Licensed under the [MIT License](LICENSE).

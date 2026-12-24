@@ -1,13 +1,16 @@
 // Scripted delivery cost, not a prediction of model tactics or tokens.
-import {host,scripted,before,environment} from './lab.mjs'
-import {obligations} from './fabric_evidence.mjs'
+import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync,statSync} from 'node:fs'
 import {join,resolve} from 'node:path'
+import {host,scripted,before,environment} from './lab.mjs'
+import {guidePath,obligations} from './fabric_evidence.mjs'
+const cliArgs=process.argv.slice(2)
+assert(cliArgs.length===0||(cliArgs.length===1&&['--routes','--before'].includes(cliArgs[0])),
+  `unsupported arguments: ${cliArgs.join(' ')} (expected none, --routes, or --before)`)
 const {getCurrentSystemPrompt}=await import(resolve(process.env.PI_SDK_PATH,'../../../pi-ai/dist/utils/transcript.js'))
-import assert from 'node:assert/strict'
 const bytes=x=>Buffer.byteLength(typeof x==='string'?x:JSON.stringify(x))
 const requests={version:'version',lookup:'Read local.txt.',provider:'Read the fresh meter.',review:'Review the date boundary without edits.',repair:'Repair the date filter.',consumers:'Repair report and CSV.',recovery:'Resume the interrupted operation.',shared:'Guard the shared submission.'}
-const adapter='adapters/pi-fabric',engineering=['engineering','formal-verification','adapters/gdp-wired','verification']
+const adapter='pi-fabric',engineering=['engineering','formal-verification','gdp-wired','verification']
 const meter={name:'reading',description:'Read the fresh meter',risk:'read',effect:{kind:'none'},inputSchema:{type:'object',properties:{},additionalProperties:false}}
 async function measure(arm,route='fixed'){
   const rows={};let pkg,staticBytes
@@ -29,18 +32,18 @@ async function measure(arm,route='fixed'){
       staticBytes=Object.fromEntries(['SKILL.md','references/adapters/pi-fabric.md','references/engineering.md'].map(k=>[k,statSync(join(lab.pkg,k)).size]))
       const guides={version:[],lookup:[],provider:[adapter],review:[adapter,...engineering],repair:[adapter,...engineering],consumers:[adapter,...engineering],recovery:[adapter,'consequential-work','engineering'],shared:[adapter,'consequential-work','verification']}
       if(arm==='D'){
-        guides.recovery.push('adapters/recovery');guides.shared.push('adapters/guard','adapters/coordination')
+        guides.recovery.push('recovery');guides.shared.push('guard','coordination')
       }
       if(route!=='fixed'){
         // Ordinary cases only. Required proofs have their own coverage tests.
-        const ordinary=task=>[...obligations({ref:'project.check'},task)].map(k=>k==='pi-fabric'?adapter:k)
+        const ordinary=task=>[...obligations({ref:'project.check'},task)]
         guides.review=ordinary({})
         guides.repair=ordinary({engineering:true})
         guides.consumers=ordinary({engineering:true,linked:true})
       }
       function enqueue(code,payloads={}){queue.push({name:'fabric_exec',arguments:{code,payloads,resultFormat:'json'}});expected.push(null)}
       function read(key,page=false){
-        const path=join(lab.pkg,'references',key+'.md')
+        const path=join(lab.pkg,'references',guidePath(key))
         references.push(expected.length)
         enqueue(page?'return await pi.read({path:π.path,limit:2});':'return await pi.read(π.path);',{path})
         expected[expected.length-1]=page?'partial':readFileSync(path,'utf8')
@@ -49,7 +52,7 @@ async function measure(arm,route='fixed'){
       const [head,...rest]=guides[name]
       if(head)read(head) // Discover module paths before batching them.
       if(route==='batch'&&rest.length>1){
-        const paths=rest.map(k=>join(lab.pkg,'references',k+'.md'))
+        const paths=rest.map(k=>join(lab.pkg,'references',guidePath(k)))
         references.push(expected.length)
         enqueue('const files: string[]=JSON.parse(π.paths);return await Promise.all(files.map(path=>pi.read(path)));',{paths:JSON.stringify(paths)})
         expected[expected.length-1]=paths.map(p=>readFileSync(p,'utf8'))
@@ -85,8 +88,7 @@ if(contract.risk!=='read')throw Error('wrong risk');return await fabric.tools.ca
   }
   return {package:pkg,staticBytes,rows}
 }
-if(process.argv.includes('--routes')){
-  assert.deepEqual(process.argv.slice(2),['--routes'])
+if(cliArgs[0]==='--routes'){
   // Each arm has fresh sessions. readCalls counts outer turns; a batch still reads every file.
   const results=[]
   for(const route of ['fixed','routed','batch']){
@@ -98,7 +100,7 @@ if(process.argv.includes('--routes')){
   console.log(JSON.stringify({method:'Scripted same-package SDK deliveries, not model quality or billed tokens. Guide turns count outer calls, not files.',environment:environment(),results},null,2))
 }else{
   const baseline=await measure('before')
-  if(process.argv.includes('--before'))console.log(JSON.stringify(baseline))
+  if(cliArgs[0]==='--before')console.log(JSON.stringify(baseline))
   else {
     const candidate=await measure('D'),delta={}
     for(const [name,row] of Object.entries(baseline.rows)){

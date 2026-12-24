@@ -9,6 +9,13 @@ in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 4.1.2
+
+- Guard shared `store.get` reads synchronously against revoked authority/coordination and separate pre-claim refusals from post-claim reconciliation `HOLD` diagnostics in `pi/verifier.mjs`.
+- Fail closed on malformed `o.replay` values in proof observations and add positive non-engineering and shared-revocation gate controls.
+- Enforce adapter-first ordering, task-level obligations without specialized operations, canonical guide-path resolution and fail-closed CLI flag parsing in the guidance examiner and context benchmark.
+- Clarify optional-proof and format-gated solver footer wording, parameterize the four-arm resume digest, align runtime/acceptance docs, and add the MIT `LICENSE` to all package layouts.
+
 ## 4.1.1
 
 - Match verification to risk. Ordinary repairs and reviews can use direct consumer evidence without a solver or a GDP footer. Keep user, project and opt-in engineering gate proof requirements.

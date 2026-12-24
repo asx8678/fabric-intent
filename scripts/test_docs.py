@@ -51,6 +51,9 @@ class DocumentationTests(unittest.TestCase):
         core = (release.ROOT / 'SKILL.md').read_text(encoding='utf-8')
         self.assertIn('without a solver', readme)
         self.assertIn('without a solver', core)
+        self.assertIn('unavailable or inconclusive', readme)
+        self.assertIn('unavailable or inconclusive', core)
+        self.assertRegex(core, r'(?i)when format permits[^.\n]*GDP validation')
         # Both standalone Pi and Fabric resolve the repair guide by this exact label.
         self.assertIn('[engineering workflow](references/engineering.md)', core)
         self.assertIn('Run local [GDP-wired]', core)
@@ -58,6 +61,9 @@ class DocumentationTests(unittest.TestCase):
         for page in [readme, core, *((release.ROOT / p).read_text(encoding='utf-8')
                                      for p in release.RUNTIME if p.startswith('references/'))]:
             self.assertNotRegex(page, r'(?i)mandatory for substantive|for every substantive engineering claim')
+        four = (release.ROOT / 'docs/four.md').read_text(encoding='utf-8')
+        self.assertNotIn('--manifest=2046a512', four)
+        self.assertIn('fi-four/v1', four)
         self.assertIn('cannot fulfill a required solver run', readme)
         self.assertIn('opt-in dependency policy', readme)
         for image, label in [('gdp-search.svg', 'Illustrative GPU search'), ('gdp-proof.svg', 'Proof kernel')]:

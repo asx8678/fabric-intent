@@ -60,6 +60,7 @@ export function verifier(binding,session){
         return result
       } finally {signal.removeEventListener('abort',stop)}
     }
+    let claimed=false,blocked=false
     try {
       const host=binding.get(op), {plan,pin}=snapshot(host,op)
       const attempt=randomUUID(), context={session,operation:op,contract:plan.contract,revision:plan.revision,attempt}
@@ -76,7 +77,7 @@ export function verifier(binding,session){
           const c=plan.checks.find(c=>c.id===o?.id)
           if(!c||!equal(o.context,context)||!text(o.evidence)||seen.has(o.evidence)||o.source!==c.source||
             o.terminal!=='finished'||o.executed!==true||o.truncated!==false||!text(o.actual)||
-            (c.kind==='proof'&&(!equal(o.statement,{law:c.law,body:c.body,domain:c.domain,assumptions:c.assumptions,subject:c.subject})||o.proven!==true||o.checked!==true||o.assumes||o.replay===false))){
+            (c.kind==='proof'&&(!equal(o.statement,{law:c.law,body:c.body,domain:c.domain,assumptions:c.assumptions,subject:c.subject})||o.proven!==true||o.checked!==true||o.assumes||(o.replay!==undefined&&o.replay!==true)))){
             gaps.push(c?.id??'unbound');continue
           }
           seen.add(o.evidence)
@@ -97,20 +98,32 @@ export function verifier(binding,session){
       }
       const inspect=()=>{
         const state=host.inspect(op)
-        if(plan.mode==='shared'&&state?.coordinate!==true)throw Error('coordination')
-        if(host.canCheck?.(op)!==true||!current(host,op,pin,signal)||performance.now()>deadline||state?.prior!=='clear'||state.authorized!==true||state.owner!==true)throw Error('live authority or prior')
-        return {pin,rows:evidence.rows,authorized:true,prior:'clear',coordinate:state.coordinate===true}
+        let ok=false
+        try {ok=host.canCheck?.(op)===true&&current(host,op,pin,signal)&&performance.now()<=deadline&&state?.owner===true}catch {}
+        return {pin,rows:evidence.rows,authorized:ok&&state?.authorized===true,prior:ok&&state?.prior==='clear'?'clear':'unknown',coordinate:ok&&state?.coordinate===true}
+      }
+      const requireLive=()=>{
+        const live=inspect()
+        if(!live.authorized||live.prior!=='clear'||(plan.mode==='shared'&&!live.coordinate)){
+          blocked=true
+          throw Error(plan.mode==='shared'&&!live.coordinate?'coordination':'live authority or prior')
+        }
       }
       const call=key=>typeof host[key]==='function'?async (...values)=>{
-        inspect();uncertain.add(op)
+        requireLive();uncertain.add(op)
         const answer=await host[key](...values,signal)
         return answer
       }:undefined
-      const store=host.store&&{get:a=>host.store.get(a,signal),put:a=>{inspect();return host.store.put(a,signal)}}
+      const store=host.store&&{
+        get:a=>{requireLive();return host.store.get(a,signal)},
+        put:a=>{requireLive();claimed=true;return host.store.put(a,signal)},
+      }
       const outcome=await bounded(()=>guarded(pin,{inspect,store,attempt,dispatch:call('dispatch'),dispatchIfCurrent:call('dispatchIfCurrent')}))
       // Admission does not imply delivery. Even a timeout consumes the evidence.
-      return outcome.admission==='ACCEPT'?{admission:'ACCEPT',completed:outcome.result?.committed===true,attempt}:hold(outcome.reason??'recheck prerequisites and authority')
-    }catch {cache.delete(op);return hold(uncertain.has(op)?'reconcile operation ID':'revalidate binding, inputs and runner')}
+      if(outcome.admission==='ACCEPT')return {admission:'ACCEPT',completed:outcome.result?.committed===true,attempt}
+      if(!claimed&&blocked)return hold('recheck prerequisites and authority')
+      return hold(outcome.reason??(claimed?'claim written; reconcile operation ID':'recheck prerequisites and authority'))
+    }catch {cache.delete(op);return hold(uncertain.has(op)?'reconcile operation ID':claimed?'claim written; reconcile operation ID':blocked?'recheck prerequisites and authority':'revalidate binding, inputs and runner')}
     finally {busy.delete(op)}
   }
   return {operations,invoke,close(){lifetime.abort();cache.clear()}}

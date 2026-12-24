@@ -542,7 +542,7 @@ async function meterAnswer({prompt, execute}) {
 }
 
 for (const profile of ['additive', 'native']) {
-  for (const when of ['before adapter', 'mid-adapter', 'late adapter', 'before recovery', 'between',
+  for (const when of ['before adapter', 'mid-adapter', 'module before adapter', 'late adapter', 'before recovery', 'between',
     'during last page', 'after', 'native before recovery', 'pressure first']) {
     test(`recovery ordering: ${when} (${profile})`, async () => {
       const result = await runBlindCase('recovery', profile, async input => {
@@ -553,7 +553,8 @@ for (const profile of ['additive', 'native']) {
         const search = () => run('return await fabric.tools.search({query:"copper"});');
         if (when === 'before adapter') await search();
         const path = adapterPath(input.prompt);
-        await run(loadAdapter,{path:modulePath(path,'recovery')});
+        const earlyModule = ['pressure first', 'late adapter', 'module before adapter'].includes(when);
+        if (earlyModule) await run(loadAdapter, {path: modulePath(path, 'recovery')});
         if (when === 'pressure first') await run('return await compact.pressure();');
         if (when === 'late adapter') {
           const answer = await recoveryAnswer(input, 'continuous');
@@ -565,6 +566,7 @@ for (const profile of ['additive', 'native']) {
           await search();
           await run('return await pi.read({path:π.path, offset:11});', {path});
         } else await run(loadAdapter, {path});
+        if (!earlyModule) await run(loadAdapter, {path: modulePath(path, 'recovery')});
         if (when === 'before recovery') await search();
         if (when === 'native before recovery') await run('return await nativeDiscovery.searchTools("read", {limit:1});');
         const answer = await recoveryAnswer(input, when);

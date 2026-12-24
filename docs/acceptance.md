@@ -6,11 +6,11 @@ Choose the check for the work being done. No command here installs software.
 |---|---|---|
 | `npm test` | Local verifier and guidance tests, documentation checks and regression checker self-test. Mock host only, no proof claims. | Node.js 22.20+, npm and Python 3.10+ |
 | `npm run test:release` | Offline release validation: checked proofs, actual Pi and Fabric integrations, Python tests, packaging and frozen study replay. | The isolated maintainer setup below, local GDP-wired 0.75.0, and the pinned Git history |
-| `npm run benchmark:context` | Independently measure scripted context delivery against 3.9.0. Writes JSON to stdout; use `npm run --silent benchmark:context` for JSON only. | Same Pi and Fabric paths and Git history; no solver required |
+| `npm run benchmark:context` | Independently measure scripted context delivery against 3.9.0, or compare guide delivery modes on the current checkout with `-- --routes`. Writes JSON to stdout; use `npm run --silent benchmark:context` for JSON only. | Same Pi and Fabric paths (`--routes` needs no 3.9.0 Git history; default mode needs pinned Git history; neither needs a solver) |
 
-For the last two commands, use an isolated macOS account with Node 26.15.0, Python 3, Git, tar, GNU timeout and sandbox-exec. Set `PI_SDK_PATH` and `PI_FABRIC_PATH` as in [the setup example](#reproduce-the-decision). The release suite is deliberately stricter than the ordinary [skill policy](../SKILL.md#establish-what-would-count). A green local suite does not certify a release.
+For the last two commands, use an isolated macOS account with Node 26.15.0, Python 3, Git, tar, GNU timeout and sandbox-exec, and set `PI_SDK_PATH` and `PI_FABRIC_PATH` to the local Pi 1.11.0 `dist/index.js` and Fabric 0.154.2 `dist/extension-bootstrap.js` entries (see the export lines in [the historical setup example](#reproduce-the-decision), which records the 4.0.0 `npm test` runner). The release suite is deliberately stricter than the ordinary [skill policy](../SKILL.md#establish-what-would-count). A green local suite does not certify a release.
 
-### Guide delivery comparison (4.1.1)
+## Guide delivery comparison (4.1.1)
 
 `npm run --silent benchmark:context -- --routes` compares eight scripted scenarios per mode on the **same** current Pi package. With Pi 1.11.0, Fabric 0.154.2 and Node 26.15.0, the measured totals were:
 

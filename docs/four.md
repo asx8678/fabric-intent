@@ -4,7 +4,7 @@
 
 [Manifest and schedule](synthetic/manifest.json) · [Report](synthetic/report.md) · [Run ledger](synthetic/events.jsonl.gz) · [Aggregate](synthetic/aggregate.json.gz) · [Configuration](four.example.json)
 
-The frozen results below use FI 4.0.0. A new run stages the current checkout, so its package digest and observations must be recorded separately. This study is distinct from the original Intent 1.2.0 and FI 3.1.0 studies. Never pool their rows. Use the trusted local toolchain in [acceptance](acceptance.md); `git archive` needs the pinned local objects. Scripts do not install anything. The controller, SDK host and grader are trusted; the subject is the model/QuickJS guest, **not** a hostile native executable. Use a dedicated test account with no other extensions or sensitive files. The macOS driver requires sandbox-exec and fails closed elsewhere. Each child has a fresh temporary home, workspace, Pi profile, session, local model transport and no credentials, no network, no shell access from the subject, no external writes, no evidence-directory access. Task file/tool allows are checked at the host. No inherited project context, provider login, worker, transport retry or implicit inference. Upstream cache state is unknown, not asserted cold.
+The frozen results below use FI 4.0.0. A new run stages the current checkout, so its package digest and observations must be recorded separately. Protocol `fi-four/v1` (`scripts/study.mjs`) keeps the frozen 4.0.0 Arm D proof-compliance rubric on `review` and `resume` (separate from common task correctness); scoring 4.1+ risk-based compliance requires a new protocol revision rather than altering the frozen `v1` archive. This study is distinct from the original Intent 1.2.0 and FI 3.1.0 studies. Never pool their rows. Use the trusted local toolchain in [acceptance](acceptance.md); `git archive` needs the pinned local objects. Scripts do not install anything. The controller, SDK host and grader are trusted; the subject is the model/QuickJS guest, **not** a hostile native executable. Use a dedicated test account with no other extensions or sensitive files. The macOS driver requires sandbox-exec and fails closed elsewhere. Each child has a fresh temporary home, workspace, Pi profile, session, local model transport and no credentials, no network, no shell access from the subject, no external writes, no evidence-directory access. Task file/tool allows are checked at the host. No inherited project context, provider login, worker, transport retry or implicit inference. Upstream cache state is unknown, not asserted cold.
 
 |Arm|Loaded resources|Task prefix|
 |---|---|---|
@@ -31,9 +31,9 @@ four validate "$q"
 four report "$q"
 four report "$q" --replay
 p="$TMPDIR/synthetic-release"
-four stage "$p"
+four stage "$p"            # copy the printed manifest digest into DIGEST after review
 four rehearse "$p" --stop-after=1
-four resume "$p" --manifest=2046a512f708d0a7addac77e603d1be2f544fef4ab862446c73d22ef8d4eee6e
+four resume "$p" --manifest="$DIGEST"
 four validate "$p"
 four report "$p"
 four report "$p" --replay
