@@ -1,0 +1,219 @@
+<svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 448" width="960" height="448" role="img" aria-labelledby="title description">
+  <title id="title">Fabric Intent · 02 · Request assembly</title>
+  <desc id="description">Follow the active session branch. Combine its messages with system instructions, the available tool definitions and model settings. The selected provider receives a model request.</desc>
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M0 1H2M1 0V2" stroke="#23414a" stroke-width=".8"/></pattern>
+    <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#0b1920"/><stop offset="1" stop-color="#060c10"/></linearGradient>
+    <radialGradient id="haze"><stop stop-color="#469da8" stop-opacity=".26"/><stop offset="1" stop-color="#183c4b" stop-opacity="0"/></radialGradient>
+  </defs>
+  <style>
+    text { fill:#e0fbff; font-family:'Helvetica Neue',Arial,sans-serif; font-size:18px }
+    .mono,.tag { font-family:ui-monospace,Consolas,'Liberation Mono',Menlo,monospace }
+    .tag { font-size:13px; letter-spacing:1.2px; fill:#a4c8d1 }
+    .major { font-size:26px; font-weight:500; letter-spacing:.3px }
+    .big { font-size:46px; font-weight:300; font-variant-numeric:tabular-nums }
+    .ice { fill:#e0fbff } .cyan { fill:#95edf2 } .gold { fill:#f7eda8 } .muted { fill:#a4c8d1 } .fault { fill:#ff8566 }
+    .wire { fill:none; stroke:#67c4cf; stroke-width:1 } .rule { fill:none; stroke:#38616b; stroke-width:1 }
+    .cue { animation:focus 18s linear infinite }
+    .c2 { animation-delay:-12s } .c3 { animation-delay:-6s }
+    .flow { stroke-dasharray:5 10; animation:flow 1.2s linear infinite }
+    .rotor { transform-box:fill-box; transform-origin:center; animation:spin 28s linear infinite }
+    .ping { animation:ping 2.4s ease-in-out infinite }
+    @keyframes focus { 0%,31.6%,100% {opacity:1} 33.333%,98.3% {opacity:.18} }
+    @keyframes flow { to {stroke-dashoffset:-30} }
+    @keyframes spin { to {transform:rotate(360deg)} }
+    @keyframes ping { 0%,100% {opacity:1} 50% {opacity:.4} }
+    /* A selected channel can be animated (#s1) or paused (#p1). */
+    :target ~ .plate .cue { animation:none; opacity:.18 }
+    :is(#s1,#p1):target ~ .plate .c1, :is(#s2,#p2):target ~ .plate .c2, :is(#s3,#p3):target ~ .plate .c3 { opacity:1 }
+    #still:target *, :is(#p1,#p2,#p3):target ~ .plate * { animation:none !important }
+    @media (prefers-reduced-motion:reduce) { * { animation:none !important } }
+  </style>
+  <g id="s1"/><g id="s2"/><g id="s3"/><g id="p1"/><g id="p2"/><g id="p3"/>
+  <g class="plate">
+    <rect width="960" height="448" fill="url(#glass)"/>
+    <rect x="12" y="50" width="936" height="330" fill="url(#grid)"/>
+    <path class="rule" d="M22 8H938M22 51H938M22 381H938M22 436H938M22 440H938M322 392V426M632 392V426"/>
+    <path stroke="#95edf2" stroke-width="2" d="M22 8H78M920 8H938M22 51H27M933 51H938M22 381H27M933 381H938"/>
+    <text x="24" y="39" class="major cyan mono">02</text>
+    <text x="84" y="38" class="major">Request assembly</text>
+    <text x="936" y="36" class="tag" text-anchor="end">PI  /  CONTEXT</text>
+
+    <g id="ca-instrument">
+      <defs>
+        <linearGradient id="ca-well" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#07151c" stop-opacity=".88"/><stop offset="1" stop-color="#03090d" stop-opacity=".94"/></linearGradient>
+        <linearGradient id="ca-front" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0f2f39" stop-opacity=".88"/><stop offset="1" stop-color="#041016" stop-opacity=".94"/></linearGradient>
+        <linearGradient id="ca-top" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#155364" stop-opacity=".62"/><stop offset="1" stop-color="#0a2a35" stop-opacity=".4"/></linearGradient>
+        <linearGradient id="ca-right" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#0c2f3b" stop-opacity=".62"/><stop offset="1" stop-color="#05141a" stop-opacity=".74"/></linearGradient>
+        <radialGradient id="ca-port"><stop stop-color="#f7eda8" stop-opacity=".26"/><stop offset="1" stop-color="#f7eda8" stop-opacity="0"/></radialGradient>
+        <pattern id="ca-dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".65" fill="#6fb4c0" opacity=".55"/></pattern>
+      </defs>
+
+      <!-- wells of black with dotted graticule -->
+      <path d="M34 92H278L286 100V336L278 344H34L26 336V100Z" fill="url(#ca-well)"/>
+      <path d="M34 92H278L286 100V336L278 344H34L26 336V100Z" fill="url(#ca-dots)" opacity=".5"/>
+      <path d="M34 92H278L286 100V336L278 344H34L26 336V100Z" fill="none" stroke="#2b505a" stroke-width="1"/>
+      <path d="M306 92H654L662 100V336L654 344H306L298 336V100Z" fill="url(#ca-well)"/>
+      <path d="M306 92H654L662 100V336L654 344H306L298 336V100Z" fill="url(#ca-dots)" opacity=".5"/>
+      <path d="M306 92H654L662 100V336L654 344H306L298 336V100Z" fill="none" stroke="#2b505a" stroke-width="1"/>
+      <path d="M682 92H926L934 100V336L926 344H682L674 336V100Z" fill="url(#ca-well)"/>
+      <path d="M682 92H926L934 100V336L926 344H682L674 336V100Z" fill="url(#ca-dots)" opacity=".5"/>
+      <path d="M682 92H926L934 100V336L926 344H682L674 336V100Z" fill="none" stroke="#2b505a" stroke-width="1"/>
+      <path d="M34 92H64M306 92H336M682 92H712" fill="none" stroke="#67c4cf" stroke-width="1.6"/>
+      <ellipse cx="493" cy="208" rx="148" ry="92" fill="url(#haze)" opacity=".85"/>
+
+      <!-- beat headers -->
+      <text x="30" y="80" class="mono gold" style="font-size:20px">04</text>
+      <text x="64" y="80" class="ice" style="font-size:20px">Session history</text>
+      <path class="rule" d="M30 88H282"/>
+      <path d="M30 88H46" fill="none" stroke="#f7eda8" stroke-width="2"/>
+      <text x="302" y="80" class="mono gold" style="font-size:20px">05</text>
+      <text x="336" y="80" class="ice" style="font-size:20px">Request contents</text>
+      <path class="rule" d="M302 88H658"/>
+      <path d="M302 88H318" fill="none" stroke="#f7eda8" stroke-width="2"/>
+      <text x="678" y="80" class="mono gold" style="font-size:20px">06</text>
+      <text x="712" y="80" class="ice" style="font-size:20px">Provider adapter</text>
+      <path class="rule" d="M678 88H930"/>
+      <path d="M678 88H694" fill="none" stroke="#f7eda8" stroke-width="2"/>
+
+      <!-- beat 1: branching session history -->
+      <path d="M38 124V330" fill="none" stroke="#67c4cf" stroke-width="1.2" opacity=".75"/>
+      <path d="M33 327L38 338L43 327Z" fill="#67c4cf" opacity=".85"/>
+      <path d="M38 136H43M38 156H43M38 176H43M38 196H43M38 216H43M38 236H43M38 256H43M38 276H43M38 296H43M38 316H43" fill="none" stroke="#3c6a75" stroke-width="1"/>
+      <text x="48" y="112" class="tag">message order</text>
+      <circle cx="176" cy="296" r="24" fill="url(#ca-port)" opacity=".9"/>
+      <path d="M176 130V296" fill="none" stroke="#95edf2" stroke-width="10" opacity=".08" stroke-linecap="round"/>
+      <path d="M176 130V296" fill="none" stroke="#95edf2" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M176 162C198 162 218 162 230 162C240 162 244 170 244 180V290" fill="none" stroke="#496c76" stroke-width="1.3" stroke-dasharray="3 5" opacity=".9"/>
+      <circle cx="244" cy="210" r="3.2" fill="#496b75"/>
+      <circle cx="244" cy="250" r="3.2" fill="#496b75"/>
+      <circle cx="244" cy="290" r="4.5" fill="none" stroke="#d38468" stroke-width="1.4" opacity=".85"/>
+      <circle cx="176" cy="130" r="4" fill="#07161d" stroke="#b9f7fb" stroke-width="1.6"/>
+      <circle cx="176" cy="162" r="4" fill="#07161d" stroke="#b9f7fb" stroke-width="1.6"/>
+      <circle cx="176" cy="194" r="4" fill="#07161d" stroke="#b9f7fb" stroke-width="1.6"/>
+      <circle cx="176" cy="226" r="4" fill="#07161d" stroke="#b9f7fb" stroke-width="1.6"/>
+      <circle cx="176" cy="258" r="4" fill="#07161d" stroke="#b9f7fb" stroke-width="1.6"/>
+      <circle cx="176" cy="296" r="15" fill="none" stroke="#f7eda8" stroke-width="1" opacity=".5"/>
+      <circle cx="176" cy="296" r="8.5" fill="#f7eda8" stroke="#fff8cf" stroke-width="1.5"/>
+      <circle cx="176" cy="296" r="3" fill="#07161d"/>
+      <text x="150" y="135" text-anchor="end" class="tag">session</text>
+      <text x="150" y="167" text-anchor="end" class="tag">user</text>
+      <text x="150" y="199" text-anchor="end" class="tag">assistant</text>
+      <text x="150" y="231" text-anchor="end" class="tag">user</text>
+      <text x="150" y="263" text-anchor="end" class="tag">assistant</text>
+      <text x="244" y="318" text-anchor="middle" class="tag">excluded</text>
+      <text x="150" y="300" text-anchor="end" class="gold" style="font-size:24px;font-weight:500">NOW</text>
+      <text x="150" y="318" text-anchor="end" class="tag cyan">user</text>
+      <g class="cue c1">
+        <path class="flow" d="M176 130V296" fill="none" stroke="#fff8cf" stroke-width="2.6" stroke-linecap="round"/>
+        <circle class="ping" cx="176" cy="296" r="20" fill="none" stroke="#f7eda8" stroke-width="1.5"/>
+      </g>
+
+      <!-- beat 2: converging ingredient routes and wireframe packet -->
+      <text x="312" y="114" class="ice" style="font-size:18px">system instructions</text>
+      <text x="648" y="114" text-anchor="end" class="ice" style="font-size:18px">model settings</text>
+      <text x="312" y="308" class="gold" style="font-size:18px">active messages</text>
+      <text x="312" y="327" class="tag">incl. <tspan class="gold">user</tspan></text>
+      <text x="648" y="308" text-anchor="end" class="cyan" style="font-size:18px">tool definitions</text>
+      <text x="648" y="327" text-anchor="end" class="tag">incl. <tspan class="cyan">fabric_exec</tspan></text>
+      <path d="M472 116L478 124M517 116L515 124" fill="none" stroke="#67c4cf" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="0.1 4.5" opacity=".9"/>
+      <path d="M654 154h-5M654 162h-5M654 170h-5M654 178h-9M646 186h8M646 194h8M654 234h-5M654 242h-5M654 250h-9M654 258h-5M654 266h-5M654 274h-5M654 282h-5" fill="none" stroke="#3c6a75" stroke-width="1"/>
+
+      <path d="M420 146H618V242H420Z" fill="#081b22" fill-opacity=".72"/>
+      <path d="M420 146V242M420 242H618M368 276L420 242" fill="none" stroke="#3e7e89" stroke-width="1" stroke-dasharray="2 4" opacity=".75"/>
+      <path d="M368 180L420 146H618L566 180Z" fill="url(#ca-top)" stroke="#7ed4dd" stroke-width="1.2"/>
+      <path d="M566 180L618 146V242L566 276Z" fill="url(#ca-right)" stroke="#6cc5d0" stroke-width="1.2"/>
+      <rect x="368" y="180" width="198" height="96" fill="url(#ca-front)"/>
+      <rect x="368" y="180" width="198" height="96" fill="none" stroke="#67c4cf" stroke-width="7" opacity=".08"/>
+      <rect x="368" y="180" width="198" height="96" fill="none" stroke="#95edf2" stroke-width="1.6"/>
+      <path d="M403 157H601V253H403Z" fill="#0c2530" fill-opacity=".12" stroke="#5eb3be" stroke-width="1" opacity=".45"/>
+      <path d="M385 169H583V265H385Z" fill="#0c2530" fill-opacity=".16" stroke="#7ed7e0" stroke-width="1.1" opacity=".55"/>
+      <path d="M401 180V276M434 180V276M467 180V276M500 180V276M533 180V276M368 204H566M368 228H566M368 252H566" fill="none" stroke="#62b2be" stroke-width="1" opacity=".22"/>
+      <path d="M417.5 180L469.5 146M467 180L519 146M516.5 180L568.5 146M566 204L618 170M566 228L618 194M566 252L618 218" fill="none" stroke="#62b2be" stroke-width="1" opacity=".34"/>
+
+      <path d="M484 128C482 144 462 150 450 160C444 166 432 174 424 180C436 198 458 194 474 208S504 234 522 214S546 222 554 226" fill="none" stroke="#041014" stroke-width="5" opacity=".7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M484 128C482 144 462 150 450 160C444 166 432 174 424 180C436 198 458 194 474 208S504 234 522 214S546 222 554 226" fill="none" stroke="#c5fbff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M512 128C512 140 530 146 544 156C548 162 540 174 534 180C524 194 504 198 498 210S512 240 532 230S548 226 554 226" fill="none" stroke="#041014" stroke-width="5" opacity=".7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M512 128C512 140 530 146 544 156C548 162 540 174 534 180C524 194 504 198 498 210S512 240 532 230S548 226 554 226" fill="none" stroke="#63c9d4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M548 286C536 283 522 281 512 276C508 256 518 246 532 242S546 230 554 226" fill="none" stroke="#041014" stroke-width="5" opacity=".7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M548 286C536 283 522 281 512 276C508 256 518 246 532 242S546 230 554 226" fill="none" stroke="#8fe9f0" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M380 286C360 282 350 268 350 256C350 244 358 236 368 236C388 218 410 244 438 240S480 212 502 226S532 244 554 226" fill="none" stroke="#041014" stroke-width="5" opacity=".7" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M380 286C360 282 350 268 350 256C350 244 358 236 368 236C388 218 410 244 438 240S480 212 502 226S532 244 554 226" fill="none" stroke="#f7eda8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M554 226C574 224 588 212 616 212L832 212" fill="none" stroke="#f7eda8" stroke-width="6" opacity=".1" stroke-linecap="round"/>
+      <path d="M554 226C574 224 588 212 616 212L832 212" fill="none" stroke="#f7eda8" stroke-width="2.1" stroke-linecap="round"/>
+      <path d="M829 207L837 212L829 217Z" fill="#f7eda8"/>
+      <path d="M554 220L560 226L554 232L548 226Z" fill="#07161d" stroke="#f7eda8" stroke-width="1.6"/>
+      <path d="M554 223.4L556.6 226L554 228.6L551.4 226Z" fill="#f7eda8"/>
+      <circle cx="484" cy="128" r="3.2" fill="#07161d" stroke="#95edf2" stroke-width="1.5"/>
+      <circle cx="512" cy="128" r="3.2" fill="#07161d" stroke="#63c9d4" stroke-width="1.5"/>
+      <circle cx="380" cy="286" r="3.2" fill="#07161d" stroke="#f7eda8" stroke-width="1.5"/>
+      <circle cx="548" cy="286" r="3.2" fill="#07161d" stroke="#8fe9f0" stroke-width="1.5"/>
+      <g class="cue c2">
+        <path class="flow" d="M380 286C360 282 350 268 350 256C350 244 358 236 368 236C388 218 410 244 438 240S480 212 502 226S532 244 554 226C574 224 588 212 616 212L650 212" fill="none" stroke="#fff8cf" stroke-width="2.6" stroke-linecap="round"/>
+        <rect x="368" y="180" width="198" height="96" fill="none" stroke="#c9fbff" stroke-width="1.8" opacity=".9"/>
+        <circle class="ping" cx="554" cy="226" r="10" fill="none" stroke="#f7eda8" stroke-width="1.6"/>
+        <circle class="rotor" cx="554" cy="226" r="21" fill="none" stroke="#f7eda8" stroke-width="1" stroke-dasharray="3 7" opacity=".8"/>
+      </g>
+
+      <!-- beat 3: selected provider outbound request and streaming port -->
+      <text x="686" y="116" class="tag">OUTBOUND REQUEST</text>
+      <text x="922" y="116" text-anchor="end" class="tag gold">TURN 1</text>
+      <text x="686" y="164" class="big mono gold">#01</text>
+      <text x="784" y="143" class="ice" style="font-size:20px">model</text>
+      <text x="784" y="165" class="ice" style="font-size:20px">request</text>
+      <rect x="894" y="134" width="26" height="18" fill="#f7eda8" fill-opacity=".08"/>
+      <path d="M894 134H920V152H894Z M894 134L907 145L920 134" fill="none" stroke="#f7eda8" stroke-width="1.3"/>
+      <path class="rule" d="M686 176H922"/>
+      <path d="M686 176H700" fill="none" stroke="#f7eda8" stroke-width="2"/>
+      <path d="M704 176V181M722 176V181M740 176V181M758 176V181M776 176V181M794 176V181M812 176V181M830 176V181M848 176V181M866 176V181M884 176V181M902 176V181" fill="none" stroke="#3c6a75" stroke-width="1"/>
+      <circle cx="862" cy="212" r="30" fill="url(#ca-port)" opacity=".9"/>
+      <circle cx="862" cy="212" r="26" fill="#07161d" fill-opacity=".85" stroke="#95edf2" stroke-width="1.8"/>
+      <circle cx="862" cy="212" r="17" fill="none" stroke="#67c4cf" stroke-width="1.2" stroke-dasharray="2 4"/>
+      <path d="M862 205L869 212L862 219L855 212Z" fill="#f7eda8"/>
+      <circle cx="862" cy="212" r="2.4" fill="#07161d"/>
+      <text x="862" y="262" text-anchor="middle" class="ice" style="font-size:20px">provider</text>
+      <text x="862" y="280" text-anchor="middle" class="tag gold">selected</text>
+      <path class="rule" d="M686 290H922"/>
+      <path d="M686 290H700" fill="none" stroke="#f7eda8" stroke-width="2"/>
+      <path d="M704 290V295M722 290V295M740 290V295M758 290V295M776 290V295M794 290V295M812 290V295M830 290V295M848 290V295M866 290V295M884 290V295M902 290V295" fill="none" stroke="#3c6a75" stroke-width="1"/>
+      <text x="686" y="318" class="ice" style="font-size:18px">response stream</text>
+      <path d="M816 314H828" fill="none" stroke="#67c4cf" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="0.1 4.5"/>
+      <path d="M838 300H850L860 308V320L850 328H838Z" fill="#07161d" fill-opacity=".9" stroke="#95edf2" stroke-width="1.5"/>
+      <rect x="843" y="309" width="4" height="10" fill="#f7eda8" opacity=".85"/>
+      <path d="M864 304H899M864 324H899" fill="none" stroke="#67c4cf" stroke-width="1.2"/>
+      <path d="M864 314H915" fill="none" stroke="#95edf2" stroke-width="1.8"/>
+      <path d="M898 300.5L906 304L898 307.5ZM898 320.5L906 324L898 327.5ZM914 309.5L923 314L914 318.5Z" fill="#95edf2"/>
+      <g class="cue c3">
+        <path class="ping" d="M686 171H770" fill="none" stroke="#f7eda8" stroke-width="2"/>
+        <path class="flow" d="M688 212H830" fill="none" stroke="#fff8cf" stroke-width="2.6" stroke-linecap="round"/>
+        <circle class="rotor" cx="862" cy="212" r="21" fill="none" stroke="#f7eda8" stroke-width="1.1" stroke-dasharray="4 7" opacity=".85"/>
+        <path class="flow" d="M864 314H920" fill="none" stroke="#fff8cf" stroke-width="2.6" stroke-linecap="round"/>
+        <circle class="ping" cx="848" cy="314" r="16" fill="none" stroke="#f7eda8" stroke-width="1.3"/>
+      </g>
+
+      <!-- captions -->
+      <text x="30" y="362" class="tag">ACTIVE BRANCH TO NOW</text>
+      <text x="302" y="362" class="tag">INPUTS TO THIS REQUEST</text>
+      <text x="678" y="362" class="tag">WAIT FOR RESPONSE</text>
+    </g>
+
+    <g transform="translate(24 0)">
+      <path class="cue c1" stroke="#95edf2" stroke-width="4" d="M0 382H292"/>
+      <text x="0" y="416" class="mono gold">04</text>
+      <text x="46" y="416" style="font-size:20px">Follow one branch</text>
+      <path class="cue c1" fill="#95edf2" d="M276 402l9 7-9 7z"/>
+    </g>
+    <g transform="translate(334 0)">
+      <path class="cue c2" stroke="#95edf2" stroke-width="4" d="M0 382H292"/>
+      <text x="0" y="416" class="mono gold">05</text>
+      <text x="46" y="416" style="font-size:20px">Assemble context</text>
+      <path class="cue c2" fill="#95edf2" d="M276 402l9 7-9 7z"/>
+    </g>
+    <g transform="translate(644 0)">
+      <path class="cue c3" stroke="#95edf2" stroke-width="4" d="M0 382H292"/>
+      <text x="0" y="416" class="mono gold">06</text>
+      <text x="46" y="416" style="font-size:20px">Send the request</text>
+      <path class="cue c3" fill="#95edf2" d="M276 402l9 7-9 7z"/>
+    </g>
+  </g>
+</svg>

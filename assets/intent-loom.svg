@@ -41,6 +41,15 @@
       .seal-hold { animation: sealHold 4s cubic-bezier(.23,1,.32,1) infinite; }
       .seal-late { animation: sealIn 4s cubic-bezier(.23,1,.32,1) infinite; }
       .sample-sweep { animation: sample 4s linear infinite; }
+      .read-head { animation: readHead 4s linear infinite; }
+      /* Follow the sample to the waist, then the outgoing evidence to the seal. */
+      @keyframes readHead {
+        0%, 18% { transform:translateX(0); opacity:0; }
+        20% { transform:translateX(0); opacity:1; }
+        33% { transform:translateX(146px); }
+        55% { transform:translateX(321px); opacity:1; }
+        60%, 100% { transform:translateX(321px); opacity:0; }
+      }
       @keyframes sample {
         0%, 19% { transform: translateX(0); }
         33% { transform: translateX(178px); }
@@ -274,6 +283,22 @@
     <use href="#reticle" stroke="#8fb6c2" stroke-width=".6" opacity=".4" stroke-dasharray="2 3"/>
   </g>
   <path d="M657.3 119.4V110.4H666.3M707.9 110.4H716.9V119.4M657.3 204.7V213.7H666.3M707.9 213.7H716.9V204.7" fill="none" stroke="#8fb6c2" stroke-width=".8" opacity=".5"/>
+
+  <!-- Projection of the sample on the calibrated rail. The static frame retains the channel only. -->
+  <g fill="none" stroke="#38616b">
+    <path d="M540 252H861M540 249V255M686 249V255M861 249V255"/>
+    <path d="M540 258H861" stroke-dasharray="1 5" stroke-width="3"/>
+    <g class="read-head" opacity="0">
+      <path d="M540 84V247" stroke="#95edf2" stroke-width=".85" stroke-dasharray="1 4"/>
+      <path d="M535 245L540 251L545 245M535 84L540 78L545 84" fill="#f7eda8" stroke="none"/>
+      <path d="M535 252H545" stroke="#f7eda8" stroke-width="2"/>
+    </g>
+  </g>
+  <g class="hoop-label" text-anchor="middle">
+    <text x="540" y="278">INPUT</text>
+    <text x="686" y="278">COMPARE</text>
+    <text x="861" y="278">RESULT</text>
+  </g>
 
   <!-- Measuring-hoop leader and reference readout -->
   <path d="M686 68V97L682.4 121.6" fill="none" stroke="#38616b" stroke-width=".9"/>

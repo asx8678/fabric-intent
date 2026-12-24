@@ -7,7 +7,7 @@
 
 Fabric Intent is a portable skill for coding agents. It keeps investigations read-only, writes handoffs other agents can use, and checks fixes against the outcome you requested.
 
-To see all five examples together, open [assets/console.html](assets/console.html) locally. Select a panel to enlarge it or choose **Still frames** to study the diagrams without motion.
+**[Follow a prompt through Pi](#from-prompt-to-answer)** or open the [18-step player](assets/trace.html) from a local checkout. The [five-screen console](assets/console.html) shows verification, search and handoff examples. Both viewers work offline and have a **Still frames** mode.
 
 ## Get started
 
@@ -31,6 +31,37 @@ The agent traces the missing order without editing the export. Two ways to follo
 - **Fix.** “Fix the CSV on this branch. Keep the report and time zone unchanged.” The agent can now edit the export and check both outputs.
 
 You can also say **use Fabric Intent**, select the skill in your host, or use `$fabric-intent` or `@fabric-intent` where supported. Quoting a trigger doesn’t activate the skill.
+
+## From prompt to answer
+
+> `/skill:fabric-intent Which March order is missing from the CSV? No edits.`
+
+This lookup takes **two model turns**. In the first, the model asks to compare the lists. In the second, it receives the comparison and answers. The skill supplies instructions. Pi manages the conversation. Pi Fabric runs the requested program only if the host allows it.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/prompt-loop.svg#still">
+  <img src="assets/prompt-loop.svg" width="100%" alt="The model requests fabric_exec. The host permits two reads. The comparison returns to the next model turn, which answers that order 31 is missing. Neither file changes.">
+</picture>
+
+Open **[assets/trace.html](assets/trace.html)** locally. Use the arrow keys, drag the timeline or choose **Play tour**. Select the diagram to enlarge it. Expand the message trace to see how the call ID connects the two turns. Under **Would this CSV pass?**, replace the missing row with a duplicate and watch what happens to the ID check. All data is illustrative; the player doesn’t call a model or access your files.
+
+| Steps | Standalone animation | What to follow |
+| --- | --- | --- |
+| 01–03 | [Prompt intake](assets/prompt-intake.svg) | Pi expands the explicit skill command. The question still says “No edits.” |
+| 04–06 | [Request assembly](assets/context-assembly.svg) | Only the active branch contributes conversation history. System instructions, messages, tools and settings form the request. |
+| 07–09 | [Inside a decoder](assets/model-pass.svg) | An illustration of tokenization, embeddings, causal attention and repeated next-token selection, not recorded model internals. |
+| 10–12 | [Tool execution](assets/fabric-bridge.svg) | Pi checks the call. In this profile, Fabric checks TypeScript and runs it in QuickJS. The host controls access to both files. |
+| 13–15 | [Evidence return](assets/evidence-return.svg) | A tool result joins the history. The model can now name order 31, but the lists don’t tell it why the order disappeared. |
+| 16–18 | [A new request](assets/revision-check.svg) | **Separately**, the user requests a local fix. Follow the independent checks, permission and receipt. Publishing is outside scope. |
+
+<details>
+<summary>Which parts depend on the host?</summary>
+
+This walkthrough uses [Pi 1.11.0](https://www.npmjs.com/package/@earendil-works/pi-coding-agent/v/1.11.0) with [Pi Fabric 0.154.2](https://www.npmjs.com/package/pi-fabric/v/0.154.2) in full code mode. For the Pi lifecycle see the package’s `docs/how-pi-works.md`, `docs/skills.md` and `docs/extensions.md`. For Fabric’s execution boundary see `docs/architecture.md` and `docs/kernels.md` in Pi Fabric. The portable [skill](skills/fabric-intent/SKILL.md), [tool guidance](skills/fabric-intent/references/fabric.md) and [verification contract](skills/fabric-intent/references/verification.md) describe what the agent should do.
+
+The two turns illustrate one possible route. A text-only response can finish without a tool. A blocked call cannot supply a file observation. Engineering work may need many more turns; parallel workers are optional. The decoder panel shows a common mechanism, not the exact tokenizer, scores or architecture of any particular provider.
+
+</details>
 
 ## What counts as verified?
 
