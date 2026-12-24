@@ -1,0 +1,207 @@
+<svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" role="img" aria-labelledby="title desc">
+  <title id="title">How should a wide photo fit a square?</title>
+  <desc id="desc">Two possible 600 × 600 thumbnails from the same 1200 × 800 source. Center crop removes 200 source pixels per side. Fit retains every edge and adds 100 output pixels of padding above and below. No implementation is authorized.</desc>
+  <defs>
+    <radialGradient id="glass" cx="50%" cy="48%" r="68%"><stop stop-color="#0e222a"/><stop offset="1" stop-color="#060c10"/></radialGradient>
+    <pattern id="field" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".85" fill="#28444c"/></pattern>
+    <path id="rule" fill="none" stroke="#38616b" d="M28 0H932M28-2v4M932-2v4"/>
+  </defs>
+  <style>
+    text { font-family:'Helvetica Neue',Arial,sans-serif; font-size:20px; fill:#e0fbff }
+    .tag,.mono { font-family:ui-monospace,'SFMono-Regular',Consolas,'Liberation Mono',monospace }
+    .tag { font-size:13px; letter-spacing:1.2px; fill:#a4c8d1 }
+    .title { font-size:32px; font-weight:500; letter-spacing:-.5px }
+    .cyan { fill:#95edf2 } .gold { fill:#f7eda8 } .orange { fill:#ff9279 } .muted { fill:#a4c8d1 }
+    .wire { stroke:#63bcca; fill:none; stroke-width:1 } .rule { stroke:#38616b; fill:none; stroke-width:1 }
+    :root:target * { animation:none !important }
+    @media (prefers-reduced-motion:reduce) { * { animation:none !important } }
+  </style>
+  <rect width="960" height="380" fill="url(#glass)"/>
+  <rect x="24" y="88" width="912" height="224" fill="url(#field)"/>
+  <use href="#rule" y="14"/><use href="#rule" y="319"/><use href="#rule" y="366"/>
+  <path stroke="#95edf2" stroke-width="2" d="M28 14H78M918 14H932M28 319H40M920 319H932"/>
+  <text x="28" y="38" class="tag">HANDOFF  /  THUMBNAILS</text>
+  <text x="27" y="73" class="title">How should a wide photo fit a square?</text>
+  <text x="932" y="69" text-anchor="end" class="mono gold" style="font-size:17px;letter-spacing:1.4px">PROVISIONAL</text>
+
+  <style>
+    /* Left: move the two crop edges inward. Right: mark the added bands. */
+    .guide,.transfer { opacity:0 }
+    .transfer { fill:none; stroke-width:3; stroke-linecap:round; stroke-dasharray:19 130 }
+    @media (prefers-reduced-motion:no-preference) {
+      .cut-guide,.br-a,.ar-a,.pad-guide,.br-b,.ar-b { animation:emphasis 8s ease-in-out infinite }
+      .guide { animation:measure 8s cubic-bezier(.23,1,.32,1) infinite }
+      .transfer { animation:travel 8s linear infinite }
+      .pad-guide,.br-b,.ar-b,.fit { animation-delay:-4s }
+      @keyframes emphasis {
+        0%,50%,100% { opacity:.46 }
+        12%,43% { opacity:1 }
+      }
+      @keyframes measure {
+        0%,4%,100% { opacity:0; transform:translate(0,0) }
+        7% { opacity:1 }
+        22%,32% { opacity:1; transform:translate(var(--dx,0px),var(--dy,0px)) }
+        39%,99% { opacity:0; transform:translate(var(--dx,0px),var(--dy,0px)) }
+      }
+      @keyframes travel {
+        0%,19% { stroke-dashoffset:19; opacity:0 }
+        21%,32% { opacity:1 }
+        34%,100% { stroke-dashoffset:-105; opacity:0 }
+      }
+    }
+  </style>
+  <defs>
+    <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="800"><stop offset="0" stop-color="#040d12"/><stop offset=".4" stop-color="#081b22"/><stop offset=".62" stop-color="#0e2e37"/><stop offset=".72" stop-color="#16454f"/><stop offset=".8" stop-color="#0c2831"/><stop offset="1" stop-color="#06141a"/></linearGradient>
+    <linearGradient id="water" gradientUnits="userSpaceOnUse" x1="0" y1="690" x2="0" y2="800"><stop offset="0" stop-color="#1b505c"/><stop offset=".45" stop-color="#0c2932"/><stop offset="1" stop-color="#06151b"/></linearGradient>
+    <linearGradient id="gA" gradientUnits="userSpaceOnUse" x1="0" y1="468" x2="0" y2="700"><stop offset="0" stop-color="#2e7380" stop-opacity=".62"/><stop offset="1" stop-color="#0b232a" stop-opacity=".95"/></linearGradient>
+    <linearGradient id="gB" gradientUnits="userSpaceOnUse" x1="0" y1="552" x2="0" y2="780"><stop offset="0" stop-color="#17414c" stop-opacity=".92"/><stop offset="1" stop-color="#081a21"/></linearGradient>
+    <linearGradient id="gC" gradientUnits="userSpaceOnUse" x1="0" y1="704" x2="0" y2="824"><stop offset="0" stop-color="#0f2c36"/><stop offset="1" stop-color="#050f15"/></linearGradient>
+    <radialGradient id="haze"><stop offset="0" stop-color="#7ad6e0" stop-opacity=".34"/><stop offset="1" stop-color="#7ad6e0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="halo"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset=".45" stop-color="#ffe9a8" stop-opacity=".22"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="pg" cx="36%" cy="32%" r="72%"><stop offset="0" stop-color="#fffef4"/><stop offset=".38" stop-color="#fdf1b0"/><stop offset=".74" stop-color="#f0d986"/><stop offset="1" stop-color="#c49f4e"/></radialGradient>
+    <radialGradient id="lamp"><stop offset="0" stop-color="#f7eda8" stop-opacity=".9"/><stop offset=".45" stop-color="#f7eda8" stop-opacity=".3"/><stop offset="1" stop-color="#f7eda8" stop-opacity="0"/></radialGradient>
+    <pattern id="cutHatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8L8 0M-2 2L2-2M6 10L10 6" fill="none" stroke="#ff9279" stroke-width="1.2" stroke-opacity=".55"/></pattern>
+    <pattern id="padHatch" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8L8 0M-2 2L2-2M6 10L10 6" fill="none" stroke="#f7eda8" stroke-width="1.2" stroke-opacity=".5"/></pattern>
+    <path id="spark" d="M0 -8L1.5 -1.5L8 0L1.5 1.5L0 8L-1.5 1.5L-8 0L-1.5 -1.5Z"/>
+    <path id="crn" d="M0 16V0H16" fill="none"/>
+    <path id="crnS" d="M0 8V0H8" fill="none"/>
+    <path id="tipL" d="M0 0L12 -6V6Z"/>
+    <path id="tipR" d="M0 0L-12 -6V6Z"/>
+    <g id="cutTag" transform="rotate(-90 375 198)"><rect x="342" y="187" width="66" height="21" rx="3.5" fill="#051116" fill-opacity=".9" stroke="#ff9279" stroke-opacity=".7"/><text x="375" y="202" text-anchor="middle" class="tag" style="fill:#ffc0ae;letter-spacing:.6px">−200 px</text></g>
+    <g id="padTag"><rect x="768" y="119" width="96" height="18" rx="3" fill="#051116" fill-opacity=".9" stroke="#f7eda8" stroke-opacity=".45"/><text x="816" y="132.4" text-anchor="middle" class="tag" style="fill:#f7eda8;letter-spacing:.7px">100 px pad</text></g>
+    <path id="mA" d="M-4 574L72 548L132 560L206 522L268 544L336 512L398 540L470 506L536 532L602 492L652 514L716 474L772 510L836 488L902 518L966 496L1030 528L1096 508L1156 530L1204 518L1204 824L-4 824Z"/>
+    <path id="mB" d="M-4 634L56 608L118 624L182 594L242 618L308 596L364 622L430 602L496 578L546 598L610 554L664 592L724 572L768 596L790 586L842 586L862 598L902 582L962 602L1024 584L1086 610L1148 594L1204 606L1204 824L-4 824Z"/>
+    <path id="mC1" d="M-4 706L52 720L112 742L168 748L228 766L286 788L344 824L-4 824Z"/>
+    <path id="mC2" d="M1204 712L1152 726L1092 744L1030 750L976 768L922 790L878 824L1204 824Z"/>
+    <g id="night">
+      <rect width="1200" height="800" fill="url(#sky)"/>
+      <ellipse cx="650" cy="600" rx="560" ry="128" fill="url(#haze)"/>
+      <g fill="#d9fbff">
+        <circle cx="248" cy="62" r="1.6" opacity=".7"/><circle cx="318" cy="108" r="1.2" opacity=".55"/><circle cx="472" cy="130" r="1.3" opacity=".6"/><circle cx="548" cy="66" r="1.7" opacity=".75" fill="#ffe9a8"/><circle cx="614" cy="112" r="1.1" opacity=".5"/><circle cx="762" cy="96" r="1.4" opacity=".65"/><circle cx="836" cy="58" r="1.8" opacity=".75"/><circle cx="902" cy="128" r="1.2" opacity=".5"/><circle cx="1044" cy="118" r="1.5" opacity=".65"/><circle cx="1112" cy="54" r="1.8" opacity=".8" fill="#ffe9a8"/><circle cx="1160" cy="140" r="1.2" opacity=".55"/><circle cx="286" cy="176" r="1.2" opacity=".5"/><circle cx="438" cy="196" r="1.6" opacity=".65"/><circle cx="520" cy="158" r="1" opacity=".45"/><circle cx="596" cy="210" r="1.3" opacity=".55"/><circle cx="742" cy="166" r="1.1" opacity=".5"/><circle cx="874" cy="190" r="1.7" opacity=".7" fill="#ffe9a8"/><circle cx="942" cy="222" r="1.2" opacity=".5"/><circle cx="1040" cy="190" r="1.5" opacity=".65"/><circle cx="1134" cy="232" r="1.1" opacity=".5"/><circle cx="228" cy="262" r="1.3" opacity=".55"/><circle cx="486" cy="290" r="1.1" opacity=".45"/><circle cx="704" cy="286" r="1.4" opacity=".55"/><circle cx="908" cy="318" r="1.2" opacity=".5"/><circle cx="1064" cy="296" r="1.6" opacity=".6"/><circle cx="322" cy="336" r="1.1" opacity=".45"/><circle cx="570" cy="350" r="1.3" opacity=".5"/><circle cx="1002" cy="374" r="1.1" opacity=".4"/><circle cx="1128" cy="350" r="1.4" opacity=".5"/><circle cx="418" cy="398" r="1" opacity=".35"/><circle cx="852" cy="392" r="1.2" opacity=".4"/>
+      </g>
+      <use href="#spark" transform="translate(688 44) scale(1.2)" fill="#e6fcff" opacity=".9"/>
+      <use href="#spark" transform="translate(392 52) scale(.85)" fill="#ffe9a8" opacity=".85"/>
+      <use href="#spark" transform="translate(968 70) scale(.95)" fill="#e6fcff" opacity=".85"/>
+      <use href="#spark" transform="translate(178 132) scale(.9)" fill="#ffe9a8" opacity=".9"/>
+      <circle cx="104" cy="214" r="108" fill="url(#halo)"/>
+      <g transform="rotate(-18 104 214)">
+        <ellipse cx="104" cy="214" rx="98" ry="25" fill="none" stroke="#95edf2" stroke-width="2.6" opacity=".8"/>
+        <ellipse cx="104" cy="214" rx="86" ry="20" fill="none" stroke="#f7eda8" stroke-width="1.8" opacity=".6"/>
+        <circle cx="104" cy="214" r="56" fill="url(#pg)" stroke="#fff7d6" stroke-width="1.4"/>
+        <circle cx="104" cy="214" r="48" fill="none" stroke="#fffdf0" stroke-width="1.2" opacity=".45"/>
+        <path d="M64 194Q104 176 144 194M62 218Q104 236 146 218M74 240Q104 252 134 240" fill="none" stroke="#b8893f" stroke-width="1.8" opacity=".5" stroke-linecap="round"/>
+        <circle cx="86" cy="236" r="5.5" fill="#dcb968" opacity=".6"/><circle cx="122" cy="198" r="4" fill="#dcb968" opacity=".55"/>
+        <path d="M6 214A98 25 0 0 0 202 214" fill="none" stroke="#c9f8ff" stroke-width="3" stroke-linecap="round"/>
+        <path d="M18 214A86 20 0 0 0 190 214" fill="none" stroke="#f7eda8" stroke-width="1.8" opacity=".85"/>
+      </g>
+      <use href="#mA" fill="url(#gA)"/>
+      <use href="#mA" y="16" fill="none" stroke="#7fd0db" stroke-opacity=".22" stroke-width="1.3"/>
+      <use href="#mA" y="32" fill="none" stroke="#7fd0db" stroke-opacity=".12" stroke-width="1.2"/>
+      <use href="#mA" fill="none" stroke="#8bd8e2" stroke-opacity=".78" stroke-width="2.2" stroke-linejoin="round"/>
+      <use href="#mB" fill="url(#gB)"/>
+      <use href="#mB" y="18" fill="none" stroke="#95edf2" stroke-opacity=".25" stroke-width="1.4"/>
+      <use href="#mB" y="36" fill="none" stroke="#95edf2" stroke-opacity=".13" stroke-width="1.2"/>
+      <use href="#mB" fill="none" stroke="#a8eef4" stroke-opacity=".85" stroke-width="2.4" stroke-linejoin="round"/>
+      <rect x="0" y="690" width="1200" height="110" fill="url(#water)"/>
+      <path d="M0 690H1200M0 696H1200" fill="none" stroke="#b9f4fa" stroke-width="1.6" opacity=".45"/>
+      <g fill="none" stroke-linecap="round">
+        <path d="M70 703H138M82 712H126M90 721H118M98 730H110" stroke="#ffe9a0" stroke-width="2" opacity=".5"/>
+        <path d="M452 706H492M658 702H706M722 716H764M500 724H542M676 734H726M520 748H566M594 766H650M612 784H668" stroke="#95edf2" stroke-width="1.6" opacity=".34"/>
+        <path d="M802 704H828M806 714H824M798 726H832M808 740H822" stroke="#f7eda8" stroke-width="1.7" opacity=".42"/>
+      </g>
+      <g>
+        <path d="M596 688V722" fill="none" stroke="#d9fbff" stroke-width="1.6"/>
+        <path d="M600 690Q618 706 606 720H600Z" fill="#f7eda8" opacity=".85"/>
+        <path d="M593 697Q582 708 590 720H593Z" fill="#95edf2" opacity=".6"/>
+        <path d="M578 722Q598 733 618 722L612 719H584Z" fill="#0b242c" stroke="#d9fbff" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M586 734H610" fill="none" stroke="#95edf2" stroke-width="1.5" opacity=".35" stroke-linecap="round"/>
+      </g>
+      <circle cx="815" cy="514" r="26" fill="url(#lamp)"/>
+      <path d="M802 545L807 574H823L828 545Z" fill="#0c2831" stroke="#a8eef4" stroke-width="1.8" stroke-linejoin="round"/>
+      <rect x="813.5" y="556" width="3" height="8" rx="1.5" fill="#f7eda8" opacity=".85"/>
+      <path d="M790 586H840L832 574H798Z" fill="#0a222b" stroke="#95edf2" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M801 535H829L834 545H796Z" fill="#103640" stroke="#a8eef4" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M804 535A11 11 0 0 1 826 535Z" fill="#15454f" stroke="#d9fbff" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M815 524V500" fill="none" stroke="#f7eda8" stroke-width="1.8"/>
+      <circle cx="815" cy="499" r="2.2" fill="#f7eda8"/>
+      <circle cx="815" cy="514" r="5.5" fill="#f7eda8" stroke="#fffbe6" stroke-width="1.2"/>
+      <use href="#mC1" fill="url(#gC)"/>
+      <use href="#mC1" y="14" fill="none" stroke="#7fd0db" stroke-opacity=".2" stroke-width="1.2"/>
+      <use href="#mC1" fill="none" stroke="#86d5df" stroke-opacity=".65" stroke-width="2" stroke-linejoin="round"/>
+      <use href="#mC2" fill="url(#gC)"/>
+      <use href="#mC2" y="14" fill="none" stroke="#7fd0db" stroke-opacity=".2" stroke-width="1.2"/>
+      <use href="#mC2" fill="none" stroke="#86d5df" stroke-opacity=".65" stroke-width="2" stroke-linejoin="round"/>
+    </g>
+  </defs>
+
+  <svg x="60" y="114" width="168" height="168" viewBox="200 0 800 800" overflow="hidden" aria-hidden="true"><use href="#night"/></svg>
+  <svg x="354" y="114" width="252" height="168" viewBox="0 0 1200 800" overflow="hidden" aria-hidden="true"><use href="#night"/></svg>
+  <svg x="732" y="142" width="168" height="112" viewBox="0 0 1200 800" overflow="hidden" aria-hidden="true"><use href="#night"/></svg>
+
+  <rect x="354" y="114" width="252" height="168" fill="none" stroke="#63bcca" stroke-opacity=".5"/>
+  <g class="cut-guide">
+  <g fill="#ff9279" fill-opacity=".07"><rect x="354" y="114" width="42" height="168"/><rect x="564" y="114" width="42" height="168"/></g>
+  <rect x="354" y="114" width="42" height="168" fill="url(#cutHatch)"/><rect x="564" y="114" width="42" height="168" fill="url(#cutHatch)"/>
+  <path d="M354 114H396M354 282H396M564 114H606M564 282H606" fill="none" stroke="#ff9279" stroke-width="2.4"/>
+  <use href="#cutTag"/><use href="#cutTag" x="210"/>
+  <path d="M396 114V282M564 114V282" fill="none" stroke="#d9fbff" stroke-width="1.4" stroke-dasharray="4 5" opacity=".85"/>
+  <g fill="none" stroke="#e6fcff" stroke-width="1.8">
+    <use href="#crnS" transform="translate(396 114)"/><use href="#crnS" transform="translate(564 114) scale(-1 1)"/>
+    <use href="#crnS" transform="translate(396 282) scale(1 -1)"/><use href="#crnS" transform="translate(564 282) scale(-1 -1)"/>
+  </g>
+  </g>
+  <g fill="none" stroke="#ffb59a" stroke-width="2.5">
+    <path class="guide" style="--dx:42px" d="M364 115H354V281H364"/>
+    <path class="guide" style="--dx:-42px" d="M596 115H606V281H596"/>
+  </g>
+  <g fill="none" stroke="#a4e8ef" stroke-width="2">
+    <use href="#crn" transform="translate(354 114)"/><use href="#crn" transform="translate(606 114) scale(-1 1)"/>
+    <use href="#crn" transform="translate(354 282) scale(1 -1)"/><use href="#crn" transform="translate(606 282) scale(-1 -1)"/>
+  </g>
+
+  <g class="pad-guide">
+  <g fill="#f7eda8" fill-opacity=".07"><rect x="732" y="114" width="168" height="28"/><rect x="732" y="254" width="168" height="28"/></g>
+  <rect x="732" y="114" width="168" height="28" fill="url(#padHatch)"/><rect x="732" y="254" width="168" height="28" fill="url(#padHatch)"/>
+  <path d="M732 114V142M900 114V142M732 254V282M900 254V282" fill="none" stroke="#f7eda8" stroke-width="2"/>
+  <use href="#padTag"/><use href="#padTag" y="140"/>
+  <g fill="none" stroke="#f7eda8" stroke-width="1.8">
+    <use href="#crnS" transform="translate(732 142)"/><use href="#crnS" transform="translate(900 142) scale(-1 1)"/>
+    <use href="#crnS" transform="translate(732 254) scale(1 -1)"/><use href="#crnS" transform="translate(900 254) scale(-1 -1)"/>
+  </g>
+
+  </g>
+  <g fill="none" stroke="#f7eda8" stroke-width="2.5">
+    <path class="guide fit" style="--dy:28px" d="M733 124V114H899V124"/>
+    <path class="guide fit" style="--dy:-28px" d="M733 272V282H899V272"/>
+  </g>
+  <g class="br-a" fill="none" stroke="#95edf2" stroke-width="2.6">
+    <use href="#crn" transform="translate(60 114)"/><use href="#crn" transform="translate(228 114) scale(-1 1)"/>
+    <use href="#crn" transform="translate(60 282) scale(1 -1)"/><use href="#crn" transform="translate(228 282) scale(-1 -1)"/>
+  </g>
+  <g class="br-b" fill="none" stroke="#f7eda8" stroke-width="2.6">
+    <use href="#crn" transform="translate(732 114)"/><use href="#crn" transform="translate(900 114) scale(-1 1)"/>
+    <use href="#crn" transform="translate(732 282) scale(1 -1)"/><use href="#crn" transform="translate(900 282) scale(-1 -1)"/>
+  </g>
+
+  <g fill="none" stroke-linecap="round" stroke-width="2" opacity=".85">
+    <path d="M348 186C318 172 274 186 248 186" stroke="#95edf2"/>
+    <path d="M612 186C640 172 680 186 708 186" stroke="#f7eda8"/>
+  </g>
+  <path class="transfer" d="M348 186C318 172 274 186 248 186" stroke="#e0fbff"/>
+  <path class="transfer fit" d="M612 186C640 172 680 186 708 186" stroke="#fff7cc"/>
+  <circle cx="348" cy="186" r="2.8" fill="#95edf2"/><circle cx="612" cy="186" r="2.8" fill="#f7eda8"/>
+  <g class="ar-a"><use href="#tipL" x="236" y="186" fill="#95edf2"/></g>
+  <g class="ar-b"><use href="#tipR" x="720" y="186" fill="#f7eda8"/></g>
+  <text x="291" y="210" text-anchor="middle" class="tag" style="fill:#95edf2;letter-spacing:.2px">800 × 800</text>
+  <text x="669" y="210" text-anchor="middle" class="tag" style="fill:#f7eda8;letter-spacing:.2px">all edges</text>
+
+  <text x="144" y="104" text-anchor="middle" style="font-size:18px;fill:#b7e3ea">Output 600 × 600</text>
+  <text x="480" y="104" text-anchor="middle" style="font-size:18px;fill:#ffb3a0">Crop guide · 200 px per side</text>
+  <text x="816" y="104" text-anchor="middle" style="font-size:18px;fill:#b7e3ea">Output 600 × 600</text>
+  <text x="144" y="305" text-anchor="middle" style="font-size:20px;font-weight:500">Center crop</text>
+  <text x="480" y="305" text-anchor="middle" style="font-size:20px;font-weight:500">Source · 1200 × 800</text>
+  <text x="816" y="305" text-anchor="middle" style="font-size:20px;font-weight:500">Fit with padding</text>
+
+  <text x="28" y="350">The design lead must choose: fill the square or keep every edge.</text>
+  <path d="M894 336v12m7-12v12m7-12v12m7-12v12m7-12v12m7-12v12" fill="none" stroke="#69bac5" stroke-width="3"/>
+</svg>

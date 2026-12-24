@@ -7,7 +7,7 @@
 
 Fabric Intent is a portable skill for coding agents. It keeps investigations read-only, writes handoffs other agents can use, and checks fixes against the outcome you requested.
 
-**[Follow a prompt through Pi](#from-prompt-to-answer)** or open the [18-step player](assets/trace.html) from a local checkout. The [five-screen console](assets/console.html) shows verification, search and handoff examples. Both viewers work offline and have a **Still frames** mode.
+**[Follow a prompt through Pi](#from-prompt-to-answer)** or open the [18-step player](assets/trace.html) from a local checkout. The [five-screen console](assets/console.html) shows order verification, audio analysis and a thumbnail design handoff. Both viewers work offline and have a **Still frames** mode.
 
 ## Get started
 
@@ -88,23 +88,23 @@ For substantive engineering, Fabric Intent requires both a local GDP-wired proof
 
 ## Two more requests
 
-### “Why is search slow? No edits.”
+### “Why does this track go silent in mono? No edits.”
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="assets/search-trace.svg#still">
-  <img src="assets/search-trace.svg" alt="One search triggers three identical requests in sequence. Each takes 240 ms, for 720 ms in total. The investigation changes no files." width="100%">
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/mono-mix.svg#still">
+  <img src="assets/mono-mix.svg" alt="Two mirrored stereo waveforms. At the cursor, the left sample is +0.8 and the right is −0.8. The mono average stays at zero across the track." width="100%">
 </picture>
 
-The trace shows the same request running three times in a row. Fabric Intent reports the repetition and stops. Removing the extra calls would be a separate task.
+At sample 08, the left channel reads **+0.8** and the right reads **−0.8**. Their average is zero. One sample isn’t enough to explain a silent track, so the agent checks every pair. They all cancel. The mix stays untouched.
 
-### “Write a handoff for the March export.”
+### “Write a handoff for 600 × 600 thumbnails.”
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="assets/time-zone-handoff.svg#still">
-  <img src="assets/time-zone-handoff.svg" alt="The same order falls on March 31 at 23:30 in New York and April 1 at 03:30 UTC. The handoff stays provisional until the report owner chooses a time zone." width="100%">
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/thumbnail-handoff.svg#still">
+  <img src="assets/thumbnail-handoff.svg" alt="A 1200 × 800 landscape shown two ways. A center crop cuts 200 source pixels from each side. Fitting the whole image adds 100 pixels above and below." width="100%">
 </picture>
 
-This time the reporting time zone is missing. The handoff gives the next agent a test case: include that order if the report uses New York time, exclude it if it uses UTC. The report owner decides which rule applies. The handoff itself grants no permission to edit.
+Watch the planet near the left edge. A center crop fills the square but cuts the planet out. Fitting the whole image keeps it, with 100 pixels of padding above and below. The handoff gives the design lead both previews and asks which result the team should test for. It doesn’t authorize a code change.
 
 ## Integration
 
