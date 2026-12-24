@@ -6,16 +6,16 @@ description: >-
   $fabric-intent, @fabric-intent or "use Fabric Intent". Continue related
   follow-ups. Mentions, quotations and examples alone are inert.
 metadata:
-  version: "6.0.0"
+  version: "6.0.1"
 ---
 
-# Fabric Intent v6.0.0
+# Fabric Intent v6.0.1
 
 Activate only on explicit host selection, `/intent`, `/skill:fabric-intent`,
 `$fabric-intent`, `@fabric-intent` or "use Fabric Intent". Ignore mentions,
 quotations and examples. Continue related follow-ups until deselected or the
 goal changes. Skip activation announcements. For a version-only
-request return exactly `Fabric Intent v6.0.0` from the loaded skill, or
+request return exactly `Fabric Intent v6.0.1` from the loaded skill, or
 `Fabric Intent version unknown` if unavailable. No probes, extra text or change
 to pending work.
 

@@ -124,8 +124,8 @@ Do not substitute a different proof obligation or weaken a claim to obtain a pas
 
 ## Bound operations and telemetry accounting
 
-When Pi exposes `fi_verify` (in Fabric, typically `extensions.fi_verify`),
-inspect its current contract. Every action returns `{action, status, reason, ...}`:
+When a host separately exposes a bound verification gate (such as `fi_verify` / `extensions.fi_verify`),
+inspect its current contract before calling it. With the v6 schema, each action returns `{action, status, reason, ...}`:
 
 - `{action:"list"}` returns `status: "OK" | "HOLD"` and `operations`.
 - `{action:"check", operation}` requires input access and returns
@@ -177,9 +177,9 @@ you control. Keep required GDP proofs, host gates and permissions in force.
   `{pin,rows,authorized,prior,coordinate}` from live evidence and authority
   immediately before each resource call. Portable callers with an asynchronous
   check source may also supply `inspect()`; `guarded()` then awaits `inspect()`
-  and confirms synchronously with `current()` (Pi's verifier supplies
-  synchronous `host.inspect()` directly through `current()` without an extra
-  snapshot). Require `prior: "clear"` from the service. With one writer use
+  and confirms synchronously with `current()` (synchronous hosts may omit
+  `inspect()` so `guarded()` calls `current()` directly once per resource
+  boundary). Require `prior: "clear"` from the service. With one writer use
   `dispatch(operation,revision)` returning `{committed: true}` on confirmed
   commit. For shared work require coordination permission, unique `attempt`,
   versioned `store.get` and conditional `store.put` plus atomic

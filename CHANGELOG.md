@@ -2,6 +2,13 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.0.1] - 2026-12-24
+
+### Changed
+- **Skill-only distribution:** removed the bundled Pi extension and host-adapter files (`pi/intent.ts`, `pi/intent.md`, `pi/verifier.mjs`) and the `pi` package manifest block from `package.json`.
+- Kept the portable, zero-dependency [`pi/decision.mjs`](pi/decision.mjs) evaluator and guarded dispatcher.
+- Made traditional Agent Skills installation (`skills add asx8678/fabric-intent -g`) the primary install path in `README.md`. The `6.0.0` tree remains available in Git history (`28a8bf6`) for hosts that want the optional Pi extension.
+
 ## [6.0.0] - 2026-12-24
 
 ### Breaking changes
