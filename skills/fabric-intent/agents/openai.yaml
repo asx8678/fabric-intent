@@ -1,0 +1,8 @@
+interface:
+  display_name: "Fabric Intent"
+  short_description: "Clarify the goal, choose an approach and verify results"
+  default_prompt: "Use $fabric-intent to clarify my goal, respect the scope and verify the result."
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+policy:
+  allow_implicit_invocation: false

@@ -34,8 +34,8 @@ Prefer a trusted project binding, configured local tool or installed SDK.
 For npm, resolve from the calling project and inspect the package identity,
 version, exports and actual capability before loading. Check the reader used
 by a source checker. A missing CLI does not establish a missing SDK.
-Use npm for explicitly authorized provisioning. Do not search unrelated
-installation paths, fetch implicitly, change dependencies or upload code.
+Only provision with npm or Bun when explicitly authorized. Never search
+unrelated installation paths, fetch implicitly or upload code.
 
 Choose the supported method that matches the claim. Existing rules or a
 small in-memory model often suffice. For example, inspect `proveDecision`
@@ -62,15 +62,19 @@ const bounded = cap.law('used_within_limit', ({ used, limit }) => used.atMost(li
 const monotonic = cap.stepLaw('used_never_decreases', (prev, next) => next.used.atLeast(prev.used));
 
 const ok = proveSteps(cap, [bounded], [monotonic], { from: 'any' });
-// Require ok.checked === true && ok.proven === true && !ok.assumes
+if (ok.checked !== true || ok.proven !== true || ok.assumes) throw Error('Unproved cap');
 
-// Plausible defect challenge: drop the guard and confirm refutation (stuck === 'sat')
+// Remove the guard. A failed induction step alone is not a reachable defect.
 const buggy = rule('monthly_cap_buggy')
   .params({ limit: nat })
   .inputs({ delta: nat })
   .state({ used: 0 })
   .step(({ delta, used }) => ({ used: used.plus(delta) }));
-const bad = proveSteps(buggy, [buggy.law('used_within_limit', ({ used, limit }) => used.atMost(limit))], [], { from: 'any' });
+const bound = buggy.law('used_within_limit', ({ used, limit }) => used.atMost(limit));
+const bad = proveSteps(buggy, [bound], [], { from: 'any' });
+if (bad.proven || !bad.run?.trace.length) throw Error('No reachable counterexample');
+const total = bad.run.trace.reduce((sum, { delta }) => sum + delta, 0);
+if (total <= bad.run.params.limit) throw Error('Trace did not exceed the cap');
 ```
 
 Match each required statement to the actual subject, revision, method,
@@ -122,70 +126,50 @@ If a required tool is unavailable, prohibited or inconclusive, name the
 missing prerequisite and next decisive check. Continue all independent work.
 Do not substitute a different proof obligation or weaken a claim to obtain a pass.
 
-## Bound operations and telemetry accounting
+## Host gates and proof accounting
 
-When a host separately exposes a bound verification gate (such as `fi_verify` / `extensions.fi_verify`),
-inspect its current contract before calling it. With the v6 schema, each action returns `{action, status, reason, ...}`:
+This skill supplies no host gate. If one is required, inspect its live contract
+and permissions. Never enable or replace it yourself. A missing binding leaves
+the dependent operation on HOLD; continue independent permitted checks.
+Admission is not confirmation of delivery. Reconcile uncertain effects by
+operation ID before any retry.
 
-- `{action:"list"}` returns `status: "OK" | "HOLD"` and `operations`.
-- `{action:"check", operation}` requires input access and returns
-  `status: "ACCEPT" | "REVISE" | "HOLD"`, `attempt`, `observed`, deduplicated
-  `failed` requirement IDs and `telemetry: {runs, cacheHits, blocked, executions}`.
-- `{action:"dispatch", operation}` needs separate live authority and returns
-  `status: "ACCEPT" | "REVISE" | "HOLD"`, `attempt`,
-  `effect: "not_started" | "unknown" | "committed"`, `reconcileRequired` and
-  `failed`.
-
-Never enable a gate, invent an operation or replace a required binding on your
-own. An `ACCEPT` admission is distinct from `effect: "committed"`. Whenever
-`reconcileRequired` is true, reconcile the operation ID before any retry.
-Without a binding use permitted checks directly and keep any required bound
-operation on HOLD.
-
-When summarizing solver runs across checks or workers:
-
-1. Never sum per-check `telemetry.runs` values blindly.
-2. Deduplicate real runs by `execution.id` across `telemetry.executions`.
-3. Exclude entries whose `outcome` is `"cached"` or `"blocked"`. Include
-   `"proved"`, `"refuted"`, `"failed"` and `"unknown"` runs in the total.
-4. Tally each unique real run once by its normalized `backend` (`CPU`, `GPU`,
-   `mixed` or `unknown`).
-5. If any check reports `telemetry.runs === null`, hits ledger saturation, or
-   shows conflicting metadata for the same `execution.id`, explain the gap and
-   omit the `GDP validation — ...` summary line.
+Across workers, deduplicate `telemetry.executions` by `execution.id`, not by
+adding per-check totals. Count proved, refuted, failed and unknown runs once
+by backend; exclude cached and blocked attempts. For missing IDs, conflicting
+receipts, incomplete ledgers or `telemetry.runs === null`, explain the gap
+and omit the total. Use `unknown` for a real run with no backend attribution.
 
 ## Portable JavaScript
 
-For a reproducible decision without Pi, import `evaluate` and `guarded` from the
-trusted [decision module](../pi/decision.mjs). In a compatible `fabric_exec`
-kernel, include its declarations unchanged up to the export line and pass
-inputs as data. Never evaluate untrusted source. Use this only for the calls
-you control. Keep required GDP proofs, host gates and permissions in force.
+Import `evaluate` and `guarded` from the trusted [decision module](../pi/decision.mjs).
+They compare supplied evidence, not its provenance. They cannot replace GDP
+proofs, host gates, or service-side authorization and deduplication.
 
-- Pin the exact JSON of `{operation,contract,revision,mode,requirements,checks}`
-  before checking. Use a stable operation ID, mode `local` or `shared`, distinct
-  non-sparse requirement IDs and checks `{rid,id,source,expected}` with unique
-  check IDs.
+- Before checking, set `pin = JSON.stringify(plan)` for a plan containing
+  `{operation,contract,revision,mode,requirements,checks}`. Use a stable operation
+  ID, `local` or `shared` mode, distinct non-sparse requirement IDs and checks
+  `{rid,id,source,expected}` with unique IDs covering every requirement.
 - Call `evaluate(plan, rows)` on reconciled evidence. Each row needs
   `{operation,contract,revision,rid,id,source,ref,status,actual}`. Use unique
   references, canonical nonempty strings and `status: "observed"` only after
-  verifying provenance, terminal results and any required proofs. Leave gaps
-  or conflicts on HOLD. A complete mismatch yields REVISE. Matching rows
-  yield ACCEPT for the comparison alone.
-- For a dependent effect, call `await guarded(pin, io)` only with trusted host
-  callbacks. Synchronous `current()` is always required and must freshly obtain
-  `{pin,rows,authorized,prior,coordinate}` from live evidence and authority
-  immediately before each resource call. Portable callers with an asynchronous
-  check source may also supply `inspect()`; `guarded()` then awaits `inspect()`
-  and confirms synchronously with `current()` (synchronous hosts may omit
-  `inspect()` so `guarded()` calls `current()` directly once per resource
-  boundary). Require `prior: "clear"` from the service. With one writer use
-  `dispatch(operation,revision)` returning `{committed: true}` on confirmed
-  commit. For shared work require coordination permission, unique `attempt`,
-  versioned `store.get` and conditional `store.put` plus atomic
-  `dispatchIfCurrent(claim)` checking exact owner/version and returning
-  `{admitted: true, result: {committed: true}}`. `guarded()` returns
-  `{action: "dispatch", status, reason, effect, reconcileRequired, result?}`
-  and converts dispatch exceptions into fail-closed `HOLD` with
-  `reconcileRequired: true`. Confirm delivery independently and reconcile
-  uncertain effects before retry.
+  verifying provenance, terminal results and required proofs. Gaps or conflicts
+  mean HOLD. With complete evidence any mismatch yields REVISE; otherwise
+  ACCEPT applies to the comparison alone.
+- `await guarded(pin, io)` requires trusted synchronous `io.current()` returning
+  a fresh `{pin,rows,authorized,prior,coordinate}` before each resource call.
+  Require `authorized: true` and service-confirmed `prior: "clear"`. Optional
+  `io.inspect()` returns the same shape and is awaited **before** `current()`.
+  Resource callbacks must start the operation immediately, not queue it for later.
+- Local: `dispatch(operation,revision)` returns `{committed: true}` on commit.
+- Shared: require `coordinate: true`, a unique `attempt` and an operation ID
+  matching `^[a-zA-Z0-9_-]+$`. Initially `store.get({key})` must return
+  `{key,version,value: {contract,revision,state: "open"}}` without an owner,
+  for `key = "fi/operations/" + operation` and a positive safe integer version.
+  Conditional `store.put({key,ifVersion,value})` must return the claimed row
+  with a higher version. `dispatchIfCurrent(claim)` must atomically check the
+  owner and version and confirm with `{admitted: true, result: {committed: true}}`.
+
+The result is `{action: "dispatch",status,reason,effect,reconcileRequired,result?}`.
+Check `effect` separately from `status`. Dispatch exceptions return HOLD with
+`reconcileRequired: true`. Confirm delivery independently.

@@ -1,10 +1,10 @@
 <div align="center">
-  <img src="assets/icon.svg" alt="Fabric Intent icon" width="56" height="56" />
+  <img src="skills/fabric-intent/assets/icon.svg" alt="Fabric Intent icon" width="56" height="56" />
   <h1>Fabric Intent</h1>
   <p><strong>Turn requests into grounded answers, self-contained handoffs, or formally verified changes — as a portable Agent Skill that uses <a href="https://github.com/fabric-runtime/pi-fabric">Pi Fabric</a> when available.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/version-6.0.1-5bfada?style=flat-square&labelColor=0a1428" alt="Version 6.0.1" />
+    <img src="https://img.shields.io/badge/version-6.0.2-5bfada?style=flat-square&labelColor=0a1428" alt="Version 6.0.2" />
     <img src="https://img.shields.io/badge/distribution-Skill--Only%20ESM-6582f1?style=flat-square&labelColor=0a1428" alt="Skill-Only ESM" />
     <img src="https://img.shields.io/badge/guard-pi%2Fdecision.mjs-38bdf8?style=flat-square&labelColor=0a1428" alt="Portable Guard pi/decision.mjs" />
     <img src="https://img.shields.io/badge/proofs-Local%20GDP--wired-34d399?style=flat-square&labelColor=0a1428" alt="Local GDP-wired" />
@@ -13,14 +13,14 @@
 </div>
 
 <p align="center">
-  <img src="assets/fabric-intent-architecture.svg" alt="Fabric Intent v6.0.1 — End-to-End Animated Architecture Diagram" width="100%" />
+  <img src="assets/fabric-intent-architecture.svg" alt="Fabric Intent v6.0.2 — End-to-End Animated Architecture Diagram" width="100%" />
 </p>
 
 ---
 
 ## Overview
 
-**Fabric Intent (`v6.0.1`)** is a zero-build, zero-dependency **portable Agent Skill** built around one core design principle:
+**Fabric Intent (`v6.0.2`)** is a zero-build, zero-dependency **portable Agent Skill** built around one core design principle:
 
 > **Maximum tactical freedom for the model inside scope — paired with independent ground truth, mandatory local formal proofs, and fail-closed deterministic gating at the boundary.**
 
@@ -46,44 +46,44 @@ Now classified as **scoped execution**, the agent implements the scoped fix, der
 
 ## Table of Contents
 
-- [Repository Architecture (`v6.0.1`)](#repository-architecture-v601)
+- [Repository Architecture (`v6.0.2`)](#repository-architecture-v602)
 - [How It Decodes the Prompt](#how-it-decodes-the-prompt)
 - [How It Gives the Model Freedom](#how-it-gives-the-model-freedom)
 - [How It Interacts with Pi Fabric](#how-it-interacts-with-pi-fabric)
 - [Deep Dive: Verification, Evaluator & Guarded Dispatch](#deep-dive-verification-evaluator--guarded-dispatch)
-- [What Changed in v6.0.1](#what-changed-in-v601)
+- [What Changed in v6.0.2](#what-changed-in-v602)
 - [Install](#install)
 - [Where Enforcement Happens & Portable JS Usage](#where-enforcement-happens--portable-js-usage)
 - [License](#license)
 
 ---
 
-## Repository Architecture (`v6.0.1`)
+## Repository Architecture (`v6.0.2`)
 
-As of `v6.0.1`, Fabric Intent ships as a **clean skill-only distribution** with **no build step, no bundled runtime dependencies, and no extension hook overhead** (`"type": "module"`):
+Fabric Intent ships from [`skills/fabric-intent/`](skills/fabric-intent/) with **no build step, bundled runtime dependencies, or extension hooks**. The repository keeps tests, release notes and diagrams outside the installable directory.
 
-| Path | Layer | Role in `v6.0.1` |
+| Path | Layer | Role in `v6.0.2` |
 | :--- | :--- | :--- |
-| [`SKILL.md`](SKILL.md) | Policy & Prompt Spec | Core behavioral contract (`v6.0.1`): explicit activation, prompt decoding, tactical autonomy, mandatory local `gdp-wired` verification, scope boundaries, and structured result reporting. |
-| [`references/fabric.md`](references/fabric.md) | Pi Fabric Guide | Operational contracts for `fabric_exec`, dynamic tool discovery, ephemeral helpers vs. promoted `programs.*`, atomic `schema.*` transactions, exact-model `agents.*`, long-running `tasks.*`, targeted cancellation, and `memory.*` recovery. |
-| [`references/verification.md`](references/verification.md) | Verification Guide | Ground-truth derivation, verified local `gdp-wired` 0.75.0 example, multi-writer `checkConflicts`, separately exposed host gate (`fi_verify` / `extensions.fi_verify`) v6 response schema, `telemetry.executions` / `runs: null` deduplication rules, and portable `decision.mjs` usage. |
+| [`SKILL.md`](skills/fabric-intent/SKILL.md) | Policy & Prompt Spec | Core behavioral contract (`v6.0.2`): explicit activation, prompt decoding, tactical autonomy, mandatory local `gdp-wired` verification, scope boundaries, and structured result reporting. |
+| [`references/fabric.md`](skills/fabric-intent/references/fabric.md) | Pi Fabric Guide | Operational contracts for `fabric_exec`, dynamic tool discovery, ephemeral helpers vs. promoted `programs.*`, atomic `schema.*` transactions, exact-model `agents.*`, long-running `tasks.*`, targeted cancellation, and `memory.*` recovery. |
+| [`references/verification.md`](skills/fabric-intent/references/verification.md) | Verification Guide | Ground truth, local `gdp-wired` proofs and counterexamples, multi-writer checks, host gates, execution accounting, and portable `decision.mjs` usage. |
 | [`pi/decision.mjs`](pi/decision.mjs) | Portable Evaluator | Pure zero-dependency ESM module exporting `evaluate()`, `guarded()`, `ownsClaim()`, `hasText()`, and `isThenable()` — runnable inside any trusted host, standalone script, or compatible `fabric_exec` kernel. |
-| [`agents/openai.yaml`](agents/openai.yaml) | Host Metadata | Agent Skill interface & policy manifest (`allow_implicit_invocation: false`, products: `chatgpt`, `codex`, `api`, `atlas`). |
-| [`package.json`](package.json) | Package Metadata | Minimal ESM package metadata (`v6.0.1`, MIT, private, zero dependencies). |
-| [`CHANGELOG.md`](CHANGELOG.md) | Release History | Full release notes from `v5.1.1` through `v6.0.1`. |
-| [`assets/`](assets/icon.svg) | Visual Assets | Skill icon (`icon.svg`) and animated architecture & verification pipeline SVGs. |
+| [`agents/openai.yaml`](skills/fabric-intent/agents/openai.yaml) | Host Metadata | Codex interface, icon paths and explicit invocation policy (`allow_implicit_invocation: false`). |
+| [`package.json`](package.json) | Repository Metadata | Private ESM package and dependency-free `npm test` command. |
+| [`CHANGELOG.md`](CHANGELOG.md) | Release History | Full release notes from `v5.1.1` through `v6.0.2`. |
+| [`assets/`](assets/) | Visual Assets | Repository diagrams. Only the [skill icon](skills/fabric-intent/assets/icon.svg) ships with the skill. |
 
 ---
 
 ## How It Decodes the Prompt
 
-Prompt decoding is governed by an explicit-activation gate followed by a five-axis semantic decomposition protocol in [`SKILL.md`](SKILL.md).
+Prompt decoding is governed by an explicit-activation gate followed by a five-axis semantic decomposition protocol in [`SKILL.md`](skills/fabric-intent/SKILL.md).
 
 ### 1. Explicit-Activation Gate (`SKILL.md` + `agents/openai.yaml`)
 
-- **No accidental triggering:** [`agents/openai.yaml`](agents/openai.yaml) sets `allow_implicit_invocation: false`, and [`SKILL.md`](SKILL.md) explicitly ignores mentions, quotations, and examples.
-- **Explicit triggers only:** Activates on explicit host selection, `/skill:fabric-intent`, `$fabric-intent`, `@fabric-intent`, `"use Fabric Intent"`, or `/intent` where aliased by the host. Skips activation announcements and continues related follow-ups until deselected or the goal changes.
-- **Zero-probe version fast-path:** A version-only request (e.g., `/skill:fabric-intent version`) returns *exactly* `Fabric Intent v6.0.1` from the loaded skill (or `Fabric Intent version unknown` if unavailable) with zero tool probes, no extra prose, and no impact on pending work.
+- **Host behavior:** [`agents/openai.yaml`](skills/fabric-intent/agents/openai.yaml) disables implicit invocation in Codex. Pi advertises the skill to support explicit text requests. [`SKILL.md`](skills/fabric-intent/SKILL.md) instructs the model to ignore mentions, quotations, and examples alone.
+- **Explicit triggers only:** Use host selection, `/skill:fabric-intent` in Pi, `$fabric-intent` in Codex, or `@fabric-intent` or “use Fabric Intent” where supported. The skill continues related follow-ups until deselected or the goal changes. It does not register `/intent`.
+- **Zero-probe version fast-path:** A version-only request (e.g., `/skill:fabric-intent version`) returns *exactly* `Fabric Intent v6.0.2` from the loaded skill (or `Fabric Intent version unknown` if unavailable) with zero tool probes, no extra prose, and no impact on pending work.
 
 ### 2. Five-Axis Semantic Intent Decomposition (`SKILL.md` § "Understand the intent")
 
@@ -123,23 +123,23 @@ Rather than locking models into brittle playbooks or fixed multi-agent graphs, F
 
 | Guardrail | Mechanism | Reference |
 | :--- | :--- | :--- |
-| **Test-Before-Trust for Invented Helpers** | Every invented helper or check must be validated against *both* a known success (valid control) and a plausible revealing failure before trusting its output. | [`SKILL.md`](SKILL.md), [`references/verification.md`](references/verification.md) |
-| **Independent Ground Truth & Mandatory `gdp-wired`** | For substantive engineering (design, analysis, review, debugging, fixes, refactoring, migrations, workflow changes), derive falsifiable laws *before* seeing candidate results, prove them locally with `gdp-wired`, and replay every affected consumer independently. | [`SKILL.md`](SKILL.md), [`references/verification.md`](references/verification.md) |
-| **Fail-Closed 3-Valued Outcomes** | Separate demonstrated results (`ACCEPT`), contradictions (`REVISE`), and unresolved claims (`HOLD`). A missing, blocked, or inconclusive required proof keeps dependent acceptance on `HOLD` while independent work continues. | [`SKILL.md`](SKILL.md), [`pi/decision.mjs`](pi/decision.mjs) |
-| **Strict Scope & Authority Ceilings** | Selection alone grants no authority. Widening target, risk, cost, or permissions requires fresh assent; destructive/external effects, publishing, deployment, and contacting others require explicit approval. A diagram, worker, tool result, or check never authorizes a different action. | [`SKILL.md`](SKILL.md) |
+| **Test-Before-Trust for Invented Helpers** | Every invented helper or check must be validated against *both* a known success (valid control) and a plausible revealing failure before trusting its output. | [`SKILL.md`](skills/fabric-intent/SKILL.md), [`references/verification.md`](skills/fabric-intent/references/verification.md) |
+| **Independent Ground Truth & Mandatory `gdp-wired`** | For substantive engineering (design, analysis, review, debugging, fixes, refactoring, migrations, workflow changes), derive falsifiable laws *before* seeing candidate results, prove them locally with `gdp-wired`, and replay every affected consumer independently. | [`SKILL.md`](skills/fabric-intent/SKILL.md), [`references/verification.md`](skills/fabric-intent/references/verification.md) |
+| **Fail-Closed 3-Valued Outcomes** | Separate demonstrated results (`ACCEPT`), contradictions (`REVISE`), and unresolved claims (`HOLD`). A missing, blocked, or inconclusive required proof keeps dependent acceptance on `HOLD` while independent work continues. | [`SKILL.md`](skills/fabric-intent/SKILL.md), [`pi/decision.mjs`](pi/decision.mjs) |
+| **Strict Scope & Authority Ceilings** | Selection alone grants no authority. Widening target, risk, cost, or permissions requires fresh assent; destructive/external effects, publishing, deployment, and contacting others require explicit approval. A diagram, worker, tool result, or check never authorizes a different action. | [`SKILL.md`](skills/fabric-intent/SKILL.md) |
 | **Deterministic Host/Service Boundary** | Hard runtime gating lives outside the prompt in trusted host integrations using [`pi/decision.mjs`](pi/decision.mjs) (`evaluate` + `guarded`) and service-side commit authorization & deduplication. | [`pi/decision.mjs`](pi/decision.mjs) |
 
 ---
 
 ## How It Interacts with Pi Fabric
 
-When **[Pi Fabric](https://github.com/fabric-runtime/pi-fabric)** is available, Fabric Intent composes authorized operations directly inside `fabric_exec` using the active kernel (TypeScript or Python) — keeping large intermediate artifacts local and returning compact, reproducible observations ([`references/fabric.md`](references/fabric.md)). Without Pi Fabric, it falls back cleanly to standard host tools.
+When **[Pi Fabric](https://github.com/fabric-runtime/pi-fabric)** is available, Fabric Intent composes authorized operations directly inside `fabric_exec` using the active kernel (TypeScript or Python) — keeping large intermediate artifacts local and returning compact, reproducible observations ([`references/fabric.md`](skills/fabric-intent/references/fabric.md)). Without Pi Fabric, it falls back cleanly to standard host tools.
 
 | Pi Fabric Surface | How Fabric Intent Uses It | Safety & Correctness Invariants |
 | :--- | :--- | :--- |
 | **Dynamic Discovery & Composition** | Calls known tools directly (`pi.read`, `pi.find`, `mcp.*`, `extensions.*`) and discovers unfamiliar capabilities on demand via `fabric.tools.search({ query })` → `fabric.tools.describe({ ref })` → `fabric.tools.call({ ref, args })` and `fabric.tools.providers()` (distinct from Pi's `nativeDiscovery.searchTools` / `describeTool`). | Batches independent operations, inspects actual side effects/data disclosure (even reads can ack messages or persist indexes), checks coverage/truncation before declaring anything unavailable, and keeps secrets out of traces. |
 | **Ephemeral Helpers & Promoted Programs** | Prefers inline functions local to a single `fabric_exec` call. When reuse justifies persistence and project writes are authorized, checks `programs.list` / `programs.get`, saves versioned candidates to `.pi/fabric/programs/` via `programs.save`, and runs approved versions with **`programs.run({ ref, input, requirePromoted: true })`**. | Passing `requirePromoted: true` prevents bare names from silently falling back to unpromoted candidates. Only the user promotes or retires versions. Falls back to inline helpers if a native JS profile fails to parse a saved candidate; never silently switches profiles to bypass a failure or denial. Branch-local `store`/`load` stays session-local JSON. |
-| **Schema Transactions** | Inspects `schema.status()`. Under enforcement, bundles **`schema.hypothesize` → `schema.verify` → `schema.commit`** in a **single `fabric_exec` call** with explicit evidence, postconditions, and a fresh call-bound certificate; aborts abandoned hypotheses with `schema.abort`. | Checks permissions before `state.verify` because it replays commands. If enforcement blocks a required proof provider or captured gate, keeps dependent work on `HOLD`. |
+| **Schema Transactions** | Inspects `schema.status()`. Under enforcement, bundles **`schema.hypothesize` → `schema.verify` → `schema.commit`** in a **single `fabric_exec` call** with explicit evidence, postconditions, and a fresh call-bound certificate; aborts abandoned hypotheses with `schema.abort`. | Enforce mode blocks model calls to `state.verify`; elsewhere, check permissions before replaying commands. If enforcement blocks a required proof provider or captured gate, keeps dependent work on `HOLD`. |
 | **Multi-Agent Orchestration & Exact Models** | Freely combines direct work, subagents, workflows, or mesh (`agents.run`, `agents.spawn`). For required Pi models, looks up canonical `provider/id` via `agents.models({ runner: "pi", model })` and launches on `pi` / `pi-durable` with **`modelMatch: "exact"`** and requested `thinking`. | Never silently substitutes models; verifies *post-run* observed `model` and effective effort for drift or clamping. Hardens file-only Pi reviewers with `readOnly: true`, `shell: "deny"`, `recursive: false`, `worktree: false`, `extensions: false`. Respects user-only workflows (never reproduces them to bypass explicit invocation). |
 | **Long Jobs, Teardown & Compaction Recovery** | Inspects passively with `agents.list`, `tasks.list`, and `tasks.read` (paging `next`, flagging `omittedBytes`) before acknowledging delivery with `tasks.get`, `tasks.wait`, or terminal `agents.status` / `agents.wait`. Recovers missing context via `branches: "active"`, `role: "user"`, `memory.outline`, `memory.expand` (following `next.args`, bound to source hash & lineage), and scoped `memory.walk`. | On cancellation, targets every owned job explicitly by ID (`agents.stop`, `sessions.stop`, `jev.stop`, `tasks.stop`) — stopping detached tasks separately because stopping an observer leaves its target running. Reconciles effects by stable operation ID before retry. Avoids persistent indexing in read-only reviews. |
 | **Separately Exposed Host Gates** | When a host separately exposes a bound verification gate (such as `fi_verify` / `extensions.fi_verify` inside `fabric_exec`), inspects its current contract before calling `list`, `check`, or `dispatch`. | Never enables a gate, invents an operation, or replaces a required binding on its own. Treats `ACCEPT` admission as distinct from `effect: "committed"` and reconciles whenever `reconcileRequired` is `true`. |
@@ -149,7 +149,7 @@ When **[Pi Fabric](https://github.com/fabric-runtime/pi-fabric)** is available, 
 ## Deep Dive: Verification, Evaluator & Guarded Dispatch
 
 <p align="center">
-  <img src="assets/verification-dispatch-pipeline.svg" alt="Fabric Intent v6.0.1 — GDP-wired Verification, Evaluator & Guarded CAS Dispatch Internals" width="100%" />
+  <img src="assets/verification-dispatch-pipeline.svg" alt="Fabric Intent v6.0.2 — GDP-wired Verification, Evaluator & Guarded CAS Dispatch Internals" width="100%" />
 </p>
 
 ### 1. Mandatory Local `gdp-wired` Verification (`references/verification.md`)
@@ -157,7 +157,7 @@ When **[Pi Fabric](https://github.com/fabric-runtime/pi-fabric)** is available, 
 Substantive engineering requires local **[GDP-wired](https://github.com/monotykamary/gdp-wired)** (never auto-installed) plus independent replay of affected consumers:
 - Match the proof method to the claim: `proveDecision` (pure decisions), `proveSteps` (state transitions), `proveLeadsTo` (progress), `check_change` (baseline vs. candidate under identical laws), `proveMigration` (cross-version `preserves` relation), `checkConflicts` (multi-writer interference requiring `provenConflictFree === true`), and `conformTrace` (trace conformance).
 - Require nonempty coverage, exact matching of subject/revision/domain/law body/assumptions, and `checked === true && proven === true && !assumes`.
-- Challenge every law with a plausible defect (confirming refutation, e.g. `stuck === "sat"`) and a valid control, then replay real consumers through the actual boundary — because proving a model alone never proves implementation behavior.
+- Challenge every law with a plausible defect (confirm a reachable counterexample, not just `stuck === "sat"`) and a valid control, then replay real consumers through the actual boundary — because proving a model alone never proves implementation behavior.
 
 #### Cross-Worker Telemetry Accounting
 
@@ -174,7 +174,7 @@ GDP validation — N runs | CPU: C | GPU: G | mixed: M | unknown: U
 ### 2. Pure Deterministic Evaluator — `evaluate(c, rows)` ([`pi/decision.mjs`](pi/decision.mjs))
 
 `evaluate(c, rows)` provides a reproducible, zero-dependency 3-valued gate:
-- Validates non-empty canonical text (`hasText` rejects whitespace, control `\p{Cc}`, and format `\p{Cf}` characters), `mode ∈ {"local", "shared"}`, dense unique `requirements` (rejecting sparse arrays via `i in xs`), and 100% check coverage with unique `check.id`.
+- Validates non-empty text (`hasText` rejects strings made up only of whitespace, control or format characters), `mode ∈ {"local", "shared"}`, dense unique `requirements` (rejecting sparse arrays via `i in xs`), and 100% check coverage with unique `check.id`.
 - Binds every observed row to exact `operation`, `contract`, `revision`, `rid`, `source`, unique `ref`, `status === "observed"`, and non-empty `actual`.
 - Returns **`HOLD`** on any structural gap, sparse element, duplicate `ref`, or missing check; **`REVISE`** on a complete observation set with any `actual !== expected`; and **`ACCEPT`** only when every check matches exactly.
 
@@ -182,14 +182,14 @@ GDP validation — N runs | CPU: C | GPU: G | mixed: M | unknown: U
 
 `guarded(pin, io)` pairs deterministic evidence checks with fail-closed resource dispatch:
 
-- **Synchronous boundary confirmation (`checkNow()`):**
-  - Always requires synchronous `io.current()` returning `{ pin, rows, authorized, prior, coordinate }` (`pin === pin`, `authorized === true`, `prior === "clear"`, and `coordinate === true` for shared mode).
-  - Portable callers with an async check source may also provide `io.inspect()`; `guarded()` awaits `inspect()` and confirms synchronously via `current()` — converting a stale mismatch (`first === "REVISE" && current === "ACCEPT"`) into fail-closed `HOLD`. Synchronous hosts omit `inspect()` so `guarded()` invokes `current()` once directly before each resource call with **zero intervening `await`**.
+- **Synchronous boundary confirmation (`checked(start)`):**
+  - Always requires synchronous `io.current()` returning `{ pin, rows, authorized, prior, coordinate }` (`snapshot.pin === pin`, `authorized === true`, `prior === "clear"`, and `coordinate === true` for shared mode).
+  - The optional `io.inspect()` returns the same snapshot shape and is awaited first. A stale mismatch followed by live agreement returns `HOLD`. With or without inspection, `checked(start)` calls `current()` and starts the resource on the same turn, with **no intervening `await`**.
   - Stray Promises/thenables returned from synchronous callbacks are caught by `isThenable()` and rejected to `HOLD` without unhandled rejections.
-- **Local mode (`mode: "local"`):** Runs `checkNow()` once → invokes `io.dispatch(operation, revision)` inside a fail-closed `try/catch` → returns `effect: "committed"` only when `result?.committed === true`, otherwise `effect: "unknown"` with `reconcileRequired: true`.
+- **Local mode (`mode: "local"`):** Runs `checked(start)` once → invokes `io.dispatch(operation, revision)` inside a fail-closed `try/catch` → returns `effect: "committed"` only when `result?.committed === true`, otherwise `effect: "unknown"` with `reconcileRequired: true`.
 - **Shared CAS mode (`mode: "shared"`):** Coordinates multi-writer operations under key `"fi/operations/" + c.operation` with four synchronous boundary confirmations:
   1. `C1` → `store.get({ key })` (must match contract/revision with `state === "open"` and `owner === undefined`).
-  2. `C2` → conditional `store.put({ key, ifVersion, value: { ...entry.value, state: "claimed", owner: attempt } })`, confirmed only when `ownsClaim()` matches AND `saved.version > ifVersion`.
+  2. `C2` → conditional `store.put({ key, ifVersion, value: { ...entry.value, state: "claimed", owner: attempt } })`, confirmed only when `ownsClaim()` matches AND the returned version exceeds `ifVersion`.
   3. `C3` → readback `store.get({ key })` verifying claim ownership & version match.
   4. `C4` → atomic `io.dispatchIfCurrent(claim)` (must return `{ admitted: true, result: { committed: true } }`).
   - Any rejection, unconfirmed CAS, or exception after `putStarted` fails closed to `HOLD` with `effect: "unknown"` and `reconcileRequired: true` (`"claim uncertain; reconcile"`, `"claim written; reconcile"`, or `"dispatch uncertain; reconcile"`).
@@ -204,11 +204,11 @@ GDP validation — N runs | CPU: C | GPU: G | mixed: M | unknown: U
 
 ---
 
-## What Changed in v6.0.1
+## What Changed in v6.0.2
 
-- **Skill-only distribution:** Removed the bundled Pi extension/package files (`pi/intent.ts`, `pi/intent.md`, `pi/verifier.mjs`) and the `pi` manifest block from `package.json`, making standard Agent Skills installation the primary path with clean `/reload` behavior and zero extension runtime dependencies.
-- **Portable evaluator preserved:** Kept [`pi/decision.mjs`](pi/decision.mjs) with its v6 standardized `{ action, status, reason, effect, reconcileRequired }` dispatch contract, fail-closed dispatch exception handling, sparse-array hardening, and direct synchronous `current()` path.
-- **Verification & Fabric guides:** [`references/verification.md`](references/verification.md) includes a verified local `gdp-wired` 0.75.0 snippet and `telemetry.executions` / `runs: null` aggregation rules; [`references/fabric.md`](references/fabric.md) covers Pi Fabric workflows, `requirePromoted: true`, and strict read-only reviews (`extensions: false`).
+- **Dispatch timing:** The live authority check and each local or shared resource call now start on the same turn. Run `npm test` at the repository root for the regression suite; no installation is required.
+- **Smaller installation:** The seven files under [`skills/fabric-intent/`](skills/fabric-intent/) form the entire skill. The original repository import at [`pi/decision.mjs`](pi/decision.mjs) still works.
+- **Host compatibility:** Corrected Codex metadata, clarified Pi activation, and updated the [verification example](skills/fabric-intent/references/verification.md) to check a reachable counterexample.
 
 See [CHANGELOG.md](CHANGELOG.md) for full release notes. The [6.0.0 tree](https://github.com/asx8678/fabric-intent/tree/28a8bf66e236050a95bd928ae3b1cb66e9b73465) remains available in Git history for hosts that want the optional bundled Pi extension and verifier.
 
@@ -224,7 +224,7 @@ bunx skills add asx8678/fabric-intent -g
 
 *(Or `npx skills add asx8678/fabric-intent -g`.)*
 
-In Pi, run `/reload` in an existing session and ask `/skill:fabric-intent version`. This release reports **`Fabric Intent v6.0.1`**. To update later:
+In Pi, run `/reload` in an existing session and ask `/skill:fabric-intent version`. This release reports **`Fabric Intent v6.0.2`**. To update later:
 
 ```sh
 bunx skills update fabric-intent -g -y
@@ -232,7 +232,7 @@ bunx skills update fabric-intent -g -y
 
 ### Manual Installation
 
-Copy [`SKILL.md`](SKILL.md), the `references/` directory, [`pi/decision.mjs`](pi/decision.mjs), `agents/`, `assets/`, and [`LICENSE`](LICENSE) with their relative paths preserved into a `fabric-intent/` directory under your host's skills folder (such as `~/.agents/skills/fabric-intent/`). Invoke with `/skill:fabric-intent`, `$fabric-intent`, `@fabric-intent`, or `"use Fabric Intent"` where supported.
+Copy the entire [`skills/fabric-intent/`](skills/fabric-intent/) directory into your host's skills folder (for example, `~/.agents/skills/`), not the repository root. If an older installer cannot follow the move from the root `SKILL.md`, rerun the install command above.
 
 > **Note on GDP-wired:** Substantive engineering requires local [GDP-wired](https://github.com/monotykamary/gdp-wired) and independent checks of affected consumers. If provisioning is authorized, install via npm or Bun in the intended project or an isolated tooling area. The skill installs nothing automatically. There is no build step and no bundled dependencies.
 
@@ -259,7 +259,7 @@ const outcome = await guarded(JSON.stringify(plan), {
 // => { action: "dispatch", status, reason, effect, reconcileRequired, result? }
 ```
 
-In a compatible `fabric_exec` kernel, include `pi/decision.mjs`'s declarations unchanged up to the `export` line and pass inputs as structured data (never evaluate untrusted source). See [`references/verification.md`](references/verification.md) for the exact shared CAS claim contract.
+The repository entry point re-exports the [portable module](skills/fabric-intent/pi/decision.mjs). Within an installed skill, `pi/decision.mjs` contains the implementation directly. See [`references/verification.md`](skills/fabric-intent/references/verification.md) for the shared CAS claim contract.
 
 ---
 

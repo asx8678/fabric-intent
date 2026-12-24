@@ -2,6 +2,11 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.0.2] - 2026-12-24
+
+- Start each guarded resource call immediately after synchronous authorization, including after optional asynchronous inspection. Added regression tests.
+- Correct Codex metadata and Pi invocation guidance. The installable skill now lives in `skills/fabric-intent/`; the standalone `pi/decision.mjs` import still works.
+
 ## [6.0.1] - 2026-12-24
 
 ### Changed

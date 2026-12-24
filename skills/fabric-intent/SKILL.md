@@ -1,21 +1,22 @@
 ---
 name: fabric-intent
 description: >-
-  Understand the user's intent, advise, write a handoff or deliver verified work.
-  Use only on explicit host selection, /intent, /skill:fabric-intent,
-  $fabric-intent, @fabric-intent or "use Fabric Intent". Continue related
-  follow-ups. Mentions, quotations and examples alone are inert.
+  Use only on explicit host selection, /skill:fabric-intent, $fabric-intent,
+  @fabric-intent or "use Fabric Intent" and related follow-ups. Ignore mentions,
+  quotes and examples alone. Clarify intent, advise, write a handoff or deliver
+  verified work. Substantive engineering requires local GDP-wired.
+license: MIT
 metadata:
-  version: "6.0.1"
+  version: "6.0.2"
 ---
 
-# Fabric Intent v6.0.1
+# Fabric Intent v6.0.2
 
-Activate only on explicit host selection, `/intent`, `/skill:fabric-intent`,
+Activate only on explicit host selection, `/skill:fabric-intent`,
 `$fabric-intent`, `@fabric-intent` or "use Fabric Intent". Ignore mentions,
 quotations and examples. Continue related follow-ups until deselected or the
 goal changes. Skip activation announcements. For a version-only
-request return exactly `Fabric Intent v6.0.1` from the loaded skill, or
+request return exactly `Fabric Intent v6.0.2` from the loaded skill, or
 `Fabric Intent version unknown` if unavailable. No probes, extra text or change
 to pending work.
 

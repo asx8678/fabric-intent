@@ -34,12 +34,12 @@ If reuse justifies persistence and the project write is authorized, inspect
 `programs.list` and `programs.get` first. Where supported, `programs.save` takes
 a name, code and optional description and input schema. It creates a versioned
 candidate under `.pi/fabric/programs/`. Run an approved version with
-`programs.run({ref,input,requirePromoted:true})` (without `requirePromoted:true`,
-a bare name falls back to the latest candidate). Use the returned versioned ref for repeatability,
-including across authorized workers with the same project store. Recheck
-source, effects, kernel and caller authority. Only the user promotes or retires
-versions. Managed hosts can omit this provider and Schema enforcement can block
-save and run. Respect those limits. Branch-local `store` and `load` persist
+`programs.run({ref,input,requirePromoted:true})`. Use the versioned ref from
+`programs.save` for repeatability. A bare name selects the latest promoted
+version, or, if none exists and promotion isn't required, the latest candidate.
+Recheck source, effects, kernel and caller authority. Only the user promotes
+or retires versions. Managed hosts may omit this provider and Schema enforcement
+can block save and run. Branch-local `store` and `load` persist
 JSON in session history and do not share functions with workers.
 
 Check save and execution separately. On some native JavaScript profiles a saved
@@ -54,9 +54,10 @@ keep `schema.hypothesize`, `schema.verify` and `schema.commit` in one
 `fabric_exec` call. Require explicit evidence, successful verification and a
 fresh certificate bound to that call. Commit only with authority and explicit
 postconditions. Check the outcome, rollback or quarantine and external effects.
-Use `schema.abort` for an abandoned hypothesis. Check permissions before
-`state.verify` because it replays commands. If enforcement blocks a required
-proof provider or captured gate, keep dependent work on HOLD.
+Use `schema.abort` for an abandoned hypothesis. Enforce mode blocks
+model-originated `state.verify` calls. Elsewhere, check permissions before
+using it because it replays commands. If a required proof provider or gate
+is blocked, keep dependent work on HOLD.
 
 ## Coordinate only when useful
 
