@@ -42,20 +42,24 @@ Keep expectations fixed across candidates; bind each run to its own actual revis
 
 Example: in the agreed reporting zone the March report must keep order A at
 March 1 00:00 (R1), include B at March 31 23:59 (R2) and exclude C at April 1
-00:00 (R3). These are the checks, not observations or a file to create:
+00:00 (R3). For this fixture require exactly A and B, once each in either
+order (R4). These are the checks, not observations or a file to create:
 
 ```json
 [
   {"rid":"R1", "id":"A", "source":"report", "expected":"included"},
   {"rid":"R2", "id":"B", "source":"report", "expected":"included"},
-  {"rid":"R3", "id":"C", "source":"report", "expected":"excluded"}
+  {"rid":"R3", "id":"C", "source":"report", "expected":"excluded"},
+  {"rid":"R4", "id":"all-ids", "source":"report", "expected":"[\"A\",\"B\"]"}
 ]
 ```
 
 With all three fixtures present, inspect returned IDs. Getting only A reproduces
-the missing B. Getting A and C gives the right count but fails two checks.
-Require A and B only. If CSV is also required, add distinct CSV checks. If the
-zone is unclear and changes the expected IDs, settle it before choosing a cutoff.
+the missing B. Getting A and C gives the right count but fails R2, R3 and R4.
+For R4, sort a copy of the complete returned ID list and encode it as compact
+JSON. Don't filter to known IDs or remove duplicates: `[A, B, X]` and `[A, B, B]`
+must both fail. If CSV is also required, add distinct CSV checks. If the zone is
+unclear and changes the expected IDs, settle it before choosing a cutoff.
 
 ## Repair within bounds
 

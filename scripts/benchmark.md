@@ -23,9 +23,9 @@ python3 -B scripts/variant.py > "$lab/C.diff.txt"
 python3 -B scripts/regression.py selftest
 python3 -B -m unittest discover -s scripts -v
 python3 -B scripts/verify_fixture.py selftest
-python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.9.0.zip"
+python3 -B scripts/fabric_intent_version.py --package "$lab/fabric-intent-3.9.1.zip"
 python3 -B scripts/fabric_intent_version.py --package "$lab/repeat.zip"
-cmp "$lab/fabric-intent-3.9.0.zip" "$lab/repeat.zip"
+cmp "$lab/fabric-intent-3.9.1.zip" "$lab/repeat.zip"
 for suite in fixed proof operations; do
   run="$lab/$suite"
   python3 -B scripts/compare.py dry-run "$run" --suite "$suite"
@@ -212,6 +212,18 @@ pass; a fresh observation must distinguish a regression from missing evidence.
 The [offline law checks](#optional-offline-law-checks-outside-the-frozen-studies)
 model a single check's eligibility for reuse, not the capture of real inputs.
 None of these controls establishes that a live agent follows the instructions.
+
+#### Offline controls for 3.9.1
+
+In both Fabric profiles, `test_fabric.mjs` revokes the claim during final
+inspection and at submission. Neither may reach the consumer. A same-owner
+version change must also block submission. Without `dispatchIfCurrent` the
+adapter must not claim the slot. The synthetic host and GDP-Wired model test
+admission, not atomicity of a live service.
+
+For the March fixture, accept `[B, A]` but reject `[A, B, X]` and `[A, B, B]`.
+`test_release.py` checks the documented standalone and Pi package counts
+against the manifests.
 
 #### Matched pilot (separate permission and budget required)
 

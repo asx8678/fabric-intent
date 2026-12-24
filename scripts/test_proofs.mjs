@@ -521,6 +521,45 @@ test('Fabric claims: a restart cannot re-admit A or lock out independent B', () 
   }
 })
 
+// One acknowledged claim. Epoch 0 denotes its exact version; any later change
+// invalidates that ticket, even when the owner is unchanged. Admission is an
+// atomic host step, not a claim that Mesh and a remote service share a lock.
+test('Fabric dispatch: invalidation after inspection fences the old claim', () => {
+  function gate(mode) {
+    return rule(mode).inputs({event: oneOf('inspect', 'invalidate', 'submit'), sameOwner: bool})
+      .state({epoch: 0, inspected: bool.from(false), starts: 0})
+      .step(s => {
+        const fresh = mode === 'stale' ? yes : s.epoch.eq(0)
+        const owner = mode === 'unchecked' ? yes : s.sameOwner
+        const admit = s.event.is('submit').and(s.inspected, fresh, owner, s.starts.eq(0))
+        return {
+          epoch: when(s.event.is('invalidate'), s.epoch.plus(1), s.epoch),
+          inspected: s.inspected.or(s.event.is('inspect').and(s.epoch.eq(0))),
+          starts: when(admit, s.starts.plus(1), s.starts),
+        }
+      })
+  }
+  const model = gate('conditional')
+  const once = model.law('one start per claim', s => s.starts.atMost(1))
+  const history = model.stepLaw('inspection does not erase invalidation', (s, t) =>
+    t.epoch.eq(when(s.event.is('invalidate'), s.epoch.plus(1), s.epoch)).and(
+      t.inspected.iff(s.inspected.or(s.event.is('inspect').and(s.epoch.eq(0))))))
+  const exact = model.stepLaw('only the current owner and version may start', (s, t) =>
+    t.starts.eq(when(s.event.is('submit').and(s.sameOwner, s.epoch.eq(0), s.inspected), 1, s.starts)))
+  const laws = [once, history, exact]
+  checked(proveSteps(model, [once], [history, exact], {from: 'any'}))
+  const step = (event, sameOwner = true) => ({input: {event, sameOwner}})
+  const inspect = step('inspect'), invalidate = step('invalidate'), submit = step('submit')
+  const trace = [inspect, submit, submit]
+  assert.equal(conformTrace(model, trace, {laws}).finalState.starts, 1)
+  for (const [mode, events] of [['stale', [inspect, invalidate, submit]], ['unchecked', [inspect, step('submit', false)]]]) {
+    assert.equal(conformTrace(model, events, {laws}).finalState.starts, 0)
+    const {failure} = conformTrace(gate(mode), events, {laws})
+    assert.equal(failure.law, exact.name)
+    assert.equal(failure.step, events.length)
+  }
+})
+
 test('a service that never launches passes the cap alone but fails the required delivery', () => {
   const inert = service('inert')
   checked(proveRule(inert, [once]))

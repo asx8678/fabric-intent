@@ -9,6 +9,12 @@ in `scripts/test_release.py`.
 Check the Skills CLI inventory against the release tree, run the offline controls
 and add the newest release first here. Don't reuse a version for different releases.
 
+## 3.9.1
+
+- Recheck the shared claim after inspecting evidence. Shared dispatch now requires a host that can check the owner and version atomically at submission (`dispatchIfCurrent`). Without it, hold before claiming. Local dispatch is unchanged.
+- Check the complete March report for unexpected and duplicate IDs while accepting either order. Keep the individual boundary checks.
+- Correct the standalone package count to 11 files. Test both documented counts against the installer manifests and model claim invalidation in GDP-Wired.
+
 ## 3.9.0
 
 - Derive the smallest engineering workflow from the requested behavior, affected consumers and available tools. Load one portable guide for repairs, multi-consumer changes and interrupted work.

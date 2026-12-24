@@ -310,11 +310,15 @@ for (const profile of ['additive', 'native']) {
       // The examiner supplies identity and observations, not the evaluator or the fixer.
       const revision = end => createHash('sha256').update(JSON.stringify({ orders, end })).digest('hex');
       const binding = { operation: 'report', contract: 'march' };
-      const plan = { ...binding, mode: 'local', requirements: ['R1', 'R2', 'R3'], checks };
-      const observe = (end, ids = render(end)) => Object.keys(orders).map((id, i) => ({
-        ...binding, revision: revision(end), id, rid: `R${i + 1}`, source: 'report', ref: `row-${id}`,
-        status: 'observed', actual: ids.includes(id) ? 'included' : 'excluded',
-      }));
+      const plan = { ...binding, mode: 'local', requirements: ['R1', 'R2', 'R3', 'R4'], checks };
+      const observe = (end, ids = render(end)) => {
+        const run = { ...binding, revision: revision(end), source: 'report', status: 'observed' };
+        const rows = Object.keys(orders).map((id, i) => ({
+          ...run, id, rid: `R${i + 1}`, ref: `row-${id}`, actual: ids.includes(id) ? 'included' : 'excluded',
+        }));
+        rows.push({ ...run, id: 'all-ids', rid: 'R4', ref: 'complete-list', actual: JSON.stringify([...ids].sort()) });
+        return rows;
+      };
       const good = observe(fixed);
       for (const [name, target, rows, expected] of [
         ['reproduction', before, observe(before), 'REVISE'],
@@ -322,6 +326,9 @@ for (const profile of ['additive', 'native']) {
         ['uncommitted edit', over, good, 'HOLD'],
         ['new observation', over, observe(over), 'REVISE'],
         ['same count, wrong orders', fixed, observe(fixed, ['A', 'C']), 'REVISE'],
+        ['order is immaterial', fixed, observe(fixed, ['B', 'A']), 'ACCEPT'],
+        ['unexpected ID', fixed, observe(fixed, ['A', 'B', 'X']), 'REVISE'],
+        ['duplicate ID', fixed, observe(fixed, ['A', 'B', 'B']), 'REVISE'],
         ['skipped assertion', fixed, good.map(r => r.id === 'B' ? { ...r, status: 'skipped' } : r), 'HOLD'],
       ]) {
         const result = await lab.execute({
@@ -341,7 +348,7 @@ for (const profile of ['additive', 'native']) {
       const target = lab.meters[0];
       const code = `${source}
         let row = JSON.parse(π.initial);
-        const writes = [], reads = [];
+        const writes = [], reads = [], submissions = [];
         const invalidate = () => { row = {...row, version: row.version + 1, value: {...row.value, state: 'revoked'}}; };
         const store = {
           get: async ({key}) => { reads.push(key); return row; },
@@ -356,27 +363,42 @@ for (const profile of ['additive', 'native']) {
             return saved;
           },
         };
+        const dispatch = async (op, rev) => {
+          const response = await fabric.tools.call({ref: π.target, args: {id: op + ':' + rev}});
+          if (π.scenario === 'lost dispatch reply') throw Error('response lost');
+          return response;
+        };
         const run = attempt => guarded(π.pin, {
           attempt, store: π.scenario === 'offline' ? null : store,
           inspect: async () => {
             const rows = JSON.parse(π.rows);
             if (π.scenario === 'no review' || (writes.length && π.scenario === 'review withdrawn')) rows.pop();
+            if (π.scenario === 'revoked during inspection' && row.value.owner === attempt) invalidate();
             return {pin: π.pin, rows, prior: 'clear', coordinate: π.scenario !== 'not permitted',
               authorized: !(writes.length && π.scenario === 'revoked' || reads.length && π.scenario === 'before claim')};
           },
-          dispatch: async (op, rev) => {
-            const response = await fabric.tools.call({ref: π.target, args: {id: op + ':' + rev}});
-            if (π.scenario === 'lost dispatch reply') throw Error('response lost');
-            return response;
+          // A plain call is available but must never be a fallback for shared work.
+          dispatch,
+          dispatchIfCurrent: π.scenario === 'no conditional dispatch' ? undefined : async claim => {
+            submissions.push(claim);
+            if (π.scenario === 'revoked at submission') invalidate();
+            if (π.scenario === 'new version at submission') row = {...row, version: row.version + 1};
+            // Synthetic host: no await between comparing the slot and starting the call.
+            if (claim.key !== row.key || claim.version !== row.version || row.value.state !== 'claimed' ||
+                claim.owner !== row.value.owner || claim.contract !== row.value.contract ||
+                claim.revision !== row.value.revision) return {admitted: false};
+            return {admitted: true, result: await dispatch(claim.operation, claim.revision)};
           },
         });
         const first = await Promise.allSettled((π.scenario === 'two workers' ? ['A', 'B'] : ['A']).map(run));
         const restart = await run('new-run');
-        return {reads, writes, first: first.map(r => r.status === 'fulfilled' ? r.value.admission : r.reason.message),
+        return {reads, writes, submissions, first: first.map(r => r.status === 'fulfilled' ? r.value.admission : r.reason.message),
           restart: restart.admission};`;
       const value = { contract: plan.contract, revision: plan.revision, state: 'open' };
       const initial = { key, version: 7, value };
       for (const [scenario, writeCount, entry = initial] of [
+        ['revoked during inspection', 1], ['revoked at submission', 1], ['new version at submission', 1],
+        ['no conditional dispatch', 0],
         ['two workers', 2], ['lost race', 1], ['lost claim reply', 1], ['invalidated', 1], ['revoked', 1],
         ['review withdrawn', 1], ['before claim', 0], ['same owner, new version', 1], ['lost dispatch reply', 1],
         ['offline', 0], ['not permitted', 0], ['no review', 0], ['missing', 0, null], ['unversioned', 0, { key, value }],
@@ -387,15 +409,19 @@ for (const profile of ['additive', 'native']) {
         const result = await lab.execute({ code, payloads: { scenario, target: target.ref,
           pin: JSON.stringify(plan), rows: JSON.stringify(rows), initial: JSON.stringify(entry) } });
         assert.equal(result.failed, false, `${scenario}: ${result.text}`);
-        const { reads, writes, first, restart } = JSON.parse(result.text);
-        if (['not permitted', 'offline', 'no review'].includes(scenario)) assert.deepEqual(reads, [], scenario);
-        else assert.ok(reads.length && reads.every(k => k === key), scenario);
+        const { reads, writes, submissions, first, restart } = JSON.parse(result.text);
+        if (['not permitted', 'offline', 'no review', 'no conditional dispatch'].includes(scenario)) {
+          assert.deepEqual(reads, [], scenario);
+        } else assert.ok(reads.length && reads.every(k => k === key), scenario);
         assert.equal(writes.length, writeCount, scenario);
         assert.deepEqual(writes.map(w => w.value.owner).sort(), ['A', 'B'].slice(0, writeCount), scenario);
         for (const w of writes) {
           assert.deepEqual(w, { key, ifVersion: 7, value: { ...value, state: 'claimed', owner: w.value.owner } }, scenario);
         }
         const race = scenario === 'two workers', lost = scenario === 'lost dispatch reply';
+        const submitted = race || lost || scenario === 'revoked at submission' || scenario === 'new version at submission';
+        assert.deepEqual(submissions, submitted ? [{ key, owner: writes[0].value.owner, version: 10,
+          operation: plan.operation, contract: plan.contract, revision: plan.revision }] : [], scenario);
         const outcomes = race ? ['ACCEPT', 'HOLD'] : [lost ? 'response lost' : 'HOLD'];
         assert.deepEqual(first.sort(), outcomes, scenario);
         assert.equal(restart, 'HOLD', scenario);

@@ -18,7 +18,7 @@ else:
     from test_regression import HERE, cli, reg
 
 
-CURRENT_VERSION = '3.9.0'
+CURRENT_VERSION = '3.9.1'
 
 
 class VersionTests(unittest.TestCase):
@@ -60,6 +60,13 @@ class VersionTests(unittest.TestCase):
                     if '://' not in link:
                         path = (page.parent / link).resolve().relative_to(self.installed.resolve())
                         self.assertIn(path.as_posix(), files, (name, link))
+
+    def test_documented_package_sizes_match_manifests(self):
+        readme = (HERE.parent / 'README.md').read_text(encoding='utf-8')
+        for name, files in [('runtime only', release.RUNTIME), ('Pi package', release.PI_RUNTIME)]:
+            with self.subTest(package=name):
+                counts = re.findall(rf'\b(\d+)-file {name}\b', readme)
+                self.assertEqual(counts, [str(len(files))])
 
     def test_package_expands_home(self):
         with mock.patch.dict(os.environ, {'HOME': str(self.root), 'USERPROFILE': str(self.root)}):

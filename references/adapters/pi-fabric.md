@@ -288,8 +288,16 @@ commands. This guards cooperating calls, not other tools or external commits.
   coordinate}` from current evidence, the live grant and authoritative effect
   records. Don't echo the proposed pin, cache a verdict or rerun paid checks.
   `prior: "clear"` requires confirmed safety to start, not just no local receipt.
-  `dispatch` is the one reviewed call bound to that target and revision.
   If fresh observations aren't available, hold the call; don't invent `io`.
+- **Local:** `dispatch(operation, revision)` is the one reviewed call.
+- **Shared:** supply `dispatchIfCurrent({key, owner, version, operation, contract,
+  revision})` only when the host can atomically check the exact claimed record
+  and admit the operation once under live authority. Reject a changed version
+  even for the same owner.
+  Return `{admitted: true, result}` on admission or `{admitted: false}` on
+  refusal. A separate Mesh read followed by a call is **not** atomic. Without
+  this binding hold before claiming; never fall back to local dispatch.
+  Admission still doesn't guarantee delivery or commit-time authorization.
 
 For example, if `R1` requires `Inbox`, a verified `Outbox` on the target is
 **REVISE**. A matching label from the wrong build is **HOLD**. If a required
@@ -327,19 +335,20 @@ function evaluate(c, rows) {
 
 async function guarded(pin, io) {
   const hold = reason => ({admission: "HOLD", reason});
-  let c, admission;
-  if (typeof pin !== "string" || typeof io?.dispatch !== "function") return hold("missing binding");
+  let c, admission, claim;
+  if (typeof pin !== "string") return hold("invalid pin");
   try { c = JSON.parse(pin); } catch { return hold("invalid pin"); }
   const shared = c?.mode === "shared";
+  if (typeof (shared ? io?.dispatchIfCurrent : io?.dispatch) !== "function") return hold("missing binding");
   const decide = live => live?.pin === pin && live.authorized === true && live.prior === "clear" &&
     (!shared || live.coordinate === true) ? evaluate(c, live.rows) : "HOLD";
   try {
+    const {store, attempt} = shared ? io : {};
+    if (shared && (!store || typeof attempt !== "string" || !attempt.trim() || !/^[a-zA-Z0-9_-]+$/.test(c.operation)))
+      return hold("coordination");
+    admission = decide(await io.inspect());
+    if (admission !== "ACCEPT") return {admission};
     if (shared) {
-      const {store, attempt} = io;
-      if (!store || typeof attempt !== "string" || !attempt.trim() || !/^[a-zA-Z0-9_-]+$/.test(c.operation))
-        return hold("coordination");
-      admission = decide(await io.inspect());
-      if (admission !== "ACCEPT") return {admission};
       const key = "fi/operations/" + c.operation;
       const matches = row => row?.key === key && Number.isSafeInteger(row.version) && row.version > 0 &&
         row.value?.contract === c.contract && row.value.revision === c.revision;
@@ -350,14 +359,20 @@ async function guarded(pin, io) {
       admission = decide(await io.inspect());
       if (admission !== "ACCEPT") return {admission};
       const saved = await store.put({key, ifVersion, value});
+      const owns = row => matches(row) && row.value.state === "claimed" && row.value.owner === attempt;
+      if (!owns(saved) || saved.version <= ifVersion) return hold("claim uncertain; reconcile");
+      claim = {key, owner: attempt, version: saved.version, operation: c.operation,
+        contract: c.contract, revision: c.revision};
+      admission = decide(await io.inspect());
+      if (admission !== "ACCEPT") return {admission};
       const current = await store.get({key});
-      if (!matches(current) || current.version !== saved?.version || current.version <= ifVersion ||
-          current.value.state !== "claimed" || current.value.owner !== attempt) return hold("check owner");
+      if (!owns(current) || current.version !== claim.version) return hold("check owner");
     }
-    admission = decide(await io.inspect());
   } catch { return hold("inspection or claim uncertain; reconcile"); }
-  if (admission !== "ACCEPT") return {admission};
-  return {admission, result: await io.dispatch(c.operation, c.revision)};
+  if (!shared) return {admission, result: await io.dispatch(c.operation, c.revision)};
+  const reply = await io.dispatchIfCurrent(claim);
+  if (reply?.admitted !== true) return hold("shared dispatch not confirmed; reconcile");
+  return {admission, result: reply.result};
 }
 ```
 
