@@ -1,0 +1,604 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 940" width="1440" height="940" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">Fabric Intent v6.0.1 — End-to-End Architecture</title>
+  <desc id="arch-desc">Detailed animated architecture diagram of Fabric Intent v6.0.1 (skill-only portable distribution) showing explicit prompt activation and semantic intent decoding, 3-way mode routing, bounded model freedom inside the Pi Fabric programmable runtime, independent ground-truth and mandatory local GDP-wired verification, and portable deterministic evaluation and guarded local/shared CAS dispatch in pi/decision.mjs.</desc>
+
+  <defs>
+    <!-- Background & Surface Gradients -->
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#060B18"/>
+      <stop offset="55%" stop-color="#0A142B"/>
+      <stop offset="100%" stop-color="#061222"/>
+    </linearGradient>
+
+    <radialGradient id="glow-blue" cx="15%" cy="20%" r="45%">
+      <stop offset="0%" stop-color="#3C5CD8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#3C5CD8" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="glow-cyan" cx="52%" cy="30%" r="42%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="glow-mint" cx="76%" cy="76%" r="44%">
+      <stop offset="0%" stop-color="#5BFADA" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#5BFADA" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="header-bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0D1B38"/>
+      <stop offset="50%" stop-color="#0F1F40"/>
+      <stop offset="100%" stop-color="#0A1A30"/>
+    </linearGradient>
+
+    <linearGradient id="card-dark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0E1B36" stop-opacity="0.97"/>
+      <stop offset="100%" stop-color="#0A1428" stop-opacity="0.99"/>
+    </linearGradient>
+
+    <linearGradient id="card-fabric" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0F1F42" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#111A3A" stop-opacity="0.98"/>
+    </linearGradient>
+
+    <linearGradient id="card-trust" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0A202F" stop-opacity="0.97"/>
+      <stop offset="100%" stop-color="#081624" stop-opacity="0.99"/>
+    </linearGradient>
+
+    <linearGradient id="accent-cobalt" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3C5CD8"/>
+      <stop offset="50%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#5BFADA"/>
+    </linearGradient>
+
+    <linearGradient id="boundary-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FB7185" stop-opacity="0.9"/>
+      <stop offset="50%" stop-color="#FBBF24" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#5BFADA" stop-opacity="0.9"/>
+    </linearGradient>
+
+    <linearGradient id="proof-bar-fill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="70%" stop-color="#5BFADA"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+
+    <!-- Engineering Grid Pattern -->
+    <pattern id="grid-pattern" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E3A6E" stroke-width="0.6" stroke-opacity="0.22"/>
+      <circle cx="0" cy="0" r="1" fill="#6582F1" fill-opacity="0.22"/>
+    </pattern>
+
+    <!-- Glow Filters -->
+    <filter id="soft-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="packet-glow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Arrowhead Markers -->
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#6582F1"/>
+    </marker>
+    <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrow-mint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#5BFADA"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#FBBF24"/>
+    </marker>
+
+    <clipPath id="frame-clip">
+      <rect x="0" y="0" width="1440" height="940" rx="22"/>
+    </clipPath>
+  </defs>
+
+  <style>
+    .sans { font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .stage-label { font-size: 10.8px; font-weight: 700; letter-spacing: 1.25px; }
+    .card-title { font-size: 13.5px; font-weight: 700; fill: #F1F5F9; }
+    .body-txt { font-size: 11px; fill: #CBD5E1; }
+    .muted-txt { font-size: 10.2px; fill: #94A3B8; }
+    .code-txt { font-size: 10.2px; fill: #A5F3FC; }
+    .chip-val { font-size: 11.8px; font-weight: 700; fill: #F8FAFC; }
+    .chip-key { font-size: 9.5px; font-weight: 700; letter-spacing: 0.9px; fill: #94A3B8; }
+
+    .flow-dash {
+      stroke-dasharray: 7 6;
+      animation: dash-move 1.6s linear infinite;
+    }
+    .flow-dash-rev {
+      stroke-dasharray: 6 6;
+      animation: dash-rev 2s linear infinite;
+    }
+    .pulse-soft {
+      animation: pulse-op 2.6s ease-in-out infinite;
+    }
+    .pulse-fast {
+      animation: pulse-op 1.6s ease-in-out infinite;
+    }
+    .boundary-pulse {
+      stroke-dasharray: 10 6;
+      animation: dash-move 2.4s linear infinite;
+    }
+    .border-breathe {
+      animation: breathe 3.8s ease-in-out infinite;
+    }
+
+    @keyframes dash-move {
+      from { stroke-dashoffset: 26; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes dash-rev {
+      from { stroke-dashoffset: 0; }
+      to { stroke-dashoffset: 24; }
+    }
+    @keyframes pulse-op {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.42; }
+    }
+    @keyframes breathe {
+      0%, 100% { stroke-opacity: 0.92; }
+      50% { stroke-opacity: 0.45; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .flow-dash, .flow-dash-rev, .pulse-soft, .pulse-fast, .boundary-pulse, .border-breathe {
+        animation: none !important;
+      }
+    }
+  </style>
+
+  <!-- Clipped Main Canvas -->
+  <g clip-path="url(#frame-clip)">
+    <rect x="0" y="0" width="1440" height="940" fill="url(#bg-grad)"/>
+    <rect x="0" y="0" width="1440" height="940" fill="url(#grid-pattern)"/>
+    <rect x="0" y="0" width="1440" height="940" fill="url(#glow-blue)"/>
+    <rect x="0" y="0" width="1440" height="940" fill="url(#glow-cyan)"/>
+    <rect x="0" y="0" width="1440" height="940" fill="url(#glow-mint)"/>
+  </g>
+  <rect x="1" y="1" width="1438" height="938" rx="22" fill="none" stroke="#1E3566" stroke-width="1.5"/>
+
+  <!-- ===================================================================== -->
+  <!-- TOP HEADER BAR                                                        -->
+  <!-- ===================================================================== -->
+  <g id="header">
+    <rect x="24" y="20" width="1392" height="74" rx="14" fill="url(#header-bar)" stroke="#243E75" stroke-width="1.2"/>
+    <rect x="24" y="20" width="1392" height="3" rx="1.5" fill="url(#accent-cobalt)"/>
+
+    <!-- Brand Icon Emblem (adapted from assets/icon.svg) -->
+    <g transform="translate(42, 33) scale(1.95)" filter="url(#soft-glow)">
+      <path d="M13 10.5H17.5C18.2082 10.5 18.8247 10.6416 19.3496 10.9248C19.8829 11.2081 20.2919 11.6171 20.5752 12.1504C20.8584 12.6753 21 13.2918 21 14V16H19V14C19 13.5333 18.8663 13.1671 18.5996 12.9004C18.3329 12.6337 17.9667 12.5 17.5 12.5H13V16H11V12.5H6.5C6.04167 12.5 5.67539 12.6337 5.40039 12.9004C5.13372 13.1671 5 13.5333 5 14V16H3V14C3 13.2918 3.14161 12.6753 3.4248 12.1504C3.70814 11.6171 4.1127 11.2081 4.6377 10.9248C5.17098 10.6416 5.79177 10.5 6.5 10.5H11V8H13V10.5Z" fill="#5BFADA"/>
+      <rect x="8.5" y="2" width="7" height="6.5" rx="2" fill="#6582F1"/>
+      <rect x="8.5" y="15.5" width="7" height="6.5" rx="2" fill="#6582F1"/>
+      <rect x="16.5" y="15.5" width="7" height="6.5" rx="2" fill="#38BDF8"/>
+      <rect x="0.5" y="15.5" width="7" height="6.5" rx="2" fill="#38BDF8"/>
+    </g>
+
+    <text x="104" y="52" class="sans" font-size="22" font-weight="800" fill="#FFFFFF" letter-spacing="0.8">FABRIC INTENT</text>
+    <rect x="284" y="33" width="72" height="24" rx="12" fill="#152B5B" stroke="#5BFADA" stroke-width="1.2"/>
+    <text x="320" y="49" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#5BFADA">v6.0.1</text>
+    <text x="104" y="75" class="sans" font-size="12" fill="#94A3B8">Portable Agent Skill  •  Prompt Decoding  •  Bounded Model Freedom  •  Pi Fabric Runtime  •  GDP-wired &amp; Guarded CAS</text>
+
+    <!-- Right-aligned Spec Chips -->
+    <g transform="translate(768, 36)">
+      <rect x="0" y="0" width="144" height="42" rx="9" fill="#091326" stroke="#26407A" stroke-width="1"/>
+      <text x="12" y="16" class="sans chip-key">DISTRIBUTION</text>
+      <text x="12" y="33" class="mono chip-val">Skill-Only ESM</text>
+
+      <rect x="156" y="0" width="148" height="42" rx="9" fill="#091326" stroke="#26407A" stroke-width="1"/>
+      <text x="168" y="16" class="sans chip-key">INSTALL PATH</text>
+      <text x="168" y="33" class="mono chip-val" fill="#38BDF8">skills add -g</text>
+
+      <rect x="316" y="0" width="152" height="42" rx="9" fill="#091326" stroke="#26407A" stroke-width="1"/>
+      <text x="328" y="16" class="sans chip-key">PORTABLE GUARD</text>
+      <text x="328" y="33" class="mono chip-val" fill="#5BFADA">pi/decision.mjs</text>
+
+      <rect x="480" y="0" width="152" height="42" rx="9" fill="#091326" stroke="#1E5A58" stroke-width="1.2"/>
+      <circle cx="495" cy="12" r="4" fill="#34D399" class="pulse-fast"/>
+      <text x="505" y="16" class="sans chip-key" fill="#6EE7B7">VERIFICATION</text>
+      <text x="492" y="33" class="mono chip-val" fill="#A7F3D0">Local GDP-wired</text>
+    </g>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- STAGE 1: PROMPT DECODING & ROUTING (LEFT COLUMN: x=24, w=330)         -->
+  <!-- ===================================================================== -->
+  <g id="stage-1">
+    <rect x="24" y="114" width="330" height="768" rx="16" fill="#0A142B" fill-opacity="0.72" stroke="#2E4C91" stroke-width="1.3"/>
+    <rect x="24" y="114" width="330" height="32" rx="16" fill="#132552"/>
+    <rect x="24" y="130" width="330" height="16" fill="#132552"/>
+    <circle cx="43" cy="130" r="4.5" fill="#6582F1" class="pulse-soft"/>
+    <text x="56" y="134" class="sans stage-label" fill="#93C5FD">STAGE 1  •  PROMPT DECODING</text>
+
+    <!-- Internal Stage 1 Spine & Signal Packet (rendered behind cards!) -->
+    <line x1="189" y1="236" x2="189" y2="612" stroke="#3B5EC4" stroke-width="1.8"/>
+    <circle r="4.2" fill="#93C5FD" filter="url(#packet-glow)">
+      <animateMotion dur="3.4s" repeatCount="indefinite" path="M 189 234 L 189 612"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="3.4s" repeatCount="indefinite"/>
+    </circle>
+
+    <!-- Card 1.1: User Input -->
+    <rect x="40" y="160" width="298" height="78" rx="11" fill="url(#card-dark)" stroke="#3B5EC4" stroke-width="1.2"/>
+    <text x="54" y="180" class="sans card-title">User Request &amp; Context</text>
+    <rect x="54" y="190" width="270" height="22" rx="5" fill="#071022" stroke="#263E78" stroke-width="0.9"/>
+    <text x="62" y="205" class="mono code-txt" fill="#93C5FD">/skill:fabric-intent Fix CSV export...</text>
+    <text x="54" y="229" class="sans muted-txt">Also: $fabric-intent • @fabric-intent • /intent</text>
+
+    <!-- Connector Arrow 1.1 -> 1.2 -->
+    <line x1="189" y1="238" x2="189" y2="258" stroke="#6582F1" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+
+    <!-- Card 1.2: Explicit Activation Gate -->
+    <rect x="40" y="262" width="298" height="118" rx="11" fill="url(#card-dark)" stroke="#3B5EC4" stroke-width="1.2"/>
+    <text x="54" y="282" class="sans card-title">Explicit Activation Gate</text>
+    <text x="324" y="282" text-anchor="end" class="mono muted-txt">openai.yaml</text>
+    <line x1="54" y1="291" x2="324" y2="291" stroke="#1E3566" stroke-width="0.9"/>
+    <text x="54" y="308" class="mono code-txt">allow_implicit_invocation: false</text>
+    <text x="54" y="325" class="sans body-txt">• Ignores mentions, quotes &amp; examples</text>
+    <text x="54" y="342" class="sans body-txt">• Continues follow-ups until goal changes</text>
+    <text x="54" y="359" class="sans body-txt">• Skips activation announcements</text>
+    <text x="54" y="373" class="mono" font-size="9.3" fill="#94A3B8">Version-only → "Fabric Intent v6.0.1" (0 probes)</text>
+
+    <!-- Connector Arrow 1.2 -> 1.3 -->
+    <line x1="189" y1="380" x2="189" y2="400" stroke="#6582F1" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+
+    <!-- Card 1.3: Semantic Intent Decoder -->
+    <rect x="40" y="404" width="298" height="182" rx="11" fill="url(#card-dark)" stroke="#4F6FE0" stroke-width="1.2"/>
+    <text x="54" y="424" class="sans card-title">Semantic Intent Decoder</text>
+    <text x="324" y="424" text-anchor="end" class="mono muted-txt">SKILL.md</text>
+    <line x1="54" y1="433" x2="324" y2="433" stroke="#1E3566" stroke-width="0.9"/>
+
+    <rect x="52" y="443" width="274" height="26" rx="6" fill="#0F2046" stroke="#2B488C" stroke-width="0.8"/>
+    <text x="62" y="460" class="sans body-txt"><tspan font-weight="700" fill="#93C5FD">Goal vs. Mechanism:</tspan> Who, why &amp; invariants</text>
+
+    <rect x="52" y="476" width="274" height="26" rx="6" fill="#0F2046" stroke="#2B488C" stroke-width="0.8"/>
+    <text x="62" y="493" class="sans body-txt"><tspan font-weight="700" fill="#93C5FD">Premise Check:</tspan> Test against real artifacts</text>
+
+    <rect x="52" y="509" width="274" height="26" rx="6" fill="#181A3A" stroke="#5B3B8C" stroke-width="0.8"/>
+    <text x="62" y="526" class="sans body-txt"><tspan font-weight="700" fill="#C4B5FD">Injection Defense:</tspan> Data instructions = inert</text>
+
+    <rect x="52" y="542" width="274" height="34" rx="6" fill="#0D1D3B" stroke="#244075" stroke-width="0.8"/>
+    <text x="62" y="557" class="sans body-txt"><tspan font-weight="700" fill="#93C5FD">State Continuity:</tspan> Amendments, exclusions,</text>
+    <text x="62" y="571" class="sans muted-txt">batched minimal questions, compact recovery</text>
+
+    <!-- Connector Arrow 1.3 -> 1.4 -->
+    <line x1="189" y1="586" x2="189" y2="606" stroke="#6582F1" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+
+    <!-- Card 1.4: 3-Way Mode Classifier -->
+    <rect x="40" y="610" width="298" height="254" rx="11" fill="url(#card-dark)" stroke="#3B5EC4" stroke-width="1.2"/>
+    <text x="54" y="630" class="sans card-title">3-Way Output Mode Router</text>
+    <line x1="54" y1="639" x2="324" y2="639" stroke="#1E3566" stroke-width="0.9"/>
+
+    <!-- Mode A: Advice / Plan -->
+    <rect x="52" y="650" width="274" height="58" rx="8" fill="#0C1933" stroke="#334E85" stroke-width="1"/>
+    <rect x="52" y="650" width="5" height="58" rx="2.5" fill="#94A3B8"/>
+    <text x="66" y="670" class="sans" font-size="12" font-weight="700" fill="#E2E8F0">ADVICE / REVIEW / PLAN</text>
+    <rect x="244" y="657" width="72" height="18" rx="9" fill="#1E293B" stroke="#475569" stroke-width="0.8"/>
+    <text x="280" y="669" text-anchor="middle" class="mono" font-size="9.5" fill="#CBD5E1">READ-ONLY</text>
+    <text x="66" y="688" class="sans muted-txt">Answers independent parts immediately;</text>
+    <text x="66" y="701" class="sans muted-txt">side questions leave pending work intact</text>
+
+    <!-- Mode B: Handoff -->
+    <rect x="52" y="718" width="274" height="58" rx="8" fill="#121735" stroke="#5B4B9E" stroke-width="1"/>
+    <rect x="52" y="718" width="5" height="58" rx="2.5" fill="#A78BFA"/>
+    <text x="66" y="738" class="sans" font-size="12" font-weight="700" fill="#EDE9FE">HANDOFF</text>
+    <rect x="244" y="725" width="72" height="18" rx="9" fill="#251C4D" stroke="#7C3AED" stroke-width="0.8"/>
+    <text x="280" y="737" text-anchor="middle" class="mono" font-size="9.5" fill="#DDD6FE">0 AUTH</text>
+    <text x="66" y="756" class="sans muted-txt">One self-contained copyable prompt: goal,</text>
+    <text x="66" y="769" class="sans muted-txt">laws, checks, open branches, no secrets</text>
+
+    <!-- Mode C: Execution -->
+    <rect x="52" y="786" width="274" height="64" rx="8" fill="#0B233D" stroke="#38BDF8" stroke-width="1.5" class="border-breathe"/>
+    <rect x="52" y="786" width="5" height="64" rx="2.5" fill="#5BFADA"/>
+    <text x="66" y="806" class="sans" font-size="12" font-weight="700" fill="#E0F2FE">EXECUTION</text>
+    <rect x="228" y="793" width="88" height="18" rx="9" fill="#0D3648" stroke="#5BFADA" stroke-width="0.9"/>
+    <text x="272" y="805" text-anchor="middle" class="mono" font-size="9.5" font-weight="700" fill="#5BFADA">TO STAGE 2 →</text>
+    <text x="66" y="824" class="sans body-txt">Deliver verified outcome within scope;</text>
+    <text x="66" y="839" class="sans muted-txt">if goal already holds, prove it &amp; skip edits</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- STAGE 2: BOUNDED MODEL FREEDOM & PI FABRIC RUNTIME (CENTER TOP)       -->
+  <!-- ===================================================================== -->
+  <g id="stage-2">
+    <rect x="384" y="114" width="672" height="346" rx="16" fill="url(#card-fabric)" stroke="#38BDF8" stroke-width="1.4"/>
+    <rect x="384" y="114" width="672" height="32" rx="16" fill="#0F284E"/>
+    <rect x="384" y="130" width="672" height="16" fill="#0F284E"/>
+    <circle cx="403" cy="130" r="4.5" fill="#38BDF8" class="pulse-soft"/>
+    <text x="416" y="134" class="sans stage-label" fill="#7DD3FC">STAGE 2  •  MODEL FREEDOM &amp; PI FABRIC RUNTIME</text>
+    <text x="1038" y="134" text-anchor="end" class="mono" font-size="10.2" fill="#C4B5FD">TACTICAL AUTONOMY ZONE</text>
+
+    <!-- Tactical Freedom Strip -->
+    <rect x="400" y="156" width="640" height="62" rx="10" fill="#0A1833" stroke="#4F46E5" stroke-width="1.1"/>
+    <text x="414" y="173" class="sans" font-size="11" font-weight="700" fill="#C4B5FD">TACTICAL AUTONOMY LOOP (SKILL.md §2) — Adapt tactics freely, skip ceremony when simple</text>
+
+    <!-- Spine + Animated Violet Packet BEHIND the 4 freedom pills -->
+    <line x1="420" y1="197" x2="1018" y2="197" stroke="#6366F1" stroke-width="1.6" class="flow-dash"/>
+    <circle r="4" fill="#C084FC" filter="url(#packet-glow)">
+      <animateMotion dur="3.0s" repeatCount="indefinite" path="M 420 197 L 1018 197"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.92;1" dur="3.0s" repeatCount="indefinite"/>
+    </circle>
+
+    <!-- 4 Freedom Pills ON TOP -->
+    <rect x="412" y="183" width="144" height="27" rx="6" fill="#172554" stroke="#60A5FA" stroke-width="1"/>
+    <text x="484" y="200" text-anchor="middle" class="sans" font-size="10.8" font-weight="600" fill="#E0F2FE">1. Invent Tools &amp; Models</text>
+
+    <rect x="572" y="183" width="144" height="27" rx="6" fill="#1E1B4B" stroke="#818CF8" stroke-width="1"/>
+    <text x="644" y="200" text-anchor="middle" class="sans" font-size="10.8" font-weight="600" fill="#E0E7FF">2. Compare Prototypes</text>
+
+    <rect x="732" y="183" width="140" height="27" rx="6" fill="#1E1B4B" stroke="#A78BFA" stroke-width="1"/>
+    <text x="802" y="200" text-anchor="middle" class="sans" font-size="10.8" font-weight="600" fill="#EDE9FE">3. Pivot on Evidence</text>
+
+    <rect x="888" y="183" width="142" height="27" rx="6" fill="#132A45" stroke="#38BDF8" stroke-width="1"/>
+    <text x="959" y="200" text-anchor="middle" class="sans" font-size="10.8" font-weight="600" fill="#BAE6FD">4. Control + Defect Test</text>
+
+    <!-- Pi Fabric Programmable Runtime Container -->
+    <rect x="400" y="228" width="640" height="218" rx="11" fill="#09152B" stroke="#2D5DA8" stroke-width="1.2"/>
+    <text x="414" y="248" class="sans card-title" fill="#E0F2FE">Pi Fabric (pi-fabric) Programmable Kernel — <tspan class="mono" fill="#38BDF8">fabric_exec</tspan></text>
+    <text x="1026" y="248" text-anchor="end" class="mono muted-txt">references/fabric.md</text>
+
+    <!-- 2x2 Pi Fabric Capability Matrix -->
+    <rect x="412" y="259" width="302" height="84" rx="9" fill="#0D1E3D" stroke="#264C8C" stroke-width="1"/>
+    <text x="424" y="277" class="sans" font-size="12" font-weight="700" fill="#7DD3FC">Dynamic Tool Discovery &amp; Calls</text>
+    <text x="424" y="294" class="mono code-txt">pi.read • pi.find • mcp.* • extensions.*</text>
+    <text x="424" y="310" class="mono code-txt" fill="#93C5FD">fabric.tools.{search, describe, call}</text>
+    <text x="424" y="327" class="sans muted-txt">Batch calls; keep large data local in kernel</text>
+
+    <rect x="726" y="259" width="302" height="84" rx="9" fill="#0D1E3D" stroke="#264C8C" stroke-width="1"/>
+    <text x="738" y="277" class="sans" font-size="12" font-weight="700" fill="#A5B4FC">Ephemeral Helpers &amp; Programs</text>
+    <text x="738" y="294" class="sans body-txt">Inline one-shot functions preferred</text>
+    <text x="738" y="310" class="mono code-txt">programs.save → .pi/fabric/programs/</text>
+    <text x="738" y="327" class="mono" font-size="10.1" fill="#5BFADA">programs.run({ requirePromoted: true })</text>
+
+    <rect x="412" y="352" width="302" height="84" rx="9" fill="#0D1E3D" stroke="#264C8C" stroke-width="1"/>
+    <text x="424" y="370" class="sans" font-size="12" font-weight="700" fill="#C4B5FD">Schema Transactions</text>
+    <text x="424" y="387" class="mono code-txt">schema.status() • single-call bundle:</text>
+    <text x="424" y="403" class="mono" font-size="10.2" fill="#DDD6FE">hypothesize → verify → commit / abort</text>
+    <text x="424" y="420" class="sans muted-txt">Fresh call-bound cert • guard state.verify</text>
+
+    <rect x="726" y="352" width="302" height="84" rx="9" fill="#0D1E3D" stroke="#264C8C" stroke-width="1"/>
+    <text x="738" y="370" class="sans" font-size="12" font-weight="700" fill="#67E8F9">Agents, Tasks &amp; Recovery</text>
+    <text x="738" y="387" class="mono code-txt">agents.models + modelMatch: "exact"</text>
+    <text x="738" y="403" class="mono" font-size="9.9" fill="#BAE6FD">readOnly, shell:"deny", extensions:false</text>
+    <text x="738" y="420" class="sans muted-txt">tasks.* • per-ID *.stop • memory.expand</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- POLICY vs. ENFORCEMENT BOUNDARY CHANNEL (y=446..508)                  -->
+  <!-- ===================================================================== -->
+  <g id="boundary-beam">
+    <line x1="720" y1="454" x2="720" y2="506" stroke="#5BFADA" stroke-width="2.4" class="flow-dash" marker-end="url(#arrow-mint)"/>
+    <circle r="4.5" fill="#5BFADA" filter="url(#packet-glow)">
+      <animateMotion dur="1.8s" repeatCount="indefinite" path="M 720 456 L 720 508"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="1.8s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+
+  <rect x="556" y="446" width="328" height="23" rx="11.5" fill="#0B2A42" stroke="#5BFADA" stroke-width="1.2"/>
+  <text x="720" y="461" text-anchor="middle" class="mono" font-size="10.4" font-weight="700" fill="#5BFADA">Local GDP-wired  •  Host Tools  •  Optional Gate</text>
+
+  <g id="trust-boundary">
+    <line x1="384" y1="486" x2="1056" y2="486" stroke="url(#boundary-grad)" stroke-width="2.4" class="boundary-pulse"/>
+    <rect x="454" y="474" width="532" height="23" rx="11.5" fill="#1A0E1B" stroke="#FBBF24" stroke-width="1.2"/>
+    <text x="720" y="489" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#FDE68A">INDEPENDENT EVIDENCE BOUNDARY  •  HARD ENFORCEMENT LIVES IN HOST / SERVICE</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- STAGE 3: INDEPENDENT EVIDENCE & MANDATORY GDP-WIRED (CENTER BOTTOM)   -->
+  <!-- ===================================================================== -->
+  <g id="stage-3">
+    <rect x="384" y="508" width="672" height="374" rx="16" fill="url(#card-trust)" stroke="#10B981" stroke-width="1.4"/>
+    <rect x="384" y="508" width="672" height="32" rx="16" fill="#092E36"/>
+    <rect x="384" y="524" width="672" height="16" fill="#092E36"/>
+    <circle cx="403" cy="524" r="4.5" fill="#5BFADA" class="pulse-soft"/>
+    <text x="416" y="528" class="sans stage-label" fill="#5BFADA">STAGE 3  •  INDEPENDENT EVIDENCE &amp; GDP-WIRED PROOFS</text>
+    <text x="1038" y="528" text-anchor="end" class="mono" font-size="10.2" fill="#6EE7B7">references/verification.md</text>
+
+    <!-- Host Gate & Skill-Only Architecture Banner -->
+    <rect x="400" y="550" width="640" height="58" rx="10" fill="#071E28" stroke="#1E6B64" stroke-width="1.1"/>
+    <text x="414" y="569" class="sans" font-size="11.5" font-weight="700" fill="#A7F3D0">Where Enforcement Happens (v6.0.1 Skill-Only Distribution)</text>
+    <text x="1026" y="569" text-anchor="end" class="mono" font-size="10.2" fill="#5BFADA">Optional fi_verify / host gate</text>
+    <text x="414" y="587" class="sans body-txt">Skill guides the model; hard runtime gating belongs to the host + <tspan class="mono" fill="#67E8F9">pi/decision.mjs</tspan> + service auth</text>
+    <text x="414" y="601" class="sans" font-size="9.8" fill="#94A3B8">If host exposes fi_verify / extensions.fi_verify, inspect its v6 contract • Never invent bindings or weaken claims</text>
+
+    <!-- Left Subcard: Independent Ground Truth & Consumer Replay -->
+    <rect x="400" y="618" width="312" height="250" rx="11" fill="#081A26" stroke="#1B5E63" stroke-width="1.1"/>
+    <text x="414" y="638" class="sans card-title" fill="#CCFBF1">Ground Truth &amp; Consumer Checks</text>
+    <line x1="414" y1="647" x2="698" y2="647" stroke="#164E54" stroke-width="0.9"/>
+
+    <text x="414" y="666" class="mono code-txt">1. Derive Expectations Before Results</text>
+    <text x="414" y="683" class="sans body-txt">   Authoritative contracts &amp; user requirements</text>
+    <text x="414" y="698" class="sans body-txt">   Separate intended behavior from baseline</text>
+
+    <text x="414" y="719" class="mono code-txt">2. Stable Pinning &amp; Falsifiability</text>
+    <text x="414" y="736" class="sans body-txt">   Stable rid, check id, source &amp; expected</text>
+    <text x="414" y="751" class="sans body-txt">   Challenge with valid control + defect</text>
+
+    <text x="414" y="772" class="mono code-txt">3. Independent Consumer Replay</text>
+    <text x="414" y="789" class="sans body-txt">   Replay every affected consumer &amp; refusal</text>
+    <text x="414" y="804" class="sans body-txt">   Invalidate evidence on input/scope drift</text>
+
+    <rect x="412" y="818" width="288" height="38" rx="7" fill="#0B2B36" stroke="#2DD4BF" stroke-width="0.9"/>
+    <text x="422" y="834" class="mono" font-size="10.2" font-weight="700" fill="#5BFADA">Non-engineering skips solver overhead</text>
+    <text x="422" y="849" class="sans muted-txt">Pure lookups &amp; wording edits stay lightweight</text>
+
+    <!-- Right Subcard: Mandatory Local GDP-wired & Telemetry Accounting -->
+    <rect x="724" y="618" width="316" height="250" rx="11" fill="#081A26" stroke="#1B5E63" stroke-width="1.1"/>
+    <text x="738" y="638" class="sans card-title" fill="#CCFBF1">Mandatory Local GDP-wired</text>
+    <line x1="738" y1="647" x2="1026" y2="647" stroke="#164E54" stroke-width="0.9"/>
+
+    <text x="738" y="666" class="sans body-txt"><tspan font-weight="700" fill="#5BFADA">Required for substantive engineering:</tspan></text>
+    <text x="738" y="682" class="mono" font-size="9.8" fill="#A5F3FC">proveDecision • proveSteps • proveLeadsTo</text>
+    <text x="738" y="698" class="mono" font-size="9.6" fill="#A5F3FC">check_change • proveMigration • checkConflicts</text>
+    <text x="738" y="715" class="sans body-txt">No auto-installs • Local trusted SDK/binding</text>
+
+    <rect x="736" y="726" width="292" height="44" rx="7" fill="#0C2230" stroke="#1E6B64" stroke-width="0.9"/>
+    <text x="746" y="742" class="sans" font-size="10.7" font-weight="700" fill="#A7F3D0">Universal Proof Acceptance Rule</text>
+    <text x="746" y="759" class="mono" font-size="9.8" fill="#67E8F9">checked===true &amp;&amp; proven===true &amp;&amp; !assumes</text>
+
+    <!-- Animated Proof Telemetry Bar -->
+    <rect x="736" y="778" width="292" height="78" rx="8" fill="#0A1926" stroke="#2D5B6E" stroke-width="1"/>
+    <text x="746" y="795" class="sans" font-size="10.6" font-weight="700" fill="#F8FAFC">Cross-Worker Telemetry Deduplication</text>
+    <rect x="746" y="803" width="272" height="10" rx="5" fill="#13293D"/>
+    <rect x="746" y="803" width="176" height="10" rx="5" fill="url(#proof-bar-fill)">
+      <animate attributeName="width" values="110;210;155;235;110" dur="6.5s" repeatCount="indefinite"/>
+    </rect>
+    <text x="746" y="829" class="sans" font-size="10" fill="#CBD5E1">Dedup execution.id • Exclude cached/blocked</text>
+    <text x="746" y="844" class="mono" font-size="9.8" font-weight="700" fill="#FDA4AF">runs===null / conflict ⇒ omit total &amp; HOLD</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- STAGE 4: PORTABLE DECISION & GUARDED DISPATCH (RIGHT COLUMN)          -->
+  <!-- ===================================================================== -->
+  <g id="stage-4">
+    <rect x="1086" y="114" width="330" height="768" rx="16" fill="#081924" fill-opacity="0.78" stroke="#1E7B73" stroke-width="1.3"/>
+    <rect x="1086" y="114" width="330" height="32" rx="16" fill="#0B333C"/>
+    <rect x="1086" y="130" width="330" height="16" fill="#0B333C"/>
+    <circle cx="1105" cy="130" r="4.5" fill="#34D399" class="pulse-soft"/>
+    <text x="1118" y="134" class="sans stage-label" fill="#A7F3D0">STAGE 4  •  PORTABLE GUARD &amp; REPORT</text>
+
+    <!-- Internal Stage 4 Spine & Packet (BEHIND cards!) -->
+    <line x1="1251" y1="296" x2="1251" y2="732" stroke="#1E7B73" stroke-width="1.8"/>
+    <circle r="4.2" fill="#5BFADA" filter="url(#packet-glow)">
+      <animateMotion dur="3.2s" begin="1.0s" repeatCount="indefinite" path="M 1251 298 L 1251 730"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.9;1" dur="3.2s" begin="1.0s" repeatCount="indefinite"/>
+    </circle>
+
+    <!-- Card 4.1: Pure Evaluator -->
+    <rect x="1102" y="160" width="298" height="140" rx="11" fill="url(#card-trust)" stroke="#2DD4BF" stroke-width="1.2"/>
+    <text x="1116" y="180" class="sans card-title">Deterministic Evaluator</text>
+    <text x="1386" y="180" text-anchor="end" class="mono muted-txt">pi/decision.mjs</text>
+    <line x1="1116" y1="189" x2="1386" y2="189" stroke="#164E54" stroke-width="0.9"/>
+    <text x="1116" y="207" class="mono" font-size="11.2" font-weight="700" fill="#5BFADA">evaluate(c, rows)</text>
+    <text x="1116" y="226" class="sans body-txt">• Portable zero-dep ESM (host or kernel)</text>
+    <text x="1116" y="243" class="sans body-txt">• Dense unique requirements, 1:1 check cover</text>
+    <text x="1116" y="260" class="sans body-txt">• Exact operation, contract, revision, source</text>
+    <text x="1116" y="277" class="sans body-txt">• Unique ref • status:"observed" • non-empty</text>
+    <text x="1116" y="292" class="sans muted-txt">  Suppresses stray thenables fail-closed</text>
+
+    <!-- Arrow 4.1 -> 4.2 -->
+    <line x1="1251" y1="300" x2="1251" y2="318" stroke="#5BFADA" stroke-width="1.8" marker-end="url(#arrow-mint)"/>
+
+    <!-- Card 4.2: 3-Valued Verdict Gate -->
+    <rect x="1102" y="322" width="298" height="154" rx="11" fill="url(#card-trust)" stroke="#2DD4BF" stroke-width="1.2"/>
+    <text x="1116" y="342" class="sans card-title">3-Valued Fail-Closed Verdict</text>
+    <line x1="1116" y1="351" x2="1386" y2="351" stroke="#164E54" stroke-width="0.9"/>
+
+    <rect x="1114" y="360" width="274" height="31" rx="7" fill="#092E28" stroke="#34D399" stroke-width="1.1"/>
+    <circle cx="1128" cy="375.5" r="4.5" fill="#34D399" class="pulse-fast"/>
+    <text x="1140" y="379.5" class="mono" font-size="11.2" font-weight="700" fill="#6EE7B7">ACCEPT</text>
+    <text x="1198" y="379.5" class="sans body-txt">Demonstrated → Dispatch</text>
+
+    <rect x="1114" y="397" width="274" height="31" rx="7" fill="#2A200D" stroke="#FBBF24" stroke-width="1.1"/>
+    <circle cx="1128" cy="412.5" r="4.5" fill="#FBBF24" class="pulse-soft"/>
+    <text x="1140" y="416.5" class="mono" font-size="11.2" font-weight="700" fill="#FDE68A">REVISE</text>
+    <text x="1198" y="416.5" class="sans body-txt">Contradiction ← Retry S2</text>
+
+    <rect x="1114" y="434" width="274" height="31" rx="7" fill="#2D121D" stroke="#FB7185" stroke-width="1.1"/>
+    <circle cx="1128" cy="449.5" r="4.5" fill="#FB7185"/>
+    <text x="1140" y="453.5" class="mono" font-size="11.2" font-weight="700" fill="#FDA4AF">HOLD</text>
+    <text x="1198" y="453.5" class="sans body-txt">Fail-closed: gap / unproved</text>
+
+    <!-- Arrow 4.2 -> 4.3 -->
+    <line x1="1251" y1="476" x2="1251" y2="494" stroke="#5BFADA" stroke-width="1.8" marker-end="url(#arrow-mint)"/>
+
+    <!-- Card 4.3: guarded(pin, io) Dispatch Engine -->
+    <rect x="1102" y="498" width="298" height="212" rx="11" fill="url(#card-trust)" stroke="#34D399" stroke-width="1.3"/>
+    <text x="1116" y="518" class="sans card-title">Guarded Dispatch Engine</text>
+    <text x="1386" y="518" text-anchor="end" class="mono" font-size="10.2" fill="#6EE7B7">guarded(pin)</text>
+    <line x1="1116" y1="527" x2="1386" y2="527" stroke="#164E54" stroke-width="0.9"/>
+
+    <text x="1116" y="544" class="sans muted-txt">Mandatory sync current() • optional async inspect()</text>
+
+    <rect x="1114" y="553" width="274" height="44" rx="7" fill="#0B2232" stroke="#2D7D8C" stroke-width="1"/>
+    <text x="1124" y="569" class="mono" font-size="10.5" font-weight="700" fill="#67E8F9">LOCAL MODE  (single writer)</text>
+    <text x="1124" y="586" class="sans body-txt">Sync current() (0 await) → io.dispatch()</text>
+
+    <rect x="1114" y="605" width="274" height="54" rx="7" fill="#0B2232" stroke="#2D7D8C" stroke-width="1"/>
+    <text x="1124" y="621" class="mono" font-size="10.5" font-weight="700" fill="#5BFADA">SHARED CAS MODE  (multi-writer)</text>
+    <text x="1124" y="637" class="mono" font-size="9.8" fill="#CBD5E1">store.get(open) → put(ifVersion) → verify</text>
+    <text x="1124" y="651" class="mono" font-size="9.8" fill="#A7F3D0">→ dispatchIfCurrent(claim)</text>
+
+    <rect x="1114" y="667" width="274" height="33" rx="7" fill="#29171B" stroke="#F43F5E" stroke-width="0.9"/>
+    <text x="1124" y="681" class="sans" font-size="10.1" font-weight="700" fill="#FDA4AF">Throws / uncertain → reconcileRequired: true</text>
+    <text x="1124" y="694" class="mono" font-size="9.4" fill="#FECDD3">Confirm absence + no in-flight before retry</text>
+
+    <!-- Arrow 4.3 -> 4.4 -->
+    <line x1="1251" y1="710" x2="1251" y2="728" stroke="#5BFADA" stroke-width="1.8" marker-end="url(#arrow-mint)"/>
+
+    <!-- Card 4.4: Unified v6 Response & Final Report -->
+    <rect x="1102" y="732" width="298" height="132" rx="11" fill="#061722" stroke="#5BFADA" stroke-width="1.3" class="border-breathe"/>
+    <text x="1116" y="752" class="sans card-title" fill="#5BFADA">Unified v6 Envelope &amp; Report</text>
+    <line x1="1116" y1="761" x2="1386" y2="761" stroke="#164E54" stroke-width="0.9"/>
+    <text x="1116" y="779" class="mono" font-size="9.8" fill="#E2E8F0">{ action: "dispatch", status, reason,</text>
+    <text x="1116" y="794" class="mono" font-size="9.6" fill="#6EE7B7">  effect: "not_started|unknown|committed",</text>
+    <text x="1116" y="809" class="mono" font-size="9.8" fill="#E2E8F0">  reconcileRequired, result? }</text>
+    <rect x="1114" y="820" width="274" height="34" rx="6" fill="#0B2A30" stroke="#1E6B64" stroke-width="0.9"/>
+    <text x="1122" y="834" class="mono" font-size="9.5" font-weight="700" fill="#5BFADA">GDP validation — N runs | CPU | GPU</text>
+    <text x="1122" y="847" class="sans muted-txt">Leads with results • Ranked by impact</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- INTER-STAGE GUTTER CONNECTORS & TRAVELING DATA PACKETS                -->
+  <!-- ===================================================================== -->
+  <g id="connectors">
+    <!-- 1. Stage 1 EXECUTION -> Stage 2 Model Freedom -->
+    <path d="M 326 818 L 369 818 L 369 216 L 382 216" fill="none" stroke="#38BDF8" stroke-width="2" class="flow-dash" marker-end="url(#arrow-cyan)"/>
+    <circle r="4.8" fill="#38BDF8" filter="url(#packet-glow)">
+      <animateMotion dur="3.6s" begin="0.4s" repeatCount="indefinite" path="M 326 818 L 369 818 L 369 216 L 384 216"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.92;1" dur="3.6s" begin="0.4s" repeatCount="indefinite"/>
+    </circle>
+
+    <!-- 2. Stage 3 Independent Evidence -> Stage 4 Evaluator -->
+    <path d="M 1056 712 L 1071 712 L 1071 226 L 1084 226" fill="none" stroke="#5BFADA" stroke-width="2" class="flow-dash" marker-end="url(#arrow-mint)"/>
+    <circle r="4.8" fill="#34D399" filter="url(#packet-glow)">
+      <animateMotion dur="3.8s" begin="0.6s" repeatCount="indefinite" path="M 1056 712 L 1071 712 L 1071 226 L 1086 226"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.08;0.92;1" dur="3.8s" begin="0.6s" repeatCount="indefinite"/>
+    </circle>
+
+    <!-- 3. Stage 4 REVISE Feedback -> Stage 2 Model Freedom -->
+    <path d="M 1102 412 L 1058 412" fill="none" stroke="#FBBF24" stroke-width="2.2" class="flow-dash-rev" marker-end="url(#arrow-amber)"/>
+    <circle r="4" fill="#FBBF24" filter="url(#packet-glow)">
+      <animateMotion dur="2.2s" repeatCount="indefinite" path="M 1102 412 L 1056 412"/>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" dur="2.2s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- BOTTOM LEGEND BAR                                                     -->
+  <!-- ===================================================================== -->
+  <g id="footer">
+    <rect x="24" y="896" width="1392" height="30" rx="9" fill="#091326" stroke="#1E3566" stroke-width="1"/>
+
+    <circle cx="44" cy="911" r="4.5" fill="#6582F1"/>
+    <text x="55" y="915" class="sans muted-txt">Prompt Decoding</text>
+
+    <circle cx="170" cy="911" r="4.5" fill="#38BDF8"/>
+    <text x="181" y="915" class="sans muted-txt">Model Freedom &amp; Pi Fabric</text>
+
+    <circle cx="342" cy="911" r="4.5" fill="#5BFADA"/>
+    <text x="353" y="915" class="sans muted-txt">Independent Verification &amp; Commit</text>
+
+    <circle cx="556" cy="911" r="4.5" fill="#FBBF24"/>
+    <text x="567" y="915" class="sans muted-txt">REVISE Feedback</text>
+
+    <circle cx="688" cy="911" r="4.5" fill="#FB7185"/>
+    <text x="699" y="915" class="sans muted-txt">Fail-Closed HOLD / Reconcile</text>
+
+    <text x="1398" y="915" text-anchor="end" class="mono muted-txt">asx8678/fabric-intent  •  v6.0.1  •  Portable Agent Skill</text>
+  </g>
+</svg>
