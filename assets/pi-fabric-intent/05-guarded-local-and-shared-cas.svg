@@ -1,122 +1,385 @@
 <svg xmlns="http://www.w3.org/2000/svg" id="still" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
-<title id="title">Fabric Intent · 05 · guarded(pin, io): Sync Gate &amp; Shared CAS</title>
-<desc id="desc">guarded(pin, io) runs fail-closed Step 0: typeof pin === "string", JSON.parse(pin), indexChecks(c), shared operation regex ^[a-zA-Z0-9_-]+$, bindings, and shared-mode requirements store.{get,put} and hasText(attempt), returning HOLD with effect "not_started" and zero host calls on failure. checked(start) optionally awaits io.inspect(), then calls synchronous io.current(), which rejects thenables via isThenable() and checks pin, authorized === true, prior === "clear", coordinate === true in shared mode, and rows, then calls start() in the same synchronous turn. Decision matrix: both ACCEPT → start; inspect HOLD skips current and yields HOLD; stale inspect REVISE + current ACCEPT → HOLD; current REVISE → pre-claim REVISE; post-claim block → HOLD / effect "unknown" / reconcileRequired true. Local mode dispatches once and checks result.committed === true. Shared CAS uses key "fi/operations/" + operation. Stage 1 store.get({ key }) matches key, contract and revision, state "open", owner === undefined, and a positive safe integer version 0 &lt; v &lt; Number.MAX_SAFE_INTEGER. Stage 2 store.put({ key, ifVersion, value }) sets putStarted = true and verifies ownsClaim() and version &gt; ifVersion (v1 → v2). Stage 3 store.get({ key }) readback verifies ownsClaim() and version === claim.version; this is a point-in-time check, while the service enforces atomic admission. Stage 4 dispatchIfCurrent(claim) uses claim = { key, owner, version, operation, contract, revision } and requires admitted === true and result.committed === true: { admitted: true, result: { committed: true } } → ACCEPT | reason: null | effect: "committed" | reconcileRequired: false. Four outcomes: pre-put/pre-dispatch block → HOLD or REVISE, effect "not_started", reconcileRequired false; post-claim block, CAS mismatch, shared admitted !== true, or post-put / post-dispatch error → HOLD, effect "unknown", reconcileRequired true; local return or admitted shared return without result.committed === true → ACCEPT, reason null, effect "unknown", reconcileRequired true; confirmed commit → ACCEPT, reason null, effect "committed", reconcileRequired false. Every return uses the exact envelope { action: "dispatch", status, reason, effect, reconcileRequired, result? }; result is included only when defined. Reconcile op ID before retry.</desc>
-<style>
-text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 13px; fill: #e9fbff; }
-.m { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.dim { fill: #a9c6cd; }
-.quiet { fill: #7d9aa2; }
-.hold { fill: #f7eda8; }
-.bad { fill: #ff8b6b; }
-.ok { fill: #74f2bc; }
-.e12 { font-size: 12px; }
-.k { letter-spacing: 1.2px; }
-.e14 { font-size: 14px; font-weight: 600; }
-.e18 { font-size: 18px; font-weight: 600; }
-.phase { opacity: 1; }
-.mark, .dot { opacity: 0; }
-@media (prefers-reduced-motion: no-preference) {
-  #still:not(:target) .ph1 { animation: ph1 14s cubic-bezier(.22,1,.36,1) infinite; }
-  #still:not(:target) .ph2 { animation: ph2 14s cubic-bezier(.22,1,.36,1) infinite; }
-  #still:not(:target) .ph3 { animation: ph3 14s cubic-bezier(.22,1,.36,1) infinite; }
-  #still:not(:target) .ph4 { animation: ph4 14s cubic-bezier(.22,1,.36,1) infinite; }
-  #still:not(:target) .mark { animation: mark 14s cubic-bezier(.22,1,.36,1) infinite; }
-  #still:not(:target) .dot { animation: dot 14s cubic-bezier(.22,1,.36,1) infinite; }
-  #still:not(:target) .prog { animation: prog 14s linear infinite; }
-}
-@keyframes ph1 { 0%, 20% { opacity: 1 } 22.5%, 93.5% { opacity: 0.72 } 96%, 100% { opacity: 1 } }
-@keyframes ph2 { 0%, 20% { opacity: 0.72 } 22.5%, 45.5% { opacity: 1 } 48%, 100% { opacity: 0.72 } }
-@keyframes ph3 { 0%, 45.5% { opacity: 0.72 } 48%, 69.5% { opacity: 1 } 72%, 100% { opacity: 0.72 } }
-@keyframes ph4 { 0%, 69.5% { opacity: 0.72 } 72%, 93.5% { opacity: 1 } 96%, 100% { opacity: 0.72 } }
-@keyframes mark {
-  0%, 20% { opacity: 1; transform: translate(22px, 74px); }
-  22.5%, 45.5% { opacity: 1; transform: translate(22px, 250px); }
-  48%, 69.5% { opacity: 1; transform: translate(250px, 250px); }
-  72%, 93.5% { opacity: 1; transform: translate(22px, 432px); }
-  96%, 100% { opacity: 1; transform: translate(22px, 74px); }
-}
-@keyframes dot {
-  0%, 18% { opacity: 1; transform: translate(240px, 52px); }
-  22.5%, 43.5% { opacity: 1; transform: translate(120px, 236px); }
-  48%, 67.5% { opacity: 1; transform: translate(560px, 236px); }
-  70% { opacity: 1; transform: translate(560px, 424px); }
-  72%, 93.5% { opacity: 1; transform: translate(200px, 424px); }
-  96%, 100% { opacity: 1; transform: translate(240px, 52px); }
-}
-@keyframes prog { from { stroke-dashoffset: 896; } to { stroke-dashoffset: 0; } }
-</style>
-<rect width="960" height="540" fill="#05090b"/>
-<text class="m e12 dim" x="32" y="34">05</text>
-<text class="e18" x="62" y="36">guarded(pin, io): Sync Gate &amp; Shared CAS</text>
-<text class="m e12 quiet" x="928" y="34" text-anchor="end">v6.0.4</text>
-<line x1="32" y1="52" x2="928" y2="52" stroke="#22353a" stroke-width="1"/>
-<line x1="490" y1="68" x2="490" y2="184" stroke="#22353a" stroke-width="1"/>
-<line x1="240" y1="246" x2="240" y2="438" stroke="#22353a" stroke-width="1"/>
-<line x1="584" y1="276" x2="584" y2="438" stroke="#22353a" stroke-width="1"/>
-<line x1="32" y1="438" x2="928" y2="438" stroke="#22353a" stroke-width="1"/>
-<g class="phase ph1" data-phase="1">
-  <text class="m e12 k dim" x="32" y="76">STEP 0 · FAIL CLOSED</text>
-  <text class="m" x="32" y="98">typeof pin === "string"</text>
-  <text class="m" x="32" y="116">JSON.parse(pin) · indexChecks(c)</text>
-  <text class="m" x="32" y="134">^[a-zA-Z0-9_-]+$</text>
-  <text class="dim" x="32" y="154">bindings · store.{get,put}</text>
-  <text class="dim" x="32" y="172">hasText(attempt)</text>
-  <text class="m e12 k dim" x="510" y="76">SYNC BARRIER</text>
-  <text class="e14" x="510" y="98">checked(start)</text>
-  <text class="dim" x="510" y="118">before every resource call</text>
-  <text x="510" y="136">await io.inspect() → io.current()</text>
-  <text class="m" x="510" y="154">isThenable() · pin · authorized === true</text>
-  <text class="m" x="510" y="172">prior === "clear" · coordinate === true · rows · start()</text>
-  <text class="hold" x="32" y="196">FAIL → HOLD · effect "not_started" · 0 host calls</text>
-  <text x="32" y="216">Both ACCEPT → start · inspect HOLD skips current · current REVISE → pre-claim REVISE</text>
-  <text class="dim" x="32" y="234">stale REVISE + current ACCEPT → HOLD · post-claim → HOLD / unknown / reconcileRequired true</text>
-</g>
-<g class="phase ph2" data-phase="2">
-  <text class="m e12 k dim" x="32" y="258">LOCAL</text>
-  <text x="32" y="278">1 guarded boundary</text>
-  <text class="m" x="32" y="298">io.dispatch(operation,</text>
-  <text class="m" x="32" y="316">revision)</text>
-  <text class="ok" x="32" y="338">committed === true</text>
-  <text class="dim" x="32" y="356">→ ACCEPT / committed</text>
-  <text class="dim" x="32" y="374">else ACCEPT / unknown</text>
-  <text class="dim" x="32" y="392">reconcileRequired: true</text>
-</g>
-<g class="phase ph3" data-phase="3">
-  <text class="m e12 dim" x="256" y="266">SHARED · "fi/operations/" + operation</text>
-  <text class="dim" x="640" y="266">putStarted + dispatchStarted</text>
-  <text class="e14" x="256" y="290">1 · store.get({ key })</text>
-  <text class="dim" x="256" y="308">key · contract · revision · open</text>
-  <text class="m" x="256" y="326">0 &lt; v &lt; Number.MAX_SAFE_INTEGER</text>
-  <text class="dim" x="256" y="344">owner === undefined</text>
-  <text class="e14" x="600" y="290">2 · store.put</text>
-  <text class="m" x="600" y="308">{ key, ifVersion, value }</text>
-  <text class="dim" x="600" y="326">putStarted = true · v1 → v2</text>
-  <text class="m" x="600" y="344">ownsClaim() · version &gt; ifVersion</text>
-  <text class="e14" x="256" y="370">3 · readback store.get({ key })</text>
-  <text class="m" x="256" y="388">ownsClaim() · version === claim.version</text>
-  <text class="dim" x="256" y="406">point-in-time · atomic admission</text>
-  <text class="e14" x="600" y="370">4 · dispatchIfCurrent(claim)</text>
-  <text class="m" x="600" y="388">claim = { key, owner, version }</text>
-  <text class="m" x="600" y="406">operation · contract · revision</text>
-</g>
-<g class="phase ph4" data-phase="4">
-  <text class="hold" x="32" y="446">HOLD / REVISE</text>
-  <text class="dim" x="32" y="464">not_started · reconcile false</text>
-  <text class="dim" x="32" y="482">pre-put / pre-dispatch</text>
-  <text class="hold" x="250" y="446">HOLD · unknown</text>
-  <text class="dim" x="250" y="464">CAS mismatch · admitted !== true</text>
-  <text class="dim" x="250" y="482">post-put / post-dispatch error</text>
-  <text class="ok" x="520" y="446">ACCEPT · unknown</text>
-  <text class="dim" x="520" y="464">reason: null · no committed</text>
-  <text class="dim" x="520" y="482">reconcileRequired: true</text>
-  <text class="ok" x="730" y="446">ACCEPT · committed</text>
-  <text class="dim" x="730" y="464">reason: null · effect committed</text>
-  <text class="dim" x="730" y="482">reconcileRequired: false</text>
-  <text class="m" x="32" y="508">{ action: "dispatch", status, reason, effect, reconcileRequired, result? }</text>
-  <text class="dim" x="620" y="508">result when defined · reconcile op ID before retry</text>
-</g>
-<rect class="mark" width="2" height="16" fill="#8bf3ed" aria-hidden="true"/>
-<circle class="dot" cx="0" cy="0" r="2.5" fill="#8bf3ed" aria-hidden="true"/>
-<line x1="32" y1="524" x2="928" y2="524" stroke="#22353a" stroke-width="2"/>
-<line class="prog" x1="32" y1="524" x2="928" y2="524" stroke="#8bf3ed" stroke-width="2" stroke-dasharray="896" stroke-dashoffset="896" aria-hidden="true"/>
+  <title id="title">Fabric Intent · 05 · guarded(pin, io): Sync Gate &amp; Shared CAS</title>
+  <desc id="desc">guarded(pin, io) runs fail-closed Step 0: typeof pin === "string", JSON.parse(pin), indexChecks(c), shared operation regex ^[a-zA-Z0-9_-]+$, bindings, and shared-mode requirements store.{get,put} and hasText(attempt), returning HOLD with effect "not_started" and zero host calls on failure. checked(start) optionally awaits io.inspect(), then calls synchronous io.current(), which rejects thenables via isThenable() and checks pin, authorized === true, prior === "clear", coordinate === true in shared mode, and rows, then calls start() in the same synchronous turn. Decision matrix: both ACCEPT → start; inspect HOLD skips current and yields HOLD; stale inspect REVISE + current ACCEPT → HOLD; current REVISE → pre-claim REVISE; post-claim block → HOLD / effect "unknown" / reconcileRequired true. Local mode dispatches once and checks result.committed === true. Shared CAS uses key "fi/operations/" + operation. Stage 1 store.get({ key }) matches key, contract and revision, state "open", owner === undefined, and a positive safe integer version 0 &lt; v &lt; Number.MAX_SAFE_INTEGER. Stage 2 store.put({ key, ifVersion, value }) sets putStarted = true and verifies ownsClaim() and version &gt; ifVersion (v1 → v2). Stage 3 store.get({ key }) readback verifies ownsClaim() and version === claim.version; this is a point-in-time check, while the service enforces atomic admission. Stage 4 dispatchIfCurrent(claim) uses claim = { key, owner, version, operation, contract, revision } and requires admitted === true and result.committed === true: { admitted: true, result: { committed: true } } → ACCEPT | reason: null | effect: "committed" | reconcileRequired: false. Four outcomes: pre-put/pre-dispatch block → HOLD or REVISE, effect "not_started", reconcileRequired false; post-claim block, CAS mismatch, shared admitted !== true, or post-put / post-dispatch error → HOLD, effect "unknown", reconcileRequired true; local return or admitted shared return without result.committed === true → ACCEPT, reason null, effect "unknown", reconcileRequired true; confirmed commit → ACCEPT, reason null, effect "committed", reconcileRequired false. Every return uses the exact envelope { action: "dispatch", status, reason, effect, reconcileRequired, result? }; result is included only when defined. Reconcile op ID before retry.</desc>
+  <defs>
+    <radialGradient id="glass" cx="50%" cy="40%" r="78%">
+      <stop stop-color="#102730"/>
+      <stop offset=".55" stop-color="#08151b"/>
+      <stop offset="1" stop-color="#050a0d"/>
+    </radialGradient>
+    <pattern id="reg" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="16" cy="16" r="1" fill="#a1eceb" opacity=".13"/>
+    </pattern>
+  </defs>
+  <style>
+    text { font-family: 'Helvetica Neue', Arial, sans-serif; }
+    .sans { font-family: 'Helvetica Neue', Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .eff, .prog-fill, .pill-on { opacity: 0; }
+    .flow { fill: none; stroke-dasharray: 4 6; }
+    @media (prefers-reduced-motion: no-preference) {
+      #still:not(:target) .flow { animation: flowDash 1.4s linear infinite; }
+      #still:not(:target) .pulse { animation: railPulse 14s linear infinite; }
+      #still:not(:target) .p-step0 { animation: pStep0 14s ease-in-out infinite; }
+      #still:not(:target) .p-sync { animation: pSync 14s ease-in-out infinite; }
+      #still:not(:target) .p-local-lane { animation: pLocalLane 14s ease-in-out infinite; }
+      #still:not(:target) .p-l-gate { animation: pLgate 14s ease-in-out infinite; }
+      #still:not(:target) .p-l-dispatch { animation: pLdispatch 14s ease-in-out infinite; }
+      #still:not(:target) .p-l-result { animation: pLresult 14s ease-in-out infinite; }
+      #still:not(:target) .p-s1 { animation: pS1 14s ease-in-out infinite; }
+      #still:not(:target) .p-s2 { animation: pS2 14s ease-in-out infinite; }
+      #still:not(:target) .p-s3 { animation: pS3 14s ease-in-out infinite; }
+      #still:not(:target) .p-s4 { animation: pS4 14s ease-in-out infinite; }
+      #still:not(:target) .p-out1 { animation: pOut1 14s ease-in-out infinite; }
+      #still:not(:target) .p-out2 { animation: pOut2 14s ease-in-out infinite; }
+      #still:not(:target) .p-out3 { animation: pOut3 14s ease-in-out infinite; }
+      #still:not(:target) .pill1 { animation: pill1 14s ease-in-out infinite; }
+      #still:not(:target) .pill2 { animation: pill2 14s ease-in-out infinite; }
+      #still:not(:target) .pill3 { animation: pill3 14s ease-in-out infinite; }
+      #still:not(:target) .pill4 { animation: pill4 14s ease-in-out infinite; }
+      #still:not(:target) .prog1 { animation: prog1 14s linear infinite; }
+      #still:not(:target) .prog2 { animation: prog2 14s linear infinite; }
+      #still:not(:target) .prog3 { animation: prog3 14s linear infinite; }
+      #still:not(:target) .prog4 { animation: prog4 14s linear infinite; }
+
+      @keyframes flowDash { to { stroke-dashoffset: -20; } }
+      @keyframes pStep0 { 0%, 0.8% { opacity: 0; } 1.6%, 5.0% { opacity: 1; } 5.8%, 100% { opacity: 0; } }
+      @keyframes pSync { 0%, 6.2% { opacity: 0; } 7.0%, 12.6% { opacity: 1; } 13.4%, 100% { opacity: 0; } }
+      @keyframes pLocalLane { 0%, 14.2% { opacity: 0; } 14.8%, 27.2% { opacity: 1; } 27.8%, 100% { opacity: 0; } }
+      @keyframes pLgate { 0%, 14.6% { opacity: 0; } 15.4%, 18.0% { opacity: 1; } 18.6%, 100% { opacity: 0; } }
+      @keyframes pLdispatch { 0%, 17.8% { opacity: 0; } 18.4%, 22.2% { opacity: 1; } 22.8%, 100% { opacity: 0; } }
+      @keyframes pLresult { 0%, 22.2% { opacity: 0; } 22.8%, 26.6% { opacity: 1; } 27.2%, 100% { opacity: 0; } }
+      @keyframes pS1 { 0%, 30.2% { opacity: 0; } 31.0%, 41.0% { opacity: 1; } 41.8%, 100% { opacity: 0; } }
+      @keyframes pS2 { 0%, 42.0% { opacity: 0; } 42.8%, 53.0% { opacity: 1; } 53.8%, 100% { opacity: 0; } }
+      @keyframes pS3 { 0%, 54.0% { opacity: 0; } 54.8%, 65.0% { opacity: 1; } 65.8%, 100% { opacity: 0; } }
+      @keyframes pS4 { 0%, 66.0% { opacity: 0; } 66.8%, 84.8% { opacity: 1; } 85.6%, 100% { opacity: 0; } }
+      @keyframes pOut1 { 0%, 86.0% { opacity: 0; } 86.6%, 89.0% { opacity: 1; } 89.6%, 100% { opacity: 0; } }
+      @keyframes pOut2 { 0%, 89.6% { opacity: 0; } 90.2%, 93.4% { opacity: 1; } 94.0%, 100% { opacity: 0; } }
+      @keyframes pOut3 { 0%, 94.0% { opacity: 0; } 94.6%, 97.2% { opacity: 1; } 97.8%, 100% { opacity: 0; } }
+      @keyframes pill1 { 0%, 0.6% { opacity: 0; } 1.2%, 13.0% { opacity: 1; } 13.6%, 100% { opacity: 0; } }
+      @keyframes pill2 { 0%, 14.2% { opacity: 0; } 14.8%, 29.0% { opacity: 1; } 29.6%, 100% { opacity: 0; } }
+      @keyframes pill3 { 0%, 30.2% { opacity: 0; } 30.8%, 85.0% { opacity: 1; } 85.6%, 100% { opacity: 0; } }
+      @keyframes pill4 { 0%, 86.2% { opacity: 0; } 86.8%, 97.0% { opacity: 1; } 97.6%, 100% { opacity: 0; } }
+      @keyframes prog1 {
+        0% { stroke-dashoffset: 100; opacity: 0; }
+        0.2% { stroke-dashoffset: 100; opacity: 1; }
+        13.4% { stroke-dashoffset: 0; opacity: 1; }
+        13.8% { stroke-dashoffset: 0; opacity: 0; }
+        13.9%, 100% { stroke-dashoffset: 100; opacity: 0; }
+      }
+      @keyframes prog2 {
+        0%, 13.9% { stroke-dashoffset: 100; opacity: 0; }
+        14.1% { stroke-dashoffset: 100; opacity: 1; }
+        29.4% { stroke-dashoffset: 0; opacity: 1; }
+        29.8% { stroke-dashoffset: 0; opacity: 0; }
+        29.9%, 100% { stroke-dashoffset: 100; opacity: 0; }
+      }
+      @keyframes prog3 {
+        0%, 30.0% { stroke-dashoffset: 100; opacity: 0; }
+        30.2% { stroke-dashoffset: 100; opacity: 1; }
+        85.4% { stroke-dashoffset: 0; opacity: 1; }
+        85.8% { stroke-dashoffset: 0; opacity: 0; }
+        85.9%, 100% { stroke-dashoffset: 100; opacity: 0; }
+      }
+      @keyframes prog4 {
+        0%, 86.0% { stroke-dashoffset: 100; opacity: 0; }
+        86.2% { stroke-dashoffset: 100; opacity: 1; }
+        97.2% { stroke-dashoffset: 0; opacity: 1; }
+        97.6% { stroke-dashoffset: 0; opacity: 0; }
+        97.7%, 100% { stroke-dashoffset: 100; opacity: 0; }
+      }
+      @keyframes railPulse {
+        0%, 0.8% { opacity: 0; transform: translate(40px, 73px); }
+        1.2% { opacity: 1; transform: translate(40px, 73px); }
+        13.0% { opacity: 1; transform: translate(920px, 73px); }
+        13.4% { opacity: 0; transform: translate(920px, 73px); }
+        13.5% { opacity: 0; transform: translate(40px, 175px); }
+        14.4% { opacity: 0; transform: translate(40px, 175px); }
+        14.8% { opacity: 1; transform: translate(40px, 175px); }
+        27.2% { opacity: 1; transform: translate(920px, 175px); }
+        27.6% { opacity: 0; transform: translate(920px, 175px); }
+        27.7% { opacity: 0; transform: translate(40px, 231px); }
+        30.4% { opacity: 0; transform: translate(40px, 231px); }
+        30.8% { opacity: 1; transform: translate(40px, 231px); }
+        85.2% { opacity: 1; transform: translate(920px, 231px); }
+        85.6% { opacity: 0; transform: translate(920px, 231px); }
+        85.7% { opacity: 0; transform: translate(40px, 364px); }
+        86.4% { opacity: 0; transform: translate(40px, 364px); }
+        86.8% { opacity: 1; transform: translate(40px, 364px); }
+        97.2% { opacity: 1; transform: translate(920px, 364px); }
+        97.6% { opacity: 0; transform: translate(920px, 364px); }
+        97.7% { opacity: 0; transform: translate(40px, 73px); }
+        100% { opacity: 0; transform: translate(40px, 73px); }
+      }
+    }
+  </style>
+
+  <!-- Backdrop -->
+  <rect width="960" height="540" fill="url(#glass)"/>
+  <rect width="960" height="540" fill="url(#reg)"/>
+
+  <!-- Unified header chrome -->
+  <g transform="translate(28 19) scale(0.72)">
+    <path fill="#abfaf3" d="M0 0H36L31 7H5ZM7 10H28L23 17H12ZM14 20H21L17.5 25Z"/>
+    <path fill="#679ca7" d="M41 0H49L31 25H23Z"/>
+  </g>
+  <text x="76" y="39" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="600" fill="#8bf3ed">05 / 06</text>
+  <text x="148" y="39" font-family="'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="600" fill="#e6fdff">guarded(pin, io): Sync Gate &amp; Shared CAS</text>
+  <text x="832" y="37" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" letter-spacing="1.2" fill="#9ec4cd">PI FABRIC INTENT · v6.0.4</text>
+  <path d="M844 38 L849 24 H858 L853 38 Z" fill="#284750"/>
+  <path d="M858 38 L863 24 H872 L867 38 Z" fill="#284750"/>
+  <path d="M872 38 L877 24 H886 L881 38 Z" fill="#284750"/>
+  <path d="M886 38 L891 24 H900 L895 38 Z" fill="#284750"/>
+  <path d="M900 38 L905 24 H914 L909 38 Z" fill="#f7eda8"/>
+  <path d="M914 38 L919 24 H928 L923 38 Z" fill="#284750"/>
+  <path d="M28 62 H932" fill="none" stroke="#38616b" stroke-width="1"/>
+  <path d="M28 62 H74 M894 62 H932" fill="none" stroke="#8af2ed" stroke-width="2"/>
+
+  <!-- Top row · Step 0 fail-closed pin gate -->
+  <rect x="28" y="76" width="336" height="94" rx="6" fill="#0c212a" stroke="#2e5560" stroke-width="1.2"/>
+  <path d="M40 76 H132" fill="none" stroke="#f7eda8" stroke-width="2" opacity=".75"/>
+  <text x="40" y="90" class="mono" font-size="11.5" letter-spacing=".4" fill="#f7eda8">STEP 0 · FAIL-CLOSED PIN GATE</text>
+  <text x="352" y="90" class="sans" font-size="11.5" text-anchor="end" fill="#9ec4cd">pre-host</text>
+  <text x="40" y="105" class="mono" font-size="11.5" fill="#e6fdff">typeof pin === "string"</text>
+  <text x="352" y="105" class="mono" font-size="11.5" text-anchor="end" fill="#8bf3ed">JSON.parse(pin)</text>
+  <text x="40" y="119" class="mono" font-size="11.5" fill="#e6fdff">indexChecks(c)</text>
+  <text x="352" y="119" class="sans" font-size="11.5" text-anchor="end" fill="#9ec4cd">shared op regex <tspan class="mono" fill="#8bf3ed">^[a-zA-Z0-9_-]+$</tspan></text>
+  <text x="40" y="133" class="sans" font-size="11" fill="#e6fdff">bindings + <tspan fill="#8bf3ed">shared:</tspan> <tspan class="mono" font-size="10" fill="#e6fdff">store.{get,put} + hasText(attempt)</tspan></text>
+  <path d="M40 142 H352" fill="none" stroke="#23414a" stroke-width="1"/>
+  <text x="40" y="158" class="sans" font-size="11.5" fill="#9ec4cd"><tspan fill="#ff8b6b" font-weight="600">FAIL → </tspan><tspan fill="#f7eda8" font-weight="700">HOLD</tspan> · <tspan class="mono" font-size="11" fill="#f7eda8">effect: "not_started"</tspan> · 0 host calls</text>
+
+  <!-- Top connector -->
+  <path d="M364 123H372" fill="none" stroke="#38616b" stroke-width="2"/>
+  <path class="flow" d="M364 123H372" stroke="#ffd269" stroke-width="1.8" opacity=".9"/>
+  <path d="M372 117L380 123L372 129Z" fill="#ffd269"/>
+
+  <!-- Top row · checked(start) synchronous barrier -->
+  <rect x="380" y="76" width="552" height="94" rx="6" fill="#091920" stroke="#3c6b77" stroke-width="1.2"/>
+  <path d="M394 76 H486" fill="none" stroke="#8bf3ed" stroke-width="2" opacity=".75"/>
+  <text x="394" y="90" class="mono" font-size="11.5" fill="#8bf3ed">checked(start) · SYNCHRONOUS MICROTASK BARRIER</text>
+  <text x="918" y="90" class="sans" font-size="11.5" font-weight="600" text-anchor="end" fill="#f7eda8">runs before EVERY resource call!</text>
+  <text x="394" y="104" class="sans" font-size="11.5" fill="#9ec4cd"><tspan class="mono" fill="#f7eda8">1)</tspan> optional <tspan class="mono" fill="#e6fdff">await io.inspect()</tspan> → <tspan class="mono" fill="#f7eda8">2)</tspan> synchronous <tspan class="mono" fill="#e6fdff">io.current()</tspan></text>
+  <text x="394" y="117" class="sans" font-size="11.5" fill="#9ec4cd"><tspan class="mono" fill="#e6fdff">io.current()</tspan> rejects thenables via <tspan class="mono" fill="#e6fdff">isThenable()</tspan> · checks <tspan class="mono" fill="#e6fdff">pin</tspan> · <tspan class="mono" fill="#e6fdff">authorized === true</tspan></text>
+  <text x="394" y="130" class="sans" font-size="11.5" fill="#9ec4cd"><tspan class="mono" fill="#e6fdff">prior === "clear"</tspan> · <tspan class="mono" fill="#e6fdff">coordinate === true</tspan> (shared) · <tspan class="mono" fill="#e6fdff">rows</tspan> → <tspan class="mono" fill="#f7eda8">start()</tspan> in <tspan fill="#f7eda8" font-weight="600">SAME sync turn</tspan></text>
+  <path d="M394 136 H918" fill="none" stroke="#2a4c56" stroke-width="1"/>
+  <text x="394" y="149" class="sans" font-size="11.5" fill="#cfeef2"><tspan fill="#74f2bc" font-weight="600">Both ACCEPT</tspan> → start · inspect <tspan fill="#f7eda8" font-weight="600">HOLD</tspan> skips current · current <tspan fill="#ff8b6b" font-weight="600">REVISE</tspan> → <tspan fill="#ff8b6b" font-weight="600">pre-claim REVISE</tspan></text>
+  <text x="394" y="163" class="sans" font-size="11.5" letter-spacing="-.1" fill="#cfeef2">stale inspect <tspan fill="#ff8b6b" font-weight="600">REVISE</tspan> + current <tspan fill="#74f2bc" font-weight="600">ACCEPT</tspan> → <tspan fill="#f7eda8" font-weight="600">HOLD</tspan> · post-claim block → <tspan fill="#f7eda8" font-weight="600">HOLD / unknown / reconcile</tspan></text>
+
+  <!-- Local mode lane -->
+  <rect x="28" y="178" width="904" height="48" rx="6" fill="#091920" stroke="#2e5560" stroke-width="1.2"/>
+  <path d="M40 178 H108" fill="none" stroke="#5bd9e2" stroke-width="2" opacity=".65"/>
+  <text x="42" y="198" class="mono" font-size="12" letter-spacing=".5" fill="#8bf3ed">LOCAL MODE</text>
+  <text x="42" y="214" class="sans" font-size="11.5" fill="#9ec4cd">1 guarded boundary</text>
+
+  <rect x="160" y="185" width="102" height="34" rx="5" fill="#1c1b13" stroke="#ffd269" stroke-width="1.3"/>
+  <path d="M170 195L177 202L170 209" fill="none" stroke="#8bf3ed" stroke-width="1.8"/>
+  <text x="185" y="206" class="mono" font-size="11.5" fill="#f7eda8">SYNC GATE</text>
+
+  <path d="M262 202H276" fill="none" stroke="#38616b" stroke-width="2"/>
+  <path class="flow" d="M262 202H276" stroke="#8bf3ed" stroke-width="1.8" opacity=".85"/>
+  <path d="M275 196L282 202L275 208Z" fill="#5bd9e2"/>
+
+  <rect x="282" y="185" width="232" height="34" rx="4" fill="#0c212a" stroke="#3c6b77" stroke-width="1.2"/>
+  <text x="291" y="206" class="mono" font-size="11" fill="#e6fdff">io.dispatch(operation, revision)</text>
+
+  <path d="M514 202H528" fill="none" stroke="#38616b" stroke-width="2"/>
+  <path class="flow" d="M514 202H528" stroke="#8bf3ed" stroke-width="1.8" opacity=".85"/>
+  <path d="M527 196L534 202L527 208Z" fill="#5bd9e2"/>
+
+  <rect x="534" y="185" width="384" height="34" rx="4" fill="#0a2831" stroke="#5bd9e2" stroke-opacity=".7" stroke-width="1.2"/>
+  <text x="546" y="198" class="sans" font-size="11.5" fill="#9ec4cd">local <tspan class="mono" font-size="11" fill="#f7eda8">result.committed === true</tspan> → <tspan fill="#8bf3ed" font-weight="700">ACCEPT / committed</tspan></text>
+  <text x="546" y="213" class="sans" font-size="11.5" fill="#9ec4cd">else → <tspan fill="#ffd269" font-weight="700">ACCEPT / unknown</tspan> · <tspan class="mono" font-size="11" fill="#ffd269">reconcileRequired: true</tspan></text>
+
+  <!-- Shared CAS mode lane -->
+  <rect x="28" y="234" width="904" height="126" rx="6" fill="#091920" stroke="#3c6b77" stroke-width="1.2"/>
+  <path d="M40 234 H128" fill="none" stroke="#8bf3ed" stroke-width="2" opacity=".7"/>
+  <text x="42" y="249" class="mono" font-size="12" letter-spacing=".5" fill="#8bf3ed">SHARED CAS MODE</text>
+  <text x="164" y="249" class="sans" font-size="11.5" fill="#9ec4cd">4 guarded boundaries · key <tspan class="mono" font-size="11" fill="#e6fdff">"fi/operations/" + operation</tspan></text>
+  <text x="918" y="249" class="sans" font-size="11.5" text-anchor="end" fill="#9ec4cd">tracks <tspan class="mono" font-size="11" fill="#f7eda8">putStarted</tspan> + <tspan class="mono" font-size="11" fill="#f7eda8">dispatchStarted</tspan></text>
+
+  <!-- Stage 1 -->
+  <rect x="40" y="256" width="184" height="98" rx="6" fill="#0c212a" stroke="#2e5560" stroke-width="1.2"/>
+  <path d="M47 256 H110" fill="none" stroke="#8bf3ed" stroke-width="2" opacity=".65"/>
+  <text x="47" y="270" class="mono" font-size="11.5" fill="#8bf3ed">1 · store.get({ key })</text>
+  <text x="47" y="283" class="sans" font-size="11" fill="#e6fdff">matches key · contract · revision</text>
+  <text x="47" y="296" class="mono" font-size="11" fill="#74f2bc">state: "open"</text>
+  <text x="47" y="309" class="mono" font-size="11" fill="#e6fdff">owner === undefined</text>
+  <text x="47" y="322" class="mono" font-size="11" fill="#e6fdff">positive safe integer</text>
+  <text x="47" y="335" class="mono" font-size="11" fill="#e6fdff">version: 0 &lt; v</text>
+  <text x="47" y="348" class="mono" font-size="11" fill="#f7eda8">&lt; Number.MAX_SAFE_INTEGER</text>
+
+  <!-- Stage 2 -->
+  <rect x="238" y="256" width="164" height="98" rx="6" fill="#0c212a" stroke="#2e5560" stroke-width="1.2"/>
+  <path d="M245 256 H308" fill="none" stroke="#8bf3ed" stroke-width="2" opacity=".65"/>
+  <text x="245" y="270" class="mono" font-size="11.5" fill="#8bf3ed">2 · store.put</text>
+  <text x="245" y="283" class="mono" font-size="11" fill="#e6fdff">store.put({ key,</text>
+  <text x="245" y="296" class="mono" font-size="11" fill="#e6fdff"> ifVersion, value })</text>
+  <text x="245" y="309" class="mono" font-size="11.5" font-weight="600" fill="#f7eda8">putStarted = true</text>
+  <text x="245" y="322" class="sans" font-size="11.5" fill="#e6fdff">verify <tspan class="mono" font-size="11">ownsClaim()</tspan> &amp;</text>
+  <text x="245" y="335" class="mono" font-size="11" fill="#e6fdff">version &gt; ifVersion</text>
+  <text x="245" y="348" class="mono" font-size="11" fill="#74f2bc">(v1 → v2)</text>
+
+  <!-- Stage 3 -->
+  <rect x="416" y="256" width="184" height="98" rx="6" fill="#0c212a" stroke="#2e5560" stroke-width="1.2"/>
+  <path d="M423 256 H486" fill="none" stroke="#8bf3ed" stroke-width="2" opacity=".65"/>
+  <text x="423" y="270" class="mono" font-size="11.5" fill="#8bf3ed">3 · readback</text>
+  <text x="423" y="283" class="mono" font-size="11" fill="#e6fdff">store.get({ key })</text>
+  <text x="423" y="296" class="mono" font-size="11" fill="#e6fdff">ownsClaim() &amp;</text>
+  <text x="423" y="309" class="mono" font-size="11" fill="#f7eda8">version === claim.version</text>
+  <text x="423" y="322" class="sans" font-size="11.5" fill="#9ec4cd">point-in-time check;</text>
+  <text x="423" y="335" class="sans" font-size="11.5" fill="#9ec4cd">service enforces</text>
+  <text x="423" y="348" class="sans" font-size="11.5" fill="#9ec4cd">atomic admission</text>
+
+  <!-- Stage 4 -->
+  <rect x="614" y="256" width="304" height="98" rx="6" fill="#0c212a" stroke="#2e5560" stroke-width="1.2"/>
+  <path d="M621 256 H684" fill="none" stroke="#8bf3ed" stroke-width="2" opacity=".65"/>
+  <text x="621" y="270" class="mono" font-size="11.5" fill="#8bf3ed">4 · dispatchIfCurrent(claim)</text>
+  <text x="621" y="283" class="mono" font-size="11" fill="#e6fdff">claim = { key, owner, version,</text>
+  <text x="621" y="296" class="mono" font-size="11" fill="#e6fdff">  operation, contract, revision }</text>
+  <text x="621" y="309" class="mono" font-size="11" fill="#f7eda8">{ admitted: true,</text>
+  <text x="621" y="322" class="mono" font-size="11" fill="#74f2bc">  result: { committed: true } }</text>
+  <text x="621" y="335" class="sans" font-size="11.5" fill="#d8f4f7"><tspan fill="#8bf3ed" font-weight="700">→ ACCEPT</tspan> · reason: null · <tspan class="mono" font-size="11" fill="#74f2bc">effect: "committed"</tspan></text>
+  <text x="621" y="348" class="mono" font-size="11" fill="#8bf3ed">reconcileRequired: false</text>
+
+  <!-- Shared CAS connectors -->
+  <path d="M224 305H231" fill="none" stroke="#38616b" stroke-width="1.8"/>
+  <path class="flow" d="M224 305H231" stroke="#5bd9e2" stroke-width="1.8" opacity=".85"/>
+  <path d="M230 299L238 305L230 311Z" fill="#5bd9e2"/>
+  <path d="M402 305H409" fill="none" stroke="#38616b" stroke-width="1.8"/>
+  <path class="flow" d="M402 305H409" stroke="#5bd9e2" stroke-width="1.8" opacity=".85"/>
+  <path d="M408 299L416 305L408 311Z" fill="#5bd9e2"/>
+  <path d="M600 305H607" fill="none" stroke="#38616b" stroke-width="1.8"/>
+  <path class="flow" d="M600 305H607" stroke="#5bd9e2" stroke-width="1.8" opacity=".85"/>
+  <path d="M606 299L614 305L606 311Z" fill="#5bd9e2"/>
+
+  <!-- Outcome strip -->
+  <rect x="28" y="368" width="220" height="88" rx="6" fill="#0c212a" stroke="#3c6b77" stroke-width="1.2"/>
+  <path d="M40 368 H118" fill="none" stroke="#ff8b6b" stroke-width="2.2" opacity=".85"/>
+  <text x="40" y="382" class="mono" font-size="10.5" fill="#ff8b6b">BLOCKED PRE-PUT / PRE-DISPATCH</text>
+  <text x="40" y="400" class="sans" font-size="15" font-weight="700" fill="#f7eda8">HOLD <tspan fill="#9ec4cd">/</tspan> <tspan fill="#ff8b6b">REVISE</tspan></text>
+  <text x="40" y="417" class="sans" font-size="11.5" fill="#9ec4cd">or initial inspect/read fail</text>
+  <text x="40" y="433" class="mono" font-size="11.5" fill="#f7eda8">effect: "not_started"</text>
+  <text x="40" y="448" class="mono" font-size="11" fill="#8bf3ed">reconcileRequired: false</text>
+
+  <rect x="258" y="368" width="324" height="88" rx="6" fill="#0c212a" stroke="#3c6b77" stroke-width="1.2"/>
+  <path d="M270 368 H348" fill="none" stroke="#ffd269" stroke-width="2.2" opacity=".85"/>
+  <text x="270" y="380" class="mono" font-size="11" fill="#f7eda8">effect: "unknown" · reconcileRequired: true</text>
+  <text x="270" y="394" class="sans" font-size="11.5" fill="#d8f4f7"><tspan fill="#f7eda8" font-weight="700" font-size="12">HOLD / unknown</tspan> ← post-claim block · CAS mismatch</text>
+  <text x="282" y="408" class="sans" font-size="10.5" fill="#d8f4f7">shared <tspan class="mono" font-size="10" fill="#f7eda8">admitted !== true</tspan> or post-put / post-dispatch error</text>
+  <text x="270" y="422" class="sans" font-size="11.5" fill="#d8f4f7"><tspan fill="#8bf3ed" font-weight="700" font-size="12">ACCEPT / unknown</tspan> ← local or admitted</text>
+  <text x="570" y="422" class="mono" font-size="11" text-anchor="end" fill="#74f2bc">reason: null</text>
+  <text x="282" y="436" class="sans" font-size="11.5" fill="#d8f4f7">shared return without <tspan class="mono" font-size="11" fill="#f7eda8">committed === true</tspan></text>
+  <text x="270" y="450" class="sans" font-size="11.5" font-weight="700" fill="#ffd269">→ Reconcile op ID before retry</text>
+
+  <rect x="592" y="368" width="340" height="88" rx="6" fill="#0c212a" stroke="#3c6b77" stroke-width="1.2"/>
+  <path d="M604 368 H682" fill="none" stroke="#8bf3ed" stroke-width="2.2" opacity=".85"/>
+  <text x="604" y="380" class="mono" font-size="11" letter-spacing=".4" fill="#8bf3ed">SHARED RECEIPT CONFIRMED</text>
+  <text x="920" y="380" class="sans" font-size="11" text-anchor="end" fill="#74f2bc">receipt verified</text>
+  <text x="604" y="399" class="sans" font-size="15" font-weight="700" fill="#8bf3ed">ACCEPT</text>
+  <text x="920" y="398" class="mono" font-size="11.5" text-anchor="end" fill="#74f2bc">reason: null</text>
+  <text x="604" y="416" class="mono" font-size="11" fill="#e6fdff">{ <tspan fill="#74f2bc">admitted: true</tspan>, result: { <tspan fill="#74f2bc">committed: true</tspan> } }</text>
+  <text x="604" y="433" class="mono" font-size="11" fill="#d8f4f7"><tspan fill="#74f2bc">effect: "committed"</tspan> · <tspan fill="#8bf3ed">reconcileRequired: false</tspan></text>
+  <text x="604" y="448" class="sans" font-size="11.5" fill="#9ec4cd">local <tspan class="mono" font-size="11" fill="#e6fdff">result.committed === true</tspan> · shared: both true</text>
+
+  <!-- Unified footer -->
+  <rect x="28" y="474" width="904" height="50" rx="6" fill="#08151b" stroke="#2c4f5a" stroke-width="1"/>
+
+  <rect x="42" y="480" width="160" height="16" rx="8" fill="#0b1f26" stroke="#2e5560" stroke-width="1"/>
+  <text x="122" y="492" class="mono" font-size="11" letter-spacing=".4" text-anchor="middle" fill="#cfeef2">01 · PIN GATE + SYNC</text>
+  <rect x="210" y="480" width="132" height="16" rx="8" fill="#0b1f26" stroke="#2e5560" stroke-width="1"/>
+  <text x="276" y="492" class="mono" font-size="11" letter-spacing=".4" text-anchor="middle" fill="#cfeef2">02 · LOCAL MODE</text>
+  <rect x="350" y="480" width="260" height="16" rx="8" fill="#0b1f26" stroke="#2e5560" stroke-width="1"/>
+  <text x="480" y="492" class="mono" font-size="11" letter-spacing=".4" text-anchor="middle" fill="#cfeef2">03 · SHARED CAS</text>
+  <rect x="618" y="480" width="132" height="16" rx="8" fill="#0b1f26" stroke="#2e5560" stroke-width="1"/>
+  <text x="684" y="492" class="mono" font-size="11" letter-spacing=".4" text-anchor="middle" fill="#cfeef2">04 · OUTCOMES</text>
+  <text x="912" y="492" class="mono" font-size="11.5" letter-spacing="1" text-anchor="end" fill="#8fb6bf">14s LOOP</text>
+
+  <!-- Thin phase progress underlines (3px, outside text bands) -->
+  <line x1="42" y1="499" x2="202" y2="499" stroke="#f7eda8" stroke-opacity=".22" stroke-width="3" stroke-linecap="round"/>
+  <line x1="210" y1="499" x2="342" y2="499" stroke="#8bf3ed" stroke-opacity=".22" stroke-width="3" stroke-linecap="round"/>
+  <line x1="350" y1="499" x2="610" y2="499" stroke="#8bf3ed" stroke-opacity=".22" stroke-width="3" stroke-linecap="round"/>
+  <line x1="618" y1="499" x2="750" y2="499" stroke="#74f2bc" stroke-opacity=".22" stroke-width="3" stroke-linecap="round"/>
+  <line class="prog-fill prog1" x1="42" y1="499" x2="202" y2="499" stroke="#f7eda8" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+  <line class="prog-fill prog2" x1="210" y1="499" x2="342" y2="499" stroke="#8bf3ed" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+  <line class="prog-fill prog3" x1="350" y1="499" x2="610" y2="499" stroke="#8bf3ed" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+  <line class="prog-fill prog4" x1="618" y1="499" x2="750" y2="499" stroke="#74f2bc" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+
+  <text x="42" y="516" class="sans" font-size="12.5" fill="#d8f4f7">Post-put/dispatch uncertain → <tspan class="mono" font-size="11.5" fill="#ffd269">effect: "unknown"</tspan> + <tspan fill="#f7eda8" font-weight="700">reconcile</tspan></text>
+  <text x="918" y="516" class="mono" font-size="11" text-anchor="end" fill="#d8f4f7">{ action: "dispatch", status, reason, effect, reconcileRequired, result? }</text>
+
+  <!-- Corner registration marks -->
+  <path d="M28 531 V536 H36 M924 536 H932 V531" fill="none" stroke="#53848e" stroke-width="1.2"/>
+
+  <!-- Animated optical overlays (hidden at rest and under reduced motion) -->
+  <g class="eff p-step0" aria-hidden="true">
+    <rect x="28" y="76" width="336" height="94" rx="6" fill="none" stroke="#f7eda8" stroke-width="7" stroke-opacity=".13"/>
+    <rect x="28" y="76" width="336" height="94" rx="6" fill="none" stroke="#f7eda8" stroke-width="1.9"/>
+  </g>
+  <g class="eff p-sync" aria-hidden="true">
+    <rect x="380" y="76" width="552" height="94" rx="6" fill="none" stroke="#8bf3ed" stroke-width="7" stroke-opacity=".13"/>
+    <rect x="380" y="76" width="552" height="94" rx="6" fill="none" stroke="#8bf3ed" stroke-width="1.9"/>
+  </g>
+  <g class="eff p-local-lane" aria-hidden="true">
+    <rect x="28" y="178" width="904" height="48" rx="6" fill="none" stroke="#8bf3ed" stroke-width="7" stroke-opacity=".13"/>
+    <rect x="28" y="178" width="904" height="48" rx="6" fill="none" stroke="#8bf3ed" stroke-width="1.9"/>
+  </g>
+  <g class="eff p-l-gate" aria-hidden="true">
+    <rect x="160" y="185" width="102" height="34" rx="5" fill="none" stroke="#ffd269" stroke-width="7" stroke-opacity=".13"/>
+    <rect x="160" y="185" width="102" height="34" rx="5" fill="none" stroke="#ffd269" stroke-width="1.9"/>
+  </g>
+  <g class="eff p-l-dispatch" aria-hidden="true">
+    <rect x="282" y="185" width="232" height="34" rx="4" fill="none" stroke="#8bf3ed" stroke-width="7" stroke-opacity=".13"/>
+    <rect x="282" y="185" width="232" height="34" rx="4" fill="none" stroke="#8bf3ed" stroke-width="1.9"/>
+  </g>
+  <g class="eff p-l-result" aria-hidden="true">
+    <rect x="534" y="185" width="384" height="34" rx="4" fill="none" stroke="#74f2bc" stroke-width="7" stroke-opacity=".13"/>
+    <rect x="534" y="185" width="384" height="34" rx="4" fill="none" stroke="#74f2bc" stroke-width="1.9"/>
+  </g>
+  <g class="eff p-s1" aria-hidden="true">
+    <rect x="40" y="256" width="184" height="98" rx="6" fill="none" stroke="#8bf3ed" stroke-width="7" stroke-opacity=".13"/>
+    <rect x="40" y="256" width="184" height="98" rx="6" fill="none" stroke="#8bf3ed" stroke-width="1.9"/>
+  </g>
+  <g class="eff p-s2" aria-hidden="true">
+    <rect x="238" y="256" width="164" height="98" rx="6" fill="none" stroke="#8bf3ed" stroke-width="7" stroke-opacity=".13"/>
+    <rect x="238" y="256" width="164" height="98" rx="6" fill="none" stroke="#8bf3ed" stroke-width="1.9"/>
+  </g>
+  <g class="eff p-s3" aria-hidden="true">
+    <rect x="416" y="256" width="184" height="98" rx="6" fill="none" stroke="#8bf3ed" stroke-width="7" stroke-opacity=".13"/>
+    <rect x="416" y="256" width="184" height="98" rx="6" fill="none" stroke="#8bf3ed" stroke-width="1.9"/>
+  </g>
+  <g class="eff p-s4" aria-hidden="true">
+    <rect x="614" y="256" width="304" height="98" rx="6" fill="none" stroke="#8bf3ed" stroke-width="7" stroke-opacity=".13"/>
+    <rect x="614" y="256" width="304" height="98" rx="6" fill="none" stroke="#8bf3ed" stroke-width="1.9"/>
+  </g>
+  <g class="eff p-out1" aria-hidden="true">
+    <rect x="28" y="368" width="220" height="88" rx="6" fill="none" stroke="#ff8b6b" stroke-width="7" stroke-opacity=".13"/>
+    <rect x="28" y="368" width="220" height="88" rx="6" fill="none" stroke="#ff8b6b" stroke-width="1.9"/>
+  </g>
+  <g class="eff p-out2" aria-hidden="true">
+    <rect x="258" y="368" width="324" height="88" rx="6" fill="none" stroke="#ffd269" stroke-width="7" stroke-opacity=".13"/>
+    <rect x="258" y="368" width="324" height="88" rx="6" fill="none" stroke="#ffd269" stroke-width="1.9"/>
+  </g>
+  <g class="eff p-out3" aria-hidden="true">
+    <rect x="592" y="368" width="340" height="88" rx="6" fill="none" stroke="#74f2bc" stroke-width="7" stroke-opacity=".13"/>
+    <rect x="592" y="368" width="340" height="88" rx="6" fill="none" stroke="#74f2bc" stroke-width="1.9"/>
+  </g>
+  <g class="eff pill-on pill1" aria-hidden="true">
+    <rect x="42" y="480" width="160" height="16" rx="8" fill="none" stroke="#f7eda8" stroke-width="1.6"/>
+  </g>
+  <g class="eff pill-on pill2" aria-hidden="true">
+    <rect x="210" y="480" width="132" height="16" rx="8" fill="none" stroke="#8bf3ed" stroke-width="1.6"/>
+  </g>
+  <g class="eff pill-on pill3" aria-hidden="true">
+    <rect x="350" y="480" width="260" height="16" rx="8" fill="none" stroke="#8bf3ed" stroke-width="1.6"/>
+  </g>
+  <g class="eff pill-on pill4" aria-hidden="true">
+    <rect x="618" y="480" width="132" height="16" rx="8" fill="none" stroke="#74f2bc" stroke-width="1.6"/>
+  </g>
+
+  <!-- Safe rail pulse (fades in place, resets invisible, never crosses lettering) -->
+  <g class="eff pulse" aria-hidden="true">
+    <circle r="4.5" fill="#8bf3ed" opacity=".14"/>
+    <circle r="3" fill="#ffd269" opacity=".3"/>
+    <circle r="1.8" fill="#e6fdff"/>
+  </g>
 </svg>

@@ -1,138 +1,415 @@
 <svg xmlns="http://www.w3.org/2000/svg" id="still" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
-<title id="title">Fabric Intent — Portable evaluate(plan, rows) Verdict Engine</title>
-<desc id="desc">Three-stage strict verdict engine. Stage 1, indexChecks(plan), validates the pinned plan: hasText(x) means a string with at least one non-whitespace, non-control, non-format character; operation, contract, and revision must each pass hasText; mode is local or shared; requirements[] is nonempty, dense, and unique, with textual entries; checks[] is dense with unique check ids, each check has textual rid, id, source, and expected passing hasText, and every check.rid is in requirements (all covered). Any malformed plan fails closed to HOLD. Stage 2, compareRows(plan, checks, rows), joins each row with its indexed check.expected, checks exact string value equality (actual === expected) inline per row, and enforces all six HOLD gates on every row: exact dense count and row count, target binding, check binding with no duplicate id, distinct refs passing hasText and unique across rows, literal lowercase status observed, and hasText(actual). If any of Gates 1-6 fails on any row, the verdict is HOLD, even if another row mismatches. Mismatches become decisive (REVISE) only after all rows pass complete validation (otherwise HOLD); all rows matching gives ACCEPT. Stage 3 shows the three strict verdicts: HOLD for incomplete, pending, stale, or duplicate ref evidence, even when another row mismatches; REVISE for complete, bound, distinct rows with at least one actual mismatch; ACCEPT when all checks are observed and matched, comparison only, never permission. The fourteen-second loop cycles through HOLD, REVISE, and ACCEPT examples.</desc>
-<style>
-text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 13px; fill: #e9fbff; }
-.m { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.dim { fill: #a9c6cd; }
-.quiet { fill: #7d9aa2; }
-.hold { fill: #f7eda8; }
-.bad { fill: #ff8b6b; }
-.ok { fill: #74f2bc; }
-.e12 { font-size: 12px; }
-.k { letter-spacing: 1.2px; }
-.e14 { font-size: 14px; font-weight: 600; }
-.e16 { font-size: 16px; font-weight: 600; }
-.e18 { font-size: 18px; font-weight: 600; }
-.e20 { font-size: 20px; font-weight: 700; }
-.phase { opacity: 1; }
-.mark, .dot { opacity: 0; }
-@media (prefers-reduced-motion: no-preference) {
-  #still:not(:target) .ph1 { animation: ph1 14s cubic-bezier(.22,1,.36,1) infinite; }
-  #still:not(:target) .ph2 { animation: ph2 14s cubic-bezier(.22,1,.36,1) infinite; }
-  #still:not(:target) .ph3 { animation: ph3 14s cubic-bezier(.22,1,.36,1) infinite; }
-  #still:not(:target) .ph4 { animation: ph4 14s cubic-bezier(.22,1,.36,1) infinite; }
-  #still:not(:target) .ph5 { animation: ph5 14s cubic-bezier(.22,1,.36,1) infinite; }
-  #still:not(:target) .mark { animation: mark 14s cubic-bezier(.22,1,.36,1) infinite; }
-  #still:not(:target) .dot { animation: dot 14s cubic-bezier(.22,1,.36,1) infinite; }
-  #still:not(:target) .prog { animation: prog 14s linear infinite; }
-}
-@keyframes ph1 { 0%, 16% { opacity: 1 } 18.5%, 93.5% { opacity: 0.72 } 96%, 100% { opacity: 1 } }
-@keyframes ph2 { 0%, 16% { opacity: 0.72 } 18.5%, 36.5% { opacity: 1 } 39%, 100% { opacity: 0.72 } }
-@keyframes ph3 { 0%, 36.5% { opacity: 0.72 } 39%, 57% { opacity: 1 } 59.5%, 100% { opacity: 0.72 } }
-@keyframes ph4 { 0%, 57% { opacity: 0.72 } 59.5%, 77.5% { opacity: 1 } 80%, 100% { opacity: 0.72 } }
-@keyframes ph5 { 0%, 77.5% { opacity: 0.72 } 80%, 93.5% { opacity: 1 } 96%, 100% { opacity: 0.72 } }
-@keyframes mark {
-  0%, 16% { opacity: 1; transform: translate(22px, 98px); }
-  18.5%, 36.5% { opacity: 1; transform: translate(328px, 98px); }
-  39%, 57% { opacity: 1; transform: translate(328px, 340px); }
-  59.5%, 77.5% { opacity: 1; transform: translate(328px, 406px); }
-  80%, 93.5% { opacity: 1; transform: translate(328px, 472px); }
-  96%, 100% { opacity: 1; transform: translate(22px, 98px); }
-}
-@keyframes dot {
-  0%, 14% { opacity: 1; transform: translate(160px, 52px); }
-  18.5%, 36.5% { opacity: 1; transform: translate(510px, 52px); }
-  39%, 57% { opacity: 1; transform: translate(318px, 304px); }
-  59.5%, 77.5% { opacity: 1; transform: translate(318px, 366px); }
-  80%, 93.5% { opacity: 1; transform: translate(318px, 428px); }
-  96%, 100% { opacity: 1; transform: translate(160px, 52px); }
-}
-@keyframes prog { from { stroke-dashoffset: 896; } to { stroke-dashoffset: 0; } }
-</style>
-<rect width="960" height="540" fill="#05090b"/>
-<text class="m e12 dim" x="32" y="34">04</text>
-<text class="e18" x="62" y="36">Portable evaluate(plan, rows) Engine</text>
-<text class="m e12 quiet" x="928" y="34" text-anchor="end">v6.0.4</text>
-<line x1="32" y1="52" x2="928" y2="52" stroke="#22353a" stroke-width="1"/>
-<line x1="318" y1="52" x2="318" y2="500" stroke="#22353a" stroke-width="1"/>
-<line x1="700" y1="52" x2="700" y2="500" stroke="#22353a" stroke-width="1"/>
-<text class="m e12 k dim" x="720" y="88">STAGE 3</text>
-<text class="e14" x="720" y="110">Three strict verdicts</text>
-<g class="phase ph1" data-phase="1">
-  <text class="m e12 k dim" x="32" y="88">STAGE 1</text>
-  <text class="m e14" x="32" y="110">indexChecks(plan)</text>
-  <text class="m e12 k dim" x="32" y="140">HASTEXT</text>
-  <text x="32" y="160">string with ≥1 character</text>
-  <text class="dim" x="32" y="178">non-whitespace</text>
-  <text class="dim" x="32" y="196">non-control, non-format</text>
-  <text class="m e12 k dim" x="32" y="224">PINNED PLAN</text>
-  <text x="32" y="244">operation, contract, revision</text>
-  <text class="dim" x="32" y="262">each must pass hasText</text>
-  <text class="m" x="32" y="282">mode: local | shared</text>
-  <text x="32" y="302">requirements[] nonempty</text>
-  <text class="dim" x="32" y="320">dense · unique · textual</text>
-  <text x="32" y="340">checks[] dense · unique id</text>
-  <text class="m" x="32" y="358">{ rid, id, source, expected }</text>
-  <text class="dim" x="32" y="376">each textual · hasText</text>
-  <text x="32" y="396">every check.rid in requirements</text>
-  <text class="dim" x="32" y="414">all covered</text>
-  <text class="m e12 k dim" x="32" y="442">FAIL CLOSED</text>
-  <text class="hold" x="32" y="462">malformed plan → HOLD</text>
-  <text class="m dim" x="32" y="482">checks ? compareRows : HOLD</text>
-</g>
-<g class="phase ph2" data-phase="2">
-  <text class="m e12 k dim" x="338" y="88">STAGE 2</text>
-  <text class="m e14" x="338" y="110">compareRows(plan, checks, rows)</text>
-  <text class="hold" x="338" y="132">6 HOLD gates · any row fails → HOLD</text>
-  <text class="m" x="338" y="156">1 rows.length === checks.size</text>
-  <text class="dim" x="338" y="174">dense count and row count</text>
-  <text class="m" x="338" y="194">2 operation · contract · revision</text>
-  <text class="m" x="338" y="212">3 rid · source · id · no dup id</text>
-  <text class="m" x="338" y="230">4 hasText(ref) · unique across rows</text>
-  <text class="m" x="338" y="248">5 status === "observed" · lowercase</text>
-  <text class="m" x="338" y="266">6 hasText(actual)</text>
-  <text class="dim" x="338" y="286">joined with check.expected</text>
-  <text x="338" y="306">actual !== expected → REVISE</text>
-  <text class="ok" x="338" y="324">all match → ACCEPT</text>
-</g>
-<g class="phase ph3" data-phase="3">
-  <text class="e14 hold" x="338" y="352">HOLD · incomplete beats mismatch</text>
-  <text class="m" x="338" y="372">csv-count</text>
-  <text class="m" x="428" y="372">snap-a</text>
-  <text class="m" x="500" y="372">observed</text>
-  <text class="m bad" x="590" y="372">41 ≠ 42</text>
-  <text class="m" x="338" y="390">csv-ids</text>
-  <text class="m" x="428" y="390">snap-a</text>
-  <text class="m hold" x="500" y="390">pending</text>
-  <text class="m dim" x="590" y="390">— / 7</text>
-  <text class="e20 hold" x="720" y="352">HOLD</text>
-  <text x="720" y="374">Incomplete, pending, stale</text>
-  <text x="720" y="392">or duplicate ref</text>
-  <text class="dim" x="720" y="410">even if a row mismatches</text>
-</g>
-<g class="phase ph4" data-phase="4">
-  <text class="e14 bad" x="338" y="418">REVISE · gates pass · 1 mismatch</text>
-  <text class="m" x="338" y="438">csv-count</text>
-  <text class="m" x="428" y="438">snap-a</text>
-  <text class="m" x="500" y="438">observed</text>
-  <text class="m bad" x="590" y="438">41 ≠ 42</text>
-  <text class="m" x="338" y="456">csv-ids</text>
-  <text class="m" x="428" y="456">snap-b</text>
-  <text class="m" x="500" y="456">observed</text>
-  <text class="m ok" x="590" y="456">7 = 7</text>
-  <text class="e20 bad" x="720" y="430">REVISE</text>
-  <text x="720" y="452">Complete, bound, distinct</text>
-  <text class="dim" x="720" y="470">≥ 1 actual !== expected</text>
-</g>
-<g class="phase ph5" data-phase="5">
-  <text class="e14 ok" x="338" y="484">ACCEPT · matched · never permission</text>
-  <text class="m" x="338" y="504">csv-count snap-a 42=42 · csv-ids snap-b 7=7</text>
-  <text class="e20 ok" x="720" y="492">ACCEPT</text>
-  <text class="dim" x="720" y="514">comparison only</text>
-</g>
-<rect class="mark" width="2" height="16" fill="#8bf3ed" aria-hidden="true"/>
-<circle class="dot" cx="0" cy="0" r="2.5" fill="#8bf3ed" aria-hidden="true"/>
-<line x1="32" y1="524" x2="928" y2="524" stroke="#22353a" stroke-width="2"/>
-<line class="prog" x1="32" y1="524" x2="928" y2="524" stroke="#8bf3ed" stroke-width="2" stroke-dasharray="896" stroke-dashoffset="896" aria-hidden="true"/>
+  <title id="title">Fabric Intent — Portable evaluate(plan, rows) Verdict Engine</title>
+  <desc id="desc">Three-stage strict verdict engine. Stage 1, indexChecks(plan), validates the pinned plan: hasText(x) means a string with at least one non-whitespace, non-control, non-format character; operation, contract, and revision must each pass hasText; mode is local or shared; requirements[] is nonempty, dense, and unique, with textual entries; checks[] is dense with unique check ids, each check has textual rid, id, source, and expected passing hasText, and every check.rid is in requirements (all covered). Any malformed plan fails closed to HOLD. Stage 2, compareRows(plan, checks, rows), joins each row with its indexed check.expected, checks exact string value equality (actual === expected) inline per row, and enforces all six HOLD gates on every row: exact dense count and row count, target binding, check binding with no duplicate id, distinct refs passing hasText and unique across rows, literal lowercase status observed, and hasText(actual). If any of Gates 1-6 fails on any row, the verdict is HOLD, even if another row mismatches. Mismatches become decisive (REVISE) only after all rows pass complete validation (otherwise HOLD); all rows matching gives ACCEPT. Stage 3 shows the three strict verdicts: HOLD for incomplete, pending, stale, or duplicate ref evidence, even when another row mismatches; REVISE for complete, bound, distinct rows with at least one actual mismatch; ACCEPT when all checks are observed and matched, comparison only, never permission. The twelve-second loop cycles through HOLD, REVISE, and ACCEPT examples.</desc>
+  <defs>
+    <radialGradient id="bgRad" cx="50%" cy="42%" r="78%">
+      <stop offset="0" stop-color="#102730"/>
+      <stop offset="0.55" stop-color="#08151b"/>
+      <stop offset="1" stop-color="#050a0d"/>
+    </radialGradient>
+    <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="16" cy="16" r="1" fill="#a1eceb" opacity="0.13"/>
+    </pattern>
+  </defs>
+  <style>
+    text { font-family: 'Helvetica Neue', Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+    .scn2, .scn3, .res2, .res3,
+    .hl-p1, .hl-p2, .hl-p3, .cmp-revise, .cmp-accept,
+    .active-hold, .active-revise, .active-accept,
+    .pill-on-hold, .pill-on-revise, .pill-on-accept,
+    .warn-flash, .fail-pulse-wrap, .plan-scan, .prog-fill { opacity: 0; }
+
+    @keyframes win1 { 0%, 33.333% { opacity: 1; } 33.334%, 100% { opacity: 0; } }
+    @keyframes win2 { 0%, 33.333% { opacity: 0; } 33.334%, 66.666% { opacity: 1; } 66.667%, 100% { opacity: 0; } }
+    @keyframes win3 { 0%, 66.666% { opacity: 0; } 66.667%, 100% { opacity: 1; } }
+    @keyframes glowPulse { from { opacity: 0.45; } to { opacity: 1; } }
+    @keyframes glowSoft { from { opacity: 0.16; } to { opacity: 0.42; } }
+    @keyframes routeFlow {
+      0% { transform: translateX(0px); opacity: 0; }
+      18% { opacity: 1; }
+      75% { opacity: 1; }
+      100% { transform: translateX(18px); opacity: 0; }
+    }
+    @keyframes warnFlash {
+      0%, 66.666% { opacity: 0; }
+      68% { opacity: 0.85; }
+      71% { opacity: 0; }
+      74% { opacity: 0.85; }
+      77% { opacity: 0; }
+      80% { opacity: 0.85; }
+      83% { opacity: 0; }
+      86% { opacity: 0.85; }
+      89% { opacity: 0; }
+      92% { opacity: 0.85; }
+      95%, 100% { opacity: 0; }
+    }
+    @keyframes failFlow { 0% { stroke-dashoffset: 16; } 100% { stroke-dashoffset: 0; } }
+    @keyframes planScan {
+      0% { transform: translateY(0px); opacity: 0; }
+      10% { opacity: 0.7; }
+      85% { opacity: 0.7; }
+      100% { transform: translateY(104px); opacity: 0; }
+    }
+    @keyframes prog1 {
+      0% { stroke-dashoffset: 100; opacity: 0; }
+      0.2% { stroke-dashoffset: 100; opacity: 1; }
+      33.15% { stroke-dashoffset: 0; opacity: 1; }
+      33.333% { stroke-dashoffset: 0; opacity: 0; }
+      33.334%, 100% { stroke-dashoffset: 100; opacity: 0; }
+    }
+    @keyframes prog2 {
+      0%, 33.333% { stroke-dashoffset: 100; opacity: 0; }
+      33.5% { stroke-dashoffset: 100; opacity: 1; }
+      66.5% { stroke-dashoffset: 0; opacity: 1; }
+      66.666% { stroke-dashoffset: 0; opacity: 0; }
+      66.667%, 100% { stroke-dashoffset: 100; opacity: 0; }
+    }
+    @keyframes prog3 {
+      0%, 66.666% { stroke-dashoffset: 100; opacity: 0; }
+      66.833% { stroke-dashoffset: 100; opacity: 1; }
+      99.75% { stroke-dashoffset: 0; opacity: 1; }
+      100% { stroke-dashoffset: 0; opacity: 0; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #still:not(:target) .win1 { animation: win1 12s steps(1, end) infinite; }
+      #still:not(:target) .win2 { animation: win2 12s steps(1, end) infinite; }
+      #still:not(:target) .win3 { animation: win3 12s steps(1, end) infinite; }
+      #still:not(:target) .pulse { animation: glowPulse 1.4s ease-in-out infinite alternate; }
+      #still:not(:target) .pulse-soft { animation: glowSoft 1.4s ease-in-out infinite alternate; }
+      #still:not(:target) .route-dot { animation: routeFlow 1.35s linear infinite; }
+      #still:not(:target) .warn-flash { animation: warnFlash 12s linear infinite; }
+      #still:not(:target) .prog1 { animation: prog1 12s linear infinite; }
+      #still:not(:target) .prog2 { animation: prog2 12s linear infinite; }
+      #still:not(:target) .prog3 { animation: prog3 12s linear infinite; }
+      #still:not(:target) .fail-pulse { animation: failFlow 1.6s linear infinite; }
+      #still:not(:target) .plan-scan { animation: planScan 3.2s linear infinite; }
+    }
+  </style>
+
+  <!-- Dark-glass optical light table -->
+  <rect width="960" height="540" fill="url(#bgRad)"/>
+  <rect width="960" height="540" fill="url(#dots)"/>
+
+  <!-- Unified header chrome -->
+  <g transform="translate(28 19) scale(0.72)">
+    <path fill="#abfaf3" d="M0 0H36L31 7H5ZM7 10H28L23 17H12ZM14 20H21L17.5 25Z"/>
+    <path fill="#679ca7" d="M41 0H49L31 25H23Z"/>
+  </g>
+  <text x="76" y="39" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="600" fill="#8bf3ed">04 / 06</text>
+  <text x="148" y="39" font-family="'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="600" fill="#e6fdff">Portable evaluate(plan, rows) Engine</text>
+  <text x="832" y="37" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" letter-spacing="1.2" fill="#9ec4cd">PI FABRIC INTENT · v6.0.4</text>
+  <g>
+    <path d="M844 38 L849 24 H858 L853 38 Z" fill="#284750"/>
+    <path d="M858 38 L863 24 H872 L867 38 Z" fill="#284750"/>
+    <path d="M872 38 L877 24 H886 L881 38 Z" fill="#284750"/>
+    <path d="M886 38 L891 24 H900 L895 38 Z" fill="#f7eda8"/>
+    <path d="M900 38 L905 24 H914 L909 38 Z" fill="#284750"/>
+    <path d="M914 38 L919 24 H928 L923 38 Z" fill="#284750"/>
+  </g>
+  <path d="M28 62 H932" fill="none" stroke="#38616b" stroke-width="1"/>
+  <path d="M28 62 H74 M894 62 H932" fill="none" stroke="#8af2ed" stroke-width="2"/>
+
+  <!-- LEFT ZONE · STAGE 1 -->
+  <rect x="28" y="74" width="256" height="390" rx="6" fill="#091920" stroke="#2e5560" stroke-width="1.2"/>
+  <path d="M36 77H276" fill="none" stroke="#5bd9e2" stroke-width="1.6" stroke-linecap="round" opacity="0.4"/>
+  <text x="40" y="92" class="mono" font-size="11.5" font-weight="600" letter-spacing="0.6" fill="#8bf3ed">STAGE 1 · INDEXCHECKS</text>
+  <text x="40" y="112" class="mono" font-size="14" font-weight="600" fill="#e6fdff">indexChecks(plan)</text>
+  <path d="M40 120H272" fill="none" stroke="#2e5560" stroke-width="1"/>
+
+  <!-- hasText predicate -->
+  <rect x="40" y="128" width="232" height="64" rx="5" fill="#0c212a" stroke="#2e5560" stroke-width="1.1"/>
+  <text x="50" y="146" font-size="12" fill="#e6fdff"><tspan class="mono" font-size="11.5" fill="#74f2bc">hasText(x)</tspan> = string with ≥1</text>
+  <text x="50" y="162" font-size="12" fill="#e6fdff">non-whitespace, non-control,</text>
+  <text x="50" y="178" font-size="12" fill="#e6fdff">non-format char</text>
+
+  <!-- Pinned plan schema contract -->
+  <text x="40" y="208" class="mono" font-size="11.5" letter-spacing="0.6" fill="#9ec4cd">PINNED PLAN SCHEMA</text>
+  <text x="272" y="208" text-anchor="end" class="mono" font-size="11.5" font-weight="600" fill="#f7eda8">FAIL-CLOSED</text>
+  <rect x="40" y="214" width="232" height="138" rx="5" fill="#0c212a" stroke="#2e5560" stroke-width="1.1"/>
+  <rect class="plan-scan" x="39.2" y="224" width="2.4" height="18" rx="1.2" fill="#8bf3ed" opacity="0"/>
+  <text x="50" y="229" class="mono" font-size="11" fill="#e6fdff">operation, contract, revision</text>
+  <text x="50" y="243" class="mono" font-size="11" fill="#74f2bc">  each must pass hasText()</text>
+  <text x="50" y="257" class="mono" font-size="11" fill="#e6fdff">mode in <tspan fill="#f7eda8">{"local", "shared"}</tspan></text>
+  <text x="50" y="271" class="mono" font-size="11" fill="#e6fdff">requirements[] <tspan fill="#74f2bc">nonempty textual</tspan></text>
+  <text x="50" y="285" class="mono" font-size="11" fill="#e6fdff">  <tspan fill="#f7eda8">dense</tspan> · <tspan fill="#f7eda8">unique</tspan></text>
+  <text x="50" y="299" class="mono" font-size="11" fill="#e6fdff">checks[] dense · <tspan fill="#f7eda8">unique check id</tspan></text>
+  <text x="50" y="313" class="mono" font-size="11" fill="#e6fdff">  <tspan fill="#8bf3ed">{ rid, id, source, expected }</tspan></text>
+  <text x="50" y="327" class="mono" font-size="11" fill="#74f2bc">  each textual · hasText()</text>
+  <text x="50" y="341" class="mono" font-size="11" fill="#74f2bc">every check.rid in requirements</text>
+
+  <!-- Fail-closed exit -->
+  <path d="M40 358H272" fill="none" stroke="#23414a" stroke-width="0.8"/>
+  <line x1="156" y1="363" x2="156" y2="377" stroke="#f7eda8" stroke-width="1.8" stroke-linecap="round"/>
+  <g class="win1 fail-pulse-wrap" opacity="0">
+    <line class="fail-pulse" x1="156" y1="363" x2="156" y2="377" stroke="#fff3bf" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="3 5"/>
+  </g>
+  <polygon points="149,376 163,376 156,388" fill="#f7eda8"/>
+  <rect x="40" y="391" width="232" height="36" rx="4" fill="#1d1b10" stroke="#f7eda8" stroke-width="1.1"/>
+  <text x="156" y="414" text-anchor="middle" class="mono" font-size="12" font-weight="600" fill="#f7eda8">Malformed plan → HOLD</text>
+  <text x="156" y="444" text-anchor="middle" class="mono" font-size="11" fill="#8fb6bf">checks ? compareRows(...) : "HOLD"</text>
+
+  <!-- Cyan handoff arrow: Stage 1 -> Stage 2 -->
+  <line x1="286" y1="171" x2="304" y2="171" stroke="#8bf3ed" stroke-width="2" stroke-linecap="round"/>
+  <polygon points="303,166 311,171 303,176" fill="#8bf3ed"/>
+
+  <!-- CENTER ZONE · STAGE 2 -->
+  <rect x="312" y="74" width="312" height="390" rx="6" fill="#0c212a" stroke="#2e5560" stroke-width="1.2"/>
+  <path d="M320 77H616" fill="none" stroke="#5bd9e2" stroke-width="1.6" stroke-linecap="round" opacity="0.4"/>
+  <text x="324" y="92" class="mono" font-size="11.5" font-weight="600" letter-spacing="0.6" fill="#8bf3ed">STAGE 2 · COMPARE</text>
+  <text x="324" y="112" class="mono" font-size="14" font-weight="600" fill="#e6fdff">compareRows(plan, checks, rows)</text>
+  <path d="M324 120H612" fill="none" stroke="#2e5560" stroke-width="1"/>
+  <text x="324" y="135" class="mono" font-size="11.5" letter-spacing="0.4" fill="#9ec4cd">6 HOLD GATES · ANY ROW FAILS</text>
+  <text x="612" y="135" text-anchor="end" class="mono" font-size="11.5" font-weight="600" fill="#f7eda8">→ HOLD</text>
+
+  <!-- Gate highlights (behind text) -->
+  <g class="win1 hl-p1" opacity="0">
+    <rect x="322" y="197" width="292" height="19" rx="4" fill="#f7eda8" fill-opacity="0.10" stroke="#f7eda8" stroke-opacity="0.5" stroke-width="0.9"/>
+    <rect x="322" y="217" width="292" height="19" rx="4" fill="#f7eda8" fill-opacity="0.10" stroke="#f7eda8" stroke-opacity="0.5" stroke-width="0.9"/>
+    <rect x="322" y="237" width="292" height="19" rx="4" fill="#f7eda8" fill-opacity="0.10" stroke="#f7eda8" stroke-opacity="0.5" stroke-width="0.9"/>
+    <circle cx="609" cy="208" r="2.4" fill="#f7eda8"/>
+    <circle cx="609" cy="228" r="2.4" fill="#f7eda8"/>
+    <circle cx="609" cy="248" r="2.4" fill="#f7eda8"/>
+  </g>
+  <g class="win2 hl-p2" opacity="0">
+    <rect x="322" y="137" width="292" height="19" rx="4" fill="#74f2bc" fill-opacity="0.06" stroke="#74f2bc" stroke-opacity="0.35" stroke-width="0.9"/>
+    <rect x="322" y="157" width="292" height="19" rx="4" fill="#74f2bc" fill-opacity="0.06" stroke="#74f2bc" stroke-opacity="0.35" stroke-width="0.9"/>
+    <rect x="322" y="177" width="292" height="19" rx="4" fill="#74f2bc" fill-opacity="0.06" stroke="#74f2bc" stroke-opacity="0.35" stroke-width="0.9"/>
+    <rect x="322" y="197" width="292" height="19" rx="4" fill="#74f2bc" fill-opacity="0.06" stroke="#74f2bc" stroke-opacity="0.35" stroke-width="0.9"/>
+    <rect x="322" y="217" width="292" height="19" rx="4" fill="#74f2bc" fill-opacity="0.06" stroke="#74f2bc" stroke-opacity="0.35" stroke-width="0.9"/>
+    <rect x="322" y="237" width="292" height="19" rx="4" fill="#74f2bc" fill-opacity="0.06" stroke="#74f2bc" stroke-opacity="0.35" stroke-width="0.9"/>
+  </g>
+  <g class="win3 hl-p3" opacity="0">
+    <rect x="322" y="137" width="292" height="19" rx="4" fill="#8bf3ed" fill-opacity="0.06" stroke="#8bf3ed" stroke-opacity="0.35" stroke-width="0.9"/>
+    <rect x="322" y="157" width="292" height="19" rx="4" fill="#8bf3ed" fill-opacity="0.06" stroke="#8bf3ed" stroke-opacity="0.35" stroke-width="0.9"/>
+    <rect x="322" y="177" width="292" height="19" rx="4" fill="#8bf3ed" fill-opacity="0.06" stroke="#8bf3ed" stroke-opacity="0.35" stroke-width="0.9"/>
+    <rect x="322" y="197" width="292" height="19" rx="4" fill="#8bf3ed" fill-opacity="0.06" stroke="#8bf3ed" stroke-opacity="0.35" stroke-width="0.9"/>
+    <rect x="322" y="217" width="292" height="19" rx="4" fill="#8bf3ed" fill-opacity="0.06" stroke="#8bf3ed" stroke-opacity="0.35" stroke-width="0.9"/>
+    <rect x="322" y="237" width="292" height="19" rx="4" fill="#8bf3ed" fill-opacity="0.06" stroke="#8bf3ed" stroke-opacity="0.35" stroke-width="0.9"/>
+  </g>
+
+  <!-- Six HOLD gates: validity / completeness only -->
+  <rect x="324" y="139" width="18" height="16" rx="3" fill="#0d232b" stroke="#2e5560" stroke-width="1"/>
+  <text x="333" y="151" text-anchor="middle" class="mono" font-size="11" fill="#9ec4cd">1</text>
+  <text x="348" y="152" font-size="12" fill="#e6fdff"><tspan fill="#9ec4cd">Count:</tspan> <tspan class="mono" font-size="11">rows.length === checks.size</tspan> <tspan font-size="11" fill="#9ec4cd">(dense)</tspan></text>
+
+  <rect x="324" y="159" width="18" height="16" rx="3" fill="#0d232b" stroke="#2e5560" stroke-width="1"/>
+  <text x="333" y="171" text-anchor="middle" class="mono" font-size="11" fill="#9ec4cd">2</text>
+  <text x="348" y="172" font-size="12" fill="#e6fdff"><tspan fill="#9ec4cd">Target match:</tspan> <tspan class="mono" font-size="11">operation·contract·revision</tspan></text>
+
+  <rect x="324" y="179" width="18" height="16" rx="3" fill="#0d232b" stroke="#2e5560" stroke-width="1"/>
+  <text x="333" y="191" text-anchor="middle" class="mono" font-size="11" fill="#9ec4cd">3</text>
+  <text x="348" y="192" font-size="12" fill="#e6fdff"><tspan fill="#9ec4cd">Check match:</tspan> <tspan class="mono" font-size="11">rid·source·id</tspan> <tspan font-size="11" fill="#9ec4cd">(no dup id)</tspan></text>
+
+  <rect x="324" y="199" width="18" height="16" rx="3" fill="#0d232b" stroke="#2e5560" stroke-width="1"/>
+  <text x="333" y="211" text-anchor="middle" class="mono" font-size="11" fill="#9ec4cd">4</text>
+  <text x="348" y="212" font-size="12" fill="#e6fdff"><tspan fill="#9ec4cd">Distinct ref:</tspan> <tspan class="mono" font-size="11">hasText(ref)</tspan>, unique across rows</text>
+
+  <rect x="324" y="219" width="18" height="16" rx="3" fill="#0d232b" stroke="#2e5560" stroke-width="1"/>
+  <text x="333" y="231" text-anchor="middle" class="mono" font-size="11" fill="#9ec4cd">5</text>
+  <text x="348" y="232" font-size="12" fill="#e6fdff"><tspan fill="#9ec4cd">Terminal status:</tspan> <tspan class="mono" font-size="11">status === "observed"</tspan></text>
+
+  <rect x="324" y="239" width="18" height="16" rx="3" fill="#0d232b" stroke="#2e5560" stroke-width="1"/>
+  <text x="333" y="251" text-anchor="middle" class="mono" font-size="11" fill="#9ec4cd">6</text>
+  <text x="348" y="252" font-size="12" fill="#e6fdff"><tspan fill="#9ec4cd">Textual value:</tspan> <tspan class="mono" font-size="11">hasText(actual)</tspan></text>
+
+  <!-- Separated value comparison step (only after all 6 gates pass on all rows) -->
+  <rect x="324" y="261" width="288" height="63" rx="5" fill="#0a232b" stroke="#5bd9e2" stroke-width="1.2"/>
+  <g class="win2 cmp-revise" opacity="0">
+    <rect x="324" y="261" width="288" height="63" rx="5" fill="#ff704e" fill-opacity="0.09" stroke="#ff8b6b" stroke-opacity="0.6" stroke-width="1.4"/>
+  </g>
+  <g class="win3 cmp-accept" opacity="0">
+    <rect x="324" y="261" width="288" height="63" rx="5" fill="#8bf3ed" fill-opacity="0.06" stroke="#8bf3ed" stroke-opacity="0.45" stroke-width="1.4"/>
+  </g>
+  <rect x="327" y="266" width="3" height="53" rx="1.5" fill="#5bd9e2"/>
+  <text x="338" y="279" font-size="12" font-weight="700" fill="#8bf3ed">VALUE COMPARE (after all 6 gates pass):</text>
+  <text x="338" y="295" font-size="12" fill="#e6fdff">any <tspan class="mono" font-size="11" fill="#ffd0c0">actual !== expected</tspan> → <tspan fill="#ff8b6b" font-weight="700">REVISE</tspan></text>
+  <text x="338" y="311" font-size="12" fill="#e6fdff">all match → <tspan fill="#8bf3ed" font-weight="700">ACCEPT</tspan></text>
+
+  <!-- Row snapshot: rows joined with indexed check.expected -->
+  <text x="324" y="337" font-size="12" fill="#e6fdff">Rows joined with indexed <tspan class="mono" font-size="11" fill="#8bf3ed">check.expected</tspan></text>
+  <text x="612" y="337" text-anchor="end" class="mono" font-size="11" fill="#5bd9e2">rows[]</text>
+  <rect x="324" y="345" width="288" height="80" rx="4" fill="#07161c" stroke="#2e5560" stroke-width="1.1"/>
+  <text x="334" y="363" class="mono" font-size="11.5" letter-spacing="0.4" fill="#8fb6bf">CHECK</text>
+  <text x="404" y="363" class="mono" font-size="11.5" letter-spacing="0.4" fill="#8fb6bf">REF</text>
+  <text x="450" y="363" class="mono" font-size="11.5" letter-spacing="0.4" fill="#8fb6bf">STATUS</text>
+  <text x="528" y="363" class="mono" font-size="11.5" letter-spacing="0.4" fill="#8fb6bf">ACT / EXP</text>
+  <path d="M334 370H602" fill="none" stroke="#23414a" stroke-width="0.8"/>
+  <path d="M334 394H602" fill="none" stroke="#1d3640" stroke-width="0.8"/>
+
+  <g class="win1 scn1">
+    <text x="334" y="387" class="mono" font-size="11.5" fill="#e6fdff">csv-count</text>
+    <text x="404" y="387" class="mono" font-size="11.5" fill="#e6fdff">snap-a</text>
+    <circle cx="453" cy="383" r="2.5" fill="#74f2bc"/>
+    <text x="459" y="387" class="mono" font-size="11.5" fill="#74f2bc">observed</text>
+    <text x="528" y="387" class="mono" font-size="11.5" fill="#ff8b6b">41 ≠ 42</text>
+    <text x="334" y="412" class="mono" font-size="11.5" fill="#e6fdff">csv-ids</text>
+    <text x="404" y="412" class="mono" font-size="11.5" fill="#f7eda8">snap-a</text>
+    <circle cx="453" cy="408" r="2.5" fill="#f7eda8"/>
+    <text x="459" y="412" class="mono" font-size="11.5" fill="#f7eda8">pending</text>
+    <text x="528" y="412" class="mono" font-size="11.5" fill="#f7eda8">— / 7</text>
+  </g>
+  <g class="win2 scn2" opacity="0">
+    <text x="334" y="387" class="mono" font-size="11.5" fill="#e6fdff">csv-count</text>
+    <text x="404" y="387" class="mono" font-size="11.5" fill="#e6fdff">snap-a</text>
+    <circle cx="453" cy="383" r="2.5" fill="#74f2bc"/>
+    <text x="459" y="387" class="mono" font-size="11.5" fill="#74f2bc">observed</text>
+    <text x="528" y="387" class="mono" font-size="11.5" fill="#ff8b6b">41 ≠ 42</text>
+    <text x="334" y="412" class="mono" font-size="11.5" fill="#e6fdff">csv-ids</text>
+    <text x="404" y="412" class="mono" font-size="11.5" fill="#e6fdff">snap-b</text>
+    <circle cx="453" cy="408" r="2.5" fill="#74f2bc"/>
+    <text x="459" y="412" class="mono" font-size="11.5" fill="#74f2bc">observed</text>
+    <text x="528" y="412" class="mono" font-size="11.5" fill="#74f2bc">7 = 7</text>
+  </g>
+  <g class="win3 scn3" opacity="0">
+    <text x="334" y="387" class="mono" font-size="11.5" fill="#e6fdff">csv-count</text>
+    <text x="404" y="387" class="mono" font-size="11.5" fill="#e6fdff">snap-a</text>
+    <circle cx="453" cy="383" r="2.5" fill="#74f2bc"/>
+    <text x="459" y="387" class="mono" font-size="11.5" fill="#74f2bc">observed</text>
+    <text x="528" y="387" class="mono" font-size="11.5" fill="#74f2bc">42 = 42</text>
+    <text x="334" y="412" class="mono" font-size="11.5" fill="#e6fdff">csv-ids</text>
+    <text x="404" y="412" class="mono" font-size="11.5" fill="#e6fdff">snap-b</text>
+    <circle cx="453" cy="408" r="2.5" fill="#74f2bc"/>
+    <text x="459" y="412" class="mono" font-size="11.5" fill="#74f2bc">observed</text>
+    <text x="528" y="412" class="mono" font-size="11.5" fill="#74f2bc">7 = 7</text>
+  </g>
+
+  <!-- Stage 2 result strip -->
+  <rect x="324" y="429" width="288" height="30" rx="4" fill="#0a1c23" stroke="#2e5560" stroke-width="1.1"/>
+  <g class="win1 res1">
+    <rect x="326" y="433" width="3" height="22" rx="1.5" fill="#f7eda8"/>
+    <text x="337" y="447" font-size="12.5" font-weight="700" fill="#f7eda8">HOLD · incomplete evidence beats mismatch</text>
+  </g>
+  <g class="win2 res2" opacity="0">
+    <rect x="326" y="433" width="3" height="22" rx="1.5" fill="#ff704e"/>
+    <text x="337" y="447" font-size="12.5" font-weight="700" fill="#ff8b6b">REVISE · all 6 gates pass · 1 mismatch</text>
+  </g>
+  <g class="win3 res3" opacity="0">
+    <rect x="326" y="433" width="3" height="22" rx="1.5" fill="#8bf3ed"/>
+    <text x="337" y="447" font-size="12.5" font-weight="700" fill="#8bf3ed">ACCEPT · matched · never permission</text>
+  </g>
+
+  <!-- RIGHT ZONE · STAGE 3 -->
+  <rect x="652" y="74" width="280" height="390" rx="6" fill="#091920" stroke="#2e5560" stroke-width="1.2"/>
+  <path d="M660 77H924" fill="none" stroke="#5bd9e2" stroke-width="1.6" stroke-linecap="round" opacity="0.4"/>
+  <text x="664" y="92" class="mono" font-size="11.5" font-weight="600" letter-spacing="0.6" fill="#8bf3ed">STAGE 3 · VERDICTS</text>
+  <text x="664" y="112" font-size="14" font-weight="600" fill="#e6fdff">THREE STRICT VERDICTS</text>
+  <path d="M664 120H920" fill="none" stroke="#2e5560" stroke-width="1"/>
+
+  <!-- HOLD card -->
+  <g>
+    <rect x="666" y="126" width="254" height="102" rx="6" fill="#f7eda8" stroke="#fff6cc" stroke-width="1.2"/>
+    <rect x="674" y="130" width="238" height="2" rx="1" fill="#fffbe0" opacity="0.8"/>
+    <text x="678" y="145" class="mono" font-size="11.5" font-weight="700" letter-spacing="0.8" fill="#1a1708">01 · BLOCKED</text>
+    <circle cx="894" cy="155" r="11" fill="none" stroke="#141206" stroke-width="1.4"/>
+    <rect x="889.5" y="149" width="3" height="12" rx="1" fill="#141206"/>
+    <rect x="895.5" y="149" width="3" height="12" rx="1" fill="#141206"/>
+    <text x="678" y="177" font-size="28" font-weight="700" letter-spacing="1.8" fill="#141206">HOLD</text>
+    <text x="678" y="197" font-size="12" fill="#17150a">Incomplete, pending, stale, or</text>
+    <text x="678" y="213" font-size="12" fill="#17150a">duplicate ref — even if a row mismatches</text>
+  </g>
+
+  <!-- REVISE card -->
+  <g>
+    <rect x="666" y="238" width="254" height="96" rx="6" fill="#ff704e" stroke="#ffb198" stroke-width="1.2"/>
+    <rect x="674" y="242" width="238" height="2" rx="1" fill="#ffd0bf" opacity="0.7"/>
+    <text x="678" y="257" class="mono" font-size="11.5" font-weight="700" letter-spacing="0.6" fill="#120604">02 · COMPLETE EVIDENCE</text>
+    <circle cx="894" cy="266" r="11" fill="none" stroke="#120604" stroke-width="1.4"/>
+    <line x1="894" y1="260" x2="894" y2="267" stroke="#120604" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="894" cy="271.5" r="1.5" fill="#120604"/>
+    <text x="678" y="287" font-size="28" font-weight="700" letter-spacing="1.6" fill="#120604">REVISE</text>
+    <text x="678" y="306" font-size="12" fill="#120604">Complete, bound, distinct rows;</text>
+    <text x="678" y="321" class="mono" font-size="11.5" font-weight="700" fill="#120604">≥ 1 actual !== expected</text>
+  </g>
+
+  <!-- ACCEPT card -->
+  <g>
+    <rect x="666" y="344" width="254" height="110" rx="6" fill="#8bf3ed" stroke="#c4fbf7" stroke-width="1.2"/>
+    <rect x="674" y="348" width="238" height="2" rx="1" fill="#d6fefb" opacity="0.75"/>
+    <text x="678" y="362" class="mono" font-size="11.5" font-weight="700" letter-spacing="0.2" fill="#06181a">03 · ALL OBSERVED &amp; MATCHED</text>
+    <circle cx="894" cy="372" r="11" fill="none" stroke="#05181a" stroke-width="1.4"/>
+    <path d="M889 372l3.5 3.5 6.5-7" fill="none" stroke="#05181a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="678" y="390" font-size="28" font-weight="700" letter-spacing="1.8" fill="#05181a">ACCEPT</text>
+    <text x="678" y="406" font-size="12" fill="#06181a">All checks observed &amp; matched</text>
+    <rect x="676" y="414" width="232" height="30" rx="15" fill="#ff704e" stroke="#f7eda8" stroke-width="1.4"/>
+    <rect class="warn-flash" x="676" y="414" width="232" height="30" rx="15" fill="none" stroke="#fff6cc" stroke-width="2" opacity="0"/>
+    <text x="792" y="433" text-anchor="middle" class="mono" font-size="11" font-weight="700" letter-spacing="-0.3" fill="#0b0402">COMPARISON ONLY · NOT PERMISSION</text>
+  </g>
+
+  <!-- Base rails and connectors -->
+  <rect x="656" y="136" width="4" height="82" rx="2" fill="#f7eda8" opacity="0.55"/>
+  <rect x="656" y="248" width="4" height="76" rx="2" fill="#ff704e" opacity="0.55"/>
+  <rect x="656" y="354" width="4" height="90" rx="2" fill="#8bf3ed" opacity="0.55"/>
+  <g fill="none" stroke="#3c6b77" stroke-width="1.4">
+    <line x1="626" y1="177" x2="648" y2="177"/>
+    <line x1="626" y1="286" x2="648" y2="286"/>
+    <line x1="626" y1="399" x2="648" y2="399"/>
+  </g>
+  <g fill="#3c6b77">
+    <polygon points="647,173 654,177 647,181"/>
+    <polygon points="647,282 654,286 647,290"/>
+    <polygon points="647,395 654,399 647,403"/>
+  </g>
+
+  <!-- Phase-synced active rails, routes and card rings -->
+  <g class="win1 active-hold" opacity="0">
+    <rect class="pulse-soft" x="654" y="134" width="8" height="86" rx="4" fill="#f7eda8"/>
+    <rect x="656" y="136" width="4" height="82" rx="2" fill="#f7eda8"/>
+    <rect class="pulse" x="663" y="123" width="260" height="108" rx="8" fill="none" stroke="#fff6cc" stroke-width="2"/>
+    <line x1="626" y1="177" x2="648" y2="177" stroke="#f7eda8" stroke-width="1.8"/>
+    <polygon points="647,173 654,177 647,181" fill="#f7eda8"/>
+    <circle class="route-dot" cx="629" cy="177" r="2.8" fill="#fff6cc"/>
+  </g>
+  <g class="win2 active-revise" opacity="0">
+    <rect class="pulse-soft" x="654" y="246" width="8" height="80" rx="4" fill="#ff8b6b"/>
+    <rect x="656" y="248" width="4" height="76" rx="2" fill="#ff704e"/>
+    <rect class="pulse" x="663" y="235" width="260" height="102" rx="8" fill="none" stroke="#ffb39e" stroke-width="2"/>
+    <line x1="626" y1="286" x2="648" y2="286" stroke="#ff8b6b" stroke-width="1.8"/>
+    <polygon points="647,282 654,286 647,290" fill="#ff8b6b"/>
+    <circle class="route-dot" cx="629" cy="286" r="2.8" fill="#ffd0c0"/>
+  </g>
+  <g class="win3 active-accept" opacity="0">
+    <rect class="pulse-soft" x="654" y="352" width="8" height="94" rx="4" fill="#8bf3ed"/>
+    <rect x="656" y="354" width="4" height="90" rx="2" fill="#8bf3ed"/>
+    <rect class="pulse" x="663" y="341" width="260" height="116" rx="8" fill="none" stroke="#c4fbf7" stroke-width="2"/>
+    <line x1="626" y1="399" x2="648" y2="399" stroke="#8bf3ed" stroke-width="1.8"/>
+    <polygon points="647,395 654,399 647,403" fill="#8bf3ed"/>
+    <circle class="route-dot" cx="629" cy="399" r="2.8" fill="#d6fefb"/>
+  </g>
+
+  <!-- Unified footer -->
+  <rect x="28" y="474" width="904" height="50" rx="6" fill="#08151b" stroke="#2c4f5a" stroke-width="1"/>
+  <text x="42" y="491" font-size="13" fill="#d8f4f7">Any gap or duplicate ref yields <tspan fill="#f7eda8" font-weight="700">HOLD</tspan>; <tspan fill="#ff8b6b" font-weight="700">REVISE</tspan> needs complete evidence; <tspan fill="#8bf3ed" font-weight="700">ACCEPT</tspan> compares evidence but never grants permission.</text>
+  <text x="918" y="491" text-anchor="end" class="mono" font-size="11.5" letter-spacing="1" fill="#8fb6bf">12s LOOP</text>
+
+  <rect x="42" y="497" width="64" height="20" rx="10" fill="#0b1f26" stroke="#2e5560" stroke-width="1"/>
+  <rect x="114" y="497" width="74" height="20" rx="10" fill="#0b1f26" stroke="#2e5560" stroke-width="1"/>
+  <rect x="196" y="497" width="74" height="20" rx="10" fill="#0b1f26" stroke="#2e5560" stroke-width="1"/>
+  <g class="win1 pill-on-hold" opacity="0">
+    <rect x="42" y="497" width="64" height="20" rx="10" fill="none" stroke="#f7eda8" stroke-width="1.6"/>
+  </g>
+  <g class="win2 pill-on-revise" opacity="0">
+    <rect x="114" y="497" width="74" height="20" rx="10" fill="none" stroke="#ff8b6b" stroke-width="1.6"/>
+  </g>
+  <g class="win3 pill-on-accept" opacity="0">
+    <rect x="196" y="497" width="74" height="20" rx="10" fill="none" stroke="#8bf3ed" stroke-width="1.6"/>
+  </g>
+  <circle cx="55" cy="507.5" r="2.5" fill="#f7eda8"/>
+  <text x="63" y="511.5" class="mono" font-size="11.5" font-weight="700" fill="#f7eda8">HOLD</text>
+  <circle cx="127" cy="507.5" r="2.5" fill="#ff8b6b"/>
+  <text x="135" y="511.5" class="mono" font-size="11.5" font-weight="700" fill="#ff8b6b">REVISE</text>
+  <circle cx="209" cy="507.5" r="2.5" fill="#8bf3ed"/>
+  <text x="217" y="511.5" class="mono" font-size="11.5" font-weight="700" fill="#8bf3ed">ACCEPT</text>
+
+  <!-- Thin phase progress underlines (3px, no bright fills behind text) -->
+  <line x1="42" y1="521" x2="106" y2="521" stroke="#f7eda8" stroke-opacity="0.25" stroke-width="3" stroke-linecap="round"/>
+  <line x1="114" y1="521" x2="188" y2="521" stroke="#ff704e" stroke-opacity="0.28" stroke-width="3" stroke-linecap="round"/>
+  <line x1="196" y1="521" x2="270" y2="521" stroke="#8bf3ed" stroke-opacity="0.25" stroke-width="3" stroke-linecap="round"/>
+  <line class="prog-fill prog1" x1="42" y1="521" x2="106" y2="521" stroke="#f7eda8" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" opacity="0"/>
+  <line class="prog-fill prog2" x1="114" y1="521" x2="188" y2="521" stroke="#ff8b6b" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" opacity="0"/>
+  <line class="prog-fill prog3" x1="196" y1="521" x2="270" y2="521" stroke="#8bf3ed" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" opacity="0"/>
+
+  <!-- Corner registration marks -->
+  <path d="M28 531 V536 H36 M924 536 H932 V531" fill="none" stroke="#53848e" stroke-width="1.2"/>
 </svg>
