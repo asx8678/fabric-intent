@@ -2,6 +2,13 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.1.4] - 2026-12-25
+
+- Check assembled handoffs in the recipient’s context, preserve unaffected material, narrow searches and verify actual source observations.
+- Separate worker approval from route availability. Show when a selection needs renewed approval and distinguish concurrent reviews by their run ID suffix.
+- Reject assignments and reply bodies made entirely of whitespace, controls or format characters. Keep empty post-send responses in reconciliation.
+- Check intermediate recovery states and require availability proofs in the offline release suite.
+
 ## [6.1.3] - 2026-12-25
 
 - Check for omitted requirements and wrong implementations that pass weak tests. Show how to brief a worker after a rule change or history summary.

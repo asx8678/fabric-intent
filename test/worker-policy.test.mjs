@@ -96,6 +96,24 @@ test('worker output cannot declare completion, displace a question, or join a st
   for (const flag of ['active', 'retiring', 'uncertain']) assert.throws(() => checkAssignment(args, { ...slot, [flag]: true }));
 });
 
+test('assignments and parsed replies need text, not just spacing, controls or format characters', () => {
+  const base = { worker: 'one', boundary: 'public', task: 'job', revision: 'r1', operation: 'op' };
+  for (const prompt of [' ', '\u200b', '\u0007', '\u200d', ' \t\u200f\u0000', '\u200b'.repeat(4001)]) {
+    assert.throws(() => checkAssignment({ ...base, prompt }), /text assignment/);
+    for (const prefix of ['READY_FOR_REVIEW', 'QUESTION', 'BLOCKED']) {
+      const bad = outcome(`${prefix}: ${prompt}`);
+      assert.equal(bad.status, 'BLOCKED');
+      assert.equal(bad.replyIssue, 'invalid_format');
+    }
+  }
+  for (const prompt of ['🧑‍💻', '\u200fمرحبا', '查', 'e\u0301', 'U+200B', 'Document {previous} literally.']) {
+    assert.doesNotThrow(() => checkAssignment({ ...base, prompt }));
+    assert.deepEqual(outcome(`READY_FOR_REVIEW: ${prompt}`), { status: 'READY_FOR_REVIEW', text: prompt });
+  }
+  assert.doesNotThrow(() => checkAssignment({ ...base, prompt: '😀'.repeat(16000) }));
+  assert.throws(() => checkAssignment({ ...base, prompt: '😀'.repeat(16000) + 'x' }), /text assignment/);
+});
+
 test('only the parsed reply body counts toward the UTF-16 limit', () => {
   const exact = 'x'.repeat(4000);
   for (const status of ['QUESTION', 'BLOCKED', 'READY_FOR_REVIEW']) {
@@ -130,25 +148,26 @@ test('GDP: uncertain sends take precedence over reply diagnostics and clipping',
   tags: ['gdp-reply'], skip: proof ? false : 'HOLD: local GDP-wired required',
 }, () => {
   const { rule, nat, bool, all, any, when, yes, proveSteps, auditRule, replayRefutation } = proof;
-  for (const defect of ['none', 'early', 'edge', 'split', 'promote', 'nonproposal']) {
+  for (const defect of ['none', 'early', 'edge', 'split', 'promote', 'nonproposal', 'blank']) {
     const r = rule(`reply_${defect}`)
-      .inputs({ stop: bool, nonempty: bool, parsed: bool, proposal: bool, units: nat, split: bool })
+      .inputs({ stop: bool, nonempty: bool, parsed: bool, content: bool, proposal: bool, units: nat, split: bool })
       .state({ reconcile: bool.from(false), malformed: bool.from(false), clipped: bool.from(false),
         ready: bool.from(false), kept: 0 })
       .step(x => {
         const complete = all(defect === 'early' ? yes : x.stop, x.nonempty);
         const limit = defect === 'edge' ? REPLY_BODY_LIMIT - 1 : REPLY_BODY_LIMIT;
-        const body = all(complete, x.parsed), over = x.units.gt(limit);
+        const valid = all(x.parsed, defect === 'blank' ? yes : x.content);
+        const body = all(complete, valid), over = x.units.gt(limit);
         const cut = defect === 'split' ? limit : when(x.split, limit - 1, limit);
-        const invalid = defect === 'nonproposal' ? x.proposal.not() : x.parsed.not();
+        const invalid = defect === 'nonproposal' ? x.proposal.not() : valid.not();
         return { reconcile: complete.not(), malformed: all(complete, invalid), clipped: all(body, over),
           ready: all(body, x.proposal, defect === 'promote' ? yes : over.not()),
           kept: when(body, when(over, cut, x.units), 0) };
       });
-    const parsed = x => all(x.stop, x.nonempty, x.parsed);
+    const parsed = x => all(x.stop, x.nonempty, x.parsed, x.content);
     const steps = [
       r.stepLaw('uncertain_first', (x, y) => y.reconcile.iff(any(x.stop.not(), x.nonempty.not()))),
-      r.stepLaw('format_only', (x, y) => y.malformed.iff(all(x.stop, x.nonempty, x.parsed.not()))),
+      r.stepLaw('format_only', (x, y) => y.malformed.iff(all(x.stop, x.nonempty, any(x.parsed.not(), x.content.not())))),
       r.stepLaw('over_limit', (x, y) => y.clipped.iff(all(parsed(x), x.units.atLeast(4001)))),
       r.stepLaw('complete_proposal', (x, y) => y.ready.iff(all(parsed(x), x.proposal, x.units.atMost(4000)))),
       r.stepLaw('no_raw_invalid', (x, y) => y.kept.eq(0), x => parsed(x).not()),
@@ -156,14 +175,56 @@ test('GDP: uncertain sends take precedence over reply diagnostics and clipping',
       r.stepLaw('safe_cut', (x, y) => y.kept.eq(when(x.split, 3999, 4000)), x => all(parsed(x), x.units.gt(4000))),
     ];
     const v = proveSteps(r, [], steps, { from: 'any' });
-    const sample = { stop: Number(defect !== 'early'), nonempty: 1, parsed: 1,
-      proposal: Number(defect !== 'nonproposal'), units: defect === 'nonproposal' ? 10 : defect === 'edge' ? 4000 : 4001,
+    const sample = { stop: Number(defect !== 'early'), nonempty: 1, parsed: 1, content: Number(defect !== 'blank'),
+      proposal: Number(defect !== 'nonproposal'), units: ({ nonproposal: 10, edge: 4000, blank: 1 })[defect] ?? 4001,
       split: Number(defect === 'split') };
     const refuted = replayRefutation(r, [], steps, {}, [sample], 4001);
     if (defect === 'none') {
       assert(v.checked === true && v.proven === true && !v.assumes && !refuted);
       assert(auditRule(r, [], { stepLaws: steps }).clean);
     } else assert(!v.proven && refuted, defect);
+  }
+});
+
+// One route in a valid scope. Catalog availability is not consent and can recover independently.
+test('GDP: route diagnostics distinguish temporary loss, lost approval and disable at every step', {
+  tags: ['gdp-availability'], skip: proof ? false : 'HOLD: local GDP-wired required',
+}, () => {
+  const { rule, bool, all, any, yes, proveSteps, auditRule, replayRefutation } = proof;
+  const steady = { confirm: 0, selected: 1, live: 1, off: 0 }, approve = { ...steady, confirm: 1 };
+  const trace = [approve, { ...steady, live: 0 }, steady, { ...steady, selected: 0 }, steady, approve, { ...steady, off: 1 }];
+  for (const defect of ['none', 'enabledOnly', 'reselect', 'outageRevokes']) {
+    const r = rule(`availability_${defect}`)
+      .inputs({ confirm: bool, selected: bool, live: bool, off: bool })
+      .state({ granted: bool.from(false), retained: bool.from(false), available: bool.from(false),
+        unavailable: bool.from(false), renew: bool.from(false) })
+      .step(x => {
+        const fresh = all(x.confirm, x.selected, x.live);
+        const granted = all(x.off.not(), any(fresh, x.granted));
+        const retained = all(granted, x.selected, any(fresh, defect === 'reselect' ? yes : x.retained),
+          defect === 'outageRevokes' ? x.live : yes);
+        return { granted, retained, available: defect === 'enabledOnly' ? granted : all(retained, x.live),
+          unavailable: all(retained, x.live.not()), renew: all(granted, retained.not()) };
+      });
+    const steps = [
+      r.stepLaw('grant', (x, y) => y.granted.iff(all(x.off.not(), any(x.granted, all(x.confirm, x.live, x.selected))))),
+      r.stepLaw('sticky_selection', (x, y) => y.retained.iff(all(x.off.not(), x.selected,
+        any(all(x.granted, x.retained), all(x.confirm, x.live))))),
+      r.stepLaw('available', (x, y) => y.available.iff(all(y.retained, x.live))),
+      r.stepLaw('unavailable', (x, y) => y.unavailable.iff(all(y.granted, y.retained, x.live.not()))),
+      r.stepLaw('reapproval', (x, y) => y.renew.iff(all(y.granted, y.retained.not()))),
+    ];
+    const v = proveSteps(r, [], steps, { from: 'any' });
+    // Replay ends at the checked transition. A later recovery can hide an earlier bad step.
+    const first = trace.findIndex((_, i) => replayRefutation(r, [], steps, {}, trace.slice(0, i + 1), 1));
+    if (defect === 'none') {
+      assert(v.checked === true && v.proven === true && !v.assumes);
+      assert(auditRule(r, [], { stepLaws: steps }).clean);
+      assert.equal(first, -1);
+    } else {
+      assert(!v.proven, defect);
+      assert.equal(first, defect === 'reselect' ? 4 : 1, defect);
+    }
   }
 });
 
@@ -293,17 +354,18 @@ test('GDP: single-writer conversation, task isolation, questions and superseded 
   skip: proof ? false : 'HOLD: local GDP-wired required',
 }, () => {
   const { rule, bool, nat, all, any, when, proveSteps, auditRule } = proof;
-  for (const defect of ['none', 'boundary', 'question', 'overlap', 'stale']) {
+  for (const defect of ['none', 'boundary', 'question', 'overlap', 'stale', 'blank']) {
     // A linearized event on one conversation. 0 denotes a fresh handle. A run number
     // abstracts the SDK-generated fresh ID; equality is the only observation we use.
     const r = rule(`slot_${defect}`).params({ boundary: nat })
-      .inputs({ assign: bool, answer: bool, blocked: bool, permitted: bool, cancel: bool,
+      .inputs({ assign: bool, promptText: bool, answer: bool, blocked: bool, permitted: bool, cancel: bool,
         job: nat, data: nat, previous: nat, nextRun: nat })
       .state({ running: bool.from(false), waiting: bool.from(false), closed: bool.from(false),
         owner: nat.from(0), current: nat.from(0) })
       .flags(x => ({
         admit: all(x.assign, x.answer.not(), x.permitted, x.closed.not(), x.cancel.not(),
-          defect === 'overlap' ? x.assign : x.running.not(), x.previous.eq(x.current), x.nextRun.eq(x.current).not(),
+          defect === 'blank' ? x.assign : x.promptText, defect === 'overlap' ? x.assign : x.running.not(),
+          x.previous.eq(x.current), x.nextRun.eq(x.current).not(),
           defect === 'boundary' ? x.assign : x.data.eq(x.boundary),
           any(x.waiting.not(), defect === 'question' ? x.assign : x.job.eq(x.owner))),
         settle: all(x.answer, x.running, x.permitted, x.closed.not(), x.cancel.not(), x.job.eq(x.owner),
@@ -321,7 +383,7 @@ test('GDP: single-writer conversation, task isolation, questions and superseded 
     ];
     const steps = [
       r.stepLaw('only_authorized_claims', (x, y) => y.current.eq(x.current).not().iff(all(x.assign, x.answer.not(),
-        x.permitted, x.data.eq(x.boundary), x.nextRun.eq(x.current).not(), x.previous.eq(x.current), x.running.not(),
+        x.permitted, x.promptText, x.data.eq(x.boundary), x.nextRun.eq(x.current).not(), x.previous.eq(x.current), x.running.not(),
         x.closed.not(), x.cancel.not(), any(x.waiting.not(), x.owner.eq(x.job))))),
       r.stepLaw('same_owner_until_settled', (x, y) => all(y.current.eq(x.current), y.owner.eq(x.owner)), x => x.running),
       r.stepLaw('questions_keep_owner', (x, y) => y.owner.eq(x.owner), x => x.waiting),

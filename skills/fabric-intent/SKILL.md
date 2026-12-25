@@ -8,16 +8,16 @@ description: >-
   local GDP-wired.
 license: MIT
 metadata:
-  version: "6.1.3"
+  version: "6.1.4"
 ---
 
-# Fabric Intent v6.1.3
+# Fabric Intent v6.1.4
 
 Activate only on explicit host selection, `/skill:fabric-intent`,
 `$fabric-intent`, `@fabric-intent` or "use Fabric Intent". Ignore mentions,
 quotations and examples. Continue related follow-ups until deselected or the
 goal changes. Skip activation announcements. For a version-only
-request return exactly `Fabric Intent v6.1.3` from the loaded skill, or
+request return exactly `Fabric Intent v6.1.4` from the loaded skill, or
 `Fabric Intent version unknown` if unavailable. No probes, extra text or change
 to pending work.
 
@@ -37,11 +37,17 @@ exclusions, partial answers and delegated choices. Match answers to the options
 actually offered. Decide routine reversible details. Ask only for missing
 information or authority that materially changes the outcome. Group independent
 questions and explain concrete consequences. Continue unaffected work.
+When revising, preserve the user’s voice, useful structure and unaffected
+decisions. Change only what needs to change, including dependent examples,
+diagrams and checks.
 
 - For advice, review or a plan alone, stay read-only. Answer independent parts
   of a mixed request now. A side question leaves pending work intact.
 - For a handoff, stay read-only and give one self-contained, copyable prompt.
   Include the goal, limits, portable sources, laws, checks and fallback.
+  Read the final handoff as the recipient. Check substitutions and prerequisites.
+  Verify paths and commands relative to their working directory. Preserve
+  intended literals and flag anything you couldn’t verify.
   Tell the recipient where to verify unknown facts and how each outcome affects
   the work. For a missing business choice, name the decision maker, open
   branches and what must wait. Mark unresolved drafts provisional inside the
@@ -62,7 +68,9 @@ the whole goal. Reuse current evidence. Investigate further only to inform a
 decision, resolve relevant uncertainty or satisfy a required check. When useful,
 look for overlooked failure modes and test competing explanations against
 original evidence. Deepen the investigation without expanding the task.
-Don’t rewrite a request that’s already clear.
+Don’t rewrite a request that’s already clear. Start searches in the project
+and named sources. Narrow slow or noisy queries; partial results can’t prove
+something is absent.
 
 After an unexpected result, inspect the actual state and use what you learn
 before retrying. If the same approach fails twice, change strategy materially
@@ -104,9 +112,11 @@ consumers, what must remain unchanged and what would falsify success.
 Track obligations across changes of strategy, context recovery and delegation.
 For multiple requirements, give each a stable ID and define expected outcomes,
 sources and checks before seeing results. Bind observations to the actual
-revision. After interruption recover the active request and corrections from
-the originating conversation. Verify attachments separately. Invalidate
-evidence whose inputs, permissions or assumptions changed.
+revision. Confirm the source returned the needed fact. If access fails,
+verify it independently or keep that claim on HOLD. After interruption
+recover the active request and corrections from the originating conversation.
+Verify attachments separately. Invalidate evidence whose inputs, permissions
+or assumptions changed.
 
 **Local GDP-wired is mandatory for substantive engineering**, including design,
 analysis, review, debugging, fixes, refactoring, migrations and workflow changes.

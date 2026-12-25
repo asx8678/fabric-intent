@@ -148,6 +148,47 @@ integration('grant ∩ live scope ∩ availability; no expansion, pin drift, ali
   assert.equal(body.store, false);
 });
 
+integration('availability tracks every route transition without granting or restoring consent', async t => {
+  const f = await fixture(t);
+  const [d, g] = f.ctx.scopedModels;
+  f.ctx.scopedModels = [d];
+  await f.control('enable');
+  async function check(availability) {
+    const info = await f.status();
+    await f.control('status');
+    assert.deepEqual(JSON.parse(f.notices.at(-1)), JSON.parse(JSON.stringify(info)));
+    assert.equal(info.enabled, true);
+    assert.equal(info.availability, availability);
+    assert.deepEqual(info.routes.map(r => r.model), availability === 'available' ? [deep] : []);
+    if (availability === 'reapproval_required') assert.match(info.hint, /\/intent-workers refresh/);
+    if (availability === 'unavailable') assert.match(info.hint, /availability/i);
+    if (availability === 'available') assert.equal(info.hint, undefined);
+    return info.grant;
+  }
+  const grant = await check('available');
+  const registry = f.ctx.modelRegistry, auth = registry.getProviderAuthStatus.bind(registry);
+  registry.getProviderAuthStatus = () => ({ configured: false });
+  assert.equal(await check('unavailable'), grant);
+  await assert.rejects(f.ask(), /no longer authorized/);
+  registry.getProviderAuthStatus = auth;
+  assert.equal(await check('available'), grant);
+  f.ctx.scopedModels = [g];
+  assert.equal(await check('reapproval_required'), grant);
+  f.ctx.scopedModels = [d];
+  f.ctx.ui.confirm = async () => false;
+  await f.control('refresh');
+  assert.equal(await check('reapproval_required'), grant);
+  await assert.rejects(f.ask(), /no longer authorized/);
+  f.ctx.ui.confirm = async () => true;
+  await f.control('refresh');
+  assert.notEqual(await check('available'), grant);
+  assert.equal(f.sent.length, 0);
+  await f.control('disable');
+  await f.control('status');
+  assert.deepEqual(JSON.parse(f.notices.at(-1)), { enabled: false, availability: 'disabled', reconciliation: [] });
+  await assert.rejects(f.status());
+});
+
 integration('real Pi histories: question, resumption, independent review, no silent model switches or duplicate sends', async t => {
   const f = await fixture(t); await f.control('enable');
   const order = 'O17 at 2025-04-01T03:30:00Z';
@@ -208,6 +249,32 @@ integration('only a confirmed task, model and effort survives refresh; disclosur
   const next = await f.ask({ replyTo: first.run, revision: 'r2' });
   assert.equal(next.status, 'BLOCKED'); assert(next.truncated);
   assert.equal(f.sent.length, 2);
+});
+
+integration('empty-looking inputs never send, free a blocked task or turn an empty response into evidence', async t => {
+  for (const [model, thinking] of [[deep, 'high'], [neon, 'xhigh']]) {
+    const f = await fixture(t); await f.control('enable');
+    const route = { model, thinking };
+    await assert.rejects(f.ask({ ...route, prompt: '\u200b\u0007' }), /text assignment/);
+    assert.equal(f.sent.length, 0);
+    assert.deepEqual((await f.status()).workers, []);
+    f.state.answer = 'READY_FOR_REVIEW: \u200b';
+    const bad = await f.ask(route);
+    assert.equal(bad.status, 'BLOCKED'); assert.equal(bad.replyIssue, 'invalid_format');
+    assert.equal((await f.status()).workers[0].replyIssue, 'invalid_format');
+    await assert.rejects(f.ask({ ...route, replyTo: bad.run, task: 'other' }), /question/);
+    assert.equal(f.sent.length, 1);
+    f.state.answer = 'READY_FOR_REVIEW: 🧑‍💻';
+    const fixed = await f.ask({ ...route, replyTo: bad.run, prompt: 'Answer in Arabic: \u200fمرحبا' });
+    assert.equal(fixed.status, 'READY_FOR_REVIEW'); assert.equal(fixed.text, '🧑‍💻');
+    assert(JSON.stringify(f.sent.at(-1).body).includes('\u200fمرحبا'));
+    f.state.answer = '\u200b';
+    await assert.rejects(f.ask({ ...route, replyTo: fixed.run }), /empty_reply.*reconcile/);
+    const info = await f.status();
+    assert.equal(info.workers[0].status, 'RECONCILE');
+    assert.equal(info.reconciliation[0].code, 'empty_reply');
+    assert.equal(f.sent.length, 3);
+  }
 });
 
 integration('verified reply issues stay local to the latest run and permit a same-task correction', async t => {
@@ -403,29 +470,42 @@ integration('a scope edit alone aborts the removed route and leaves the other re
   assert.equal(checks, idleChecks, 'the scope watcher must stop when the last request finishes');
 });
 
-integration('stop aborts the transfer and keeps an uncertain request out of the reuse pool', async t => {
+integration('stop by run isolates two labeled reviews; disable retains both uncertain operations', async t => {
   const f = await fixture(t); await f.control('enable');
   const entered = Promise.withResolvers();
   f.state.respond = request => new Promise((_, reject) => {
     request.signal.addEventListener('abort', () => reject(new Error('cancelled')), { once: true });
-    entered.resolve();
+    if (f.sent.length === 2) entered.resolve();
   });
   const rejected = assert.rejects(f.ask({ operation: 'stop-me' }), /reconcile/);
+  const other = assert.rejects(f.ask({ worker: 'beta', operation: 'keep-me' }), /reconcile/);
   await entered.promise;
-  const [running] = (await f.status()).workers;
-  assert.equal(running.status, 'RUNNING'); assert.equal(running.operation, 'stop-me');
+  const { workers } = await f.status();
+  assert.equal(workers.length, 2);
+  for (const w of workers) {
+    assert.equal(w.status, 'RUNNING');
+    assert.equal(f.participants.get(w.run).label, `Intent review · ${w.run.slice(-8)}`);
+  }
+  assert.equal(new Set([...f.participants.values()].map(p => p.label)).size, 2);
   await f.control('status');
-  assert.deepEqual(JSON.parse(f.notices.at(-1)).workers, [running]);
-  const participant = [...f.participants.values()][0];
+  assert.deepEqual(JSON.parse(f.notices.at(-1)).workers, workers);
+  const running = workers.find(w => w.operation === 'stop-me');
+  const participant = f.participants.get(running.run);
   assert.equal(participant.detached, false); assert.equal(participant.steer, undefined);
   const stop = participant.stop();
   await rejected;
   assert.deepEqual(await stop, { confirmed: true });
   const stopped = await f.status();
-  assert.deepEqual(stopped.workers, [{ ...running, status: 'RECONCILE' }]);
+  assert.deepEqual(stopped.workers.find(w => w.run === running.run), { ...running, status: 'RECONCILE' });
+  assert.equal(stopped.workers.find(w => w.operation === 'keep-me').status, 'RUNNING');
   assert.equal(stopped.reconciliation[0].code, 'cancelled');
   await assert.rejects(f.ask(), /quarantined/);
-  assert.equal(f.sent.length, 1);
+  assert.equal(f.sent.length, 2);
+  await f.control('disable'); await other;
+  await f.control('status');
+  const disabled = JSON.parse(f.notices.at(-1));
+  assert.deepEqual(disabled.reconciliation.map(r => [r.operation, r.code]), [['stop-me', 'cancelled'], ['keep-me', 'revoked']]);
+  assert.equal(f.participants.size, 0);
 });
 
 integration('post-send failures retain distinct, nonsecret receipts on both exact routes', async t => {
@@ -554,7 +634,9 @@ integration('stock selector refresh without edits preserves both reviews; desele
     await assert.rejects(delay(2000, null, { signal: signal('deepseek-flash') }), { name: 'AbortError' });
     assert(!signal('gemini-4-neon').aborted);
     panel.component.callbacks.onChange([deep, neon]);
-    assert.deepEqual((await f.status()).routes.map(r => r.model), [neon]);
+    const partial = await f.status();
+    assert.equal(partial.availability, 'available');
+    assert.deepEqual(partial.routes.map(r => r.model), [neon]);
   } finally { panel?.dispose(); release.resolve(); }
   const [d, g] = await settled;
   assert.equal(d.status, 'rejected'); assert.equal(g.value?.status, 'READY_FOR_REVIEW');
@@ -712,6 +794,10 @@ test('installed Fabric executes a guarded review through its own tool and reject
   const uiContext = { ...runner.getUIContext(), notify: text => notices.push(text), confirm: async () => true };
   await session.bindExtensions({ mode: 'tui', uiContext, onError: e => errors.push(e.error) });
   assert.deepEqual(errors, []);
+  const preamble = async () => (await runner.emitBeforeAgentStart(
+    { messageType: 'user', prompt: 'fixture' }, { cwd, forceSystemPrompt: 'base' }
+  )).systemPromptOptions.forceSystemPrompt;
+  assert.doesNotMatch(await preamble(), /intent\.workers/);
   await session.prompt('/intent-workers enable');
   assert.match(notices.at(-1) ?? '', /workers enabled/);
   const fabric = session.agent.state.tools.find(tool => tool.name === 'fabric_exec');
@@ -735,6 +821,7 @@ test('installed Fabric executes a guarded review through its own tool and reject
   const members = await execute(deep, false, 'return await agents.members();');
   const id = members.match(/provider:intent:[a-f0-9-]{36}/)?.[0];
   assert(id, members.slice(0, 300));
+  assert(members.includes(`Intent review · ${id.slice(-8)}`), members.slice(0, 400));
   const stopped = await execute(deep, false, `return await agents.stop({id:'${id}'});`);
   assert.match(stopped, /\bconfirmed\b/); assert(pending.signal.aborted);
   const listing = await execute(deep, false, `return await tools.call({ref:'intent.workers', args:{}});`);
@@ -745,6 +832,9 @@ test('installed Fabric executes a guarded review through its own tool and reject
   session.setScopedModels([{ model: model(neon) }]);
   await assert.rejects(delay(2000, null, { signal: transfer.signal }), { name: 'AbortError' });
   assert.match(await active, /reconcile/i);
+  await session.prompt('/intent-workers status');
+  assert.equal(JSON.parse(notices.at(-1)).availability, 'reapproval_required');
+  assert.match(await preamble(), /grant exists but may have no eligible routes.*intent\.workers.*intent\.assign/);
   const rejected = await execute(deep).catch(e => e.message);
   assert.match(rejected, /no longer authorized/i);
   assert.equal(sent.length, 3);
@@ -757,13 +847,17 @@ test('installed Fabric executes a guarded review through its own tool and reject
   const malformed = await execute(deep);
   assert.match(malformed, /invalid_format/); assert.doesNotMatch(malformed, /PRIVATE/);
   await session.prompt('/intent-workers status');
-  const latest = JSON.parse(notices.at(-1)).workers.find(w => w.replyIssue === 'invalid_format');
+  const status = JSON.parse(notices.at(-1));
+  assert.equal(status.availability, 'available');
+  const latest = status.workers.find(w => w.replyIssue === 'invalid_format');
   assert.equal(latest.status, 'BLOCKED'); assert.equal(latest.text, undefined);
   assert.equal(sent.length, 5);
   await session.prompt('/intent-workers disable');
   await session.prompt('/intent-workers status');
   const disabled = JSON.parse(notices.at(-1));
   assert.equal(disabled.enabled, false);
+  assert.equal(disabled.availability, 'disabled');
+  assert.doesNotMatch(await preamble(), /intent\.workers/);
   assert.deepEqual(disabled.reconciliation.map(row => row.code), ['cancelled', 'scope_lost', 'rate_limit']);
   assert.equal(disabled.reconciliation.at(-1).requests[0].requestId, 'pi-trace-4');
   assert.doesNotMatch(JSON.stringify(disabled), /PRIVATE|synthetic/);

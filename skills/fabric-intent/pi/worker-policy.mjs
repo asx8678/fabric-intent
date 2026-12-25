@@ -1,3 +1,5 @@
+import { hasText } from './decision.mjs';
+
 // Session-private capability state. Never round-trip a grant through Main, a worker or a transcript.
 export class Refusal extends Error {}
 export function requireWorker(condition, reason) {
@@ -89,7 +91,7 @@ export function checkAssignment(args, worker) {
   for (const field of ['worker', 'boundary', 'operation', 'task', 'revision']) {
     requireWorker(typeof args[field] === 'string' && id.test(args[field]), `Invalid ${field}.`);
   }
-  requireWorker(typeof args.prompt === 'string' && args.prompt.trim() && args.prompt.length <= 32000, 'Expected a bounded text assignment.');
+  requireWorker(hasText(args.prompt) && args.prompt.length <= 32000, 'Expected a bounded text assignment.');
   requireWorker(!worker?.active && !worker?.uncertain && !worker?.retiring, 'Worker busy or quarantined. Reconcile first.');
   if (!worker) {
     requireWorker(args.replyTo === undefined, 'Conversation no longer exists.');
@@ -106,7 +108,7 @@ export const REPLY_BODY_LIMIT = 4000;
 // Only parse verified, nonempty replies. A worker cannot declare completion.
 export function outcome(text) {
   const match = /^(QUESTION|BLOCKED|READY_FOR_REVIEW)\s*:\s*([\s\S]+)$/u.exec(text.trim());
-  if (!match) return { status: 'BLOCKED', replyIssue: 'invalid_format',
+  if (!match || !hasText(match[2])) return { status: 'BLOCKED', replyIssue: 'invalid_format',
     text: 'Unexpected worker response format. Review before continuing.' };
 
   const [, status, body] = match;

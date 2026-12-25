@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { createAgentSession, createExtensionRuntime, ModelRuntime, SessionManager, SettingsManager } from '@earendil-works/pi-coding-agent';
 import { InMemoryCredentialStore } from '@earendil-works/pi-ai/compat';
+import { hasText } from './decision.mjs';
 import { keyOf, outcome, REPLY_BODY_LIMIT, requireWorker } from './worker-policy.mjs';
 import { sender } from './worker-transport.mjs';
 
@@ -113,7 +114,7 @@ export async function openConversation(route, thinking, send) {
           reply.provider === model.provider && reply.model === model.id &&
           (!reply.responseModel || reply.responseModel === model.id), 'Worker did not return a verified response.');
         const text = reply.content.filter(c => c.type === 'text').map(c => c.text).join('\n');
-        if (!text.trim()) turn.failure = 'empty_reply';
+        if (!hasText(text)) turn.failure = 'empty_reply';
         requireWorker(!turn.failure, 'Worker did not return usable text.');
         return { ...outcome(text), usage: reply.usage };
       } catch (error) {

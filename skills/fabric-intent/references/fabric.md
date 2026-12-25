@@ -16,6 +16,9 @@ Even a read can acknowledge a message or persist an index. Native and Fabric
 results differ. Check errors, exit status, truncation and terminal outcomes.
 Batch independent operations when useful. Keep large intermediate results
 local and return compact observations with enough provenance to reproduce them.
+Avoid broad scans of home, session or cache directories. If a search times out,
+restrict it by path, symbol or revision rather than repeating it unchanged.
+For necessary long checks, bound execution separately from the wait for results.
 
 ## Invent what is missing
 

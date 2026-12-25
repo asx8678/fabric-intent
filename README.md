@@ -91,7 +91,7 @@ Workers require a trusted, interactive **Pi 1.11.0** session with stock **Pi Fab
 | DeepSeek Flash | `deepseek/deepseek-flash` | `off`, `low`, `high`, `max` |
 | Gemini Neon | `google-ai-ultra/gemini-4-neon` | `low`, `medium`, `high`, `xhigh` |
 
-Run `/intent-workers status` in Pi. If `enabled` is `false`, [enable workers](#enable-workers). If it’s `true`, check the approved models and [try a review](#try-a-review-then-reuse-it). **Only if the command is missing**, choose one of these terminal commands:
+Run `/intent-workers status` in Pi. If `enabled` is `false`, [enable workers](#enable-workers). If it’s `true`, check `availability` and `routes` before you [try a review](#try-a-review-then-reuse-it). **Only if the command is missing**, choose one of these terminal commands:
 
 | Goal | Terminal command |
 | --- | --- |
@@ -105,7 +105,9 @@ The local `pi install` command registers the file in place. To undo it, run `pi 
 
 1. Run `/scoped-models` and select a subset that includes the reviewer you want. Select at least one available model and leave at least one out. This applies to startup patterns too, even if you pin a single reviewer at approval. Your Main model can be different.
 2. Run `/intent-workers enable` and check the listed models and thinking levels before confirming. To restrict approval to the example below, run `/intent-workers enable march deepseek/deepseek-flash max` **instead**.
-3. Run `/intent-workers status`. Look for `enabled: true` and your choice under `routes`. An empty `workers` list is normal until Main assigns work.
+3. Run `/intent-workers status`. `enabled: true` means a grant exists. Look for `availability: "available"` **and** your model and effort under `routes`. An empty `workers` list is normal until Main assigns work.
+
+If `routes` is empty, `unavailable` means check model availability and provider setup. `reapproval_required` means no approved selection remains: check `/scoped-models` and confirm `/intent-workers refresh` if appropriate. Refresh discards existing worker histories. A disabled grant requires `/intent-workers enable`.
 
 Approval lets Main use those reviewers for authorized tasks. It doesn’t activate the skill, authorize disclosure of private data, or set a spending budget. Provider charges can apply.
 
@@ -123,7 +125,7 @@ Both lists have three rows, but the CSV repeats `12` and omits `31`. With the or
 For task ID march, ask the same worker to recheck the corrected CSV [44, 31, 12]. Order doesn’t matter. Verify its answer. No edits.
 ```
 
-The corrected IDs should match. Compare `/intent-workers status` after each request: the worker name should stay the same and the run ID should change.
+The corrected IDs should match. Compare `/intent-workers status` after each request: the worker name should stay the same and the run ID should change. Fabric’s `Intent review · 12ab34cd` label shows the last eight characters of that run ID. Use the full ID for control.
 
 You can also steer delegation in plain language:
 
@@ -222,7 +224,7 @@ bunx skills update fabric-intent -g -y
 
 For a manual install, copy the entire [fabric-intent folder](skills/fabric-intent/) into your host’s skills directory, such as `~/.agents/skills/`.
 
-In Pi, run `/reload` and then `/skill:fabric-intent version`. This version reports `Fabric Intent v6.1.3`.
+In Pi, run `/reload` and then `/skill:fabric-intent version`. This version reports `Fabric Intent v6.1.4`.
 
 </details>
 

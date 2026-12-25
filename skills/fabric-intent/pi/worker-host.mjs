@@ -174,8 +174,13 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const reconciliation = [...(journal(ctx)?.values() ?? [])]
       .filter(row => human || ((!grant?.task || grant.task === row.task) && (!grant?.model || grant.model === row.model)))
       .map(({ task, ...receipt }) => structuredClone(receipt));
-    if (!grant) return { enabled: false, reconciliation };
-    return { enabled: true, grant: grant.id, task: grant.task, routes, reconciliation, workers: [...pool].map(([worker, s]) => ({
+    if (!grant) return { enabled: false, availability: 'disabled', reconciliation };
+    // Verification removes lost selections from the grant, but not temporarily unavailable routes.
+    const access = routes.length ? { availability: 'available' }
+      : grant.choices.length ? { availability: 'unavailable', hint: 'Check model availability and provider setup in Pi.' }
+      : { availability: 'reapproval_required',
+          hint: 'Check /scoped-models before confirming /intent-workers refresh. Refresh discards worker histories.' };
+    return { enabled: true, ...access, grant: grant.id, task: grant.task, routes, reconciliation, workers: [...pool].map(([worker, s]) => ({
       worker, boundary: s.boundary, model: s.model, thinking: s.thinking,
       ...(s.active ? { status: 'RUNNING', run: s.active.run, operation: s.active.operation,
         task: s.active.task, revision: s.active.revision } : s.last),
@@ -301,7 +306,8 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     let participant;
     try {
       participant = call.participants.register({
-        id: run, label: 'Intent review', kind: 'delegate', detached: false,
+        // Shared display only. Control always uses the full run ID, never the suffix or task metadata.
+        id: run, label: `Intent review · ${run.slice(-8)}`, kind: 'delegate', detached: false,
         // No peer steer/followUp: only a fresh, authorized assign may send another message.
         async stop() { return { confirmed: slot.active === turn && await stop(slot) }; },
       });

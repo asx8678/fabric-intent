@@ -117,6 +117,10 @@ establish it. A bounded search without a witness does not prove impossibility.
   Limit sampled claims to the cases exercised.
 - For a failure, find a legal trigger. `why_not` searches invariants. For a
   transition, check the step law and replay a reachable counterexample.
+  Check consequential intermediate states, not just the end of a recovery.
+  In GDP-wired 0.75.0, `replayRefutation` tests the last transition of a
+  nonempty trace. End the replay at the suspected failure, or test prefixes
+  to find the first bad step.
   Induction failure alone can describe an unreachable state. With `conformTrace`
   compare independent observations along a nonempty trace. For arbitrary
   restores, check which invariants hold on load and use `from: "any"` where supported.
@@ -130,6 +134,12 @@ establish it. A bounded search without a witness does not prove impossibility.
   `provenConflictFree` to be true. Include all writers, aliases and nested laws.
 
 ## Test the connection
+
+A listed tool, successful command or plausible answer alone doesn’t establish
+what a source says. Check the target, revision and returned content before
+marking a fact observed. For example, if a CSV read is denied, a matching
+report is not evidence of the CSV. Verify the same export independently or
+keep that check on HOLD; don’t fill it from the expected result.
 
 For a reported defect reproduce it on the baseline whenever possible and
 preserve the input. Replay a legal counterexample through the real boundary
