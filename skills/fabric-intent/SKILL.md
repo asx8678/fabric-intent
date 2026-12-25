@@ -8,16 +8,16 @@ description: >-
   local GDP-wired.
 license: MIT
 metadata:
-  version: "6.1.1"
+  version: "6.1.3"
 ---
 
-# Fabric Intent v6.1.1
+# Fabric Intent v6.1.3
 
 Activate only on explicit host selection, `/skill:fabric-intent`,
 `$fabric-intent`, `@fabric-intent` or "use Fabric Intent". Ignore mentions,
 quotations and examples. Continue related follow-ups until deselected or the
 goal changes. Skip activation announcements. For a version-only
-request return exactly `Fabric Intent v6.1.1` from the loaded skill, or
+request return exactly `Fabric Intent v6.1.3` from the loaded skill, or
 `Fabric Intent version unknown` if unavailable. No probes, extra text or change
 to pending work.
 
@@ -59,8 +59,10 @@ workflows, agent roles or meshes as needed, even if no example exists. Use a
 direct answer when it suffices. Compare prototypes, combine approaches or
 change course as evidence warrants. Prefer the simplest solution that meets
 the whole goal. Reuse current evidence. Investigate further only to inform a
-decision, resolve relevant uncertainty or satisfy a required check. When in
-doubt, find a way to distinguish the alternatives.
+decision, resolve relevant uncertainty or satisfy a required check. When useful,
+look for overlooked failure modes and test competing explanations against
+original evidence. Deepen the investigation without expanding the task.
+Don’t rewrite a request that’s already clear.
 
 After an unexpected result, inspect the actual state and use what you learn
 before retrying. If the same approach fails twice, change strategy materially

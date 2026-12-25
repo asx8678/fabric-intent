@@ -2,6 +2,15 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.1.3] - 2026-12-25
+
+- Check for omitted requirements and wrong implementations that pass weak tests. Show how to brief a worker after a rule change or history summary.
+- Tell workers the reply body limit. Distinguish `invalid_format` and `truncated` replies from genuine dependencies without splitting UTF-16 pairs or retrying automatically.
+- Keep unchanged reviewers running when Pi refreshes the model picker. Still revoke observed removals, changed pins and unverifiable replacements.
+- Report sanitized failure codes, HTTP status and safe provider request IDs. Keep uncertain operation records available to the originating session after disable, refresh or retirement, without retaining prompts or approval in those records.
+- Recover an unanswered question after an unsent follow-up fails. Explicitly report a reset if the previous transcript cannot be verified. Never reuse a conversation after an uncertain send.
+- Exercise the stock selector and the disabled status command in offline tests. Require recovery and reply-handling proofs in `npm run test:release`.
+
 ## [6.1.1] - 2026-12-25
 
 - Reject scopes covering every available Pi model, including startup wildcards and explicit lists. Recheck against the live catalog before each request.

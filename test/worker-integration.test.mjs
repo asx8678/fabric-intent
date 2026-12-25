@@ -22,7 +22,7 @@ async function root(t) {
   return { runtime, registry, model };
 }
 
-function response(body, answer, tokens = 250) {
+function response(body, answer, tokens = 250, finishReason = 'stop') {
   const google = body.model === 'gemini-4-neon';
   const events = google ? [
     { event_type: 'step.start', index: 0, step: { type: 'model_output' } },
@@ -30,7 +30,7 @@ function response(body, answer, tokens = 250) {
     { event_type: 'step.stop', index: 0 },
     { event_type: 'interaction.completed', interaction: { status: 'completed', id: 'ok' } },
   ] : [{ id: 'fixture', model: body.model, object: 'chat.completion.chunk', created: 1,
-    choices: [{ index: 0, delta: { role: 'assistant', content: answer }, finish_reason: 'stop' }],
+    choices: [{ index: 0, delta: { role: 'assistant', content: answer }, finish_reason: finishReason }],
     usage: { prompt_tokens: tokens, completion_tokens: 8, total_tokens: tokens + 8 } }, '[DONE]'];
   return new Response(events.map(d => `data: ${typeof d === 'string' ? d : JSON.stringify(d)}\n\n`).join(''),
     { status: 200, headers: { 'content-type': 'text/event-stream' } });
@@ -150,18 +150,27 @@ integration('grant ∩ live scope ∩ availability; no expansion, pin drift, ali
 
 integration('real Pi histories: question, resumption, independent review, no silent model switches or duplicate sends', async t => {
   const f = await fixture(t); await f.control('enable');
-  f.state.answer = 'QUESTION: Which package?';
-  const first = await f.ask(); assert.equal(first.status, 'QUESTION');
+  const order = 'O17 at 2025-04-01T03:30:00Z';
+  f.state.answer = 'QUESTION: Which outputs?';
+  const first = await f.ask({ prompt: `${order}: include in March using America/New_York?` });
+  assert.equal(first.status, 'QUESTION');
   await assert.rejects(f.ask({ replyTo: first.run, task: 'foreign' }));
   await assert.rejects(f.ask({ replyTo: first.run, operation: first.operation }));
   await assert.rejects(f.ask({ replyTo: first.run, thinking: 'high' }));
   await assert.rejects(f.ask({ replyTo: 'old' }));
-  f.state.answer = 'READY_FOR_REVIEW: check it';
-  const second = await f.ask({ replyTo: first.run, prompt: 'the root package' });
-  await f.ask({ worker: 'beta', prompt: 'fresh' });
+  f.state.answer = 'READY_FOR_REVIEW: Exclude O17 from both.';
+  const update = 'Report and CSV. UTC replaces America/New_York.';
+  const second = await f.ask({ replyTo: first.run, revision: 'r2', prompt: update });
+  const independent = `${order}: include in the March report and CSV using UTC?`;
+  await f.ask({ worker: 'beta', revision: 'r2', prompt: independent });
   assert.equal(f.sent.length, 3);
-  assert.match(JSON.stringify(f.sent[1].body), /Which package/);
-  assert.doesNotMatch(JSON.stringify(f.sent[2].body), /Which package|first marker/);
+  const resumed = f.sent[1].body.messages;
+  assert(JSON.stringify(resumed).includes(order));
+  assert.match(JSON.stringify(resumed), /Which outputs/);
+  assert(JSON.stringify(resumed.at(-1)).includes(update));
+  const fresh = JSON.stringify(f.sent[2].body);
+  assert(fresh.includes(independent));
+  assert.doesNotMatch(fresh, /Which outputs|New_York|Exclude O17/);
   for (const { request, body } of f.sent) {
     assert.equal(request.url, 'https://api.deepseek.com/chat/completions');
     assert.equal(request.headers.get('authorization'), 'Bearer synthetic');
@@ -174,7 +183,7 @@ integration('real Pi histories: question, resumption, independent review, no sil
   await f.invoke('retire', { grant: second.grant, worker: 'alpha', replyTo: second.run });
   await assert.rejects(f.ask({ replyTo: second.run }));
   await f.ask({ prompt: 'fresh' });
-  assert.doesNotMatch(JSON.stringify(f.sent.at(-1).body), /Which package/);
+  assert.doesNotMatch(JSON.stringify(f.sent.at(-1).body), /Which outputs|O17/);
 });
 
 integration('only a confirmed task, model and effort survives refresh; disclosures cannot cross histories', async t => {
@@ -201,6 +210,51 @@ integration('only a confirmed task, model and effort survives refresh; disclosur
   assert.equal(f.sent.length, 2);
 });
 
+integration('verified reply issues stay local to the latest run and permit a same-task correction', async t => {
+  for (const [model, thinking] of [[deep, 'high'], [neon, 'xhigh']]) {
+    const f = await fixture(t); await f.control('enable');
+    const route = { model, thinking };
+    f.state.answer = 'DONE: PRIVATE malformed reply';
+    const bad = await f.ask(route);
+    assert.equal(bad.status, 'BLOCKED'); assert.equal(bad.replyIssue, 'invalid_format');
+    assert.equal(bad.truncated, false); assert.doesNotMatch(bad.text, /PRIVATE/);
+    assert.equal((await f.status()).workers[0].replyIssue, 'invalid_format');
+    await assert.rejects(f.ask({ ...route, task: 'other', replyTo: bad.run }), /question/);
+    await assert.rejects(f.ask({ ...route, replyTo: bad.run, operation: bad.operation }), /duplicate/);
+    assert.equal(f.sent.length, 1);
+
+    f.state.answer = `READY_FOR_REVIEW: ${'x'.repeat(3999)}😀`;
+    const clipped = await f.ask({ ...route, replyTo: bad.run, prompt: 'Use the requested prefix.' });
+    assert.equal(clipped.status, 'BLOCKED'); assert.equal(clipped.replyIssue, 'truncated');
+    assert.equal(clipped.truncated, true); assert.equal(clipped.text, 'x'.repeat(3999));
+    await f.control('status');
+    const info = JSON.parse(f.notices.at(-1));
+    assert.equal(info.workers[0].replyIssue, 'truncated');
+    assert.deepEqual(info.reconciliation, []);
+    assert.doesNotMatch(JSON.stringify(info), /PRIVATE|xxxx/);
+    await assert.rejects(f.ask({ ...route, replyTo: bad.run }), /latest run/);
+
+    f.state.answer = `READY_FOR_REVIEW: ${'y'.repeat(4000)}`;
+    const fixed = await f.ask({ ...route, replyTo: clipped.run, prompt: 'Shorten the evidence.' });
+    assert.equal(fixed.status, 'READY_FOR_REVIEW'); assert.equal(fixed.text.length, 4000);
+    assert.equal(fixed.truncated, false); assert.equal(fixed.replyIssue, undefined);
+    assert.equal((await f.status()).workers[0].replyIssue, undefined);
+    assert.equal(f.sent.length, 3);
+  }
+});
+
+integration('a provider length stop is not a locally clipped reply', async t => {
+  const f = await fixture(t); await f.control('enable');
+  f.state.respond = () => response(f.sent.at(-1).body, 'READY_FOR_REVIEW: partial', 250, 'length');
+  await assert.rejects(f.ask(), /output_limit.*reconcile/);
+  const state = await f.status();
+  assert.equal(state.reconciliation[0].code, 'output_limit');
+  assert.equal(state.workers[0].status, 'RECONCILE');
+  assert.equal(state.workers[0].replyIssue, undefined);
+  await assert.rejects(f.ask({ replyTo: state.workers[0].run }), /quarantined/);
+  assert.equal(f.sent.length, 1);
+});
+
 integration('every offered thinking level serializes without clamping on a real Pi turn', async t => {
   const f = await fixture(t);
   delete f.ctx.scopedModels[1].thinkingLevel;
@@ -214,6 +268,10 @@ integration('every offered thinking level serializes without clamping on a real 
     const reply = await f.ask({ model, thinking, worker: randomUUID() });
     assert.equal(reply.status, 'READY_FOR_REVIEW');
     const { body } = f.sent.at(-1);
+    const instructions = model === neon ? body.system_instruction : body.messages[0].content;
+    assert.match(instructions, /4000 UTF-16 code units/);
+    for (const prefix of ['QUESTION:', 'BLOCKED:', 'READY_FOR_REVIEW:']) assert(instructions.includes(prefix));
+    assert.equal(model === neon ? body.generation_config.max_output_tokens : body.max_tokens, 4096);
     if (model === neon) assert.equal(body.generation_config.thinking_level, thinking);
     else if (thinking === 'off') assert.equal(body.thinking.type, 'disabled');
     else assert.equal(body.reasoning_effort, thinking);
@@ -249,7 +307,8 @@ integration('native threshold summary uses the same guarded path and can be revo
     // Pi retains the most recent 20,000 estimated tokens. Supply enough real text
     // to cross that cutoff, independently of the provider-reported usage threshold.
     const prompt = 'prior history '.repeat(2200);
-    let first = await f.ask({ prompt });
+    const order = 'O17 at 2025-04-01T03:30:00Z';
+    let first = await f.ask({ prompt: `${order}: March in America/New_York, report and CSV. ${prompt}` });
     for (let i = 0; i < 3; i++) first = await f.ask({ replyTo: first.run, prompt });
     const before = f.sent.length;
     const reg = f.ctx.modelRegistry, getAuth = reg.getApiKeyAndHeaders.bind(reg);
@@ -259,6 +318,8 @@ integration('native threshold summary uses the same guarded path and can be revo
       if (++n === 2 && deny) f.ctx.scopedModels = [];
       return auth;
     };
+    // The synthetic summary retains the old zone but loses the order and the two outputs.
+    f.state.answer = 'READY_FOR_REVIEW: Earlier cutoff: America/New_York.';
     f.state.tokens = f.model(deep).contextWindow - 100;
     const second = f.ask({ replyTo: first.run, prompt: 'latest '.repeat(4000) });
     if (deny) await assert.rejects(second);
@@ -267,11 +328,18 @@ integration('native threshold summary uses the same guarded path and can be revo
     assert.equal(f.sent.length - before, deny ? 1 : 2);
     if (completed) {
       assert.match(JSON.stringify(f.sent.at(-1).body), /conversation to summarize/);
+      assert.deepEqual(completed.requests.map(r => r.phase), ['primary', 'summary']);
       f.state.tokens = 100;
-      const next = await f.ask({ task: 'next', replyTo: completed.run, prompt: 'second task' });
+      const next = await f.ask({ task: 'next', replyTo: completed.run, revision: 'march-r2', prompt: 'Recheck.' });
       assert.equal(next.status, 'READY_FOR_REVIEW');
-      assert.match(JSON.stringify(f.sent.at(-1).body), /second task/);
-      assert.match(JSON.stringify(f.sent.at(-1).body), /summary|summarized/i);
+      const thin = JSON.stringify(f.sent.at(-1).body);
+      assert.match(thin, /summary|summarized/i);
+      assert.match(thin, /America\/New_York/);
+      assert.doesNotMatch(thin, /march-r2|O17|report and CSV/);
+      const amended = `UTC replaces New York. ${order}: include in March report and CSV?`;
+      await f.ask({ task: 'next', replyTo: next.run, revision: 'march-r2', prompt: amended });
+      assert(JSON.stringify(f.sent.at(-1).body.messages.at(-1)).includes(amended));
+      assert.equal(f.sent.length - before, 4);
     }
   }
 });
@@ -296,6 +364,9 @@ integration('late replies after model drift, withdrawal or live scope loss canno
     await closing;
     assert.equal(f.sent.length, 1);
     assert(!f.settled.some(s => s.status === 'completed'));
+    await f.control('status');
+    const [record] = JSON.parse(f.notices.at(-1)).reconciliation;
+    assert.equal(record.code, { model: 'model_mismatch', withdraw: 'revoked', scope: 'scope_lost' }[reason]);
   }
 });
 
@@ -350,9 +421,180 @@ integration('stop aborts the transfer and keeps an uncertain request out of the 
   const stop = participant.stop();
   await rejected;
   assert.deepEqual(await stop, { confirmed: true });
-  assert.deepEqual((await f.status()).workers, [{ ...running, status: 'RECONCILE' }]);
+  const stopped = await f.status();
+  assert.deepEqual(stopped.workers, [{ ...running, status: 'RECONCILE' }]);
+  assert.equal(stopped.reconciliation[0].code, 'cancelled');
   await assert.rejects(f.ask(), /quarantined/);
   assert.equal(f.sent.length, 1);
+});
+
+integration('post-send failures retain distinct, nonsecret receipts on both exact routes', async t => {
+  for (const [model, thinking] of [[deep, 'max'], [neon, 'xhigh']]) {
+    const f = await fixture(t); await f.control('enable');
+    const options = { model, thinking };
+    assert.equal((await f.ask({ ...options, worker: 'healthy' })).status, 'READY_FOR_REVIEW');
+    for (const [code, status] of [['authentication', 401], ['rate_limit', 429], ['provider_error', 503],
+      ['transport', undefined], ['empty_reply', 200]]) {
+      const operation = `offline-${code}`;
+      f.state.respond = async () => {
+        if (!status) throw Error('PRIVATE error');
+        const res = status === 200 ? response(f.sent.at(-1).body, '') : new Response('PRIVATE body', { status });
+        res.headers.set(model === deep ? 'x-request-id' : 'x-goog-request-id', 'req-123');
+        res.headers.set('authorization', 'Bearer PRIVATE');
+        return res;
+      };
+      const before = f.sent.length;
+      await assert.rejects(f.ask({ ...options, operation, worker: code }), error => {
+        assert.match(error.message, new RegExp(code)); assert.match(error.message, /reconcile/);
+        assert.doesNotMatch(error.message, /PRIVATE|synthetic/); return true;
+      });
+      const state = await f.status();
+      const entry = state.reconciliation.find(row => row.operation === operation);
+      assert.deepEqual(entry, { operation, run: state.workers.find(w => w.operation === operation).run, model,
+        code, status: 'RECONCILE', requests: [{ phase: 'primary', ...(status ? { httpStatus: status, requestId: 'req-123' } : {}) }] });
+      assert.doesNotMatch(JSON.stringify(state), /PRIVATE|synthetic/);
+      await assert.rejects(f.ask({ ...options, worker: code }), /quarantined/);
+      assert.equal(f.sent.length, before + 1);
+    }
+    for (const id of ['Bearer PRIVATE', 'synthetic', 'sk-PRIVATE', 'x'.repeat(160), 'PRIVATE,second']) {
+      f.state.respond = () => new Response('', { status: 403, headers: { 'x-request-id': id } });
+      await assert.rejects(f.ask({ ...options, worker: randomUUID() }), /reconcile/);
+      assert.equal((await f.status()).reconciliation.at(-1).requests[0].requestId, undefined);
+    }
+  }
+});
+
+integration('pre-send continuation failure keeps the question, not the failed prompt', async t => {
+  for (const mode of ['registration', 'credentials', 'throw', 'google']) {
+    const f = await fixture(t); await f.control('enable');
+    const route = mode === 'google' ? { model: neon, thinking: 'xhigh' } : {};
+    f.state.answer = 'QUESTION: Which version?';
+    const first = await f.ask(route);
+    const call = f.call(), reg = f.ctx.modelRegistry, get = reg.getApiKeyAndHeaders.bind(reg);
+    if (mode === 'registration') call.participants.register = () => { throw Error('PRIVATE registry'); };
+    else reg.getApiKeyAndHeaders = async () => {
+      if (mode === 'throw') throw Error('PRIVATE credentials');
+      return { ok: false };
+    };
+    const failed = await f.args({ ...route, operation: 'not-sent', replyTo: first.run, prompt: 'discard-this-attempt' });
+    await assert.rejects(f.invoke('assign', failed, call), error => {
+      assert.match(error.message, /preserved/); assert.doesNotMatch(error.message, /PRIVATE/); return true;
+    });
+    reg.getApiKeyAndHeaders = get;
+    const state = await f.status();
+    assert.equal(f.sent.length, 1); assert.equal(state.workers[0].status, 'QUESTION');
+    assert.equal(state.workers[0].run, first.run); assert.deepEqual(state.reconciliation, []);
+    await assert.rejects(f.invoke('assign', failed), /duplicate/);
+    await assert.rejects(f.ask({ ...route, task: 'other', replyTo: first.run }), /question/);
+    f.state.answer = 'READY_FOR_REVIEW: checked';
+    const answer = await f.ask({ ...route, replyTo: first.run, prompt: 'version two' });
+    assert.equal(answer.status, 'READY_FOR_REVIEW'); assert.equal(f.sent.length, 2);
+    const wire = JSON.stringify(f.sent.at(-1).body);
+    assert.match(wire, /Which version/); assert.match(wire, /version two/); assert.doesNotMatch(wire, /discard-this-attempt/);
+  }
+});
+
+integration('failed rollback explicitly resets the conversation; no unsent input survives', async t => {
+  const f = await fixture(t); await f.control('enable');
+  f.state.answer = 'QUESTION: original question';
+  const first = await f.ask();
+  const reg = f.ctx.modelRegistry, get = reg.getApiKeyAndHeaders.bind(reg);
+  reg.getApiKeyAndHeaders = async () => ({ ok: false });
+  const rollback = t.mock.method(sdk.AgentSession.prototype, 'navigateTree', async () => ({ cancelled: true }));
+  await assert.rejects(f.ask({ replyTo: first.run, prompt: 'abandoned input' }), /Conversation reset; start fresh/);
+  assert.equal(rollback.mock.callCount(), 1);
+  reg.getApiKeyAndHeaders = get;
+  await assert.rejects(f.ask({ replyTo: first.run }), /no longer exists/);
+  await f.ask({ prompt: 'new question' });
+  assert.equal(f.sent.length, 2);
+  assert.doesNotMatch(JSON.stringify(f.sent.at(-1).body), /original question|abandoned input/);
+});
+
+integration('retirement and reapproval do not grant access to another task’s receipts', async t => {
+  const f = await fixture(t); await f.control('enable job');
+  f.state.respond = async () => { throw Error('lost response'); };
+  await assert.rejects(f.ask({ operation: 'lost-followup' }), /reconcile/);
+  const state = await f.status();
+  await f.invoke('retire', { grant: state.grant, worker: 'alpha', replyTo: state.workers[0].run });
+  assert.deepEqual((await f.status()).reconciliation, state.reconciliation);
+  await f.control('refresh other');
+  assert.deepEqual((await f.status()).reconciliation, []);
+  await f.control('status');
+  assert.deepEqual(JSON.parse(f.notices.at(-1)).reconciliation, state.reconciliation);
+  assert.equal(f.sent.length, 1);
+});
+
+integration('stock selector refresh without edits preserves both reviews; deselection cancels only one', async t => {
+  const f = await fixture(t);
+  delete f.ctx.scopedModels[1].thinkingLevel; // interactive selections use the unpinned default
+  await f.control('enable');
+  const entered = Promise.withResolvers(), release = Promise.withResolvers(), refreshed = Promise.withResolvers();
+  f.state.respond = async request => {
+    if (f.sent.length === 2) entered.resolve();
+    await release.promise;
+    return response(f.sent.find(s => s.request === request).body, 'READY_FOR_REVIEW: ok');
+  };
+  const settled = Promise.allSettled([f.ask(), f.ask({ worker: 'beta', model: neon, thinking: 'xhigh' })]);
+  await entered.promise;
+  const signal = id => f.sent.find(s => s.body.model === id).request.signal;
+  let panel;
+  try {
+    sdk.initTheme('dark', false);
+    const original = f.ctx.scopedModels;
+    sdk.InteractiveMode.prototype.showModelsSelector.call({
+      settingsManager: sdk.SettingsManager.inMemory(), ui: { requestRender() {} }, updateAvailableProviderCount() {},
+      showSelector(factory) { panel = factory(() => {}); },
+      session: { modelRuntime: f.runtime, scopedModels: original,
+        setScopedModels(next) { f.ctx.scopedModels = next; refreshed.resolve(); } },
+    });
+    await Promise.race([refreshed.promise, delay(2000, null, { ref: false }).then(() => assert.fail('selector refresh timed out'))]);
+    assert.notEqual(f.ctx.scopedModels[0], original[0]);
+    assert.equal((await f.status()).routes.length, 2);
+    panel.component.callbacks.onChange([neon]);
+    await assert.rejects(delay(2000, null, { signal: signal('deepseek-flash') }), { name: 'AbortError' });
+    assert(!signal('gemini-4-neon').aborted);
+    panel.component.callbacks.onChange([deep, neon]);
+    assert.deepEqual((await f.status()).routes.map(r => r.model), [neon]);
+  } finally { panel?.dispose(); release.resolve(); }
+  const [d, g] = await settled;
+  assert.equal(d.status, 'rejected'); assert.equal(g.value?.status, 'READY_FOR_REVIEW');
+});
+
+integration('reconciliation survives loss of authority in the same root only', async t => {
+  for (const loss of ['empty', 'all', 'disable', 'refresh']) {
+    const f = await fixture(t); await f.control('enable');
+    const scope = f.ctx.scopedModels, owner = f.ctx.sessionManager;
+    const entered = Promise.withResolvers();
+    f.state.respond = req => new Promise((_, reject) => {
+      req.signal.addEventListener('abort', () => reject(req.signal.reason), { once: true }); entered.resolve();
+    });
+    const operation = `lost-${loss}`;
+    const stopped = assert.rejects(f.ask({ operation, prompt: 'PRIVATE prompt' }), /reconcile/);
+    await entered.promise;
+    const live = await f.status();
+    if (loss === 'empty' || loss === 'all') {
+      f.ctx.scopedModels = loss === 'empty' ? [] : f.ctx.modelRegistry.getAvailable().map(model => ({ model }));
+      f.host.revalidate({}, f.ctx);
+    } else await f.control(loss);
+    await stopped;
+    await f.control('status');
+    const info = JSON.parse(f.notices.at(-1));
+    assert.equal(info.enabled, loss === 'refresh');
+    assert.equal(info.reconciliation.length, 1);
+    assert.deepEqual(info.reconciliation[0], { operation, run: live.workers[0].run, model: deep, status: 'RECONCILE',
+      code: 'revoked', requests: [{ phase: 'primary' }] });
+    assert(!JSON.stringify(info).includes(live.grant)); assert(!JSON.stringify(info).includes('PRIVATE'));
+    f.ctx.scopedModels = scope;
+    if (!info.enabled) { await assert.rejects(f.status()); await f.control('enable'); }
+    assert.deepEqual((await f.status()).reconciliation, info.reconciliation);
+    await assert.rejects(f.ask({ operation }), /duplicate/);
+    assert.equal(f.sent.length, 1);
+    await f.control('disable');
+    f.ctx.sessionManager = { ...owner }; await f.control('status');
+    assert.deepEqual(JSON.parse(f.notices.at(-1)).reconciliation, []);
+    f.ctx.sessionManager = owner; owner.getSessionId = () => 'other'; await f.control('status');
+    assert.deepEqual(JSON.parse(f.notices.at(-1)).reconciliation, []);
+  }
 });
 
 integration('one-shot transport denies rewrites, hidden retries, redirects and unapproved tools', async t => {
@@ -361,7 +603,7 @@ integration('one-shot transport denies rewrites, hidden retries, redirects and u
   const route = catalog({ modelRegistry: registry }).find(r => r.key === deep);
   const body = { stream: true, model: route.model.id, thinking: { type: 'enabled' }, reasoning_effort: 'max' };
   const options = changes => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, ...changes }) });
-  const turn = { registry, thinking: 'max', sends: 0, check() {}, signal: new AbortController().signal };
+  const turn = { registry, thinking: 'max', requests: [], check() {}, signal: new AbortController().signal };
   const seen = [];
   const create = () => sender(turn, route, req => seen.push(req));
   for (const mutation of [{ model: 'deepseek-v4-pro' }, { reasoning_effort: 'low' }, { thinking: { type: 'disabled' } }, { tools: [{}] }]) {
@@ -374,6 +616,7 @@ integration('one-shot transport denies rewrites, hidden retries, redirects and u
   await assert.rejects(valid(route.endpoint, options()), /retry/);
   assert.equal(seen.length, 1);
   assert.equal(seen[0].redirect, 'error');
+  assert.deepEqual(turn.requests, [{ phase: 'primary' }]);
 });
 
 integration('independent workers can run concurrently and cannot claim completion', async t => {
@@ -444,6 +687,8 @@ test('installed Fabric executes a guarded review through its own tool and reject
       (sent.length === 2 ? entered : scopeEdit).resolve(req);
       return new Promise((_, reject) => req.signal.addEventListener('abort', () => reject(req.signal.reason), { once: true }));
     }
+    if (sent.length === 4) return new Response('PRIVATE', { status: 429, headers: { 'x-request-id': 'pi-trace-4' } });
+    if (sent.length === 5) return response(body, 'DONE: PRIVATE malformed reply');
     return response(body, 'READY_FOR_REVIEW: fixture result');
   };
   const settingsManager = sdk.SettingsManager.inMemory({ cacheWarming: 'off' });
@@ -483,6 +728,7 @@ test('installed Fabric executes a guarded review through its own tool and reject
   }
   assert.match(await execute(deep), /fixture result/);
   assert.equal(sent.length, 1);
+  assert.match(sent[0].messages[0].content, /4000 UTF-16 code units/);
   const launched = await execute(deep, true);
   assert.match(launched, /background|task/i);
   const pending = await entered.promise;
@@ -503,6 +749,26 @@ test('installed Fabric executes a guarded review through its own tool and reject
   assert.match(rejected, /no longer authorized/i);
   assert.equal(sent.length, 3);
   assert.equal(session.model.id, 'gemini-4-neon');
+  session.setScopedModels([{ model: model(deep), thinkingLevel: 'max' }]);
+  await session.prompt('/intent-workers refresh');
+  const refusal = await execute(deep).catch(e => e.message);
+  assert.match(refusal, /rate_limit/); assert.doesNotMatch(refusal, /PRIVATE/);
+  assert.equal(sent.length, 4);
+  const malformed = await execute(deep);
+  assert.match(malformed, /invalid_format/); assert.doesNotMatch(malformed, /PRIVATE/);
+  await session.prompt('/intent-workers status');
+  const latest = JSON.parse(notices.at(-1)).workers.find(w => w.replyIssue === 'invalid_format');
+  assert.equal(latest.status, 'BLOCKED'); assert.equal(latest.text, undefined);
+  assert.equal(sent.length, 5);
+  await session.prompt('/intent-workers disable');
+  await session.prompt('/intent-workers status');
+  const disabled = JSON.parse(notices.at(-1));
+  assert.equal(disabled.enabled, false);
+  assert.deepEqual(disabled.reconciliation.map(row => row.code), ['cancelled', 'scope_lost', 'rate_limit']);
+  assert.equal(disabled.reconciliation.at(-1).requests[0].requestId, 'pi-trace-4');
+  assert.doesNotMatch(JSON.stringify(disabled), /PRIVATE|synthetic/);
+  await session.prompt('/intent-workers enable');
+  assert.match(notices.at(-1), /workers enabled/);
   await runner.emit({ type: 'session_before_fork', entryId: 'synthetic' });
   await session.prompt('/intent-workers status');
   assert.match(notices.at(-1), /"enabled": false/);

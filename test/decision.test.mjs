@@ -17,6 +17,20 @@ test('independent observations must be complete and distinct before a mismatch i
   assert.equal(evaluate(both, [row, { ...report, ref: row.ref }]), 'HOLD');
 });
 
+test('a changed March cutoff requires current, separate report and CSV observations', () => {
+  // 2025-04-01T03:30Z is still March in New York, but not in UTC.
+  const utc = { ...plan, contract: 'march-utc', revision: '2', requirements: ['csv', 'report'],
+    checks: ['csv', 'report'].map(id => ({ rid: id, id, source: id, expected: 'exclude O17' })) };
+  const [csv, report] = utc.checks.map(({ rid, id, source }) => ({ ...row, rid, id, source,
+    contract: utc.contract, revision: utc.revision, ref: `r2-${id}`, actual: 'exclude O17' }));
+  assert.equal(evaluate(utc, [csv, { ...report, contract: 'march-ny' }]), 'HOLD');
+  assert.equal(evaluate(utc, [csv, { ...report, revision: '1' }]), 'HOLD');
+  assert.equal(evaluate(utc, [csv]), 'HOLD');
+  assert.equal(evaluate({ ...utc, checks: utc.checks.slice(0, 1) }, [csv]), 'HOLD');
+  assert.equal(evaluate(utc, [csv, report].map(r => ({ ...r, actual: 'include O17' }))), 'REVISE');
+  assert.equal(evaluate(utc, [csv, report]), 'ACCEPT');
+});
+
 test('text must contain something besides whitespace, control and format characters', () => {
   for (const value of [null, 42, '', ' \t\u0000\u200b']) assert.equal(hasText(value), false);
   assert.equal(hasText('ok\u0000'), true);

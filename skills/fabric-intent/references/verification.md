@@ -25,8 +25,15 @@ and a separate law for a known defect.
 Before observing results, give each requirement a checkable outcome and an
 authoritative source. Include refused cases and unchanged consumers. Keep
 different outputs and mandatory independent reviews as separate checks.
-Pin the target, inputs, contract and revision. Change the contract ID when
-scope or expectations change. Recheck affected claims on the final revision.
+Compare the checks as a whole with the original request and its amendments,
+not just the latest plan or one worker’s brief. A missing report observation
+means HOLD, but dropping the report from the plan as well can hide the gap.
+Main owns coverage across assignments. Pin the target, inputs, contract and
+revision. Change the contract ID when scope or expectations change. Recheck
+affected claims on the final revision.
+
+Ask: **What materially wrong behavior could pass every check?** Use a case
+that distinguishes it from a valid implementation.
 
 ## Use local GDP-wired
 
@@ -45,37 +52,53 @@ Running imported code or checking a workspace needs its own authority.
 Document abstractions such as saturating subtraction, rounding or excluded
 restored states. Check supporting invariants and assumptions independently.
 
+For a monthly cap, staying within the limit and never decreasing usage also
+allow rejecting everything, refusing an exact fit or clamping an oversized
+addition. Require valid additions to succeed in full and oversized additions
+to fail without changing usage. If callers see a success flag, check it too.
+
 Verified example (`gdp-wired` 0.75.0, runnable with Bun or Node via ESM):
 
 ```js
-import { rule, nat, when, proveSteps } from 'gdp-wired';
+import { all, bool, nat, proveSteps, replayRefutation, rule, when } from 'gdp-wired';
 
-const cap = rule('monthly_cap')
-  .params({ limit: nat })
-  .inputs({ delta: nat })
-  .state({ used: 0 })
-  .step(({ limit, delta, used }) => ({
-    used: when(used.plus(delta).atMost(limit), used.plus(delta), used),
-  }));
+function checkCap(name, fits) {
+  const cap = rule(name)
+    .params({ limit: nat }).inputs({ delta: nat })
+    .state({ used: 0, accepted: bool.from(false) })
+    .step(({ limit, delta, used }) => {
+      const total = used.plus(delta);
+      const accepted = fits(total, limit);
+      return { used: when(accepted, total, used), accepted };
+    });
 
-const bounded = cap.law('used_within_limit', ({ used, limit }) => used.atMost(limit));
-const monotonic = cap.stepLaw('used_never_decreases', (prev, next) => next.used.atLeast(prev.used));
+  // State the contract in terms of remaining capacity, not the candidate's decision.
+  const laws = [cap.law('within_limit', x => x.used.atMost(x.limit))];
+  const steps = [
+    cap.stepLaw('never_decrease', (x, y) => y.used.atLeast(x.used)),
+    cap.stepLaw('apply_in_full', (x, y) => all(y.accepted, y.used.eq(x.used.plus(x.delta))),
+      x => x.delta.atMost(x.limit.minus(x.used))),
+    cap.stepLaw('refuse_unchanged', (x, y) => all(y.accepted.not(), y.used.eq(x.used)),
+      x => x.delta.gt(x.limit.minus(x.used))),
+  ];
+  return { cap, laws, steps, verdict: proveSteps(cap, laws, steps, { from: 'any' }) };
+}
 
-const ok = proveSteps(cap, [bounded], [monotonic], { from: 'any' });
+const { verdict: ok } = checkCap('monthly_cap', (total, limit) => total.atMost(limit));
 if (ok.checked !== true || ok.proven !== true || ok.assumes) throw Error('Unproved cap');
 
-// Remove the guard. A failed induction step alone is not a reachable defect.
-const buggy = rule('monthly_cap_buggy')
-  .params({ limit: nat })
-  .inputs({ delta: nat })
-  .state({ used: 0 })
-  .step(({ delta, used }) => ({ used: used.plus(delta) }));
-const bound = buggy.law('used_within_limit', ({ used, limit }) => used.atMost(limit));
-const bad = proveSteps(buggy, [bound], [], { from: 'any' });
-if (bad.proven || !bad.run?.trace.length) throw Error('No reachable counterexample');
-const total = bad.run.trace.reduce((sum, { delta }) => sum + delta, 0);
-if (total <= bad.run.params.limit) throw Error('Trace did not exceed the cap');
+// A failed induction step alone is not a reachable defect. Replay 0 → 8 → exact fit.
+const bad = checkCap('strict_cap', (total, limit) => total.lt(limit));
+const trace = [{ delta: 8 }, { delta: 2 }];
+if (bad.verdict.proven || !replayRefutation(bad.cap, bad.laws, bad.steps, { limit: 10 }, trace, 10)) {
+  throw Error('Expected a reachable exact-fit failure');
+}
 ```
+
+Independently start the real consumer at 8 of 10 for each check: +1 succeeds
+at 9, +2 succeeds at 10, +3 fails and leaves 8. The first case catches a rule
+that accepts **only** exact fits. Check the returned status and stored usage
+separately; a correct total can hide an incorrect failure response.
 
 Match each required statement to the actual subject, revision, method,
 domain, law body and assumptions. Require nonempty coverage and both

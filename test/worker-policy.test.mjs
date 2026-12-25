@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { authorized, capture, checkAssignment, liveChoices, outcome } from '../skills/fabric-intent/pi/worker-policy.mjs';
+import { authorized, capture, checkAssignment, liveChoices, outcome, REPLY_BODY_LIMIT } from '../skills/fabric-intent/pi/worker-policy.mjs';
 
 function setup() {
   const model = { provider: 'red', id: 'org/sample-v1', api: 'red', baseUrl: 'https://red.invalid' };
@@ -42,6 +42,30 @@ test('empty, duplicate, corrupted, stale and reconstructed permissions are refus
   assert.deepEqual(liveChoices(grant, ctx, catalog), []);
 });
 
+test('a rebuilt entry needs the current registered model, exact pin and an unbroken observed grant', () => {
+  for (const mutation of ['none', 'pin', 'clone', 'swapped', 'header', 'endpoint', 'removal']) {
+    const { ctx, model, catalog } = setup();
+    ctx.modelRegistry.find = () => model;
+    ctx.scopedModels[0].thinkingLevel = 'high';
+    const grant = capture(ctx, catalog);
+    const restored = { model, thinkingLevel: 'high' };
+    ctx.scopedModels = [{ ...restored }];
+    if (mutation === 'pin') ctx.scopedModels[0].thinkingLevel = 'low';
+    if (mutation === 'clone') ctx.scopedModels[0].model = { ...model };
+    if (mutation === 'swapped') {
+      ctx.scopedModels = grant.scope;
+      ctx.scopedModels[0].model = { ...model };
+    }
+    if (mutation === 'header') ctx.scopedModels[0].model = { ...model, headers: { foo: 'bar' } };
+    if (mutation === 'endpoint') ctx.scopedModels[0].model = { ...model, baseUrl: 'https://other.invalid' };
+    if (mutation === 'removal') ctx.scopedModels = [{ model: ctx.modelRegistry.getAvailable()[1] }];
+    const expected = mutation === 'none' ? 1 : 0;
+    assert.equal(liveChoices(grant, ctx, catalog).length, expected);
+    ctx.scopedModels = [restored];
+    assert.equal(liveChoices(grant, ctx, catalog).length, expected);
+  }
+});
+
 test('a proper subset is measured by available provider/id pairs, not scope length or worker limits', () => {
   const { ctx, model, key, catalog } = setup();
   const [red, blue] = ctx.modelRegistry.getAvailable();
@@ -72,10 +96,118 @@ test('worker output cannot declare completion, displace a question, or join a st
   for (const flag of ['active', 'retiring', 'uncertain']) assert.throws(() => checkAssignment(args, { ...slot, [flag]: true }));
 });
 
+test('only the parsed reply body counts toward the UTF-16 limit', () => {
+  const exact = 'x'.repeat(4000);
+  for (const status of ['QUESTION', 'BLOCKED', 'READY_FOR_REVIEW']) {
+    assert.deepEqual(outcome(`  ${status}:\n${exact} `), { status, text: exact });
+    assert.deepEqual(outcome(`${status}: ${exact}x`), { status: 'BLOCKED', replyIssue: 'truncated', text: exact });
+  }
+  const pairAtEdge = '😀'.repeat(2000);
+  assert.equal(outcome(`READY_FOR_REVIEW: ${pairAtEdge}!`).text, pairAtEdge);
+  const prefix = 'x'.repeat(3999);
+  assert.deepEqual(outcome(`READY_FOR_REVIEW: ${prefix}😀`),
+    { status: 'BLOCKED', replyIssue: 'truncated', text: prefix });
+});
+
+test('a genuine dependency cannot be confused with a format diagnostic', () => {
+  for (const raw of ['DONE: PRIVATE', 'QUESTION:   ', 'ready_for_review: PRIVATE', 'x'.repeat(4001)]) {
+    const invalid = outcome(raw);
+    assert.equal(invalid.status, 'BLOCKED');
+    assert.equal(invalid.replyIssue, 'invalid_format');
+    assert.doesNotMatch(invalid.text, /PRIVATE|xxxx/);
+    assert.deepEqual(outcome(`BLOCKED: ${invalid.text}`), { status: 'BLOCKED', text: invalid.text });
+  }
+});
+
 // Specification for one immutable send (each primary or summary). This is not a proof of Pi or a remote service.
 // Each bit represents a trusted observation at the final send/reply boundary. Host tests
 // separately establish what the observations mean and that refusal causes no outbound call.
 const proof = await import('gdp-wired').catch(e => { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; });
+
+// Model the SDK stop and the parser result separately. kept counts original body
+// units, not diagnostic text. split means the cut would divide a surrogate pair.
+test('GDP: uncertain sends take precedence over reply diagnostics and clipping', {
+  tags: ['gdp-reply'], skip: proof ? false : 'HOLD: local GDP-wired required',
+}, () => {
+  const { rule, nat, bool, all, any, when, yes, proveSteps, auditRule, replayRefutation } = proof;
+  for (const defect of ['none', 'early', 'edge', 'split', 'promote', 'nonproposal']) {
+    const r = rule(`reply_${defect}`)
+      .inputs({ stop: bool, nonempty: bool, parsed: bool, proposal: bool, units: nat, split: bool })
+      .state({ reconcile: bool.from(false), malformed: bool.from(false), clipped: bool.from(false),
+        ready: bool.from(false), kept: 0 })
+      .step(x => {
+        const complete = all(defect === 'early' ? yes : x.stop, x.nonempty);
+        const limit = defect === 'edge' ? REPLY_BODY_LIMIT - 1 : REPLY_BODY_LIMIT;
+        const body = all(complete, x.parsed), over = x.units.gt(limit);
+        const cut = defect === 'split' ? limit : when(x.split, limit - 1, limit);
+        const invalid = defect === 'nonproposal' ? x.proposal.not() : x.parsed.not();
+        return { reconcile: complete.not(), malformed: all(complete, invalid), clipped: all(body, over),
+          ready: all(body, x.proposal, defect === 'promote' ? yes : over.not()),
+          kept: when(body, when(over, cut, x.units), 0) };
+      });
+    const parsed = x => all(x.stop, x.nonempty, x.parsed);
+    const steps = [
+      r.stepLaw('uncertain_first', (x, y) => y.reconcile.iff(any(x.stop.not(), x.nonempty.not()))),
+      r.stepLaw('format_only', (x, y) => y.malformed.iff(all(x.stop, x.nonempty, x.parsed.not()))),
+      r.stepLaw('over_limit', (x, y) => y.clipped.iff(all(parsed(x), x.units.atLeast(4001)))),
+      r.stepLaw('complete_proposal', (x, y) => y.ready.iff(all(parsed(x), x.proposal, x.units.atMost(4000)))),
+      r.stepLaw('no_raw_invalid', (x, y) => y.kept.eq(0), x => parsed(x).not()),
+      r.stepLaw('exact_body', (x, y) => y.kept.eq(x.units), x => all(parsed(x), x.units.atMost(4000))),
+      r.stepLaw('safe_cut', (x, y) => y.kept.eq(when(x.split, 3999, 4000)), x => all(parsed(x), x.units.gt(4000))),
+    ];
+    const v = proveSteps(r, [], steps, { from: 'any' });
+    const sample = { stop: Number(defect !== 'early'), nonempty: 1, parsed: 1,
+      proposal: Number(defect !== 'nonproposal'), units: defect === 'nonproposal' ? 10 : defect === 'edge' ? 4000 : 4001,
+      split: Number(defect === 'split') };
+    const refuted = replayRefutation(r, [], steps, {}, [sample], 4001);
+    if (defect === 'none') {
+      assert(v.checked === true && v.proven === true && !v.assumes && !refuted);
+      assert(auditRule(r, [], { stepLaws: steps }).clean);
+    } else assert(!v.proven && refuted, defect);
+  }
+});
+
+test('GDP: trusted refresh, root-private receipts and recoverable follow-ups', {
+  tags: ['gdp-recovery'], skip: proof ? false : 'HOLD: local GDP-wired required',
+}, () => {
+  const { rule, nat, bool, all, any, when, yes, proveSteps, auditRule } = proof;
+  // A single grant and operation. Pi/transport tests establish the input observations.
+  for (const defect of ['none', 'revive', 'drop', 'leak', 'dirty', 'erase']) {
+    const r = rule(`recovery_${defect}`).inputs({ sameRoot: bool, exact: bool, original: bool, registered: bool,
+      live: bool, sent: bool, failed: bool, waiting: bool, clean: bool, op: nat, code: nat })
+      .state({ lost: bool.from(false), available: bool.from(false), visible: bool.from(false),
+        operation: 0, reason: 0, resume: bool.from(false) })
+      .flags(x => ({ eligible: all(x.live, x.sameRoot, x.exact, any(x.original, x.registered)),
+        show: all(x.failed, x.sent, defect === 'leak' ? yes : x.sameRoot, defect === 'drop' ? x.live : yes) }))
+      .step(x => ({ lost: any(x.lost, x.eligible.not()),
+        available: all(x.eligible, defect === 'revive' ? yes : x.lost.not()), visible: x.show,
+        operation: when(x.show, x.op, 0), reason: when(x.show, defect === 'erase' ? 0 : x.code, 0),
+        resume: all(x.waiting, x.failed, x.eligible, x.lost.not(), x.sent.not(), defect === 'dirty' ? yes : x.clean) }));
+    const steps = [
+      r.stepLaw('observed_loss_sticks', (x, y) => y.available.iff(y.lost.not())),
+      r.stepLaw('keep_trusted_route', (x, y) => y.available, x => all(x.lost.not(), x.sameRoot, x.live, x.exact, x.registered)),
+      r.stepLaw('no_other_root', (x, y) => y.visible.not(), x => x.sameRoot.not()),
+      r.stepLaw('keep_receipt', (x, y) => all(y.visible, y.operation.eq(x.op), y.reason.eq(x.code)), x => all(x.sent, x.failed, x.sameRoot)),
+      r.stepLaw('resume_only_clean_unsent', (x, y) => y.resume.iff(all(x.failed, x.waiting, y.available, x.clean, x.sent.not()))),
+    ];
+    const v = proveSteps(r, [], steps, { from: 'any' });
+    if (defect === 'none') {
+      assert(v.checked === true && v.proven === true && !v.assumes);
+      assert(auditRule(r, [], { stepLaws: steps }).clean);
+    } else {
+      // Replay explicit legal traces: a failed induction step alone is not evidence of reachability.
+      const clean = { sameRoot: 1, exact: 1, original: 0, registered: 1, live: 1, sent: 0,
+        failed: 1, waiting: 1, clean: 1, op: 1, code: 1 };
+      const traces = {
+        revive: [{ ...clean, live: 0 }, clean], drop: [{ ...clean, sent: 1, live: 0 }],
+        leak: [{ ...clean, sent: 1, sameRoot: 0 }], dirty: [{ ...clean, clean: 0 }], erase: [{ ...clean, sent: 1 }],
+      };
+      assert(!v.proven && proof.replayRefutation(r, [], steps, {}, traces[defect], 1), defect);
+      assert(!proof.replayRefutation(r, [], steps, {}, [clean], 1));
+    }
+  }
+});
+
 test('GDP: proper subset, cancellation on observation and operation identity', {
   tags: ['gdp-scope'],
   skip: proof ? false : 'HOLD: local GDP-wired required',

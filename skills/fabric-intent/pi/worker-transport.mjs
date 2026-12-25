@@ -36,8 +36,38 @@ function verifyBody(body, model, effort) {
   }
 }
 
-// Each stream (including native summaries) gets a single-use sender. Only this function
-// sees real credentials. Authentication may await OAuth refresh, so check *again* afterwards.
+// Only copy bounded correlation IDs from known headers. Never retain response bodies,
+// SDK exceptions, arbitrary headers, or a credential reflected by the remote service.
+function requestId(headers, token) {
+  for (const key of ['x-request-id', 'x-goog-request-id', 'x-ds-request-id', 'request-id']) {
+    const id = headers.get(key);
+    if (id && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(id) && !id.includes(token) && !/^(sk-|bearer|ya29)/i.test(id)) return id;
+  }
+}
+
+function httpFailure(status) {
+  if (status === 401) return 'authentication';
+  if (status === 403) return 'forbidden';
+  if (status === 429) return 'rate_limit';
+  if (status === 408 || status === 504) return 'timeout';
+  return status >= 500 ? 'provider_error' : 'http_error';
+}
+
+async function credentials(turn, model) {
+  try {
+    const auth = await turn.registry.getApiKeyAndHeaders(model);
+    requireWorker(auth.ok && (!auth.baseUrl || auth.baseUrl === model.baseUrl), 'Worker authentication or route unavailable.');
+    const token = model.provider === 'deepseek' ? auth.apiKey : new Headers(auth.headers).get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
+    requireWorker(typeof token === 'string' && /^\S+$/.test(token), 'Missing worker credentials.');
+    return token;
+  } catch (error) {
+    turn.failure ??= 'credentials';
+    throw error;
+  }
+}
+
+// Only this transport sees real credentials. Each stream (including native summaries)
+// gets one sender. Authentication may await OAuth refresh, so check *again* afterwards.
 export function sender(turn, route, send) {
   let used = false;
   return async (input, init) => {
@@ -51,10 +81,7 @@ export function sender(turn, route, send) {
     const body = await request.json();
     verifyBody(body, model, turn.thinking);
     turn.check();
-    const auth = await turn.registry.getApiKeyAndHeaders(model);
-    requireWorker(auth.ok && (!auth.baseUrl || auth.baseUrl === model.baseUrl), 'Worker authentication or route unavailable.');
-    const token = model.provider === 'deepseek' ? auth.apiKey : new Headers(auth.headers).get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
-    requireWorker(typeof token === 'string' && /^\S+$/.test(token), 'Missing worker credentials.');
+    const token = await credentials(turn, model);
     const signal = AbortSignal.any([turn.signal, request.signal]);
     // Do not forward SDK/config headers, overrides, session selectors, or redirect credentials.
     const outbound = new Request(endpoint, {
@@ -64,9 +91,21 @@ export function sender(turn, route, send) {
     signal.throwIfAborted();
     turn.check();
     // No await or scheduler between the final synchronous check and initiating the send.
-    turn.sends++;
+    const attempt = { phase: turn.compacting ? 'summary' : 'primary' };
+    turn.requests.push(attempt);
     turn.pending = true;
-    try { return await send(outbound); }
-    finally { turn.pending = false; }
+    try {
+      const response = await send(outbound);
+      if (response instanceof Response) {
+        attempt.httpStatus = response.status;
+        const id = requestId(response.headers, token);
+        if (id) attempt.requestId = id;
+        if (!response.ok) turn.failure ??= httpFailure(response.status);
+      }
+      return response;
+    } catch (error) {
+      turn.failure ??= error?.name === 'TimeoutError' ? 'timeout' : 'transport';
+      throw error;
+    } finally { turn.pending = false; }
   };
 }

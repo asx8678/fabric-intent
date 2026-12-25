@@ -117,7 +117,7 @@ Send this in Pi with DeepSeek Flash at `max` approved:
 /skill:fabric-intent For task ID march, ask DeepSeek Flash at max to compare these synthetic order IDs: report [12, 31, 44], CSV [12, 12, 44]. Share only this example. Verify the answer yourself. No edits.
 ```
 
-Both lists have three rows, but the CSV repeats `12` and omits `31`. Follow up **in the same session** without resending the report:
+Both lists have three rows, but the CSV repeats `12` and omits `31`. With the original report still in context, follow up **in the same session** without resending it. If a summary may have dropped the IDs, include them again:
 
 ```text
 For task ID march, ask the same worker to recheck the corrected CSV [44, 31, 12]. Order doesn’t matter. Verify its answer. No edits.
@@ -134,7 +134,7 @@ You can also steer delegation in plain language:
 ### How it works
 
 - **Main assigns work.** Main chooses how many workers to use and which tasks depend on earlier results. Pi Fabric can run independent reviews in parallel in the background. Each conversation handles one assignment at a time. Workers see only the material Main supplies and their own history. They can suggest a patch, but can’t read files, run commands, or edit the project.
-- **Workers return to Main.** A `QUESTION` or `BLOCKED` result pauses that assignment. Main can answer and resume it without holding up other workers. `READY_FOR_REVIEW` means Main must still check the evidence, apply any authorized changes, and decide whether the task is complete.
+- **Workers return to Main.** A `QUESTION` or `BLOCKED` result pauses that assignment. For a malformed or clipped reply, `replyIssue` distinguishes `invalid_format` or `truncated` from a worker’s own dependency. Main may request a correction if authorized. `READY_FOR_REVIEW` still requires Main to verify the evidence and decide whether the task is complete.
 - **Pi keeps the conversation in memory.** Main can reuse it with the same model, effort, and data-sharing limits. Pi compacts long histories automatically. Reuse may help provider caching, but there’s no keep-alive traffic or guarantee of cache hits.
 - **The extension checks each request**, including compaction, against the approved selection and the current Pi scope. Removing a model blocks further sends. Adding one requires renewed approval. If a required reviewer is unavailable, Main reports `HOLD` rather than substituting another model.
 
@@ -142,11 +142,13 @@ You can also steer delegation in plain language:
 
 | In Pi | Effect |
 | --- | --- |
-| `/intent-workers status` | Show approval, eligible models, and the latest run and operation IDs for each worker, including active requests. |
+| `/intent-workers status` | Show approval, eligible models, active and latest runs, and recovery records for this session. |
 | `/intent-workers refresh` | Confirm a new selection while enabled. **Discards worker histories** and keeps existing task limits unless you specify new ones. |
 | `/intent-workers disable` | Revoke approval, request cancellation, and discard the conversations. |
 
-While reviews are active, the extension checks Pi’s scope every 100 ms and requests cancellation when a route loses approval. Use `/intent-workers disable` for immediate revocation. Reloading Pi, forking, switching sessions or restarting also ends approval. Stopping a worker can’t retract text already sent. If status says `RECONCILE`, check the original operation ID before retrying.
+While reviews are active, the extension checks Pi’s scope every 100 ms and requests cancellation when a route loses approval. Use `/intent-workers disable` for immediate revocation. Reloading Pi, forking, switching sessions or restarting also ends approval. An unchanged `/scoped-models` refresh keeps verified selections. If Pi removes a model or changes its effort pin, confirm a new selection before using it again.
+
+**If a review fails**, run `/intent-workers status`. `reconciliation` lists uncertain operations, their failure codes and any available provider request IDs, even after disabling workers in the same session. A stop doesn’t retract a sent request. Don’t resend until you know the original had no effect and nothing remains in flight. If a follow-up failed **before** sending, the error tells you whether to continue the original conversation or start fresh. See [recovery](skills/fabric-intent/references/workers.md#recovering-a-failed-review).
 
 If enabling fails, check provider credentials, thinking levels, and the [host requirements](skills/fabric-intent/references/workers.md#host-requirements-and-limits). An older Pi SDK in a parent `node_modules` can cause a version mismatch even when `pi --version` is correct. Don’t weaken approval policies to make the check pass. The extension guards the Intent worker path, not other extensions or arbitrary shell commands.
 
@@ -220,7 +222,7 @@ bunx skills update fabric-intent -g -y
 
 For a manual install, copy the entire [fabric-intent folder](skills/fabric-intent/) into your host’s skills directory, such as `~/.agents/skills/`.
 
-In Pi, run `/reload` and then `/skill:fabric-intent version`. This release reports `Fabric Intent v6.1.1`.
+In Pi, run `/reload` and then `/skill:fabric-intent version`. This version reports `Fabric Intent v6.1.3`.
 
 </details>
 

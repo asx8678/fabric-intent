@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import reporter, { releaseFailure } from '../scripts/release-reporter.mjs';
 
-const passes = ['decision', 'pi-sdk', 'pi-fabric', 'gdp-scope', 'gdp-send', 'gdp-slot'].map(tag => ({
+const passes = ['decision', 'pi-sdk', 'pi-fabric', 'gdp-scope', 'gdp-send', 'gdp-slot', 'gdp-recovery', 'gdp-reply'].map(tag => ({
   type: 'test:pass', data: { tags: [tag], details: { type: 'test' } },
 }));
 const summary = (n, changes = {}) => ({ type: 'test:summary', data: { success: true,

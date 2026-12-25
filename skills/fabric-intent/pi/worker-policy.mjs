@@ -41,10 +41,11 @@ export function capture(ctx, catalog, limits = []) {
   const { scope, entries, available } = snapshot(ctx);
   const choices = catalog(ctx, available).flatMap(route => {
     const item = entries.get(route.key);
-    if (!item || (model && route.key !== model) || item.model.api !== route.model.api || item.model.baseUrl !== route.model.baseUrl) return [];
+    if (!item || (model && route.key !== model) || item.model.headers ||
+        item.model.api !== route.model.api || item.model.baseUrl !== route.model.baseUrl) return [];
     const efforts = route.efforts.filter(e => (!thinking || thinking === e) &&
       (item.thinkingLevel === undefined || item.thinkingLevel === e));
-    return efforts.length ? [{ ...route, efforts, entry: item, pin: item.thinkingLevel }] : [];
+    return efforts.length ? [{ ...route, efforts, entry: item, selectedModel: item.model, pin: item.thinkingLevel }] : [];
   });
   requireWorker(choices.length, 'No supported exact model and effort in live Pi scope.');
   const root = ctx.sessionManager.getSessionId();
@@ -57,12 +58,16 @@ export function liveChoices(grant, ctx, catalog) {
     grant.root === ctx.sessionManager.getSessionId() && grant.cwd === ctx.cwd, 'Worker grant is not for this root.');
   const { entries, available } = snapshot(ctx);
   const routes = catalog(ctx, available);
-  // In Pi 1.11 persisted defaults can append entries. Removal, repinning or rebuilding an
-  // entry loses its provenance. Never revive it if a later snapshot looks identical.
+  // Pi rebuilds every selection wrapper on a catalog refresh, even without edits.
+  // A replacement must point to the exact live registry object, not a lookalike.
+  // Filter the remaining grant, never the original selection: observed loss is sticky.
   grant.choices = grant.choices.filter(c => {
     const current = entries.get(c.key);
-    return current === c.entry && current.thinkingLevel === c.pin &&
-      current.model.api === c.model.api && current.model.baseUrl === c.model.baseUrl;
+    if (!current || current.thinkingLevel !== c.pin) return false;
+    const m = current.model;
+    if (m.headers || m.api !== c.model.api || m.baseUrl !== c.model.baseUrl) return false;
+    return (current === c.entry && m === c.selectedModel) ||
+      (available.includes(m) && ctx.modelRegistry.find?.(m.provider, m.id) === m);
   });
   return grant.choices.flatMap(c => {
     const now = routes.find(r => r.key === c.key);
@@ -96,8 +101,18 @@ export function checkAssignment(args, worker) {
   requireWorker(worker.last.status === 'READY_FOR_REVIEW' || worker.last.task === args.task, 'Resolve the outstanding question or retire the worker first.');
 }
 
-// The model can provide evidence, not a trusted completion transition.
+export const REPLY_BODY_LIMIT = 4000;
+
+// Only parse verified, nonempty replies. A worker cannot declare completion.
 export function outcome(text) {
   const match = /^(QUESTION|BLOCKED|READY_FOR_REVIEW)\s*:\s*([\s\S]+)$/u.exec(text.trim());
-  return match ? { status: match[1], text: match[2] } : { status: 'BLOCKED', text: 'Unexpected worker response format. Review before continuing.' };
+  if (!match) return { status: 'BLOCKED', replyIssue: 'invalid_format',
+    text: 'Unexpected worker response format. Review before continuing.' };
+
+  const [, status, body] = match;
+  if (body.length <= REPLY_BODY_LIMIT) return { status, text: body };
+  // If the last available unit starts a surrogate pair, leave both units out.
+  const splitPair = body.codePointAt(REPLY_BODY_LIMIT - 1) > 0xffff;
+  return { status: 'BLOCKED', replyIssue: 'truncated',
+    text: body.slice(0, splitPair ? REPLY_BODY_LIMIT - 1 : REPLY_BODY_LIMIT) };
 }

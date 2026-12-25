@@ -88,7 +88,21 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
   const calls = new Map(); // Only top-level fabric_exec calls that started under this grant.
   const operations = new Set(); // A timeout or uncertain delivery never frees an operation ID.
   const pool = new Map();
+  // Recovery metadata belongs to the originating root, not the grant or conversation.
+  // A revoked caller still cannot invoke the provider. The human can inspect /intent-workers status.
+  const journals = new WeakMap();
   let scopeWatch;
+
+  function journal(ctx) {
+    if (ctx.mode !== 'tui' || !ctx.hasUI) return;
+    const entry = journals.get(ctx.sessionManager);
+    if (entry && entry.root === ctx.sessionManager.getSessionId() && entry.cwd === ctx.cwd) return entry.records;
+  }
+
+  function record(expected, model, turn) {
+    const { operation, run, task, requests, failure } = turn;
+    expected.records.set(operation, { task, operation, run, model, status: 'RECONCILE', code: failure, requests });
+  }
 
   function stopWatchIfIdle() {
     if (!scopeWatch) return;
@@ -100,7 +114,10 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
   function enforceScope(ctx, expected) {
     const choices = liveChoices(expected, ctx, catalog);
     for (const slot of pool.values()) {
-      if (slot.active && !choices.some(c => c.key === slot.model && c.efforts.includes(slot.thinking))) slot.active.abort();
+      if (slot.active && !choices.some(c => c.key === slot.model && c.efforts.includes(slot.thinking))) {
+        slot.active.failure ??= 'scope_lost';
+        slot.active.abort();
+      }
     }
     return choices;
   }
@@ -116,9 +133,10 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     scopeWatch.unref?.();
   }
 
-  async function stop(slot) {
+  async function stop(slot, code = 'cancelled') {
     const turn = slot.active;
     if (!turn) return !slot.failedStop && await closeSession(slot.session);
+    turn.failure ??= code;
     turn.abort();
     // Fabric allows five seconds for all owned stops together. Never confirm a timeout.
     let timer;
@@ -136,7 +154,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     pool.clear();
     stopWatchIfIdle();
     // A simultaneous disable/refresh cannot skip an older shutdown still in progress.
-    closing = Promise.all([closing, ...slots.map(stop)]).then(results => results.every(Boolean));
+    closing = Promise.all([closing, ...slots.map(slot => stop(slot, 'revoked'))]).then(results => results.every(Boolean));
     return closing;
   }
 
@@ -151,10 +169,13 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     }
   }
 
-  function status(ctx) {
-    if (!grant) return { enabled: false };
-    const routes = routesForMain(verify(ctx, grant));
-    return { enabled: true, grant: grant.id, task: grant.task, routes, workers: [...pool].map(([worker, s]) => ({
+  function status(ctx, human = false) {
+    const routes = grant && routesForMain(verify(ctx, grant));
+    const reconciliation = [...(journal(ctx)?.values() ?? [])]
+      .filter(row => human || ((!grant?.task || grant.task === row.task) && (!grant?.model || grant.model === row.model)))
+      .map(({ task, ...receipt }) => structuredClone(receipt));
+    if (!grant) return { enabled: false, reconciliation };
+    return { enabled: true, grant: grant.id, task: grant.task, routes, reconciliation, workers: [...pool].map(([worker, s]) => ({
       worker, boundary: s.boundary, model: s.model, thinking: s.thinking,
       ...(s.active ? { status: 'RUNNING', run: s.active.run, operation: s.active.operation,
         task: s.active.task, revision: s.active.revision } : s.last),
@@ -170,7 +191,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         return ctx.ui.notify(confirmed ? 'Worker grant revoked. Reconcile interrupted requests before retrying.' :
           'Worker grant revoked; stop unconfirmed. Reconcile before retrying.', confirmed ? 'info' : 'warning');
       }
-      if (action === 'status') return ctx.ui.notify(JSON.stringify(status(ctx), null, 2), 'info');
+      if (action === 'status') return ctx.ui.notify(JSON.stringify(status(ctx, true), null, 2), 'info');
       requireWorker(action === 'enable' || action === 'refresh', 'Use enable, status, refresh or disable.');
       requireWorker(action === 'enable' ? !grant : grant, action === 'enable' ? 'Already enabled. Use refresh.' : 'Enable workers first.');
       if (action === 'refresh') verify(ctx, grant);
@@ -194,9 +215,15 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       if (current !== generation) return;
       requireWorker(profile(ctx) === stamp && describe(liveChoices(pending, ctx, catalog)) === menu,
         'The selection changed during shutdown. Enable again.');
-      grant = { ...pending, id: randomUUID(), profile: stamp };
+      const records = journal(ctx) ?? new Map();
+      journals.set(pending.owner, { root: pending.root, cwd: pending.cwd, records });
+      grant = { ...pending, id: randomUUID(), profile: stamp, records };
       ctx.ui.notify(`Intent workers enabled for this session.\n${menu}`, 'info');
-    } catch (error) { ctx.ui.notify(reason(error), 'warning'); }
+    } catch (error) {
+      ctx.ui.notify(reason(error), 'warning');
+      // A status read may itself detect invalid scope and revoke the last grant.
+      if (action === 'status' && !grant) ctx.ui.notify(JSON.stringify(status(ctx, true), null, 2), 'info');
+    }
   }
 
   function begin(event, ctx) {
@@ -223,6 +250,22 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     return authorized(choices, args, expected.task);
   }
 
+  // Close dirty or interrupted sessions before reporting how (or whether) to continue.
+  async function discard(expected, worker, slot, turn) {
+    const { task, revision, run, operation } = turn;
+    slot.last = { task, revision, run, operation, status: 'STOPPED' };
+    slot.uncertain = turn.requests.length > 0;
+    if (slot.uncertain) record(expected, slot.model, turn);
+    slot.failedStop = !await closeSession(slot.session) || turn.pending === true;
+    slot.session = undefined;
+    if (slot.failedStop && !slot.uncertain) {
+      turn.failure = 'unconfirmed_stop';
+      slot.uncertain = true;
+      record(expected, slot.model, turn);
+    }
+    if (!slot.uncertain && pool.get(worker) === slot) pool.delete(worker);
+  }
+
   async function assign(args, call, route) {
     const expected = grant;
     const { worker, boundary, task, revision, operation, model, thinking } = args;
@@ -231,10 +274,13 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const run = randomUUID();
     let finish;
     const turn = {
-      run, operation, task, revision, thinking, sends: 0, registry: expected.registry, signal: controller.signal,
+      run, operation, task, revision, thinking, registry: expected.registry, signal: controller.signal,
+      requests: [], canResume: Boolean(slot.session && slot.last),
       done: new Promise(resolve => { finish = resolve; }),
       abort() {
         if (controller.signal.aborted) return;
+        turn.failure ??= 'cancelled';
+        if (turn.requests.length) record(expected, model, turn); // also visible if shutdown times out
         controller.abort();
         stopWatchIfIdle();
         void slot.session?.abort().catch(() => {});
@@ -252,7 +298,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     pool.set(worker, slot);
     operations.add(operation);
     call.signal?.addEventListener('abort', turn.abort, { once: true });
-    let participant, success = false;
+    let participant;
     try {
       participant = call.participants.register({
         id: run, label: 'Intent review', kind: 'delegate', detached: false,
@@ -269,25 +315,30 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       const { input, output, cacheRead, cacheWrite, cost } = result.usage;
       const usage = { input, output, cacheRead, cacheWrite, cost: cost.total };
       participant.update({ phase: 'returned', usage });
-      const truncated = result.text.length > 4000;
-      const receipt = { task, revision, run, operation, status: truncated ? 'BLOCKED' : result.status };
-      participant.settle({ status: 'completed', summary: receipt.status });
+      const { status, text, replyIssue } = result;
+      const receipt = { task, revision, run, operation, status, ...(replyIssue ? { replyIssue } : {}),
+        requests: structuredClone(turn.requests) };
+      participant.settle({ status: 'completed', summary: status });
       slot.last = receipt;
-      success = true;
-      return { ...receipt, worker, boundary, model, thinking, grant: expected.id, usage, text: result.text.slice(0, 4000), truncated };
+      return { ...receipt, worker, boundary, model, thinking, grant: expected.id, usage, text,
+        truncated: replyIssue === 'truncated' };
     } catch (error) {
-      slot.uncertain = turn.sends > 0;
-      slot.last = { task, revision, run, operation, status: 'STOPPED' };
+      const attempted = turn.requests.length > 0;
+      const preserved = !attempted && turn.canResume && !controller.signal.aborted && !call.signal?.aborted &&
+        !slot.retiring && grant === expected && pool.get(worker) === slot;
+      turn.failure ??= attempted ? 'unverified_reply' : 'startup';
+      if (!preserved) await discard(expected, worker, slot, turn);
       participant?.settle({ status: controller.signal.aborted ? 'stopped' : 'failed' });
-      throw new Refusal(slot.uncertain ? 'Request may have been sent; reconcile before retrying.' : reason(error));
+      const prefix = `Operation ${operation} (${turn.failure}).`;
+      if (slot.uncertain) {
+        const problem = attempted ? 'Request may have been sent' : 'Stop unconfirmed';
+        throw new Refusal(`${prefix} ${problem}; reconcile before retrying. Check /intent-workers status.`);
+      }
+      const recovery = preserved ? 'Conversation preserved; keep the previous replyTo and use a new operation.' :
+        'Conversation reset; start fresh.';
+      throw new Refusal(`${prefix} ${reason(error)} No request sent. ${recovery}`);
     } finally {
       call.signal?.removeEventListener('abort', turn.abort);
-      if (!success) {
-        slot.failedStop = !await closeSession(slot.session) || turn.pending === true;
-        slot.uncertain ||= slot.failedStop;
-        slot.session = undefined;
-        if (!slot.uncertain && pool.get(worker) === slot) pool.delete(worker);
-      }
       slot.active = undefined;
       stopWatchIfIdle();
       finish();
