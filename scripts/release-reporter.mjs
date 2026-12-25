@@ -1,0 +1,25 @@
+// Node counts skipped tests as passes in the event stream. Only real passes provide coverage.
+export async function releaseFailure(events) {
+  const missing = new Set(['decision', 'pi-sdk', 'pi-fabric', 'gdp-scope', 'gdp-send', 'gdp-slot']);
+  let summary, passed = 0;
+  for await (const { type, data } of events) {
+    if (type === 'test:summary' && !data.file) summary = data;
+    if (type !== 'test:pass' || data.skip || data.todo || data.details.type !== 'test') continue;
+    passed++;
+    for (const tag of data.tags) missing.delete(tag);
+  }
+  const counts = summary?.counts;
+  if (summary?.success !== true || !counts || !passed || counts.tests !== passed || counts.passed !== passed ||
+      [counts.failed, counts.cancelled, counts.skipped, counts.todo].some(n => n !== 0)) {
+    return 'All tests must run and pass with no skips, cancellations or TODOs.';
+  }
+  if (missing.size) return `Missing required checks: ${[...missing].join(', ')}.`;
+}
+
+export default async function* reporter(events) {
+  const failure = await releaseFailure(events);
+  if (failure) {
+    process.exitCode = 1;
+    yield `Release blocked: ${failure}\n`;
+  } else yield 'PASS\n';
+}

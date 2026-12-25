@@ -88,6 +88,33 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
   const calls = new Map(); // Only top-level fabric_exec calls that started under this grant.
   const operations = new Set(); // A timeout or uncertain delivery never frees an operation ID.
   const pool = new Map();
+  let scopeWatch;
+
+  function stopWatchIfIdle() {
+    if (!scopeWatch) return;
+    for (const { active } of pool.values()) if (active && !active.signal.aborted) return;
+    clearInterval(scopeWatch);
+    scopeWatch = undefined;
+  }
+
+  function enforceScope(ctx, expected) {
+    const choices = liveChoices(expected, ctx, catalog);
+    for (const slot of pool.values()) {
+      if (slot.active && !choices.some(c => c.key === slot.model && c.efforts.includes(slot.thinking))) slot.active.abort();
+    }
+    return choices;
+  }
+
+  // Pi 1.11's setScopedModels updates a live getter without emitting model_select.
+  // One in-memory check per active host; the synchronous checks at send and reply still apply.
+  function watchScope(ctx, expected) {
+    if (scopeWatch) return;
+    scopeWatch = setInterval(() => {
+      if (grant !== expected) return;
+      try { enforceScope(ctx, expected); } catch { void revoke(); }
+    }, 100);
+    scopeWatch.unref?.();
+  }
 
   async function stop(slot) {
     const turn = slot.active;
@@ -107,6 +134,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     calls.clear();
     const slots = [...pool.values()];
     pool.clear();
+    stopWatchIfIdle();
     // A simultaneous disable/refresh cannot skip an older shutdown still in progress.
     closing = Promise.all([closing, ...slots.map(stop)]).then(results => results.every(Boolean));
     return closing;
@@ -116,11 +144,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     requireWorker(expected && expected === grant, 'No current worker grant.');
     try {
       requireWorker(profile(ctx) === expected.profile, 'Worker host policy changed.');
-      const choices = liveChoices(expected, ctx, catalog);
-      for (const slot of pool.values()) {
-        if (slot.active && !choices.some(c => c.key === slot.model && c.efforts.includes(slot.thinking))) slot.active.abort();
-      }
-      return choices;
+      return enforceScope(ctx, expected);
     } catch (error) {
       void revoke();
       throw error;
@@ -132,7 +156,8 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const routes = routesForMain(verify(ctx, grant));
     return { enabled: true, grant: grant.id, task: grant.task, routes, workers: [...pool].map(([worker, s]) => ({
       worker, boundary: s.boundary, model: s.model, thinking: s.thinking,
-      ...(s.active ? { status: 'RUNNING', run: s.active.run, task: s.active.task, revision: s.active.revision } : s.last),
+      ...(s.active ? { status: 'RUNNING', run: s.active.run, operation: s.active.operation,
+        task: s.active.task, revision: s.active.revision } : s.last),
       ...(s.uncertain ? { status: 'RECONCILE' } : {}),
     })) };
   }
@@ -206,11 +231,12 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const run = randomUUID();
     let finish;
     const turn = {
-      run, task, revision, thinking, sends: 0, registry: expected.registry, signal: controller.signal,
+      run, operation, task, revision, thinking, sends: 0, registry: expected.registry, signal: controller.signal,
       done: new Promise(resolve => { finish = resolve; }),
       abort() {
         if (controller.signal.aborted) return;
         controller.abort();
+        stopWatchIfIdle();
         void slot.session?.abort().catch(() => {});
       },
       check() {
@@ -234,6 +260,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         async stop() { return { confirmed: slot.active === turn && await stop(slot) }; },
       });
       turn.check();
+      watchScope(call.extensionContext, expected);
       slot.session ??= await openConversation(route, thinking, send);
       turn.check();
       participant.update({ phase: 'review' });
@@ -262,6 +289,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         if (!slot.uncertain && pool.get(worker) === slot) pool.delete(worker);
       }
       slot.active = undefined;
+      stopWatchIfIdle();
       finish();
       participant?.dispose();
     }

@@ -8,9 +8,8 @@ const routes = [
   ['google-ai-ultra', 'gemini-4-neon', 'google-interactions', 'https://generativelanguage.googleapis.com/v1beta', '/interactions:createPerUserQuota'],
 ];
 
-export function catalog(ctx) {
+export function catalog(ctx, available = ctx.modelRegistry.getAvailable()) {
   const reg = ctx.modelRegistry;
-  const available = reg.getAvailable();
   return routes.flatMap(([provider, id, api, baseUrl, path]) => {
     const candidates = available.filter(m => m.provider === provider && m.id === id);
     if (candidates.length !== 1 || reg.getRegisteredProviderIds().includes(provider)) return [];

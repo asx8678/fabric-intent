@@ -7,7 +7,7 @@ const check = { rid: 'orders', id: 'csv', source: 'file' };
 const plan = { ...target, mode: 'local', requirements: ['orders'], checks: [{ ...check, expected: '42' }] };
 const row = { ...target, ...check, ref: 'a', status: 'observed', actual: '42' };
 
-test('independent observations must be complete and distinct before a mismatch is decisive', () => {
+test('independent observations must be complete and distinct before a mismatch is decisive', { tags: ['decision'] }, () => {
   const both = { ...plan, checks: [...plan.checks, { ...plan.checks[0], id: 'report' }] };
   const report = { ...row, id: 'report', ref: 'b' };
   const wrong = { ...row, actual: '41' };

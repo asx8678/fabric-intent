@@ -6,27 +6,40 @@ export function requireWorker(condition, reason) {
 
 export const keyOf = model => `${model.provider}/${model.id}`;
 const valid = s => typeof s === 'string' && s.length > 0 && s.trim() === s && !/[\s\x00-\x1f]/u.test(s);
+const validModel = m => valid(m?.provider) && !m.provider.includes('/') && valid(m.id);
 const levels = new Set(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
 
+const subsetRequired = 'Select an explicit subset in /scoped-models; empty or all is not a worker grant.';
 function snapshot(ctx) {
   const scope = ctx.scopedModels;
-  requireWorker(Array.isArray(scope) && scope.length, 'Select an explicit subset in /scoped-models; empty or all is not a worker grant.');
+  requireWorker(Array.isArray(scope) && scope.length, subsetRequired);
   const entries = new Map();
   for (const item of scope) {
     const m = item?.model;
-    requireWorker(valid(m?.provider) && !m.provider.includes('/') && valid(m.id) &&
+    requireWorker(validModel(m) &&
       (item.thinkingLevel === undefined || levels.has(item.thinkingLevel)) && !entries.has(keyOf(m)), 'Invalid or ambiguous Pi scope.');
     entries.set(keyOf(m), item);
   }
-  return { scope, entries };
+  // Startup patterns can expand to every model without being normalized to [] by the TUI.
+  // Compare keys before filtering to supported reviewers, and use this same snapshot for routing.
+  const available = ctx.modelRegistry?.getAvailable?.();
+  requireWorker(Array.isArray(available), 'Cannot verify the available Pi catalog.');
+  let selected = false, omitted = false;
+  for (const model of available) {
+    requireWorker(validModel(model), 'Invalid Pi catalog entry.');
+    if (entries.has(keyOf(model))) selected = true;
+    else omitted = true;
+  }
+  requireWorker(selected && omitted, subsetRequired);
+  return { scope, entries, available };
 }
 
 export function capture(ctx, catalog, limits = []) {
   const [task, model, thinking] = limits;
   requireWorker(limits.length <= 3 && (task === undefined || id.test(task)),
     'Use enable [task [provider/id [effort]]].');
-  const { scope, entries } = snapshot(ctx);
-  const choices = catalog(ctx).flatMap(route => {
+  const { scope, entries, available } = snapshot(ctx);
+  const choices = catalog(ctx, available).flatMap(route => {
     const item = entries.get(route.key);
     if (!item || (model && route.key !== model) || item.model.api !== route.model.api || item.model.baseUrl !== route.model.baseUrl) return [];
     const efforts = route.efforts.filter(e => (!thinking || thinking === e) &&
@@ -42,8 +55,8 @@ export function capture(ctx, catalog, limits = []) {
 export function liveChoices(grant, ctx, catalog) {
   requireWorker(grant && grant.owner === ctx.sessionManager && grant.registry === ctx.modelRegistry &&
     grant.root === ctx.sessionManager.getSessionId() && grant.cwd === ctx.cwd, 'Worker grant is not for this root.');
-  const { entries } = snapshot(ctx);
-  const available = catalog(ctx);
+  const { entries, available } = snapshot(ctx);
+  const routes = catalog(ctx, available);
   // In Pi 1.11 persisted defaults can append entries. Removal, repinning or rebuilding an
   // entry loses its provenance. Never revive it if a later snapshot looks identical.
   grant.choices = grant.choices.filter(c => {
@@ -52,7 +65,7 @@ export function liveChoices(grant, ctx, catalog) {
       current.model.api === c.model.api && current.model.baseUrl === c.model.baseUrl;
   });
   return grant.choices.flatMap(c => {
-    const now = available.find(r => r.key === c.key);
+    const now = routes.find(r => r.key === c.key);
     const efforts = c.efforts.filter(e => now?.efforts.includes(e));
     return efforts.length ? [{ ...c, efforts }] : [];
   });

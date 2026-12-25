@@ -5,7 +5,8 @@ import { authorized, capture, checkAssignment, liveChoices, outcome } from '../s
 function setup() {
   const model = { provider: 'red', id: 'org/sample-v1', api: 'red', baseUrl: 'https://red.invalid' };
   const key = `${model.provider}/${model.id}`;
-  const ctx = { sessionManager: { getSessionId: () => 'root' }, cwd: '/one', modelRegistry: {}, scopedModels: [{ model }] };
+  const modelRegistry = { getAvailable: () => [model, { ...model, provider: 'blue' }] };
+  const ctx = { sessionManager: { getSessionId: () => 'root' }, cwd: '/one', modelRegistry, scopedModels: [{ model }] };
   const registry = [{ model, key, efforts: ['low', 'high'] }];
   return { ctx, model, key, registry, catalog: () => registry };
 }
@@ -41,6 +42,23 @@ test('empty, duplicate, corrupted, stale and reconstructed permissions are refus
   assert.deepEqual(liveChoices(grant, ctx, catalog), []);
 });
 
+test('a proper subset is measured by available provider/id pairs, not scope length or worker limits', () => {
+  const { ctx, model, key, catalog } = setup();
+  const [red, blue] = ctx.modelRegistry.getAvailable();
+  const grant = capture(ctx, catalog);
+  // Extra stale entries cannot disguise an all-selected catalog, nor does an effort pin narrow membership.
+  ctx.scopedModels.push({ model: blue, thinkingLevel: 'high' }, { model: { ...red, id: 'removed' } });
+  assert.throws(() => capture(ctx, catalog, ['job', key, 'high']), /subset/);
+  assert.throws(() => liveChoices(grant, ctx, catalog), /subset/);
+  ctx.scopedModels.splice(1);
+  assert.equal(liveChoices(grant, ctx, catalog).length, 1);
+  for (const available of [[], [model, model], [model, {}], null]) {
+    ctx.modelRegistry.getAvailable = () => available;
+    assert.throws(() => capture(ctx, catalog));
+    assert.throws(() => liveChoices(grant, ctx, catalog));
+  }
+});
+
 test('worker output cannot declare completion, displace a question, or join a stale run', () => {
   const args = { worker: 'one', boundary: 'public', operation: 'op', task: 'new', revision: 'r1', model: 'red/a', thinking: 'high', prompt: 'test', replyTo: 'run' };
   const slot = { boundary: 'public', model: 'red/a', thinking: 'high', last: { run: 'run', task: 'old', status: 'BLOCKED' } };
@@ -58,7 +76,40 @@ test('worker output cannot declare completion, displace a question, or join a st
 // Each bit represents a trusted observation at the final send/reply boundary. Host tests
 // separately establish what the observations mean and that refusal causes no outbound call.
 const proof = await import('gdp-wired').catch(e => { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; });
+test('GDP: proper subset, cancellation on observation and operation identity', {
+  tags: ['gdp-scope'],
+  skip: proof ? false : 'HOLD: local GDP-wired required',
+}, () => {
+  const { rule, bool, nat, all, any, when, yes, proveSteps, auditRule } = proof;
+  // One worker at a check boundary. Chosen and omitted partition the distinct live Pi keys.
+  for (const defect of ['none', 'full', 'late', 'identity']) {
+    const r = rule(`scope_${defect}`)
+      .inputs({ chosen: nat, omitted: nat, approved: bool, member: bool, start: bool, finish: bool, operation: nat })
+      .state({ running: bool.from(false), stopped: bool.from(false), current: 0 })
+      .flags(x => ({ allowed: all(x.approved, x.member, x.chosen.gt(0), defect === 'full' ? yes : x.omitted.gt(0)) }))
+      .step(x => ({
+        running: all(x.allowed, x.finish.not(), any(x.running, x.start)),
+        stopped: all(x.running, x.allowed.not(), defect === 'late' ? x.finish : yes),
+        current: when(all(x.allowed, x.start, x.finish.not(), x.running.not()), defect === 'identity' ? 0 : x.operation, x.current),
+      }));
+    const valid = x => all(x.approved, x.member, x.chosen.atLeast(1), x.chosen.lt(x.chosen.plus(x.omitted)));
+    const steps = [
+      r.stepLaw('proper_scope', (x, y) => y.running.implies(valid(x))),
+      r.stepLaw('cancel_on_first_observation', (x, y) => y.stopped.iff(all(x.running, valid(x).not()))),
+      r.stepLaw('new_operation', (x, y) => all(y.running, y.current.eq(x.operation)),
+        x => all(valid(x), x.start, x.running.not(), x.finish.not())),
+      r.stepLaw('operation_stable_through_stop', (x, y) => y.current.eq(x.current), x => x.running),
+    ];
+    const v = proveSteps(r, [], steps, { from: 'any' });
+    if (defect === 'none') {
+      assert(v.proven === true && v.checked === true && !v.assumes);
+      assert.equal(auditRule(r, [], { stepLaws: steps }).clean, true);
+    } else assert(!v.proven && v.run?.trace.length, `No reachable counterexample for ${defect}`);
+  }
+});
+
 test('GDP: activation, cancellation, sticky revocation, exact wire identity and reply freshness', {
+  tags: ['gdp-send'],
   skip: proof ? false : 'HOLD: local GDP-wired required',
 }, () => {
   const { rule, bool, nat, all, any, proveSteps, auditRule } = proof;
@@ -106,6 +157,7 @@ test('GDP: activation, cancellation, sticky revocation, exact wire identity and 
 });
 
 test('GDP: single-writer conversation, task isolation, questions and superseded results', {
+  tags: ['gdp-slot'],
   skip: proof ? false : 'HOLD: local GDP-wired required',
 }, () => {
   const { rule, bool, nat, all, any, when, proveSteps, auditRule } = proof;

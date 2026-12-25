@@ -1,11 +1,12 @@
 {
   "name": "fabric-intent",
-  "version": "6.1.0",
+  "version": "6.1.1",
   "type": "module",
   "description": "A coding agent skill for grounded answers, handoffs and verified changes. Requires Pi Fabric.",
   "license": "MIT",
   "private": true,
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "test:release": "node scripts/release.mjs"
   }
 }

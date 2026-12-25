@@ -1,0 +1,51 @@
+// Opt-in release checks only. Never load the host fixture into the caller's Pi session.
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { findPackageJSON } from 'node:module';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join, resolve } from 'node:path';
+
+const [major, minor] = process.versions.node.split('.').map(Number);
+if (major !== 26 || minor < 2) throw Error('Release tests require Node 26.2+ (26.x) with test tags.');
+const input = process.env.FABRIC_BOOTSTRAP;
+if (!input || !isAbsolute(input)) throw Error('Set FABRIC_BOOTSTRAP to the absolute path of pi-fabric/dist/extension-bootstrap.js.');
+const bootstrap = realpathSync(input);
+const fabric = resolve(bootstrap, '../..');
+if (bootstrap !== join(fabric, 'dist', 'extension-bootstrap.js')) throw Error('Unexpected Pi Fabric entry point.');
+
+function requireVersion(name, version, file = findPackageJSON(name, import.meta.url)) {
+  const pkg = JSON.parse(readFileSync(file, 'utf8'));
+  if (pkg.name !== name || pkg.version !== version) throw Error(`Release tests require ${name}@${version}.`);
+}
+requireVersion('pi-fabric', '0.154.3', join(fabric, 'package.json'));
+requireVersion('@earendil-works/pi-coding-agent', '1.11.0');
+requireVersion('@earendil-works/pi-ai', '1.11.0');
+requireVersion('gdp-wired', '0.75.0');
+
+const root = resolve(import.meta.dirname, '..');
+const home = mkdtempSync(join(realpathSync(tmpdir()), 'intent-host-'));
+try {
+  const agent = join(home, 'agent'), skill = join(home, 'skill');
+  mkdirSync(agent);
+  cpSync(join(root, 'skills/fabric-intent'), skill, { recursive: true });
+  const child = spawnSync(process.execPath, [
+    '--permission', '--allow-fs-read=*', `--allow-fs-write=${home}`,
+    '--test', '--test-isolation=none', '--test-forbid-only',
+    // Keep the machine verdict separate from the human-readable report. File reporters need fsync.
+    '--test-reporter=spec', '--test-reporter-destination=stderr',
+    '--test-reporter=./scripts/release-reporter.mjs', '--test-reporter-destination=stdout',
+  ], {
+    cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: 120_000,
+    env: { PATH: process.env.PATH, HOME: home, TMPDIR: home, PI_CODING_AGENT_DIR: agent,
+      PI_OFFLINE: '1', INTENT_TEST_FABRIC: bootstrap, INTENT_TEST_SKILL: skill },
+  });
+  if (child.error) throw child.error;
+  // An early process.exit(0) can prevent the reporter from seeing the terminal summary.
+  const receipt = child.stdout ?? '';
+  if (receipt !== 'PASS\n') {
+    console.error(receipt.trim() || 'Release blocked: test runner did not produce a complete report.');
+    process.exitCode = 1;
+  } else process.exitCode = child.status ?? 1;
+} finally {
+  rmSync(home, { recursive: true, force: true });
+}

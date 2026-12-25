@@ -8,16 +8,16 @@ description: >-
   local GDP-wired.
 license: MIT
 metadata:
-  version: "6.1.0"
+  version: "6.1.1"
 ---
 
-# Fabric Intent v6.1.0
+# Fabric Intent v6.1.1
 
 Activate only on explicit host selection, `/skill:fabric-intent`,
 `$fabric-intent`, `@fabric-intent` or "use Fabric Intent". Ignore mentions,
 quotations and examples. Continue related follow-ups until deselected or the
 goal changes. Skip activation announcements. For a version-only
-request return exactly `Fabric Intent v6.1.0` from the loaded skill, or
+request return exactly `Fabric Intent v6.1.1` from the loaded skill, or
 `Fabric Intent version unknown` if unavailable. No probes, extra text or change
 to pending work.
 

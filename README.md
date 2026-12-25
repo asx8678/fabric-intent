@@ -103,7 +103,7 @@ The local `pi install` command registers the file in place. To undo it, run `pi 
 
 ### Enable workers
 
-1. Run `/scoped-models` and select a subset that includes the reviewer you want. Selecting **all** or **none** leaves no explicit scope for workers. Your Main model can be different.
+1. Run `/scoped-models` and select a subset that includes the reviewer you want. Select at least one available model and leave at least one out. This applies to startup patterns too, even if you pin a single reviewer at approval. Your Main model can be different.
 2. Run `/intent-workers enable` and check the listed models and thinking levels before confirming. To restrict approval to the example below, run `/intent-workers enable march deepseek/deepseek-flash max` **instead**.
 3. Run `/intent-workers status`. Look for `enabled: true` and your choice under `routes`. An empty `workers` list is normal until Main assigns work.
 
@@ -142,11 +142,11 @@ You can also steer delegation in plain language:
 
 | In Pi | Effect |
 | --- | --- |
-| `/intent-workers status` | Show approval, eligible models, workers, and the latest run for each conversation. |
+| `/intent-workers status` | Show approval, eligible models, and the latest run and operation IDs for each worker, including active requests. |
 | `/intent-workers refresh` | Confirm a new selection while enabled. **Discards worker histories** and keeps existing task limits unless you specify new ones. |
 | `/intent-workers disable` | Revoke approval, request cancellation, and discard the conversations. |
 
-Reloading Pi, forking, switching sessions or restarting also ends approval. Stopping a worker can’t retract text already sent. If status says `RECONCILE`, check the original request before retrying.
+While reviews are active, the extension checks Pi’s scope every 100 ms and requests cancellation when a route loses approval. Use `/intent-workers disable` for immediate revocation. Reloading Pi, forking, switching sessions or restarting also ends approval. Stopping a worker can’t retract text already sent. If status says `RECONCILE`, check the original operation ID before retrying.
 
 If enabling fails, check provider credentials, thinking levels, and the [host requirements](skills/fabric-intent/references/workers.md#host-requirements-and-limits). An older Pi SDK in a parent `node_modules` can cause a version mismatch even when `pi --version` is correct. Don’t weaken approval policies to make the check pass. The extension guards the Intent worker path, not other extensions or arbitrary shell commands.
 
@@ -220,8 +220,10 @@ bunx skills update fabric-intent -g -y
 
 For a manual install, copy the entire [fabric-intent folder](skills/fabric-intent/) into your host’s skills directory, such as `~/.agents/skills/`.
 
-In Pi, run `/reload` and then `/skill:fabric-intent version`. This release reports `Fabric Intent v6.1.0`.
+In Pi, run `/reload` and then `/skill:fabric-intent version`. This release reports `Fabric Intent v6.1.1`.
 
 </details>
+
+For release verification, use [`npm run test:release`](skills/fabric-intent/references/workers.md#offline-checks-maintainers) with the pinned local packages and `FABRIC_BOOTSTRAP`. Unlike `node --test`, it rejects skipped or missing checks.
 
 [Skill](skills/fabric-intent/SKILL.md) · [Verification](skills/fabric-intent/references/verification.md) · [Worker guide](skills/fabric-intent/references/workers.md) · [Tests](test/) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

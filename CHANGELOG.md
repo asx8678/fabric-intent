@@ -2,6 +2,12 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.1.1] - 2026-12-25
+
+- Reject scopes covering every available Pi model, including startup wildcards and explicit lists. Recheck against the live catalog before each request.
+- Cancel active requests when their scope is lost, even without a model switch or status command. Show the operation ID during a run and in its reconciliation record.
+- Add `npm run test:release` for the isolated offline host and required GDP proofs. Missing, skipped and incomplete checks block release.
+
 ## [6.1.0] - 2026-12-25
 
 - Add optional, session-scoped Pi reviewers for DeepSeek Flash and Gemini Neon. Main can reuse conversations, answer questions and run independent reviews in the background with native Pi compaction and Fabric cancellation.

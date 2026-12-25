@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const sdk = await import('@earendil-works/pi-coding-agent').catch(e => {
   if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e;
 });
-const integration = (name, fn) => test(name, { skip: sdk ? false : 'HOLD: local Pi SDK required' }, fn);
+const integration = (name, fn) => test(name, { tags: ['pi-sdk'], skip: sdk ? false : 'HOLD: local Pi SDK required' }, fn);
 const deep = 'deepseek/deepseek-flash', neon = 'google-ai-ultra/gemini-4-neon';
 
 async function root(t) {
@@ -37,7 +38,7 @@ function response(body, answer, tokens = 250) {
 
 async function fixture(t) {
   const { createWorkerHost } = await import('../skills/fabric-intent/pi/worker-host.mjs');
-  const { registry, model } = await root(t);
+  const { runtime, registry, model } = await root(t);
   const sent = [], notices = [], participants = new Map(), settled = [];
   const ctx = {
     mode: 'tui', hasUI: true, cwd: '/fixture', sessionManager: { getSessionId: () => 'session' },
@@ -70,7 +71,7 @@ async function fixture(t) {
   const args = async options => ({ worker: 'alpha', boundary: 'fixture', task: 'job', revision: 'r1', operation: randomUUID(),
     grant: (await status()).grant, model: deep, thinking: 'max', prompt: 'first marker', ...options });
   const ask = async options => invoke('assign', await args(options));
-  return { ctx, sent, notices, state, participants, settled, model, host, control, invoke, call, status, args, ask };
+  return { ctx, sent, notices, state, participants, settled, runtime, model, host, control, invoke, call, status, args, ask };
 }
 
 integration('off, refused consent, regrant, fork, detached calls and stale owner fail closed', async t => {
@@ -94,6 +95,30 @@ integration('off, refused consent, regrant, fork, detached calls and stale owner
   await assert.rejects(f.status());
   await f.control('refresh');
   await assert.rejects(f.status());
+  assert.equal(f.sent.length, 0);
+});
+
+integration('Pi startup patterns selecting every available model cannot prompt for a grant', async t => {
+  const f = await fixture(t);
+  const keys = f.ctx.modelRegistry.getAvailable().map(m => `${m.provider}/${m.id}`);
+  let confirmations = 0;
+  f.ctx.ui.confirm = async () => { confirmations++; return true; };
+  for (const patterns of [['**'], keys]) {
+    const { scopedModels } = await sdk.resolveModelScopeWithDiagnostics(patterns, f.runtime);
+    assert.equal(scopedModels.length, keys.length);
+    f.ctx.scopedModels = scopedModels;
+    await f.control(`enable job ${deep} max`);
+    assert.match(f.notices.at(-1), /subset/);
+    assert(!f.host.enabled());
+  }
+  assert.equal(confirmations, 0);
+  f.ctx.scopedModels = [{ model: f.model(deep) }];
+  await f.control('enable');
+  assert.equal(confirmations, 1);
+  assert(f.host.enabled());
+  f.ctx.modelRegistry.getAvailable = () => [f.model(deep)];
+  await assert.rejects(f.status(), /subset/);
+  assert(!f.host.enabled());
   assert.equal(f.sent.length, 0);
 });
 
@@ -197,7 +222,7 @@ integration('every offered thinking level serializes without clamping on a real 
 });
 
 integration('scope and generation are rechecked after credential resolution, not just before SDK startup', async t => {
-  for (const mutation of ['remove', 'revoke', 'regrant', 'repin', 'profile', 'unavailable']) {
+  for (const mutation of ['remove', 'revoke', 'regrant', 'repin', 'profile', 'unavailable', 'full']) {
     const f = await fixture(t); await f.control('enable');
     const entered = Promise.withResolvers(), resume = Promise.withResolvers();
     const reg = f.ctx.modelRegistry, getAuth = reg.getApiKeyAndHeaders.bind(reg);
@@ -210,6 +235,7 @@ integration('scope and generation are rechecked after credential resolution, not
     if (mutation === 'revoke') cleanup = f.control('disable');
     if (mutation === 'regrant') cleanup = f.control('refresh');
     if (mutation === 'profile') f.state.profile = 'changed';
+    if (mutation === 'full') reg.getAvailable = () => f.ctx.scopedModels.map(s => s.model);
     if (mutation === 'unavailable') reg.getAvailable = () => [];
     await Promise.resolve(); resume.resolve();
     await assert.rejects(result); await cleanup;
@@ -273,6 +299,39 @@ integration('late replies after model drift, withdrawal or live scope loss canno
   }
 });
 
+integration('a scope edit alone aborts the removed route and leaves the other request running', async t => {
+  const f = await fixture(t); await f.control('enable');
+  const both = Promise.withResolvers(), release = Promise.withResolvers();
+  const registry = f.ctx.modelRegistry, available = registry.getAvailable.bind(registry);
+  let checks = 0;
+  registry.getAvailable = () => { checks++; return available(); };
+  f.state.respond = async request => {
+    const { body } = f.sent.find(s => s.request === request);
+    if (f.sent.length === 2) both.resolve();
+    await release.promise;
+    return response(body, 'READY_FOR_REVIEW: late');
+  };
+  const removed = assert.rejects(f.ask({ operation: 'op-removed' }), /reconcile/);
+  const kept = f.ask({ worker: 'beta', model: neon, thinking: 'xhigh', operation: 'op-kept' });
+  await both.promise;
+  const signal = id => f.sent.find(s => s.body.model === id).request.signal;
+  try {
+    f.ctx.scopedModels = [f.ctx.scopedModels[1]];
+    // No status command, model_select, manual revalidation or response to wake the host.
+    await assert.rejects(delay(2000, null, { signal: signal('deepseek-flash') }), { name: 'AbortError' });
+    assert(!signal('gemini-4-neon').aborted);
+  } finally { release.resolve(); }
+  await removed;
+  assert.equal((await kept).status, 'READY_FOR_REVIEW');
+  const slots = (await f.status()).workers;
+  assert.equal(slots.find(s => s.operation === 'op-removed').status, 'RECONCILE');
+  assert.equal(slots.find(s => s.operation === 'op-kept').status, 'READY_FOR_REVIEW');
+  assert.equal(f.sent.length, 2);
+  const idleChecks = checks;
+  await delay(220);
+  assert.equal(checks, idleChecks, 'the scope watcher must stop when the last request finishes');
+});
+
 integration('stop aborts the transfer and keeps an uncertain request out of the reuse pool', async t => {
   const f = await fixture(t); await f.control('enable');
   const entered = Promise.withResolvers();
@@ -280,12 +339,18 @@ integration('stop aborts the transfer and keeps an uncertain request out of the 
     request.signal.addEventListener('abort', () => reject(new Error('cancelled')), { once: true });
     entered.resolve();
   });
-  const result = f.ask(); await entered.promise;
+  const rejected = assert.rejects(f.ask({ operation: 'stop-me' }), /reconcile/);
+  await entered.promise;
+  const [running] = (await f.status()).workers;
+  assert.equal(running.status, 'RUNNING'); assert.equal(running.operation, 'stop-me');
+  await f.control('status');
+  assert.deepEqual(JSON.parse(f.notices.at(-1)).workers, [running]);
   const participant = [...f.participants.values()][0];
   assert.equal(participant.detached, false); assert.equal(participant.steer, undefined);
   const stop = participant.stop();
-  await assert.rejects(result, /reconcile/);
+  await rejected;
   assert.deepEqual(await stop, { confirmed: true });
+  assert.deepEqual((await f.status()).workers, [{ ...running, status: 'RECONCILE' }]);
   await assert.rejects(f.ask(), /quarantined/);
   assert.equal(f.sent.length, 1);
 });
@@ -360,6 +425,7 @@ integration('Pi loads the explicit extension through its public CLI loader', asy
 // Opt in explicitly. Run with isolated HOME/cwd, a disposable agent directory, and
 // node --permission without network access. See references/workers.md.
 test('installed Fabric executes a guarded review through its own tool and rejects an unscoped route', {
+  tags: ['pi-fabric'],
   skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: set INTENT_TEST_FABRIC in a disposable offline host', timeout: 30000,
 }, async t => {
   assert(process.permission && !process.permission.has('net'));
@@ -367,15 +433,15 @@ test('installed Fabric executes a guarded review through its own tool and reject
   assert(cwd.includes('intent-host-') && agentDir === `${cwd}/agent`);
   const { runtime, model } = await root(t);
   const sent = [], notices = [], errors = [];
-  const entered = Promise.withResolvers();
+  const entered = Promise.withResolvers(), scopeEdit = Promise.withResolvers();
   // Load the exact distributed entry points and intercept only the final network boundary.
   const originalFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = originalFetch; });
   globalThis.fetch = async req => {
     assert.equal(req.url, 'https://api.deepseek.com/chat/completions');
     const body = await req.json(); sent.push(body);
-    if (sent.length === 2) {
-      entered.resolve(req);
+    if (sent.length === 2 || sent.length === 3) {
+      (sent.length === 2 ? entered : scopeEdit).resolve(req);
       return new Promise((_, reject) => req.signal.addEventListener('abort', () => reject(req.signal.reason), { once: true }));
     }
     return response(body, 'READY_FOR_REVIEW: fixture result');
@@ -428,10 +494,14 @@ test('installed Fabric executes a guarded review through its own tool and reject
   const listing = await execute(deep, false, `return await tools.call({ref:'intent.workers', args:{}});`);
   assert.match(listing, /READY_FOR_REVIEW/);
   assert.match(listing, /RECONCILE/);
+  const active = execute(deep).catch(e => e.message);
+  const transfer = await scopeEdit.promise;
   session.setScopedModels([{ model: model(neon) }]);
+  await assert.rejects(delay(2000, null, { signal: transfer.signal }), { name: 'AbortError' });
+  assert.match(await active, /reconcile/i);
   const rejected = await execute(deep).catch(e => e.message);
   assert.match(rejected, /no longer authorized/i);
-  assert.equal(sent.length, 2);
+  assert.equal(sent.length, 3);
   assert.equal(session.model.id, 'gemini-4-neon');
   await runner.emit({ type: 'session_before_fork', entryId: 'synthetic' });
   await session.prompt('/intent-workers status');
