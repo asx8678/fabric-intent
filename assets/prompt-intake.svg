@@ -1,292 +1,108 @@
 <svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 448" width="960" height="448" role="img" aria-labelledby="title description">
   <title id="title">Fabric Intent · 01 · Prompt intake</title>
   <desc id="description">Pi receives a slash command and a question. After input hooks, Pi expands the selected skill into instructions alongside the request. The user asks for a lookup, not an edit.</desc>
-  <defs>
-    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M0 1H2M1 0V2" stroke="#23414a" stroke-width=".8"/></pattern>
-    <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#0b1920"/><stop offset="1" stop-color="#060c10"/></linearGradient>
-    <radialGradient id="haze"><stop stop-color="#469da8" stop-opacity=".26"/><stop offset="1" stop-color="#183c4b" stop-opacity="0"/></radialGradient>
-  </defs>
   <style>
-    text { fill:#e0fbff; font-family:'Helvetica Neue',Arial,sans-serif; font-size:18px }
-    .mono,.tag { font-family:ui-monospace,Consolas,'Liberation Mono',Menlo,monospace }
-    .tag { font-size:13px; letter-spacing:1.2px; fill:#a4c8d1 }
-    .major { font-size:26px; font-weight:500; letter-spacing:.3px }
-    .big { font-size:46px; font-weight:300; font-variant-numeric:tabular-nums }
-    .ice { fill:#e0fbff } .cyan { fill:#95edf2 } .gold { fill:#f7eda8 } .muted { fill:#a4c8d1 } .fault { fill:#ff8566 }
-    .wire { fill:none; stroke:#67c4cf; stroke-width:1 } .rule { fill:none; stroke:#38616b; stroke-width:1 }
-    .cue { animation:focus 18s linear infinite }
-    .c2 { animation-delay:-12s } .c3 { animation-delay:-6s }
-    .flow { stroke-dasharray:5 10; animation:flow 1.2s linear infinite }
-    .rotor { transform-box:fill-box; transform-origin:center; animation:spin 28s linear infinite }
-    .ping { animation:ping 2.4s ease-in-out infinite }
-    @keyframes focus { 0%,31.6%,100% {opacity:1} 33.333%,98.3% {opacity:.18} }
-    @keyframes flow { to {stroke-dashoffset:-30} }
-    @keyframes spin { to {transform:rotate(360deg)} }
-    @keyframes ping { 0%,100% {opacity:1} 50% {opacity:.4} }
-    /* A selected channel can be animated (#s1) or paused (#p1). */
-    :target ~ .plate .cue { animation:none; opacity:.18 }
-    :is(#s1,#p1):target ~ .plate .c1, :is(#s2,#p2):target ~ .plate .c2, :is(#s3,#p3):target ~ .plate .c3 { opacity:1 }
+    text { fill:#e9fbff; font-family:'Helvetica Neue',Arial,sans-serif; font-size:16px }
+    .mono { font-family:ui-monospace,Consolas,'Liberation Mono',Menlo,monospace }
+    .tag { font-family:ui-monospace,Consolas,'Liberation Mono',Menlo,monospace; font-size:13px; letter-spacing:.8px; fill:#7d9aa2 }
+    .title { font-size:26px; font-weight:600; letter-spacing:.2px }
+    .sub { font-size:20px; font-weight:500 }
+    .small { font-size:15px; fill:#a9c6cd }
+    .muted { fill:#a9c6cd } .faint { fill:#7d9aa2 } .accent { fill:#8bf3ed }
+    .gold { fill:#f7eda8 } .pass { fill:#74f2bc } .fault { fill:#ff8b6b }
+    .hair { fill:none; stroke:#22353a; stroke-width:1 }
+    .phase { opacity:1 }
+    .mark { opacity:0 }
+    .prog { transform-box:fill-box; transform-origin:left center }
+    @media (prefers-reduced-motion:no-preference) {
+      .phase.c1 { animation:spot1 14000ms cubic-bezier(.22,1,.36,1) infinite }
+      .phase.c2 { animation:spot2 14000ms cubic-bezier(.22,1,.36,1) infinite }
+      .phase.c3 { animation:spot3 14000ms cubic-bezier(.22,1,.36,1) infinite }
+      .mark { animation:hop 14000ms linear infinite }
+      .prog { animation:prog 14000ms linear infinite }
+      @keyframes spot1 { 0%,28%,100% { opacity:1 } 30.5%,97% { opacity:.62 } 99.5% { opacity:1 } }
+      @keyframes spot2 { 0%,30.5%,63.5%,100% { opacity:.62 } 33%,61% { opacity:1 } }
+      @keyframes spot3 { 0%,63.5%,97%,100% { opacity:.62 } 66%,94.5% { opacity:1 } }
+      @keyframes hop {
+        0%,28% { transform:translate(0px,0px); opacity:1 }
+        33%,61% { transform:translate(330px,0px); opacity:1 }
+        66%,94% { transform:translate(650px,0px); opacity:1 }
+        95.5% { transform:translate(650px,0px); opacity:0 }
+        96.8% { transform:translate(0px,0px); opacity:0 }
+        98.4%,100% { transform:translate(0px,0px); opacity:1 }
+      }
+      @keyframes prog { 0% { transform:scaleX(0) } 100% { transform:scaleX(1) } }
+    }
+    :is(#s1,#s2,#s3,#p1,#p2,#p3):target ~ .plate .phase { opacity:.62; animation:none }
+    :is(#s1,#p1):target ~ .plate .c1,
+    :is(#s2,#p2):target ~ .plate .c2,
+    :is(#s3,#p3):target ~ .plate .c3 { opacity:1 }
     #still:target *, :is(#p1,#p2,#p3):target ~ .plate * { animation:none !important }
-    @media (prefers-reduced-motion:reduce) { * { animation:none !important } }
-  </style>
+    @media (prefers-reduced-motion:reduce) { * { animation:none !important } .phase { opacity:1 !important } }
+</style>
+  
   <g id="s1"/><g id="s2"/><g id="s3"/><g id="p1"/><g id="p2"/><g id="p3"/>
   <g class="plate">
-    <rect width="960" height="448" fill="url(#glass)"/>
-    <rect x="12" y="50" width="936" height="330" fill="url(#grid)"/>
-    <path class="rule" d="M22 8H938M22 51H938M22 381H938M22 436H938M22 440H938M322 392V426M632 392V426"/>
-    <path stroke="#95edf2" stroke-width="2" d="M22 8H78M920 8H938M22 51H27M933 51H938M22 381H27M933 381H938"/>
-    <text x="24" y="39" class="major cyan mono">01</text>
-    <text x="84" y="38" class="major">Prompt intake</text>
-    <text x="936" y="36" class="tag" text-anchor="end">PI  /  INPUT</text>
-
-    <g class="pi-ui">
-      <defs>
-        <radialGradient id="pi-halo" cx=".5" cy=".5" r=".5">
-          <stop stop-color="#4db8c6" stop-opacity=".26"/>
-          <stop offset=".55" stop-color="#1c5866" stop-opacity=".13"/>
-          <stop offset="1" stop-color="#0b2028" stop-opacity="0"/>
-        </radialGradient>
-        <linearGradient id="pi-panel" x1="0" y1="0" x2="1" y2="1">
-          <stop stop-color="#0b1f27" stop-opacity=".93"/>
-          <stop offset="1" stop-color="#050d11" stop-opacity=".93"/>
-        </linearGradient>
-        <linearGradient id="pi-well" x1="0" y1="0" x2="0" y2="1">
-          <stop stop-color="#07171e" stop-opacity=".88"/>
-          <stop offset="1" stop-color="#03090c" stop-opacity=".94"/>
-        </linearGradient>
-        <linearGradient id="pi-face" x1="0" y1="0" x2="1" y2="1">
-          <stop stop-color="#1b5361" stop-opacity=".72"/>
-          <stop offset=".5" stop-color="#0c2832" stop-opacity=".8"/>
-          <stop offset="1" stop-color="#06141a" stop-opacity=".9"/>
-        </linearGradient>
-        <linearGradient id="pi-faceTop" x1="0" y1="0" x2=".9" y2="1">
-          <stop stop-color="#3d9eae" stop-opacity=".68"/>
-          <stop offset=".45" stop-color="#155060" stop-opacity=".78"/>
-          <stop offset="1" stop-color="#071a21" stop-opacity=".9"/>
-        </linearGradient>
-        <linearGradient id="pi-scan" x1="0" x2="1">
-          <stop stop-color="#95edf2" stop-opacity="0"/>
-          <stop offset=".3" stop-color="#95edf2" stop-opacity=".95"/>
-          <stop offset=".72" stop-color="#f7eda8" stop-opacity=".95"/>
-          <stop offset="1" stop-color="#95edf2" stop-opacity="0"/>
-        </linearGradient>
-        <g id="pi-mesh" fill="none">
-          <path d="M20 0V120M40 0V120M60 0V120M80 0V120M100 0V120M120 0V120M140 0V120M160 0V120M180 0V120M0 20H200M0 40H200M0 60H200M0 80H200M0 100H200" stroke="#7ce1ec" stroke-width=".75" opacity=".42"/>
-          <path d="M0 0L200 120M200 0L0 120" stroke="#7ce1ec" stroke-width=".65" opacity=".2"/>
-          <rect x="5.5" y="5.5" width="189" height="109" stroke="#9feff5" stroke-width="1.1" opacity=".55"/>
-          <path d="M0 12V0H12M188 0H200V12M200 108V120H188M12 120H0V108" stroke="#cffcff" stroke-width="2.2" opacity=".9"/>
-        </g>
-      </defs>
-      <style>
-        .pi-ui .pi-scan { animation:pi-scan-k 4.2s cubic-bezier(.4,0,.2,1) infinite; opacity:.8 }
-        .pi-ui .pi-cursor { animation:pi-cursor-k 1.05s steps(1,end) infinite }
-        .pi-ui .pi-sheet { opacity:.85; animation:pi-sheet-k 3.4s ease-in-out infinite }
-        .pi-ui .ps2 { animation-delay:.25s } .pi-ui .ps3 { animation-delay:.5s } .pi-ui .ps4 { animation-delay:.75s }
-        @keyframes pi-scan-k { 0% { transform:translateY(0); opacity:0 } 6%,86% { opacity:.8 } 100% { transform:translateY(146px); opacity:0 } }
-        @keyframes pi-cursor-k { 0%,54% { opacity:1 } 55%,100% { opacity:.12 } }
-        @keyframes pi-sheet-k { 0%,100% { opacity:.28 } 50% { opacity:1 } }
-      </style>
-
-      <ellipse cx="532" cy="202" rx="154" ry="132" fill="url(#pi-halo)" opacity=".95"/>
-      <g fill="none" stroke="#4b9baa" stroke-linecap="round">
-        <ellipse cx="532" cy="202" rx="148" ry="126" stroke-width=".7" stroke-dasharray=".1 5.2" opacity=".55"/>
-        <ellipse cx="532" cy="202" rx="124" ry="104" stroke-width=".65" stroke-dasharray=".1 4.6" opacity=".32"/>
-        <path d="M382 202H391M673 202H682M532 72V82M532 322V332" stroke-width=".8" opacity=".5"/>
-      </g>
-      <text x="324" y="80" class="tag cyan">02 / EXPAND SKILL</text>
-
-      <!-- right rail: paired travel + scope gate -->
-      <path d="M682 76L694 64H922L934 76V332L922 344H694L682 332Z" fill="url(#pi-panel)" stroke="#4b8792" stroke-width=".9"/>
-      <path d="M682 96V76L694 64H714" fill="none" stroke="#95edf2" stroke-width="1.6"/>
-      <path d="M934 312V332L922 344H902" fill="none" stroke="#95edf2" stroke-width="1.1" opacity=".6"/>
-      <text x="696" y="86" class="tag cyan">03 / SCOPE</text>
-      <g stroke="#f7eda8" fill="none" opacity=".9">
-        <circle cx="914" cy="82" r="5.5" stroke-width="1"/>
-        <path d="M914 74V78M914 86V90M904 82H908M920 82H924" stroke-width="1"/>
-        <circle cx="914" cy="82" r="1.2" fill="#f7eda8" stroke="none"/>
-      </g>
-      <path d="M696 95H920" fill="none" stroke="#38616b" stroke-width="1"/>
-      <text x="696" y="109" class="tag">AFTER EXPANSION</text>
-      <text x="696" y="131" class="ice" style="font-size:20px;font-weight:500">Instructions + question</text>
-      <path d="M696 147H892Q902 147 908 152.5M696 158H892Q902 158 908 152.5" fill="none" stroke="#67c4cf" stroke-width="1.2" opacity=".9"/>
-      <circle cx="696" cy="147" r="2.2" fill="#95edf2"/><circle cx="696" cy="158" r="2.2" fill="#95edf2"/>
-      <path d="M851 140H863M851 165H863M853.5 140V165M860.5 140V165" fill="none" stroke="#f7eda8" stroke-width="1.1" opacity=".9"/>
-      <path d="M915 145L922 152.5L915 160L908 152.5Z" fill="#07151b" stroke="#95edf2" stroke-width="1.2"/>
-      <circle cx="915" cy="152.5" r="1.8" fill="#f7eda8"/>
-      <path d="M696 172H920" fill="none" stroke="#38616b" stroke-width="1"/>
-
-      <rect x="696" y="181" width="24" height="24" fill="#041015" stroke="#356672" stroke-width=".8"/>
-      <g fill="none" stroke="#95edf2" stroke-width="1.3">
-        <circle cx="707" cy="192" r="5.2"/>
-        <path d="M711 196L717 202M707 190.2V193.8M705.2 192H708.8"/>
-      </g>
-      <text x="732" y="191" class="tag">LOOKUP ONLY</text>
-      <text x="732" y="211" class="ice" style="font-size:18.5px">Answer the question</text>
-      <path d="M732 222H920" fill="none" stroke="#2d535d" stroke-width=".8" opacity=".75"/>
-
-      <rect x="696" y="229" width="24" height="24" fill="#041015" stroke="#356672" stroke-width=".8"/>
-      <g fill="none" stroke="#95edf2" stroke-width="1.2">
-        <path d="M702.5 234H710L714 238V250H702.5Z"/>
-        <path d="M710 234V238H714" stroke-width="1"/>
-      </g>
-      <path d="M700 252L716 230" fill="none" stroke="#ff8566" stroke-width="1.7" stroke-linecap="round"/>
-      <text x="732" y="239" class="tag">ZERO EDITS</text>
-      <text x="732" y="259" class="ice" style="font-size:18.5px">Files stay untouched</text>
-      <path d="M732 270H920" fill="none" stroke="#2d535d" stroke-width=".8" opacity=".75"/>
-
-      <rect x="696" y="277" width="24" height="24" fill="#041015" stroke="#356672" stroke-width=".8"/>
-      <g fill="none" stroke="#95edf2" stroke-width="1.3">
-        <path d="M703.5 287V283.5A4.5 4.5 0 0 1 712.5 283.5V287"/>
-        <rect x="701" y="287" width="14" height="10" rx="1"/>
-        <path d="M708 292.4V295" stroke-width="1.2"/>
-      </g>
-      <circle cx="708" cy="291" r="1.4" fill="#95edf2"/>
-      <text x="732" y="287" class="tag">ACCESS</text>
-      <text x="732" y="306" class="ice" style="font-size:18.5px">No extra access</text>
-
-      <!-- hero: exploded glass skill stack -->
-      <g>
-        <path d="M398 252L474 340L586 288L586 295L474 347L398 259Z" fill="#08171d" opacity=".94"/>
-        <path d="M398 252L474 340L586 288L586 295L474 347L398 259Z" fill="none" stroke="#32606b" stroke-width=".9"/>
-        <path d="M398 252L510 200L586 288L474 340Z" fill="url(#pi-face)"/>
-        <use href="#pi-mesh" transform="matrix(.56 -.26 .6333 .7333 398 252)"/>
-        <path d="M398 252L510 200L586 288L474 340Z" fill="none" stroke="#67c4cf" stroke-width="3.5" opacity=".12"/>
-        <path d="M398 252L510 200L586 288L474 340Z" fill="none" stroke="#6ecdd9" stroke-width="1.25"/>
-      </g>
-      <g>
-        <path d="M424 210L500 298L612 246L612 253L500 305L424 217Z" fill="#08171d" opacity=".94"/>
-        <path d="M424 210L500 298L612 246L612 253L500 305L424 217Z" fill="none" stroke="#32606b" stroke-width=".9"/>
-        <path d="M424 210L536 158L612 246L500 298Z" fill="url(#pi-face)"/>
-        <use href="#pi-mesh" transform="matrix(.56 -.26 .6333 .7333 424 210)"/>
-        <path d="M424 210L536 158L612 246L500 298Z" fill="none" stroke="#67c4cf" stroke-width="3.5" opacity=".12"/>
-        <path d="M424 210L536 158L612 246L500 298Z" fill="none" stroke="#6ecdd9" stroke-width="1.25"/>
-      </g>
-      <g>
-        <path d="M450 168L526 256L638 204L638 211L526 263L450 175Z" fill="#08171d" opacity=".94"/>
-        <path d="M450 168L526 256L638 204L638 211L526 263L450 175Z" fill="none" stroke="#32606b" stroke-width=".9"/>
-        <path d="M450 168L562 116L638 204L526 256Z" fill="url(#pi-face)"/>
-        <use href="#pi-mesh" transform="matrix(.56 -.26 .6333 .7333 450 168)"/>
-        <path d="M450 168L562 116L638 204L526 256Z" fill="none" stroke="#67c4cf" stroke-width="3.5" opacity=".14"/>
-        <path d="M450 168L562 116L638 204L526 256Z" fill="none" stroke="#7bdae6" stroke-width="1.3"/>
-      </g>
-      <g>
-        <path d="M476 126L552 214L664 162L664 169L552 221L476 133Z" fill="#08171d" opacity=".96"/>
-        <path d="M476 126L552 214L664 162L664 169L552 221L476 133Z" fill="none" stroke="#3a6b76" stroke-width=".9"/>
-        <path d="M476 126L588 74L664 162L552 214Z" fill="url(#pi-faceTop)"/>
-        <use href="#pi-mesh" transform="matrix(.56 -.26 .6333 .7333 476 126)"/>
-        <path d="M568.8 206.2v5M585.6 198.4v5M608 188v5M630.4 177.6v5M647.2 169.8v5" fill="none" stroke="#8ceaf1" stroke-width=".7" opacity=".75"/>
-        <g transform="matrix(.56 -.26 .6333 .7333 476 126)">
-          <rect x="4" y="4" width="192" height="60" fill="#041218" opacity=".62"/>
-          <path d="M7 10V56" fill="none" stroke="#f7eda8" stroke-width="2" opacity=".8"/>
-          <path d="M14 74H96M14 86H156M14 98H70M14 110H126" fill="none" stroke="#9ceef5" stroke-width="1.6" opacity=".55"/>
-        </g>
-        <g transform="translate(498.5 140.2) rotate(-24.9)">
-          <text x="0" y="0" class="ice" style="font-size:24px;font-weight:500">SKILL<tspan class="gold">.md</tspan></text>
-          <text x="0" y="21" class="tag" style="letter-spacing:.2px">fabric-intent</text>
-        </g>
-        <path d="M476 126L588 74L664 162L552 214Z" fill="none" stroke="#95edf2" stroke-width="5" opacity=".1"/>
-        <path d="M476 126L588 74L664 162L552 214Z" fill="none" stroke="#95edf2" stroke-width="2.2" opacity=".32"/>
-        <path d="M476 126L588 74L664 162L552 214Z" fill="none" stroke="#b5f5fa" stroke-width="1.3"/>
-      </g>
-      <path d="M450 168L424 210L398 252" fill="none" stroke="#67c4cf" stroke-width="1" stroke-dasharray="1 4" opacity=".65"/>
-      <g fill="#061218" stroke="#95edf2" stroke-width="1">
-        <circle cx="450" cy="168" r="2"/><circle cx="424" cy="210" r="2"/><circle cx="398" cy="252" r="2"/>
-      </g>
-      <g>
-        <path d="M324 146H444V168H330L324 162Z" fill="#07161c" stroke="#67c4cf" stroke-width=".9"/>
-        <path d="M324 146H338" fill="none" stroke="#95edf2" stroke-width="1.4"/>
-        <text x="334" y="162" class="ice" style="font-size:18px;font-weight:500">Instructions</text>
-        <path d="M310 188H418V210H316L310 204Z" fill="#07161c" stroke="#67c4cf" stroke-width=".9"/>
-        <path d="M310 188H324" fill="none" stroke="#95edf2" stroke-width="1.4"/>
-        <text x="316" y="204" class="ice" style="font-size:18px">Lookup only</text>
-        <path d="M310 230H392V252H316L310 246Z" fill="#07161c" stroke="#67c4cf" stroke-width=".9"/>
-        <path d="M310 230H324" fill="none" stroke="#95edf2" stroke-width="1.4"/>
-        <text x="317" y="246" class="ice" style="font-size:18px;font-weight:500">No edits</text>
-      </g>
-
-      <!-- leader from selected slash command into SKILL.md -->
-      <path d="M296 128H466" fill="none" stroke="#f7eda8" stroke-width="1.4" stroke-linecap="round" stroke-dasharray=".1 6" opacity=".85"/>
-      <path d="M466 123.5L474 128L466 132.5Z" fill="#f7eda8" opacity=".95"/>
-      <text x="312" y="116" class="tag cyan">SLASH INPUT</text>
-
-      <!-- left: phosphor prompt editor -->
-      <path d="M28 78L38 68H286L304 86V336L294 346H38L28 336Z" fill="url(#pi-panel)" stroke="#4b8792" stroke-width=".9"/>
-      <path d="M28 96V78L38 68H58" fill="none" stroke="#95edf2" stroke-width="1.6"/>
-      <path d="M304 316V336L294 346H274" fill="none" stroke="#95edf2" stroke-width="1.1" opacity=".6"/>
-      <text x="44" y="89" class="tag cyan">PROMPT</text>
-      <text x="294" y="89" class="tag" text-anchor="end">01 / INPUT</text>
-      <path d="M40 99H294" fill="none" stroke="#38616b" stroke-width="1"/>
-      <rect x="36" y="106" width="262" height="168" fill="url(#pi-well)" stroke="#2a515c" stroke-width=".8"/>
-      <path d="M29 118h4M29 130h3M29 142h4M29 154h3M29 166h4M29 178h3M29 190h4M29 202h3M29 214h4M29 226h3M29 238h4M29 250h3M29 262h4M29 274h3" fill="none" stroke="#67c4cf" stroke-width=".8" opacity=".5"/>
-      <rect x="38" y="116" width="256" height="26" fill="#f7eda8" opacity=".07"/>
-      <path d="M38 116H294V142H38Z" fill="none" stroke="#f7eda8" stroke-width=".9" opacity=".65"/>
-      <path d="M38.7 116V142" fill="none" stroke="#f7eda8" stroke-width="2.2"/>
-      <text x="44" y="135" class="mono cyan" style="font-size:19.5px">/skill:fabric-intent</text>
-      <text x="44" y="172" class="ice" style="font-size:24px">Which March order is</text>
-      <text x="44" y="206" class="ice" style="font-size:24px">missing from the CSV?</text>
-      <text x="44" y="240" class="gold" style="font-size:24px;font-weight:500">No edits.</text>
-      <path d="M38 294H296" fill="none" stroke="#38616b" stroke-width="1"/>
-      <path d="M40 294v4M50 294v2M60 294v4M70 294v2M80 294v4M90 294v2M100 294v6M110 294v2M120 294v4M130 294v2M140 294v4M150 294v2M160 294v6M170 294v2M180 294v4M190 294v2M200 294v4M210 294v2M220 294v6M230 294v2M240 294v4M250 294v2M260 294v4M270 294v2M280 294v6M290 294v2" fill="none" stroke="#67c4cf" stroke-width=".8" opacity=".55"/>
-      <text x="44" y="322" class="tag">USER MESSAGE</text>
-      <text x="294" y="322" class="tag" text-anchor="end">TEXT</text>
-
-      <!-- beat overlays -->
-      <g class="cue c1">
-        <path d="M28 96V78L38 68H60" fill="none" stroke="#95edf2" stroke-width="1.8"/>
-        <rect x="38" y="116" width="256" height="26" fill="none" stroke="#f7eda8" stroke-width="1.2" class="ping"/>
-        <rect class="pi-scan" x="39" y="112" width="254" height="2" fill="url(#pi-scan)"/>
-        <rect class="pi-cursor" x="141" y="223" width="2.2" height="24" fill="#f7eda8"/>
-        <path class="flow" d="M296 128H466" fill="none" style="stroke:#95edf2;stroke-width:1.6"/>
-        <circle cx="296" cy="128" r="2.3" fill="#95edf2"/>
-      </g>
-      <g class="cue c2">
-        <path class="flow" d="M476 126L450 168L424 210L398 252" fill="none" style="stroke:#95edf2;stroke-width:1.8"/>
-        <path class="flow" d="M476 126L588 74L664 162L552 214Z" fill="none" style="stroke:#d5fcff;stroke-width:1.4"/>
-        <g fill="none" stroke="#f7eda8" stroke-width="1.1">
-          <circle class="ping" cx="476" cy="126" r="5"/>
-          <circle class="ping" cx="450" cy="168" r="4.2"/>
-          <circle class="ping" cx="424" cy="210" r="4.2"/>
-          <circle class="ping" cx="398" cy="252" r="4.2"/>
-        </g>
-        <g fill="none" stroke="#95edf2" stroke-width="1.6">
-          <path class="pi-sheet ps1" d="M398 252L510 200L586 288L474 340Z"/>
-          <path class="pi-sheet ps2" d="M424 210L536 158L612 246L500 298Z"/>
-          <path class="pi-sheet ps3" d="M450 168L562 116L638 204L526 256Z"/>
-          <path class="pi-sheet ps4" d="M476 126L588 74L664 162L552 214Z"/>
-        </g>
-        <path class="ping" d="M324 146H444V168H330L324 162Z" fill="none" stroke="#f7eda8" stroke-width="1.3"/>
-      </g>
-      <g class="cue c3">
-        <path class="flow" d="M696 147H892Q902 147 908 152.5M696 158H892Q902 158 908 152.5" fill="none" style="stroke:#95edf2;stroke-width:1.7"/>
-        <path class="ping" d="M850 139H864M850 166H864M853 140V165M861 140V165" fill="none" stroke="#f7eda8" stroke-width="1.6"/>
-        <path class="ping" d="M915 143L924 152.5L915 162L906 152.5Z" fill="none" stroke="#f7eda8" stroke-width="1.4"/>
-        <g class="ping" fill="none" stroke="#f7eda8" stroke-width="1.2">
-          <rect x="696" y="181" width="24" height="24"/>
-          <rect x="696" y="229" width="24" height="24"/>
-          <rect x="696" y="277" width="24" height="24"/>
-        </g>
-        <path d="M682 96V76L694 64H716" fill="none" stroke="#95edf2" stroke-width="1.8"/>
-        <circle class="ping" cx="915" cy="152.5" r="3" fill="#f7eda8"/>
-      </g>
+    <rect width="960" height="448" fill="#05090b"/>
+    <text x="24" y="36" class="mono accent" style="font-size:16px">01</text>
+    <text x="64" y="36" class="title">Prompt intake</text>
+    <text x="932" y="34" class="tag" text-anchor="end">PI / INPUT</text>
+    <path class="hair" d="M24 52H936"/>
+    <g class="phase c1">
+      <rect x="24" y="70" width="2" height="286" fill="#8bf3ed" aria-hidden="true"/>
+      <rect class="hair" x="36" y="74" width="260" height="278"/>
+      <text x="52" y="104" class="tag">PROMPT</text>
+      <text x="280" y="104" class="tag" text-anchor="end">01 / INPUT</text>
+      <text x="52" y="146" class="mono gold" style="font-size:16px">/skill:fabric-intent</text>
+      <text x="52" y="186" style="font-size:20px">Which March order is</text>
+      <text x="52" y="214" style="font-size:20px">missing from the CSV?</text>
+      <text x="52" y="254" class="gold" style="font-size:18px;font-weight:500">No edits.</text>
+      <path class="hair" d="M52 278H280"/>
+      <text x="52" y="312" class="tag">USER MESSAGE</text>
+      <text x="280" y="312" class="tag" text-anchor="end">TEXT</text>
+      
+      <text x="28" y="414" class="mono accent" style="font-size:16px">01</text>
+      <text x="64" y="414" style="font-size:18px">Read the question</text>
     </g>
-
-    <g transform="translate(24 0)">
-      <path class="cue c1" stroke="#95edf2" stroke-width="4" d="M0 382H292"/>
-      <text x="0" y="416" class="mono gold">01</text>
-      <text x="46" y="416" style="font-size:20px">Read the question</text>
-      <path class="cue c1" fill="#95edf2" d="M276 402l9 7-9 7z"/>
+    <g class="phase c2">
+      <rect x="320" y="70" width="2" height="286" fill="#8bf3ed" aria-hidden="true"/>
+      <text x="332" y="96" class="tag">02 / EXPAND SKILL</text>
+      <text x="332" y="124" class="tag">SLASH INPUT</text>
+      <rect class="hair" x="340" y="148" width="300" height="48"/>
+      <rect class="hair" x="356" y="196" width="292" height="48"/>
+      <rect class="hair" x="372" y="244" width="276" height="48"/>
+      <rect class="hair" x="388" y="292" width="260" height="48"/>
+      <text x="356" y="178" class="mono gold" style="font-size:16px">SKILL.md</text>
+      <text x="500" y="178" class="small">fabric-intent</text>
+      <text x="372" y="226" style="font-size:16px">Instructions</text>
+      <text x="388" y="274" style="font-size:16px">Lookup only</text>
+      <text x="404" y="322" style="font-size:16px">No edits</text>
+      
+      <text x="332" y="414" class="mono accent" style="font-size:16px">02</text>
+      <text x="368" y="414" style="font-size:18px">Load the skill</text>
     </g>
-    <g transform="translate(334 0)">
-      <path class="cue c2" stroke="#95edf2" stroke-width="4" d="M0 382H292"/>
-      <text x="0" y="416" class="mono gold">02</text>
-      <text x="46" y="416" style="font-size:20px">Load the skill</text>
-      <path class="cue c2" fill="#95edf2" d="M276 402l9 7-9 7z"/>
+    <g class="phase c3">
+      <rect x="684" y="70" width="2" height="286" fill="#8bf3ed" aria-hidden="true"/>
+      <text x="696" y="96" class="tag">03 / SCOPE</text>
+      <text x="696" y="124" class="tag">AFTER EXPANSION</text>
+      <text x="696" y="158" class="sub">Instructions + question</text>
+      <path class="hair" d="M696 176H932"/>
+      <text x="696" y="210" class="tag accent">LOOKUP ONLY</text>
+      <text x="696" y="234" class="small">Answer the question</text>
+      <text x="696" y="272" class="tag gold">ZERO EDITS</text>
+      <text x="696" y="296" class="small">Files stay untouched</text>
+      <text x="696" y="334" class="tag">ACCESS</text>
+      <text x="696" y="358" class="small">No extra access</text>
+      
+      <text x="692" y="414" class="mono accent" style="font-size:16px">03</text>
+      <text x="728" y="414" style="font-size:18px">Keep the scope</text>
     </g>
-    <g transform="translate(644 0)">
-      <path class="cue c3" stroke="#95edf2" stroke-width="4" d="M0 382H292"/>
-      <text x="0" y="416" class="mono gold">03</text>
-      <text x="46" y="416" style="font-size:20px">Keep the scope</text>
-      <path class="cue c3" fill="#95edf2" d="M276 402l9 7-9 7z"/>
+    
+    <g aria-hidden="true">
+      <path class="hair" d="M162 386H812"/>
+      <g class="mark"><circle cx="162" cy="386" r="3.5" fill="#8bf3ed"/></g>
+      <rect x="24" y="438" width="912" height="2" fill="#22353a"/>
+      <rect class="prog" x="24" y="438" width="912" height="2" fill="#8bf3ed"/>
     </g>
   </g>
 </svg>

@@ -1,362 +1,123 @@
 <svg xmlns="http://www.w3.org/2000/svg" id="still" width="960" height="540" viewBox="0 0 960 540" role="img" aria-labelledby="title desc">
-  <title id="title">Fabric Intent · 01 · Activation, Pi Fabric Gate &amp; Mode Routing</title>
-  <desc id="desc">Explicit triggers pass an activation filter while mentions, quotes and examples stay dormant. A mandatory fabric_exec gate branches as alternatives: if absent, stop and require Pi Fabric with no fallback to native host tools; if present, proceed to a baseline and intent check. Requirements are separated from suggestions. If the goal already holds, demonstrate it, run required checks and stop with zero edits; otherwise route to read-only advice, review or plan, a read-only handoff, or execution within user and host authority. Selection grants no authority; destructive or external effects, publication, deployment, contacting others and scope changes require explicit approval.</desc>
-  <defs>
-    <radialGradient id="glass" cx="50%" cy="40%" r="78%">
-      <stop stop-color="#102730"/>
-      <stop offset=".55" stop-color="#08151b"/>
-      <stop offset="1" stop-color="#050a0d"/>
-    </radialGradient>
-    <radialGradient id="gateHaze" cx="50%" cy="50%" r="50%">
-      <stop stop-color="#8bf3ed" stop-opacity=".12"/>
-      <stop offset="1" stop-color="#8bf3ed" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="reg" width="32" height="32" patternUnits="userSpaceOnUse">
-      <circle cx="16" cy="16" r="1" fill="#a1eceb" opacity=".13"/>
-    </pattern>
-  </defs>
-  <style>
-    text { font-family: 'Helvetica Neue', Arial, sans-serif; }
-    .sans { font-family: 'Helvetica Neue', Arial, sans-serif; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-    .eff { opacity: 0; }
-    .prog { transform-box: fill-box; transform-origin: left center; }
-    @media (prefers-reduced-motion: no-preference) {
-      #still:not(:target) .p1-admit { animation: p1Admit 12s ease-in-out infinite; }
-      #still:not(:target) .p1-dormant { animation: p1Dormant 12s ease-in-out infinite; }
-      #still:not(:target) .p1-flow { animation: p1Flow 12s linear infinite; }
-      #still:not(:target) .p1-dash { animation: dashP1 12s linear infinite; }
-      #still:not(:target) .p2-gate { animation: p2Gate 12s ease-in-out infinite; }
-      #still:not(:target) .p2-fail { animation: p2Fail 12s ease-in-out infinite; }
-      #still:not(:target) .p2-pass { animation: p2Pass 12s ease-in-out infinite; }
-      #still:not(:target) .pass-dash { animation: dashPass 12s linear infinite; }
-      #still:not(:target) .p3-base { animation: p3Base 12s ease-in-out infinite; }
-      #still:not(:target) .p3-hold { animation: p3Hold 12s ease-in-out infinite; }
-      #still:not(:target) .p3-route { animation: p3Route 12s ease-in-out infinite; }
-      #still:not(:target) .p4-flow { animation: p4Flow 12s ease-in-out infinite; }
-      #still:not(:target) .route-dash { animation: dashRoute 12s linear infinite; }
-      #still:not(:target) .p4-a { animation: p4A 12s ease-in-out infinite; }
-      #still:not(:target) .p4-b { animation: p4B 12s ease-in-out infinite; }
-      #still:not(:target) .p4-c { animation: p4C 12s ease-in-out infinite; }
-      #still:not(:target) .f1 { animation: f1 12s linear infinite; }
-      #still:not(:target) .f2 { animation: f2 12s linear infinite; }
-      #still:not(:target) .f3 { animation: f3 12s linear infinite; }
-      #still:not(:target) .f4 { animation: f4 12s linear infinite; }
+<title id="title">Fabric Intent · 01 · Activation, Pi Fabric Gate &amp; Mode Routing</title>
+<desc id="desc">Explicit triggers pass an activation filter while mentions, quotes and examples stay dormant. A mandatory fabric_exec gate branches as alternatives: if absent, stop and require Pi Fabric with no fallback to native host tools; if present, proceed to a baseline and intent check. Requirements are separated from suggestions. If the goal already holds, demonstrate it, run required checks and stop with zero edits; otherwise route to read-only advice, review or plan, a read-only handoff, or execution within user and host authority. Selection grants no authority; destructive or external effects, publication, deployment, contacting others and scope changes require explicit approval.</desc>
+<style>
+text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 13px; fill: #e9fbff; }
+.m { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.dim { fill: #a9c6cd; }
+.quiet { fill: #7d9aa2; }
+.bad { fill: #ff8b6b; }
+.ok { fill: #74f2bc; }
+.warn { fill: #f7eda8; }
+.e12 { font-size: 12px; }
+.k { letter-spacing: 1.2px; }
+.e14 { font-size: 14px; font-weight: 600; }
+.e16 { font-size: 16px; font-weight: 600; }
+.e18 { font-size: 18px; font-weight: 600; }
+.phase { opacity: 1; }
+.mark, .dot { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  #still:not(:target) .ph1 { animation: ph1 14s cubic-bezier(.22,1,.36,1) infinite; }
+  #still:not(:target) .ph2 { animation: ph2 14s cubic-bezier(.22,1,.36,1) infinite; }
+  #still:not(:target) .ph3 { animation: ph3 14s cubic-bezier(.22,1,.36,1) infinite; }
+  #still:not(:target) .ph4 { animation: ph4 14s cubic-bezier(.22,1,.36,1) infinite; }
+  #still:not(:target) .mark { animation: mark 14s cubic-bezier(.22,1,.36,1) infinite; }
+  #still:not(:target) .dot { animation: dot 14s cubic-bezier(.22,1,.36,1) infinite; }
+  #still:not(:target) .prog { animation: prog 14s linear infinite; }
+}
+@keyframes ph1 { 0%, 20% { opacity: 1 } 22.5%, 93.5% { opacity: 0.72 } 96%, 100% { opacity: 1 } }
+@keyframes ph2 { 0%, 20% { opacity: 0.72 } 22.5%, 45.5% { opacity: 1 } 48%, 100% { opacity: 0.72 } }
+@keyframes ph3 { 0%, 45.5% { opacity: 0.72 } 48%, 69.5% { opacity: 1 } 72%, 100% { opacity: 0.72 } }
+@keyframes ph4 { 0%, 69.5% { opacity: 0.72 } 72%, 93.5% { opacity: 1 } 96%, 100% { opacity: 0.72 } }
+@keyframes mark {
+  0%, 20% { opacity: 1; transform: translate(22px, 96px); }
+  22.5%, 45.5% { opacity: 1; transform: translate(314px, 100px); }
+  48%, 69.5% { opacity: 1; transform: translate(314px, 274px); }
+  72%, 93.5% { opacity: 1; transform: translate(622px, 96px); }
+  96%, 100% { opacity: 1; transform: translate(22px, 96px); }
+}
+@keyframes dot {
+  0%, 18% { opacity: 1; transform: translate(160px, 52px); }
+  22.5%, 43.5% { opacity: 1; transform: translate(470px, 52px); }
+  46% { opacity: 1; transform: translate(308px, 52px); }
+  48%, 67.5% { opacity: 1; transform: translate(308px, 300px); }
+  70% { opacity: 1; transform: translate(308px, 52px); }
+  72%, 93.5% { opacity: 1; transform: translate(774px, 52px); }
+  96%, 100% { opacity: 1; transform: translate(160px, 52px); }
+}
+@keyframes prog { from { stroke-dashoffset: 896; } to { stroke-dashoffset: 0; } }
+</style>
+<rect width="960" height="540" fill="#05090b"/>
+<text class="m e12 dim" x="32" y="34">01</text>
+<text class="e18" x="62" y="36">Activation, Pi Fabric Gate &amp; Mode Routing</text>
+<text class="m e12 quiet" x="928" y="34" text-anchor="end">v6.0.4</text>
+<line x1="32" y1="52" x2="928" y2="52" stroke="#22353a" stroke-width="1"/>
+<line x1="308" y1="52" x2="308" y2="500" stroke="#22353a" stroke-width="1"/>
+<line x1="616" y1="52" x2="616" y2="500" stroke="#22353a" stroke-width="1"/>
 
-      @keyframes p1Admit { 0% { opacity: 0; } 1.5% { opacity: 1; } 10% { opacity: 1; } 12% { opacity: 0; } 100% { opacity: 0; } }
-      @keyframes p1Dormant { 0%, 12% { opacity: 0; } 14% { opacity: 1; } 21% { opacity: 1; } 23% { opacity: 0; } 100% { opacity: 0; } }
-      @keyframes p1Flow { 0% { opacity: 0; } 1.5% { opacity: 1; } 11% { opacity: 1; } 13% { opacity: 0; } 100% { opacity: 0; } }
-      @keyframes dashP1 { 0% { stroke-dashoffset: 0; } 12% { stroke-dashoffset: -20; } 100% { stroke-dashoffset: -20; } }
-      @keyframes p2Gate { 0%, 22% { opacity: 0; } 23% { opacity: 1; } 48% { opacity: 1; } 49.5% { opacity: 0; } 100% { opacity: 0; } }
-      @keyframes p2Fail { 0%, 25% { opacity: 0; } 26.5% { opacity: 1; } 33% { opacity: 1; } 35% { opacity: 0; } 100% { opacity: 0; } }
-      @keyframes p2Pass { 0%, 38.5% { opacity: 0; } 40% { opacity: 1; } 48% { opacity: 1; } 49.5% { opacity: 0; } 100% { opacity: 0; } }
-      @keyframes dashPass { 0%, 39.5% { stroke-dashoffset: 0; } 48.5% { stroke-dashoffset: -20; } 100% { stroke-dashoffset: -20; } }
-      @keyframes p3Base { 0%, 50% { opacity: 0; } 51.5% { opacity: 1; } 55% { opacity: 1; } 57% { opacity: 0; } 100% { opacity: 0; } }
-      @keyframes p3Hold { 0%, 56% { opacity: 0; } 58% { opacity: 1; } 64% { opacity: 1; } 66% { opacity: 0; } 100% { opacity: 0; } }
-      @keyframes p3Route { 0%, 67% { opacity: 0; } 68.5% { opacity: 1; } 73% { opacity: 1; } 75% { opacity: 0; } 100% { opacity: 0; } }
-      @keyframes p4Flow { 0%, 75% { opacity: 0; } 76.5% { opacity: 1; } 96% { opacity: 1; } 98% { opacity: 0; } 100% { opacity: 0; } }
-      @keyframes dashRoute { 0%, 76% { stroke-dashoffset: 0; } 96% { stroke-dashoffset: -20; } 100% { stroke-dashoffset: -20; } }
-      @keyframes p4A { 0%, 76.5% { opacity: 0; } 78% { opacity: 1; } 83% { opacity: 1; } 84.5% { opacity: 0; } 100% { opacity: 0; } }
-      @keyframes p4B { 0%, 84.5% { opacity: 0; } 86% { opacity: 1; } 90% { opacity: 1; } 91.5% { opacity: 0; } 100% { opacity: 0; } }
-      @keyframes p4C { 0%, 91.5% { opacity: 0; } 93% { opacity: 1; } 96.5% { opacity: 1; } 98% { opacity: 0; } 100% { opacity: 0; } }
-      @keyframes f1 { 0% { opacity: 0; transform: scaleX(0); } 1% { opacity: 1; transform: scaleX(0); } 22% { opacity: 1; transform: scaleX(1); } 23% { opacity: 0; transform: scaleX(1); } 25% { opacity: 0; transform: scaleX(1); } 26% { opacity: 0; transform: scaleX(0); } 100% { opacity: 0; transform: scaleX(0); } }
-      @keyframes f2 { 0%, 22% { opacity: 0; transform: scaleX(0); } 23% { opacity: 1; transform: scaleX(0); } 48% { opacity: 1; transform: scaleX(1); } 49% { opacity: 0; transform: scaleX(1); } 51% { opacity: 0; transform: scaleX(1); } 52% { opacity: 0; transform: scaleX(0); } 100% { opacity: 0; transform: scaleX(0); } }
-      @keyframes f3 { 0%, 49% { opacity: 0; transform: scaleX(0); } 50% { opacity: 1; transform: scaleX(0); } 73% { opacity: 1; transform: scaleX(1); } 74% { opacity: 0; transform: scaleX(1); } 76% { opacity: 0; transform: scaleX(1); } 77% { opacity: 0; transform: scaleX(0); } 100% { opacity: 0; transform: scaleX(0); } }
-      @keyframes f4 { 0%, 74% { opacity: 0; transform: scaleX(0); } 75% { opacity: 1; transform: scaleX(0); } 97% { opacity: 1; transform: scaleX(1); } 98% { opacity: 0; transform: scaleX(1); } 99.5% { opacity: 0; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(0); } }
-    }
-  </style>
-
-  <!-- Backdrop -->
-  <rect width="960" height="540" fill="url(#glass)"/>
-  <rect width="960" height="540" fill="url(#reg)"/>
-
-  <!-- Unified header chrome -->
-  <g transform="translate(28 19) scale(0.72)">
-    <path fill="#abfaf3" d="M0 0H36L31 7H5ZM7 10H28L23 17H12ZM14 20H21L17.5 25Z"/>
-    <path fill="#679ca7" d="M41 0H49L31 25H23Z"/>
-  </g>
-  <text x="76" y="39" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="600" fill="#8bf3ed">01 / 06</text>
-  <text x="148" y="39" font-family="'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="600" fill="#e6fdff">Activation, Pi Fabric Gate &amp; Mode Routing</text>
-  <text x="832" y="37" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" letter-spacing="1.2" fill="#9ec4cd">PI FABRIC INTENT · v6.0.4</text>
-  <path d="M844 38 L849 24 H858 L853 38 Z" fill="#f7eda8"/>
-  <path d="M858 38 L863 24 H872 L867 38 Z" fill="#284750"/>
-  <path d="M872 38 L877 24 H886 L881 38 Z" fill="#284750"/>
-  <path d="M886 38 L891 24 H900 L895 38 Z" fill="#284750"/>
-  <path d="M900 38 L905 24 H914 L909 38 Z" fill="#284750"/>
-  <path d="M914 38 L919 24 H928 L923 38 Z" fill="#284750"/>
-  <path d="M28 62 H932" stroke="#38616b" stroke-width="1"/>
-  <path d="M28 62 H74 M894 62 H932" stroke="#8af2ed" stroke-width="2"/>
-
-  <!-- Column 1: explicit activation filter -->
-  <rect x="28" y="74" width="240" height="390" rx="6" fill="#0c212a" stroke="#2e5560" stroke-width="1.2"/>
-  <path d="M40 74 H128" stroke="#8bf3ed" stroke-width="2" opacity=".65"/>
-  <text x="40" y="96" class="mono" font-size="11.5" letter-spacing=".8" fill="#8bf3ed">EXPLICIT ACTIVATION FILTER</text>
-  <text x="40" y="121" class="sans" font-size="15.5" font-weight="600" fill="#e6fdff">Trigger, or stay dormant</text>
-  <text x="40" y="142" class="mono" font-size="11" letter-spacing=".8" fill="#9ec4cd">ADMITTED TRIGGERS</text>
-
-  <rect x="38" y="150" width="220" height="24" rx="12" fill="#0b2831" stroke="#5bd9e2" stroke-opacity=".65" stroke-width="1.1"/>
-  <circle cx="54" cy="162" r="2.6" fill="#8bf3ed"/>
-  <text x="66" y="166" class="mono" font-size="12.5" fill="#e6fdff">/skill:fabric-intent</text>
-
-  <rect x="38" y="177" width="220" height="24" rx="12" fill="#0b2831" stroke="#5bd9e2" stroke-opacity=".65" stroke-width="1.1"/>
-  <circle cx="54" cy="189" r="2.6" fill="#8bf3ed"/>
-  <text x="66" y="193" class="mono" font-size="12.5" fill="#e6fdff">$fabric-intent</text>
-
-  <rect x="38" y="204" width="220" height="24" rx="12" fill="#0b2831" stroke="#5bd9e2" stroke-opacity=".65" stroke-width="1.1"/>
-  <circle cx="54" cy="216" r="2.6" fill="#8bf3ed"/>
-  <text x="66" y="220" class="mono" font-size="12.5" fill="#e6fdff">@fabric-intent</text>
-
-  <rect x="38" y="231" width="220" height="24" rx="12" fill="#0b2831" stroke="#5bd9e2" stroke-opacity=".65" stroke-width="1.1"/>
-  <circle cx="54" cy="243" r="2.6" fill="#8bf3ed"/>
-  <text x="66" y="247" class="mono" font-size="12.5" fill="#e6fdff">"use Fabric Intent"</text>
-
-  <rect x="38" y="258" width="220" height="24" rx="12" fill="#0b2831" stroke="#5bd9e2" stroke-opacity=".65" stroke-width="1.1"/>
-  <circle cx="54" cy="270" r="2.6" fill="#8bf3ed"/>
-  <text x="66" y="274" class="mono" font-size="12.5" fill="#e6fdff">host selection</text>
-
-  <text x="40" y="301" class="mono" font-size="11" letter-spacing=".8" fill="#9ec4cd">IGNORED ALONE</text>
-  <rect x="38" y="308" width="220" height="50" rx="6" fill="#071319" stroke="#3e5b65" stroke-width="1.1" stroke-dasharray="4 4"/>
-  <text x="50" y="328" class="sans" font-size="12.5" fill="#a9d0d8">mentions · quotes · examples</text>
-  <text x="50" y="347" class="sans" font-size="12.5" fill="#a9d0d8">→ <tspan fill="#f7eda8" font-weight="600">DORMANT</tspan> · no activation</text>
-
-  <rect x="38" y="366" width="220" height="89" rx="6" fill="#0b2025" stroke="#3c6b77" stroke-width="1.2"/>
-  <path d="M38 374V372Q38 366 44 366H120" fill="none" stroke="#ffd269" stroke-width="1.8"/>
-  <text x="48" y="383" class="mono" font-size="11.5" fill="#e6fdff"><tspan fill="#ffd269">"version"</tspan> only</text>
-  <text x="250" y="383" class="mono" font-size="11" letter-spacing=".5" text-anchor="end" fill="#a9d0d8">FAST PATH</text>
-  <text x="48" y="399" class="mono" font-size="11.5" fill="#8bf3ed">→ Fabric Intent v6.0.4</text>
-  <text x="250" y="399" class="sans" font-size="11" text-anchor="end" fill="#a9d0d8">0 probes</text>
-  <text x="48" y="415" class="sans" font-size="11.5" fill="#a9d0d8">fallback if unavailable:</text>
-  <text x="48" y="430" class="mono" font-size="11" fill="#e6fdff">Fabric Intent version unknown</text>
-  <text x="48" y="445" class="sans" font-size="11.5" fill="#a9d0d8">related follow-ups continue</text>
-
-  <!-- Column 1 phase overlays -->
-  <g class="p1-admit eff" aria-hidden="true">
-    <rect x="38" y="150" width="220" height="24" rx="12" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".16"/>
-    <rect x="38" y="150" width="220" height="24" rx="12" fill="none" stroke="#8bf3ed" stroke-width="2"/>
-    <rect x="38" y="177" width="220" height="24" rx="12" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".16"/>
-    <rect x="38" y="177" width="220" height="24" rx="12" fill="none" stroke="#8bf3ed" stroke-width="2"/>
-    <rect x="38" y="204" width="220" height="24" rx="12" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".16"/>
-    <rect x="38" y="204" width="220" height="24" rx="12" fill="none" stroke="#8bf3ed" stroke-width="2"/>
-    <rect x="38" y="231" width="220" height="24" rx="12" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".16"/>
-    <rect x="38" y="231" width="220" height="24" rx="12" fill="none" stroke="#8bf3ed" stroke-width="2"/>
-    <rect x="38" y="258" width="220" height="24" rx="12" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".16"/>
-    <rect x="38" y="258" width="220" height="24" rx="12" fill="none" stroke="#8bf3ed" stroke-width="2"/>
-  </g>
-  <g class="p1-dormant eff" aria-hidden="true">
-    <rect x="38" y="308" width="220" height="50" rx="6" fill="none" stroke="#ffd269" stroke-width="6" opacity=".16"/>
-    <rect x="38" y="308" width="220" height="50" rx="6" fill="none" stroke="#ffd269" stroke-width="2.2" stroke-dasharray="4 4"/>
-  </g>
-
-  <!-- Column 2: mandatory Pi Fabric gate + baseline check -->
-  <rect x="284" y="74" width="312" height="390" rx="6" fill="#091920" stroke="#2e5560" stroke-width="1.2"/>
-  <path d="M296 74 H384" stroke="#8bf3ed" stroke-width="2" opacity=".65"/>
-  <text x="296" y="96" class="mono" font-size="11.5" letter-spacing=".8" fill="#8bf3ed">MANDATORY PI FABRIC GATE</text>
-
-  <!-- Trigger rail -->
-  <path d="M268 138 H326" fill="none" stroke="#38616b" stroke-width="2"/>
-  <path d="M268 138 H326" fill="none" stroke="#5bd9e2" stroke-width="1.6" stroke-dasharray="4 6" opacity=".45"/>
-  <path d="M326 132 L326 144 L336 138 Z" fill="#5bd9e2"/>
-  <circle cx="268" cy="138" r="3" fill="#8bf3ed"/>
-  <g class="p1-flow eff" aria-hidden="true">
-    <path d="M268 138 H326" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".16" stroke-linecap="round"/>
-    <path class="p1-dash" d="M268 138 H326" pathLength="100" fill="none" stroke="#8bf3ed" stroke-width="2.2" stroke-dasharray="4 6" stroke-linecap="round"/>
-    <path d="M325 131 L325 145 L336 138 Z" fill="#8bf3ed"/>
-  </g>
-
-  <ellipse cx="440" cy="138" rx="150" ry="64" fill="url(#gateHaze)"/>
-  <path d="M351 102 H529 L544 117 V159 L529 174 H351 L336 159 V117 Z" fill="#0b2530" stroke="#5bd9e2" stroke-width="1.4"/>
-  <path d="M354 107 H526 L539 120 V156 L526 169 H354 L341 156 V120 Z" fill="none" stroke="#2e6b76" stroke-width=".9" opacity=".8"/>
-
-  <!-- Gate bezel / corner LED pulse (no scan over labels) -->
-  <g class="p2-gate eff" aria-hidden="true">
-    <path d="M351 102 H529 L544 117 V159 L529 174 H351 L336 159 V117 Z" fill="none" stroke="#8bf3ed" stroke-width="7" opacity=".16"/>
-    <path d="M351 102 H529 L544 117 V159 L529 174 H351 L336 159 V117 Z" fill="none" stroke="#8bf3ed" stroke-width="2.2"/>
-    <circle cx="336" cy="138" r="6" fill="none" stroke="#8bf3ed" stroke-width="1.8"/>
-    <circle cx="544" cy="138" r="6" fill="none" stroke="#8bf3ed" stroke-width="1.8"/>
-  </g>
-
-  <text x="440" y="133" class="mono" font-size="17.5" font-weight="600" text-anchor="middle" fill="#e6fdff">fabric_exec</text>
-  <text x="440" y="155" class="mono" font-size="11.5" letter-spacing="1.8" text-anchor="middle" fill="#8bf3ed">AVAILABLE?</text>
-  <path d="M362 132 L368 138 L362 144 L356 138 Z" fill="none" stroke="#8bf3ed" stroke-width="1.1"/>
-  <path d="M518 132 L524 138 L518 144 L512 138 Z" fill="none" stroke="#8bf3ed" stroke-width="1.1"/>
-  <circle cx="336" cy="138" r="2.8" fill="#5bd9e2"/>
-  <circle cx="544" cy="138" r="2.8" fill="#8bf3ed"/>
-
-  <!-- Alternative branch: IF ABSENT -> STOP -->
-  <path d="M404 174 V191" fill="none" stroke="#ff704e" stroke-width="1.5"/>
-  <path d="M398 190 H410 L404 200 Z" fill="#ff704e"/>
-  <circle cx="404" cy="174" r="2.4" fill="#ff704e"/>
-  <text x="416" y="193" class="mono" font-size="11.5" fill="#ff8b6b">IF ABSENT → STOP</text>
-
-  <rect x="296" y="200" width="190" height="106" rx="5" fill="#1a1414" stroke="#ff704e" stroke-width="1.3"/>
-  <g class="p2-fail eff" aria-hidden="true">
-    <path d="M404 174 V191" fill="none" stroke="#ff8b6b" stroke-width="7" opacity=".16" stroke-linecap="round"/>
-    <path d="M404 174 V191" fill="none" stroke="#ff8b6b" stroke-width="2.8" stroke-linecap="round"/>
-    <path d="M396 189 H412 L404 200 Z" fill="#ff8b6b"/>
-    <rect x="296" y="200" width="190" height="106" rx="5" fill="none" stroke="#ff8b6b" stroke-width="2.2"/>
-    <rect x="302" y="261" width="178" height="35" rx="4" fill="none" stroke="#ff8b6b" stroke-width="2"/>
-  </g>
-  <path d="M304 200.5 H392" stroke="#ff8b6b" stroke-width="2" opacity=".85"/>
-  <text x="306" y="221" class="sans" font-size="13" font-weight="600" fill="#ff8b6b"><tspan fill="#ff704e">STOP</tspan> · Require Pi Fabric</text>
-  <text x="306" y="239" class="sans" font-size="12" fill="#e6fdff">Ask user to install or enable</text>
-  <text x="306" y="255" class="sans" font-size="12" fill="#e6fdff">Pi Fabric, then re-check.</text>
-  <rect x="302" y="261" width="178" height="35" rx="4" fill="#2a1714" stroke="#ff704e" stroke-width="1" stroke-dasharray="3 3"/>
-  <text x="391" y="275" class="mono" font-size="11" font-weight="600" text-anchor="middle" fill="#ff704e">NO FALLBACK</text>
-  <text x="391" y="290" class="sans" font-size="11.5" text-anchor="middle" fill="#ff8b6b">to native host tools</text>
-
-  <!-- Alternative branch: IF PRESENT -> PROCEED -->
-  <path d="M544 138 H572 V304" fill="none" stroke="#38616b" stroke-width="2"/>
-  <path d="M544 138 H572 V304" fill="none" stroke="#5bd9e2" stroke-width="1.6" stroke-dasharray="4 6" opacity=".45"/>
-  <path d="M566 304 H578 L572 314 Z" fill="#5bd9e2"/>
-  <text x="496" y="245" class="mono" font-size="11" fill="#8bf3ed">IF PRESENT</text>
-  <text x="496" y="261" class="mono" font-size="11" fill="#8bf3ed">→ PROCEED</text>
-  <g class="p2-pass eff" aria-hidden="true">
-    <path d="M544 138 H572 V304" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".16" stroke-linejoin="round"/>
-    <path class="pass-dash" d="M544 138 H572 V304" pathLength="100" fill="none" stroke="#8bf3ed" stroke-width="2.4" stroke-dasharray="4 6" stroke-linejoin="round"/>
-    <path d="M565 303 H579 L572 314 Z" fill="#8bf3ed"/>
-  </g>
-
-  <!-- Baseline & intent check -->
-  <rect x="296" y="314" width="288" height="144" rx="6" fill="#0c212a" stroke="#3c6b77" stroke-width="1.2"/>
-  <g class="p3-base eff" aria-hidden="true">
-    <rect x="296" y="314" width="288" height="144" rx="6" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".14"/>
-    <rect x="296" y="314" width="288" height="144" rx="6" fill="none" stroke="#8bf3ed" stroke-width="2.2"/>
-    <circle cx="570" cy="331" r="8" fill="none" stroke="#8bf3ed" stroke-width="1.6"/>
-  </g>
-  <path d="M306 314.5 H408" stroke="#8bf3ed" stroke-width="2" opacity=".65"/>
-  <text x="308" y="336" class="sans" font-size="13.5" font-weight="600" fill="#e6fdff">Baseline &amp; Intent Check</text>
-  <circle cx="570" cy="331" r="3" fill="#5bd9e2"/>
-  <text x="308" y="354" class="sans" font-size="12" fill="#a9d0d8">Distinguish <tspan fill="#e6fdff">requirements</tspan> vs <tspan fill="#ffd269">suggestions</tspan></text>
-
-  <!-- Baseline split: IF ALREADY HOLDS -> 0 EDITS -->
-  <rect x="308" y="368" width="170" height="74" rx="5" fill="#0a2831" stroke="#5bd9e2" stroke-width="1.1"/>
-  <g class="p3-hold eff" aria-hidden="true">
-    <rect x="308" y="368" width="170" height="74" rx="5" fill="#8bf3ed" fill-opacity=".04" stroke="#8bf3ed" stroke-width="2.4"/>
-  </g>
-  <text x="318" y="385" class="sans" font-size="12" font-weight="700" fill="#8bf3ed">IF ALREADY HOLDS</text>
-  <text x="318" y="401" class="mono" font-size="12" font-weight="700" fill="#74f2bc">→ 0 EDITS</text>
-  <text x="318" y="417" class="sans" font-size="12" fill="#e6fdff">Demonstrate, run required</text>
-  <text x="318" y="432" class="sans" font-size="12" fill="#a9d0d8">checks, then stop.</text>
-
-  <!-- Baseline split: OTHERWISE -> ROUTE -->
-  <rect x="486" y="368" width="88" height="74" rx="5" fill="#0d2a32" stroke="#5bd9e2" stroke-width="1.1"/>
-  <g class="p3-route eff" aria-hidden="true">
-    <rect x="486" y="368" width="88" height="74" rx="5" fill="#8bf3ed" fill-opacity=".04" stroke="#8bf3ed" stroke-width="2.4"/>
-  </g>
-  <text x="530" y="397" class="mono" font-size="11" text-anchor="middle" fill="#e6fdff">OTHERWISE</text>
-  <text x="530" y="415" class="mono" font-size="11.5" font-weight="600" text-anchor="middle" fill="#8bf3ed">→ ROUTE</text>
-
-  <!-- Column 3: three scoped route lanes -->
-  <rect x="616" y="74" width="316" height="390" rx="6" fill="#091920" stroke="#2e5560" stroke-width="1.2"/>
-  <path d="M628 74 H716" stroke="#8bf3ed" stroke-width="2" opacity=".65"/>
-  <text x="628" y="96" class="mono" font-size="11.5" letter-spacing=".8" fill="#8bf3ed">THREE SCOPED ROUTE LANES</text>
-
-  <!-- Route rail: attached only to OTHERWISE -> ROUTE -->
-  <path d="M574 405 H606 V157 H612 M606 272 H612 M606 395 H612" fill="none" stroke="#38616b" stroke-width="2"/>
-  <path d="M574 405 H606 V157 H612 M606 272 H612 M606 395 H612" fill="none" stroke="#5bd9e2" stroke-width="1.6" stroke-dasharray="4 6" opacity=".45"/>
-  <path d="M612 151 L612 163 L622 157 Z" fill="#5bd9e2"/>
-  <path d="M612 266 L612 278 L622 272 Z" fill="#5bd9e2"/>
-  <path d="M612 389 L612 401 L622 395 Z" fill="#5bd9e2"/>
-  <circle cx="574" cy="405" r="2.5" fill="#8bf3ed"/>
-  <circle cx="606" cy="157" r="2.4" fill="#5bd9e2"/>
-  <circle cx="606" cy="272" r="2.4" fill="#5bd9e2"/>
-  <circle cx="606" cy="395" r="2.4" fill="#5bd9e2"/>
-  <g class="p4-flow eff" aria-hidden="true">
-    <path d="M574 405 H606 V157 H612 M606 272 H612 M606 395 H612" fill="none" stroke="#8bf3ed" stroke-width="6" opacity=".14" stroke-linejoin="round"/>
-    <path class="route-dash" d="M574 405 H606 V157 H612 M606 272 H612 M606 395 H612" pathLength="100" fill="none" stroke="#8bf3ed" stroke-width="2.4" stroke-dasharray="4 6" stroke-linejoin="round"/>
-    <path d="M611 150 L611 164 L622 157 Z" fill="#8bf3ed"/>
-    <path d="M611 265 L611 279 L622 272 Z" fill="#8bf3ed"/>
-    <path d="M611 388 L611 402 L622 395 Z" fill="#8bf3ed"/>
-  </g>
-
-  <!-- Lane A -->
-  <rect x="626" y="106" width="296" height="102" rx="6" fill="#0c212a" stroke="#2e5560" stroke-width="1.2"/>
-  <path d="M631 106H656V208H631Q626 208 626 203V111Q626 106 631 106Z" fill="#081820"/>
-  <path d="M656 114V200" stroke="#23414a" stroke-width="1"/>
-  <path d="M634 106H700" stroke="#5bd9e2" stroke-width="2" opacity=".7"/>
-  <g class="p4-a eff" aria-hidden="true">
-    <rect x="626" y="106" width="296" height="102" rx="6" fill="#8bf3ed" fill-opacity=".04" stroke="#8bf3ed" stroke-width="2.2"/>
-    <circle cx="626" cy="157" r="8" fill="none" stroke="#8bf3ed" stroke-width="1.8"/>
-  </g>
-  <circle cx="626" cy="157" r="4" fill="#8bf3ed"/>
-  <circle cx="626" cy="157" r="1.6" fill="#061014"/>
-  <text x="641" y="163" class="mono" font-size="16" font-weight="700" text-anchor="middle" fill="#8bf3ed">A</text>
-  <text x="666" y="130" class="mono" font-size="11.5" font-weight="600" letter-spacing=".4" fill="#8bf3ed">ADVICE / REVIEW / PLAN</text>
-  <rect x="830" y="120" width="82" height="20" rx="10" fill="#0d2a32" stroke="#5bd9e2" stroke-width="1"/>
-  <text x="871" y="134" class="mono" font-size="11" letter-spacing=".2" text-anchor="middle" fill="#8bf3ed">READ-ONLY</text>
-  <path d="M666 142H912" stroke="#23414a" stroke-width="1"/>
-  <text x="666" y="162" class="sans" font-size="13.5" font-weight="500" fill="#e6fdff">Answer independent parts now</text>
-  <text x="666" y="180" class="sans" font-size="11.5" fill="#f7eda8">Engineering review still needs local GDP-wired</text>
-  <text x="666" y="197" class="sans" font-size="12" fill="#a9d0d8">Preserve pending work</text>
-
-  <!-- Lane B -->
-  <rect x="626" y="216" width="296" height="112" rx="6" fill="#0c212a" stroke="#2e5560" stroke-width="1.2"/>
-  <path d="M631 216H656V328H631Q626 328 626 323V221Q626 216 631 216Z" fill="#081820"/>
-  <path d="M656 224V320" stroke="#23414a" stroke-width="1"/>
-  <path d="M634 216H700" stroke="#ffd269" stroke-width="2" opacity=".7"/>
-  <g class="p4-b eff" aria-hidden="true">
-    <rect x="626" y="216" width="296" height="112" rx="6" fill="#ffd269" fill-opacity=".04" stroke="#ffd269" stroke-width="2.2"/>
-    <circle cx="626" cy="272" r="8" fill="none" stroke="#ffd269" stroke-width="1.8"/>
-  </g>
-  <circle cx="626" cy="272" r="4" fill="#ffd269"/>
-  <circle cx="626" cy="272" r="1.6" fill="#061014"/>
-  <text x="641" y="278" class="mono" font-size="16" font-weight="700" text-anchor="middle" fill="#ffd269">B</text>
-  <text x="666" y="239" class="mono" font-size="11.5" font-weight="600" letter-spacing=".4" fill="#ffd269">HANDOFF</text>
-  <rect x="760" y="229" width="152" height="20" rx="10" fill="#2a2210" stroke="#ffd269" stroke-width="1"/>
-  <text x="836" y="243" class="mono" font-size="11" letter-spacing=".3" text-anchor="middle" fill="#f7eda8">READ-ONLY · NO EXEC</text>
-  <path d="M666 251H912" stroke="#23414a" stroke-width="1"/>
-  <text x="666" y="270" class="sans" font-size="13.5" font-weight="500" fill="#e6fdff">One self-contained copyable prompt</text>
-  <text x="666" y="287" class="sans" font-size="12" fill="#a9d0d8">goal · limits · sources · laws</text>
-  <text x="666" y="303" class="sans" font-size="12" fill="#a9d0d8">checks · fallback</text>
-  <text x="666" y="319" class="sans" font-size="12" fill="#f7eda8">Handoff passes required checks to recipient</text>
-
-  <!-- Lane C -->
-  <rect x="626" y="336" width="296" height="118" rx="6" fill="#0c212a" stroke="#2e5560" stroke-width="1.2"/>
-  <path d="M631 336H656V454H631Q626 454 626 449V341Q626 336 631 336Z" fill="#081820"/>
-  <path d="M656 344V446" stroke="#23414a" stroke-width="1"/>
-  <path d="M634 336H700" stroke="#74f2bc" stroke-width="2" opacity=".7"/>
-  <g class="p4-c eff" aria-hidden="true">
-    <rect x="626" y="336" width="296" height="118" rx="6" fill="#74f2bc" fill-opacity=".04" stroke="#74f2bc" stroke-width="2.2"/>
-    <circle cx="626" cy="395" r="8" fill="none" stroke="#74f2bc" stroke-width="1.8"/>
-  </g>
-  <circle cx="626" cy="395" r="4" fill="#74f2bc"/>
-  <circle cx="626" cy="395" r="1.6" fill="#061014"/>
-  <text x="641" y="401" class="mono" font-size="16" font-weight="700" text-anchor="middle" fill="#74f2bc">C</text>
-  <text x="666" y="358" class="mono" font-size="11.5" font-weight="600" letter-spacing=".4" fill="#8bf3ed">EXECUTION</text>
-  <rect x="780" y="348" width="132" height="20" rx="10" fill="#0c2d2b" stroke="#74f2bc" stroke-width="1"/>
-  <text x="846" y="362" class="mono" font-size="11" letter-spacing=".3" text-anchor="middle" fill="#74f2bc">SCOPED AUTHORITY</text>
-  <path d="M666 370H912" stroke="#23414a" stroke-width="1"/>
-  <text x="666" y="385" class="sans" font-size="13.5" font-weight="500" fill="#e6fdff">Within user + host authority</text>
-  <text x="666" y="401" class="sans" font-size="12" font-weight="600" fill="#f7eda8">Selection grants no authority</text>
-  <text x="666" y="416" class="sans" font-size="12" fill="#a9d0d8">Explicit approval: destructive/external effects</text>
-  <text x="666" y="431" class="sans" font-size="12" fill="#a9d0d8">publication · deployment · contacting others</text>
-  <text x="666" y="446" class="sans" font-size="12" fill="#a9d0d8">Scope changes also require explicit approval.</text>
-
-  <!-- Unified footer chrome -->
-  <rect x="28" y="474" width="904" height="50" rx="6" fill="#08151b" stroke="#2c4f5a" stroke-width="1"/>
-
-  <rect x="40" y="478" width="214" height="18" rx="9" fill="#0a1e25" stroke="#274750" stroke-width="1"/>
-  <rect x="48" y="493" width="198" height="3" rx="1.5" fill="#223f48"/>
-  <rect class="prog f1 eff" x="48" y="493" width="198" height="3" rx="1.5" fill="#8bf3ed" aria-hidden="true"/>
-  <text x="147" y="491" class="mono" font-size="11" letter-spacing=".5" text-anchor="middle" fill="#cfeef2">01 · TRIGGER FILTER</text>
-
-  <rect x="262" y="478" width="214" height="18" rx="9" fill="#0a1e25" stroke="#274750" stroke-width="1"/>
-  <rect x="270" y="493" width="198" height="3" rx="1.5" fill="#223f48"/>
-  <rect class="prog f2 eff" x="270" y="493" width="198" height="3" rx="1.5" fill="#5bd9e2" aria-hidden="true"/>
-  <text x="369" y="491" class="mono" font-size="11" letter-spacing=".5" text-anchor="middle" fill="#cfeef2">02 · FABRIC GATE</text>
-
-  <rect x="484" y="478" width="214" height="18" rx="9" fill="#0a1e25" stroke="#274750" stroke-width="1"/>
-  <rect x="492" y="493" width="198" height="3" rx="1.5" fill="#223f48"/>
-  <rect class="prog f3 eff" x="492" y="493" width="198" height="3" rx="1.5" fill="#8bf3ed" aria-hidden="true"/>
-  <text x="591" y="491" class="mono" font-size="11" letter-spacing=".5" text-anchor="middle" fill="#cfeef2">03 · BASELINE CHECK</text>
-
-  <rect x="706" y="478" width="214" height="18" rx="9" fill="#0a1e25" stroke="#274750" stroke-width="1"/>
-  <rect x="714" y="493" width="198" height="3" rx="1.5" fill="#223f48"/>
-  <rect class="prog f4 eff" x="714" y="493" width="198" height="3" rx="1.5" fill="#74f2bc" aria-hidden="true"/>
-  <text x="813" y="491" class="mono" font-size="11" letter-spacing=".5" text-anchor="middle" fill="#cfeef2">04 · ROUTE LANES</text>
-
-  <text x="480" y="515" class="sans" font-size="13" text-anchor="middle" fill="#d8f4f7">Explicit trigger → mandatory <tspan class="mono" font-size="12" fill="#8bf3ed">fabric_exec</tspan> gate → baseline split → 3 scoped routes; selection grants no authority.</text>
-
-  <!-- Corner registration marks -->
-  <path d="M28 531 V536 H36 M924 536 H932 V531" fill="none" stroke="#53848e" stroke-width="1.2"/>
+<g class="phase ph1" data-phase="1">
+  <text class="m e12 k dim" x="32" y="88">FILTER</text>
+  <text class="e14" x="32" y="108">Explicit activation</text>
+  <text class="dim" x="32" y="128">Trigger, or stay dormant</text>
+  <text class="m e12 k dim" x="32" y="160">ADMITTED</text>
+  <text class="m" x="32" y="180">/skill:fabric-intent</text>
+  <text class="m" x="32" y="198">$fabric-intent</text>
+  <text class="m" x="32" y="216">@fabric-intent</text>
+  <text class="m" x="32" y="234">"use Fabric Intent"</text>
+  <text class="m" x="32" y="252">host selection</text>
+  <text class="m e12 k dim" x="32" y="282">IGNORED ALONE</text>
+  <text class="dim" x="32" y="302">mentions · quotes · examples</text>
+  <text class="dim" x="32" y="320">→ dormant · no activation</text>
+  <text class="m" x="32" y="338">"version" only</text>
+  <text class="m e12 k dim" x="32" y="368">FAST PATH</text>
+  <text x="32" y="388">→ Fabric Intent v6.0.4</text>
+  <text x="32" y="406">0 probes</text>
+  <text class="dim" x="32" y="424">fallback if unavailable</text>
+  <text class="dim" x="32" y="442">Fabric Intent version unknown</text>
+  <text class="dim" x="32" y="460">related follow-ups continue</text>
+</g>
+<g class="phase ph2" data-phase="2">
+  <text class="m e12 k dim" x="324" y="88">GATE</text>
+  <text class="m e16" x="324" y="112">fabric_exec</text>
+  <text class="dim" x="324" y="134">available?</text>
+  <text class="e14 bad" x="324" y="166">IF ABSENT → STOP</text>
+  <text x="324" y="188">Require Pi Fabric</text>
+  <text class="dim" x="324" y="206">Install or enable, then re-check</text>
+  <text class="bad" x="324" y="226">No fallback to native host tools</text>
+  <text class="e14 ok" x="324" y="248">IF PRESENT → PROCEED</text>
+</g>
+<g class="phase ph3" data-phase="3">
+  <text class="m e12 k dim" x="324" y="286">BASELINE</text>
+  <text class="dim" x="324" y="308">Requirements vs suggestions</text>
+  <text class="e14 ok" x="324" y="338">IF ALREADY HOLDS → 0 EDITS</text>
+  <text x="324" y="360">Demonstrate it</text>
+  <text class="dim" x="324" y="378">Run required checks, then stop</text>
+  <text class="e14" x="324" y="408">OTHERWISE → ROUTE</text>
+</g>
+<g class="phase ph4" data-phase="4">
+  <text class="m e12 k dim" x="632" y="88">ROUTES</text>
+  <text class="e14" x="632" y="108">Three scoped lanes</text>
+  <text class="e14" x="632" y="140">A · Advice / review / plan</text>
+  <text class="m e12 k dim" x="632" y="160">READ-ONLY</text>
+  <text x="632" y="180">Answer independent parts now</text>
+  <text class="dim" x="632" y="198">Eng. review needs local GDP-wired</text>
+  <text class="dim" x="632" y="216">Preserve pending work</text>
+  <text class="e14" x="632" y="246">B · Handoff</text>
+  <text class="m e12 k dim" x="632" y="266">READ-ONLY · NO EXEC</text>
+  <text x="632" y="286">One self-contained prompt</text>
+  <text class="dim" x="632" y="304">goal · limits · sources · laws</text>
+  <text class="dim" x="632" y="322">checks · fallback</text>
+  <text class="dim" x="632" y="342">Passes required checks to recipient</text>
+  <text class="e14" x="632" y="372">C · Execution</text>
+  <text class="m e12 k dim" x="632" y="392">SCOPED AUTHORITY</text>
+  <text x="632" y="412">Within user + host authority</text>
+  <text x="632" y="430">Selection grants no authority</text>
+  <text class="warn" x="632" y="450">Explicit approval required</text>
+  <text class="dim" x="632" y="468">destructive · external · publication</text>
+  <text class="dim" x="632" y="486">deployment · contact · scope change</text>
+</g>
+<rect class="mark" width="2" height="16" fill="#8bf3ed" aria-hidden="true"/>
+<circle class="dot" cx="0" cy="0" r="2.5" fill="#8bf3ed" aria-hidden="true"/>
+<line x1="32" y1="524" x2="928" y2="524" stroke="#22353a" stroke-width="2"/>
+<line class="prog" x1="32" y1="524" x2="928" y2="524" stroke="#8bf3ed" stroke-width="2" stroke-dasharray="896" stroke-dashoffset="896" aria-hidden="true"/>
 </svg>
