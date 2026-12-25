@@ -1,0 +1,211 @@
+<svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" role="img" aria-labelledby="st-title st-desc">
+  <title id="st-title">Why is search slow? Three identical requests in sequence</title>
+  <desc id="st-desc">One search makes the same request three times in sequence, taking 240 milliseconds each. The trace shows 720 milliseconds in total. The investigation changes no files.</desc>
+
+  <style>
+    :root {
+      --ice: #e0fbff; --cyan: #95edf2; --ink: #8fb6c2; --rule: #38616b; --hold: #f7eda8;
+    }
+    text { font-family: 'Helvetica Neue', Arial, sans-serif; fill: var(--ice); }
+    .label, .axis-num, .mode { font: 14px ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace; fill: var(--ink); letter-spacing: 1.6px; }
+    .axis-num { letter-spacing: .5px; }
+    .mode { font-size: 19px; fill: var(--hold); }
+    .title { font-size: 34px; font-weight: 500; letter-spacing: -.5px; }
+    .req-label { font-size: 18px; fill: var(--cyan); letter-spacing: .35px; }
+    .body { font-size: 22px; }
+    .metric { font-size: 64px; font-weight: 300; letter-spacing: -1px; fill: var(--cyan); }
+    .unit { font-size: 28px; letter-spacing: 0; fill: var(--cyan); }
+
+    .rule { fill: none; stroke: var(--rule); stroke-width: 1; }
+    .pip { fill: var(--rule); }
+    .pip-c { fill: var(--cyan); }
+    .pip-hold { fill: var(--hold); }
+    .grid { fill: none; stroke: var(--rule); stroke-width: .8; opacity: .42; }
+    .grid-center { fill: none; stroke: var(--ink); stroke-width: .8; opacity: .28; stroke-dasharray: 2 5; }
+    .boundary { fill: none; stroke: var(--ink); stroke-width: 1; opacity: .5; }
+    .ticks { fill: none; stroke: var(--ink); stroke-width: 1; }
+    .bar { stroke: url(#timer); stroke-width: 12; stroke-dasharray: 3 2; }
+    .waterfall { stroke: var(--rule); stroke-dasharray: 1 4; }
+
+    .wave-base { fill: none; stroke: var(--cyan); stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; opacity: .86; }
+    .wave-env { fill: url(#envFill); stroke: var(--cyan); stroke-width: .7; stroke-opacity: .16; }
+    .mark-base { fill: var(--cyan); opacity: .82; }
+    .live { opacity: 0; }
+    .wave-aura { fill: none; stroke: var(--cyan); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: .13; }
+    .wave-hot { fill: none; stroke: var(--cyan); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .mark-hot { fill: var(--ice); }
+    .scanner { opacity: 0; }
+    .scan-line { fill: none; stroke: var(--cyan); stroke-width: 1.15; }
+    .scan-cap { fill: none; stroke: var(--ice); stroke-width: 1.4; }
+    .scan-dot { fill: var(--ice); }
+    .tally { opacity: 1; }
+    .diag-pip { opacity: 1; }
+
+    @media (prefers-reduced-motion: no-preference) {
+      :root:not(:target) .wave-base { opacity: .40; }
+      .live { animation: 12s linear infinite; }
+      .l1 { animation-name: live-1; }
+      .l2 { animation-name: live-2; }
+      .l3 { animation-name: live-3; }
+      .scanner { animation: scan 12s linear infinite; }
+      .tally { animation: tally 12s linear infinite; }
+      .diag-pip { animation: pip 12s linear infinite; }
+
+      /* One scanner sweep lights each 240 ms request in turn, then settles on the 720 ms tally. */
+      @keyframes live-1 { 0%, 6.4% { opacity: 0; } 7.8%, 91% { opacity: 1; } 96%, 100% { opacity: 0; } }
+      @keyframes live-2 { 0%, 24.1% { opacity: 0; } 25.5%, 91% { opacity: 1; } 96%, 100% { opacity: 0; } }
+      @keyframes live-3 { 0%, 41.9% { opacity: 0; } 43.3%, 91% { opacity: 1; } 96%, 100% { opacity: 0; } }
+      @keyframes scan {
+        0%, 5.5% { opacity: 0; transform: translateX(0px); }
+        6.5% { opacity: 1; transform: translateX(0px); }
+        59% { opacity: 1; transform: translateX(570px); }
+        60.5%, 100% { opacity: 0; transform: translateX(570px); }
+      }
+      @keyframes tally {
+        0%, 58% { opacity: .65; }
+        62%, 91% { opacity: 1; }
+        96%, 100% { opacity: .65; }
+      }
+      @keyframes pip {
+        0%, 58% { opacity: .18; }
+        60.5%, 91% { opacity: 1; }
+        96%, 100% { opacity: .18; }
+      }
+    }
+    :root:target * { animation: none !important; }
+  </style>
+
+  <defs>
+    <radialGradient id="field" cx="60%" cy="50%" r="72%">
+      <stop stop-color="#95edf2" stop-opacity=".075"/>
+      <stop offset=".55" stop-color="#95edf2" stop-opacity=".025"/>
+      <stop offset="1" stop-color="#060c10" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="plotField" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#95edf2" stop-opacity=".07"/>
+      <stop offset=".5" stop-color="#95edf2" stop-opacity=".018"/>
+      <stop offset="1" stop-color="#95edf2" stop-opacity=".055"/>
+    </linearGradient>
+    <linearGradient id="envFill" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#95edf2" stop-opacity=".16"/>
+      <stop offset=".5" stop-color="#95edf2" stop-opacity=".025"/>
+      <stop offset="1" stop-color="#95edf2" stop-opacity=".11"/>
+    </linearGradient>
+    <linearGradient id="scanTail" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#95edf2" stop-opacity="0"/>
+      <stop offset="1" stop-color="#95edf2" stop-opacity=".19"/>
+    </linearGradient>
+    <clipPath id="plotClip"><rect x="49" y="126" width="572" height="172"/></clipPath>
+    <linearGradient id="timer" gradientUnits="userSpaceOnUse" x1="0" x2="190">
+      <stop stop-color="#38616b"/>
+      <stop offset=".78" stop-color="#95edf2"/>
+      <stop offset="1" stop-color="#f7eda8"/>
+    </linearGradient>
+    <path id="duration" class="bar" d="M0 0H190"/>
+    <path id="ruler" class="ticks" d="M0 0v8M23.75 0v3M47.5 0v5M71.25 0v3M95 0v5M118.75 0v3M142.5 0v5M166.25 0v3"/>
+
+    <!-- One request signature, repeated unchanged in all three time slices. -->
+    <path id="sigWave" d="M0 0 L5 0 L7 -6 L9 10 L12 -18 L15 14 L18 -28 L21 20 L24 -34 L27 16 L30 -24 L34 26 L38 -30 L42 12 L46 -20 L50 24 L54 -18 L58 8 L62 -4 L66 0 L69 -2 L73 10 L77 -16 L81 22 L85 -28 L89 18 L93 -32 L97 22 L101 -14 L105 28 L109 -24 L113 10 L117 -6 L121 0 L124 4 L128 -8 L132 10 L136 -12 L140 8 L144 -6 L148 8 L152 -4 L156 2 L160 -3 L164 2 L168 0 L190 0"/>
+    <path id="sigEnv" d="M0 0C10 -10 14 -30 24 -38C38 -44 44 -8 56 -8C70 -10 74 -36 93 -38C108 -39 114 -6 128 -8C140 -11 150 -8 160 -4C172 0 182 0 190 0M190 0C182 0 172 0 160 4C150 8 140 11 128 8C114 6 108 39 93 38C74 36 70 10 56 8C44 8 38 44 24 38C14 30 10 10 0 0Z"/>
+    <g id="sigMarks"><circle cx="24" cy="-34" r="2.2"/><circle cx="93" cy="-32" r="2.2"/></g>
+  </defs>
+
+  <rect width="960" height="380" fill="#060c10"/>
+  <rect width="960" height="380" fill="url(#field)"/>
+
+  <!-- Calibration frame -->
+  <g aria-hidden="true">
+    <path class="rule" d="M28 18H932M28 346H932"/>
+    <path stroke="#8fb6c2" stroke-dasharray="1 4" opacity=".6" stroke-width="4" d="M52 18h60M848 18h60M52 346h60M848 346h60"/>
+    <rect class="pip" x="26" y="16" width="4" height="4"/><rect class="pip" x="930" y="16" width="4" height="4"/>
+    <rect class="pip" x="26" y="344" width="4" height="4"/><rect class="pip" x="930" y="344" width="4" height="4"/>
+  </g>
+
+  <g aria-hidden="true">
+    <text class="label" x="28" y="42">INVESTIGATION  /  REQUEST TRACE</text>
+    <text class="title" x="28" y="82">Why is search slow?</text>
+    <path class="pip-hold" d="M802 59h5v12h-5zM810 59h5v12h-5z"/>
+    <text class="mode" x="932" y="72" text-anchor="end">NO EDITS</text>
+  </g>
+
+  <!-- Identical signatures above; non-overlapping request spans on the same clock below. -->
+  <g aria-hidden="true">
+    <rect x="50" y="131" width="570" height="88" fill="url(#plotField)"/>
+    <path class="grid" d="M50 131V218M97.5 131V218M145 131V218M192.5 131V218M240 131V218M287.5 131V218M335 131V218M382.5 131V218M430 131V218M477.5 131V218M525 131V218M572.5 131V218M620 131V218"/>
+    <path class="grid-center" d="M50 175H620M50 150H620M50 200H620"/>
+
+    <text class="req-label" x="145" y="121" text-anchor="middle">REQUEST 1</text>
+    <text class="req-label" x="335" y="121" text-anchor="middle">REQUEST 2</text>
+    <text class="req-label" x="525" y="121" text-anchor="middle">REQUEST 3</text>
+
+    <!-- Identical envelopes and base traces -->
+    <g class="wave-env">
+      <use href="#sigEnv" transform="translate(50 175)"/>
+      <use href="#sigEnv" transform="translate(240 175)"/>
+      <use href="#sigEnv" transform="translate(430 175)"/>
+    </g>
+    <use class="wave-base" href="#sigWave" transform="translate(50 175)"/>
+    <use class="wave-base" href="#sigWave" transform="translate(240 175)"/>
+    <use class="wave-base" href="#sigWave" transform="translate(430 175)"/>
+    <g class="mark-base">
+      <use href="#sigMarks" transform="translate(50 175)"/>
+      <use href="#sigMarks" transform="translate(240 175)"/>
+      <use href="#sigMarks" transform="translate(430 175)"/>
+    </g>
+
+    <!-- Animated emphasis, added over each base trace as the scanner enters that slice -->
+    <g class="live l1">
+      <g transform="translate(50 175)"><use class="wave-aura" href="#sigWave"/><use class="wave-hot" href="#sigWave"/><use class="mark-hot" href="#sigMarks"/></g>
+    </g>
+    <g class="live l2">
+      <g transform="translate(240 175)"><use class="wave-aura" href="#sigWave"/><use class="wave-hot" href="#sigWave"/><use class="mark-hot" href="#sigMarks"/></g>
+    </g>
+    <g class="live l3">
+      <g transform="translate(430 175)"><use class="wave-aura" href="#sigWave"/><use class="wave-hot" href="#sigWave"/><use class="mark-hot" href="#sigMarks"/></g>
+    </g>
+
+    <!-- Slice boundaries and sampling scanner -->
+    <path class="boundary" d="M50 127V218M240 127V218M430 127V218M620 127V218"/>
+    <rect class="pip-c" x="48.2" y="124.2" width="3.6" height="3.6"/>
+    <rect class="pip-c" x="238.2" y="124.2" width="3.6" height="3.6"/>
+    <rect class="pip-c" x="428.2" y="124.2" width="3.6" height="3.6"/>
+    <rect class="pip-c" x="618.2" y="124.2" width="3.6" height="3.6"/>
+
+    <path class="waterfall" d="M50 222V303M240 222V303M430 222V303M620 222V303M50 239H620M50 261H620M50 283H620"/>
+    <use href="#duration" x="50" y="239"/>
+    <use href="#duration" x="240" y="261"/>
+    <use href="#duration" x="430" y="283"/>
+    <path class="ticks" opacity=".6" d="M240 233V267M430 255V289"/>
+    <g clip-path="url(#plotClip)">
+      <g transform="translate(50 0)">
+        <g class="scanner">
+          <rect x="-34" y="129" width="34" height="166" fill="url(#scanTail)"/>
+          <path class="scan-line" d="M0 128V295"/>
+          <path class="scan-cap" d="M-6 130H6M-6 295H6"/>
+          <circle class="scan-dot" cy="175" r="2.3"/>
+        </g>
+      </g>
+    </g>
+    <path class="rule" d="M50 303H620M620 303v8"/>
+    <use href="#ruler" x="50" y="303"/>
+    <use href="#ruler" x="240" y="303"/>
+    <use href="#ruler" x="430" y="303"/>
+    <text class="axis-num" x="50" y="329" text-anchor="middle">0 ms</text>
+    <text class="axis-num" x="240" y="329" text-anchor="middle">240</text>
+    <text class="axis-num" x="430" y="329" text-anchor="middle">480</text>
+    <text class="axis-num" x="620" y="329" text-anchor="middle">720</text>
+  </g>
+
+  <g aria-hidden="true">
+    <path class="rule" d="M652 103V329M647 125h5M647 218h5M647 303h5M682 228H932"/>
+    <path class="pip" d="M650 101h4v4h-4zM650 327h4v4h-4z"/>
+    <text class="label" x="683" y="125">TOTAL  /  3 × 240 ms</text>
+    <text class="metric tally" x="679" y="194">720<tspan class="unit" dx="9">ms</tspan></text>
+    <g class="diag-pip" fill="#f7eda8">
+      <path d="M684 224h15v8h-15zM703 224h15v8h-15zM722 224h15v8h-15z"/>
+    </g>
+    <text class="body" x="683" y="263">One search sent the</text>
+    <text class="body" x="683" y="291">same request three</text>
+    <text class="body" x="683" y="319">times in a row.</text>
+  </g>
+</svg>
