@@ -1,6 +1,6 @@
 <svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" role="img" aria-labelledby="st-title st-desc">
-  <title id="st-title">Why is search slow? Three identical requests in sequence</title>
-  <desc id="st-desc">One search makes the same request three times in sequence, taking 240 milliseconds each. The trace shows 720 milliseconds in total. The investigation changes no files.</desc>
+  <title id="st-title">Why is search slow? Three identical requests in sequence, 720 ms total</title>
+  <desc id="st-desc">One search sends the illustrative request GET /search?q=linen three times in sequence, with identical parameters. Each request takes 240 milliseconds; the elapsed readout counts completed requests, advancing 0 ms → 240 ms → 480 ms → 720 ms, with a final dwell at 720 ms. The investigation changes no files; removing the repeated calls would be a separate task. The static frame shows the complete 720 ms total.</desc>
 
   <style>
     :root {
@@ -10,6 +10,7 @@
     .label, .axis-num, .mode { font: 14px ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace; fill: var(--ink); letter-spacing: 1.6px; }
     .axis-num { letter-spacing: .5px; }
     .mode { font-size: 19px; fill: var(--hold); }
+    .req { font: 18px ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace; fill: var(--cyan); letter-spacing: 0; }
     .title { font-size: 34px; font-weight: 500; letter-spacing: -.5px; }
     .req-label { font-size: 18px; fill: var(--cyan); letter-spacing: .35px; }
     .body { font-size: 22px; }
@@ -24,7 +25,8 @@
     .grid-center { fill: none; stroke: var(--ink); stroke-width: .8; opacity: .28; stroke-dasharray: 2 5; }
     .boundary { fill: none; stroke: var(--ink); stroke-width: 1; opacity: .5; }
     .ticks { fill: none; stroke: var(--ink); stroke-width: 1; }
-    .bar { stroke: url(#timer); stroke-width: 12; stroke-dasharray: 3 2; }
+    .bar { fill: none; stroke: url(#timer); stroke-width: 12; stroke-dasharray: 3 2; }
+    .bar-hot { fill: none; stroke: var(--ice); stroke-width: 12; stroke-dasharray: 3 2; opacity: .55; }
     .waterfall { stroke: var(--rule); stroke-dasharray: 1 4; }
 
     .wave-base { fill: none; stroke: var(--cyan); stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; opacity: .86; }
@@ -38,20 +40,30 @@
     .scan-line { fill: none; stroke: var(--cyan); stroke-width: 1.15; }
     .scan-cap { fill: none; stroke: var(--ice); stroke-width: 1.4; }
     .scan-dot { fill: var(--ice); }
-    .tally { opacity: 1; }
-    .diag-pip { opacity: 1; }
+    .m0, .m240, .m480 { opacity: 0; }
+    .m720 { opacity: 1; }
 
     @media (prefers-reduced-motion: no-preference) {
-      :root:not(:target) .wave-base { opacity: .40; }
+      .wave-base { animation: waveDim 12s linear infinite; }
       .live { animation: 12s linear infinite; }
       .l1 { animation-name: live-1; }
       .l2 { animation-name: live-2; }
       .l3 { animation-name: live-3; }
       .scanner { animation: scan 12s linear infinite; }
-      .tally { animation: tally 12s linear infinite; }
-      .diag-pip { animation: pip 12s linear infinite; }
+      .m0 { animation: cum0 12s linear infinite; }
+      .m240 { animation: cum240 12s linear infinite; }
+      .m480 { animation: cum480 12s linear infinite; }
+      .m720 { animation: cum720 12s linear infinite; }
+      .pip-1 { animation: pip1 12s linear infinite; }
+      .pip-2 { animation: pip2 12s linear infinite; }
+      .pip-3 { animation: pip3 12s linear infinite; }
 
-      /* One scanner sweep lights each 240 ms request in turn, then settles on the 720 ms tally. */
+      /* One scanner sweep lights each 240 ms request in turn; the cumulative total advances and dwells at 720 ms. */
+      @keyframes waveDim {
+        0%, 5.5% { opacity: .86; }
+        7%, 91% { opacity: .40; }
+        96%, 100% { opacity: .86; }
+      }
       @keyframes live-1 { 0%, 6.4% { opacity: 0; } 7.8%, 91% { opacity: 1; } 96%, 100% { opacity: 0; } }
       @keyframes live-2 { 0%, 24.1% { opacity: 0; } 25.5%, 91% { opacity: 1; } 96%, 100% { opacity: 0; } }
       @keyframes live-3 { 0%, 41.9% { opacity: 0; } 43.3%, 91% { opacity: 1; } 96%, 100% { opacity: 0; } }
@@ -61,18 +73,47 @@
         59% { opacity: 1; transform: translateX(570px); }
         60.5%, 100% { opacity: 0; transform: translateX(570px); }
       }
-      @keyframes tally {
-        0%, 58% { opacity: .65; }
-        62%, 91% { opacity: 1; }
-        96%, 100% { opacity: .65; }
+      @keyframes cum0 {
+        0%, 23% { opacity: 1; }
+        24%, 96% { opacity: 0; }
+        100% { opacity: 1; }
       }
-      @keyframes pip {
-        0%, 58% { opacity: .18; }
+      @keyframes cum240 {
+        0%, 24% { opacity: 0; }
+        25.5%, 40% { opacity: 1; }
+        41.5%, 100% { opacity: 0; }
+      }
+      @keyframes cum480 {
+        0%, 41.5% { opacity: 0; }
+        43.3%, 57.5% { opacity: 1; }
+        59%, 100% { opacity: 0; }
+      }
+      @keyframes cum720 {
+        0%, 59% { opacity: 0; }
+        60.5%, 91% { opacity: 1; }
+        95%, 100% { opacity: 0; }
+      }
+      @keyframes pip1 {
+        0%, 24% { opacity: .18; }
+        25.5%, 91% { opacity: 1; }
+        96%, 100% { opacity: .18; }
+      }
+      @keyframes pip2 {
+        0%, 41.5% { opacity: .18; }
+        43.3%, 91% { opacity: 1; }
+        96%, 100% { opacity: .18; }
+      }
+      @keyframes pip3 {
+        0%, 59% { opacity: .18; }
         60.5%, 91% { opacity: 1; }
         96%, 100% { opacity: .18; }
       }
     }
+    /* Pin the poster values too: a cached SVG can replay keyframes after switching back to #still. */
     :root:target * { animation: none !important; }
+    :root:target .wave-base { opacity: .86 !important; }
+    :root:target :is(.live, .scanner, .m0, .m240, .m480) { opacity: 0 !important; }
+    :root:target :is(.m720, .pip-1, .pip-2, .pip-3) { opacity: 1 !important; }
   </style>
 
   <defs>
@@ -175,6 +216,9 @@
     <use href="#duration" x="50" y="239"/>
     <use href="#duration" x="240" y="261"/>
     <use href="#duration" x="430" y="283"/>
+    <g class="live l1"><path class="bar-hot" d="M50 239H240"/></g>
+    <g class="live l2"><path class="bar-hot" d="M240 261H430"/></g>
+    <g class="live l3"><path class="bar-hot" d="M430 283H620"/></g>
     <path class="ticks" opacity=".6" d="M240 233V267M430 255V289"/>
     <g clip-path="url(#plotClip)">
       <g transform="translate(50 0)">
@@ -191,21 +235,26 @@
     <use href="#ruler" x="240" y="303"/>
     <use href="#ruler" x="430" y="303"/>
     <text class="axis-num" x="50" y="329" text-anchor="middle">0 ms</text>
-    <text class="axis-num" x="240" y="329" text-anchor="middle">240</text>
-    <text class="axis-num" x="430" y="329" text-anchor="middle">480</text>
-    <text class="axis-num" x="620" y="329" text-anchor="middle">720</text>
+    <text class="axis-num" x="240" y="329" text-anchor="middle">240 ms</text>
+    <text class="axis-num" x="430" y="329" text-anchor="middle">480 ms</text>
+    <text class="axis-num" x="620" y="329" text-anchor="middle">720 ms</text>
   </g>
 
   <g aria-hidden="true">
     <path class="rule" d="M652 103V329M647 125h5M647 218h5M647 303h5M682 228H932"/>
     <path class="pip" d="M650 101h4v4h-4zM650 327h4v4h-4z"/>
-    <text class="label" x="683" y="125">TOTAL  /  3 × 240 ms</text>
-    <text class="metric tally" x="679" y="194">720<tspan class="unit" dx="9">ms</tspan></text>
-    <g class="diag-pip" fill="#f7eda8">
-      <path d="M684 224h15v8h-15zM703 224h15v8h-15zM722 224h15v8h-15z"/>
+    <text class="label" x="683" y="125">ELAPSED / REQUESTS DONE</text>
+    <text class="metric m0" x="679" y="194">0<tspan class="unit" dx="9">ms</tspan></text>
+    <text class="metric m240" x="679" y="194">240<tspan class="unit" dx="9">ms</tspan></text>
+    <text class="metric m480" x="679" y="194">480<tspan class="unit" dx="9">ms</tspan></text>
+    <text class="metric m720" x="679" y="194">720<tspan class="unit" dx="9">ms</tspan></text>
+    <g fill="#f7eda8">
+      <path class="pip-1" d="M684 224h15v8h-15z"/>
+      <path class="pip-2" d="M703 224h15v8h-15z"/>
+      <path class="pip-3" d="M722 224h15v8h-15z"/>
     </g>
-    <text class="body" x="683" y="263">One search sent the</text>
-    <text class="body" x="683" y="291">same request three</text>
-    <text class="body" x="683" y="319">times in a row.</text>
+    <text class="req" x="683" y="263">GET /search?q=linen</text>
+    <text class="body" x="683" y="291">Three times, one after</text>
+    <text class="body" x="683" y="319">another · 240 ms each.</text>
   </g>
 </svg>

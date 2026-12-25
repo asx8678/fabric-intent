@@ -37,7 +37,7 @@ You can also say **use Fabric Intent**, select the skill in your host, or use `$
 
 ## What counts as verified?
 
-The first fix brings the CSV back to **42 rows**. Does it contain the same **42 orders**? Follow the threads from the report to the CSV and look for order **31**.
+The first fix fills the gap left by order **31** with a second copy of order **12**. Both files now have **42 rows**, but the CSV has only **41 distinct orders**. Follow the orange thread to see why a count alone misses the error.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/intent-in-motion.svg#still">
@@ -48,13 +48,15 @@ The first fix brings the CSV back to **42 rows**. Does it contain the same **42 
 <summary>Read the six steps · 36-second loop</summary>
 
 1. **Scope.** Include orders from the start of March up to, but not including, the start of April. Preserve the report and its time zone.
-2. **Hold.** Both counts reach 42. The required check of order IDs is still missing.
-3. **Revise.** The orange thread traces a second copy of order 12 to the row where order 31 belongs.
-4. **Accept.** On the corrected revision, every order appears exactly once. Fresh checks also confirm that the report and time zone are unchanged.
-5. **Check permission.** The evidence passes, but the host has no permission to write. The file stays untouched.
-6. **Confirm the write.** In this example the host now has permission, confirms no prior write, and returns a commit receipt. If that receipt were missing, the effect would be unknown. Check what happened before retrying.
+2. **Count.** Both files have 42 rows. The ID check is still missing, so the verdict is `HOLD`.
+3. **Identity.** The orange thread leads from order 12 to two CSV rows. Order 31 has no match: `REVISE`.
+4. **Recheck.** Replace the extra 12 with 31. Fresh checks show that every order appears once and the report and time zone are unchanged: `ACCEPT`.
+5. **Permission.** The comparison passed, but the host has no permission to write. The file stays untouched: `HOLD`.
+6. **Receipt.** With permission granted and no prior write, the host writes the CSV. A receipt confirms the commit. If the reply is lost, check what happened before retrying.
 
 </details>
+
+Replay the [March example](examples/march-export.mjs) from the repository root with `node examples/march-export.mjs`. It compares the IDs in memory, then simulates three outcomes: permission revoked, a lost reply, and a confirmed write. It never writes a CSV.
 
 For substantive engineering, Fabric Intent requires both a local GDP-wired proof of the rule and independent checks of the actual implementation. If a required proof or observation is missing, the affected result stays on `HOLD`. Independent work can continue.
 
@@ -64,10 +66,10 @@ For substantive engineering, Fabric Intent requires both a local GDP-wired proof
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/search-trace.svg#still">
-  <img src="assets/search-trace.svg" alt="One search triggers three identical requests in sequence. Each takes 240 ms, for 720 ms in total. The investigation changes no files." width="100%">
+  <img src="assets/search-trace.svg" alt="One search for linen sends three identical requests in sequence. The running total is 240 ms, then 480 ms, then 720 ms. No files change." width="100%">
 </picture>
 
-The trace shows the same request running three times in a row. Fabric Intent reports the repetition and stops. Removing the extra calls would be a separate task.
+> **Finding:** A single search for `linen` sends `GET /search?q=linen` three times in a row. The last two calls account for 480 of the 720 ms. The trace shows the repetition, but not what caused it. No files changed.
 
 ### “Write a handoff for the March export.”
 
@@ -76,7 +78,7 @@ The trace shows the same request running three times in a row. Fabric Intent rep
   <img src="assets/time-zone-handoff.svg" alt="The same order falls on March 31 at 23:30 in New York and April 1 at 03:30 UTC. The handoff stays provisional until the report owner chooses a time zone." width="100%">
 </picture>
 
-This time the reporting time zone is missing. The handoff gives the next agent a test case: include that order if the report uses New York time, exclude it if it uses UTC. The report owner decides which rule applies. The handoff itself grants no permission to edit.
+> **Provisional handoff:** Ask the report owner which time zone defines March. Test the order placed at `2025-04-01T03:30:00Z`. Include it if the report uses New York time (March 31, 23:30); exclude it if the report uses UTC (April 1, 03:30). Wait for the owner’s decision before implementing. This handoff does not authorize edits.
 
 ## Integration
 
@@ -91,7 +93,7 @@ This example checks **only the row count**, so 42 rows earn `ACCEPT`. To catch t
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/verification-dispatch-pipeline.svg#still">
-  <img src="assets/verification-dispatch-pipeline.svg" alt="The expected count is 42. Observing 41 rows gives REVISE, 42 gives ACCEPT, and no observation gives HOLD." width="100%">
+  <img src="assets/verification-dispatch-pipeline.svg" alt="For a count-only check, 41 of 42 rows gives REVISE, 42 gives ACCEPT, and no observation gives HOLD. No IDs are checked or writes authorized." width="100%">
 </picture>
 
 Save as `check.mjs` in the repository root and run `node check.mjs`:

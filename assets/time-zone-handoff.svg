@@ -1,6 +1,6 @@
 <svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" role="img" aria-labelledby="tz-title tz-desc">
   <title id="tz-title">Time-zone handoff for the March 2025 export</title>
-  <desc id="tz-desc">The reporting time zone is not specified, so this handoff is provisional. A globe and reticle locate New York at 40.7 degrees north, 74.0 degrees west. One order instant in 2025 reads Mar 31, 23:30 in New York (EDT, UTC-4), which is included in March; the same instant reads Apr 1, 03:30 UTC, which is excluded from March. Both outcomes are shown as provisional branches. The report owner must choose the zone before implementation; the handoff changes nothing.</desc>
+  <desc id="tz-desc">The reporting time zone is not specified, so this handoff is provisional. A globe and reticle locate New York at 40.7 degrees north, 74.0 degrees west. One order instant in 2025 reads Mar 31, 23:30 in New York (EDT, UTC-4), which is included in March if New York is the reporting zone; the same instant reads Apr 1, 03:30 UTC, which is excluded from March if UTC is the reporting zone. The reveal compares each local marker with the shared local-midnight cutoff. Both outcomes are provisional branches. The report owner must choose the zone before implementation; the handoff grants no permission to edit and changes nothing.</desc>
 
   <style>
     :root {
@@ -47,6 +47,7 @@
     .midnight { fill: none; stroke: var(--ice); stroke-width: 1; stroke-dasharray: 2 5; opacity: .52; }
     .axis-pip { fill: var(--ice); opacity: .78; }
     .instant-link { fill: none; stroke: url(#linkGrad); stroke-width: 1.45; opacity: .74; }
+    .span-cut { fill: none; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 100; }
     .connector-tick { fill: none; stroke: var(--ink); stroke-width: .9; opacity: .65; }
     .mark-top, .mark-bot, .status-top, .status-bot { opacity: 1; }
     .pulse { opacity: 0; }
@@ -59,8 +60,9 @@
       .p-bot { animation: p-bot 12s linear infinite; }
       .status-top, .status-bot, .mark-top, .mark-bot { animation: settle 12s linear infinite; }
       .instant-link { animation: link 12s linear infinite; }
+      .span-cut { animation: cut 12s linear infinite; }
 
-      /* One instant leaves the New York reticle, splits, and reaches both local-clock markers. */
+      /* One instant leaves the New York reticle, splits, reaches both local-clock markers, then compares each with local midnight. */
       @keyframes p-stem {
         0%, 5% { opacity: 0; transform: translateX(0px); }
         5.8% { opacity: 1; transform: translateX(0px); }
@@ -101,8 +103,18 @@
         48.5%, 89% { opacity: .74; }
         95%, 100% { opacity: .18; }
       }
+      @keyframes cut {
+        0%, 41.8% { stroke-dashoffset: 100; }
+        48.5%, 89% { stroke-dashoffset: 0; }
+        95%, 100% { stroke-dashoffset: 100; }
+      }
     }
+    /* Pin the poster values too: a cached SVG can replay keyframes after switching back to #still. */
     :root:target * { animation: none !important; }
+    :root:target .pulse { opacity: 0 !important; }
+    :root:target .instant-link { opacity: .74 !important; }
+    :root:target .span-cut { stroke-dashoffset: 0 !important; }
+    :root:target :is(.status-top, .status-bot, .mark-top, .mark-bot) { opacity: 1 !important; }
   </style>
 
   <defs>
@@ -192,6 +204,10 @@
     <circle cx="364" cy="181" r="2.6" fill="#060c10" stroke="#95edf2" stroke-width="1.1"/>
     <circle cx="364" cy="303" r="2.6" fill="#060c10" stroke="#95edf2" stroke-width="1.1"/>
 
+    <!-- Outcome spans: each marker's distance to the shared local-midnight cutoff -->
+    <path class="span-cut" pathLength="100" d="M598.375 181H614" stroke="#95edf2" opacity=".8"/>
+    <path class="span-cut" pathLength="100" d="M723.375 303H614" stroke="#ff704e" opacity=".8"/>
+
     <!-- Aligned local-midnight cut and the same-instant link between the two markers -->
     <path class="midnight" d="M614 181V303"/>
     <rect class="axis-pip" x="612.2" y="179.2" width="3.6" height="3.6"/>
@@ -216,16 +232,16 @@
     <g transform="translate(364 303)"><g class="pulse p-bot"><use href="#pulseDot"/></g></g>
 
     <!-- New York branch -->
-    <text class="zone zone-top" x="364" y="122">NEW YORK · EDT (UTC−4)</text>
-    <text class="time" x="364" y="154">Mar 31 · 23:30</text>
+    <text class="zone zone-top" x="364" y="122">IF NEW YORK · EDT (UTC−4)</text>
+    <text class="time" x="364" y="154">Mar 31, 2025 · 23:30</text>
     <g class="status-top">
       <text class="status-main" x="932" y="154" text-anchor="end">INCLUDED</text>
     </g>
     <text class="offset offset-top" x="608" y="173">−30 min</text>
 
     <!-- UTC branch -->
-    <text class="zone" x="364" y="243">UTC</text>
-    <text class="time" x="364" y="274">Apr 1 · 03:30</text>
+    <text class="zone" x="364" y="243">IF UTC</text>
+    <text class="time" x="364" y="274">Apr 1, 2025 · 03:30</text>
     <g class="status-bot">
       <text class="status-main" x="932" y="274" text-anchor="end">EXCLUDED</text>
     </g>
@@ -242,6 +258,6 @@
 
   <!-- Footer: the single required decision and the handoff's scope -->
   <g aria-hidden="true">
-    <text class="foot" x="28" y="369">The report owner must choose a time zone before implementation.<tspan class="quiet" x="932" text-anchor="end">No edits.</tspan></text>
+    <text class="foot" x="28" y="369">Reporting time zone is missing. The report owner must choose before implementation.<tspan class="quiet" x="932" text-anchor="end">No edits.</tspan></text>
   </g>
 </svg>

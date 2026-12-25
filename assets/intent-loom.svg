@@ -1,6 +1,6 @@
 <svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330" role="img" aria-labelledby="fi-title fi-desc">
-  <title id="fi-title">Fabric Intent — expected order 31 compared with the observed order</title>
-  <desc id="fi-desc">A woven wireframe comparison instrument. Expected order ID 31 stays fixed on the upper input. In the 12-second loop the lower observed input is first missing, so the verdict holds; then it reads ID 12, so the verdict revises; finally it reads ID 31, so the comparison accepts. With reduced motion the still frame shows the matching ID 31 comparison and ACCEPT.</desc>
+  <title id="fi-title">Fabric Intent — expected order ID 31 compared with the observed order ID</title>
+  <desc id="fi-desc">A woven wireframe comparison instrument. Expected order ID 31 stays fixed on the upper input. In the 15-second loop the lower observed input is first missing, so the verdict holds; then it reads ID 12, so the verdict revises; finally it reads ID 31, so the comparison accepts. ACCEPT means the order IDs match; it is not permission to write. With reduced motion or in a still frame, the matching ID 31 comparison and ACCEPT are shown.</desc>
 
   <style>
     :root {
@@ -11,13 +11,13 @@
     .wordmark { font-size: 55px; font-weight: 500; letter-spacing: -.7px; fill: var(--ice); }
     .tagline { font-size: 20px; fill: var(--ink); }
     .eyebrow { font-size: 12px; letter-spacing: 2px; fill: var(--ink); }
-    .vlabel { font-size: 10px; font-weight: 500; letter-spacing: 2.2px; fill: var(--ink); }
+    .vlabel { font-size: 11px; font-weight: 500; letter-spacing: 2px; fill: var(--ink); }
     .port-label { font-size: 18px; font-weight: 500; letter-spacing: 1.1px; fill: var(--ink); }
     .port-value { font-size: 22px; font-weight: 700; letter-spacing: .2px; }
     .status { font-size: 36px; font-weight: 500; letter-spacing: 2px; }
     .readout { font-size: 19px; fill: var(--ice); }
-    .hoop-label { font-size: 10.5px; font-weight: 500; letter-spacing: 1.5px; fill: var(--ink); text-anchor: middle; }
-    .out-label { font-size: 10px; font-weight: 500; letter-spacing: 1.8px; fill: var(--ink); text-anchor: middle; }
+    .hoop-label { font-size: 11px; font-weight: 500; letter-spacing: 1.4px; fill: var(--ink); text-anchor: middle; }
+    .out-label { font-size: 11px; font-weight: 500; letter-spacing: 1.6px; fill: var(--ink); text-anchor: middle; }
     /* Static default (#still / reduced motion): the matching ID 31 comparison and ACCEPT. */
     .s-hold, .s-rev { opacity: 0; }
     .s-acc { opacity: 1; }
@@ -26,29 +26,30 @@
     .hoop-hold, .hoop-pop { transform-box: view-box; transform-origin: 688px 162px; }
     .seal-hold, .seal-late { transform-box: view-box; transform-origin: 896px 152.1px; }
     @media (prefers-reduced-motion: no-preference) {
-      /* 12 s loop: HOLD 0-4 s, REVISE 4-8 s, ACCEPT 8-12 s. Each 4 s reading runs input, hoop, verdict, seal. */
-      .s-hold, .s-rev, .s-acc { animation: scene 12s linear infinite; }
-      .s-rev { animation-delay: -8s; }
-      .s-acc { animation-delay: -4s; }
-      .pkt-x { animation: pktX 4s linear infinite; }
-      .pkt-o { animation: pktO 4s linear infinite; }
-      .pkt-v { animation: pktV 4s linear infinite; }
-      .beam { animation: beamDraw 4s cubic-bezier(.23,1,.32,1) infinite; }
-      .hoop-hold { animation: hoopHold 4s cubic-bezier(.23,1,.32,1) infinite; }
-      .hoop-pop { animation: hoopPop 4s cubic-bezier(.23,1,.32,1) infinite; }
-      .verdict-word { animation: resultIn 4s cubic-bezier(.23,1,.32,1) infinite; }
-      .verdict-read { animation: resultLate 4s cubic-bezier(.23,1,.32,1) infinite; }
-      .seal-hold { animation: sealHold 4s cubic-bezier(.23,1,.32,1) infinite; }
-      .seal-late { animation: sealIn 4s cubic-bezier(.23,1,.32,1) infinite; }
-      .sample-sweep { animation: sample 4s linear infinite; }
+      /* 15 s loop: HOLD 0-5 s, REVISE 5-10 s, ACCEPT 10-15 s. Each 5 s reading runs input, hoop, verdict, seal. */
+      .s-hold, .s-rev, .s-acc { animation: scene 15s linear infinite; }
+      .s-rev { animation-delay: -10s; }
+      .s-acc { animation-delay: -5s; }
+      .pkt-x { animation: pktX 5s linear infinite; }
+      .pkt-o { animation: pktO 5s linear infinite; }
+      .pkt-v { animation: pktV 5s linear infinite; }
+      .beam { animation: beamDraw 5s cubic-bezier(.23,1,.32,1) infinite; }
+      .hoop-hold { animation: hoopHold 5s cubic-bezier(.23,1,.32,1) infinite; }
+      .hoop-pop { animation: hoopPop 5s cubic-bezier(.23,1,.32,1) infinite; }
+      .verdict-word { animation: resultIn 5s cubic-bezier(.23,1,.32,1) infinite; }
+      .verdict-read { animation: resultLate 5s cubic-bezier(.23,1,.32,1) infinite; }
+      .seal-hold { animation: sealHold 5s cubic-bezier(.23,1,.32,1) infinite; }
+      .seal-late { animation: sealIn 5s cubic-bezier(.23,1,.32,1) infinite; }
+      .sample-sweep { animation: sample 5s linear infinite; }
       @keyframes sample {
         0%, 19% { transform: translateX(0); }
         33% { transform: translateX(178px); }
         61%, 100% { transform: translateX(445px); }
       }
       @keyframes scene {
-        0%, 32% { opacity: 1; }
-        33.3%, 100% { opacity: 0; }
+        0% { opacity: 0; }
+        1.2%, 31.5% { opacity: 1; }
+        33.33%, 100% { opacity: 0; }
       }
       @keyframes pktX {
       0%, 3% { opacity: 0; transform: translate(0px, 0px); }
@@ -123,7 +124,12 @@
         65%, 100% { opacity: 1; transform: scale(1); }
       }
     }
+    /* Pin the poster values too: a cached SVG can replay keyframes after switching back to #still. */
     :root:target * { animation: none !important; }
+    :root:target :is(.s-hold, .s-rev, .pkt-x, .pkt-o, .pkt-v) { opacity: 0 !important; }
+    :root:target :is(.s-acc, .hoop-pop, .seal-late, .verdict-word, .verdict-read) { opacity: 1 !important; transform: none !important; }
+    :root:target .sample-sweep { transform: none !important; }
+    :root:target .beam { stroke-dashoffset: 0 !important; }
   </style>
 
   <defs>
@@ -391,7 +397,7 @@
     </g>
     <g transform="translate(688 162)" style="color:#e0fbff"><g class="pkt-v"><use href="#bead"/></g></g>
     <text class="status verdict-word" x="42" y="250" fill="#95edf2">ACCEPT</text>
-    <text class="readout verdict-read" x="44" y="280">Both IDs match.</text>
+    <text class="readout verdict-read" x="44" y="280">Order IDs match — comparison only.</text>
     <g class="seal-late" fill="none" stroke-linecap="round" stroke-linejoin="round">
       <path d="M915.6 152.1L915.4 154.7L914.9 157.2L914.1 159.6L913 161.9L911.5 164L909.9 166L907.9 167.6L905.8 169.1L903.5 170.2L901.1 171L898.6 171.5L896 171.7L893.4 171.5L890.9 171L888.5 170.2L886.2 169.1L884.1 167.6L882.1 166L880.5 164L879 161.9L877.9 159.6L877.1 157.2L876.6 154.7L876.4 152.1L876.6 149.5L877.1 147L877.9 144.6L879 142.3L880.5 140.2L882.1 138.2L884.1 136.6L886.2 135.1L888.5 134L890.9 133.2L893.4 132.7L896 132.5L898.6 132.7L901.1 133.2L903.5 134L905.8 135.1L907.9 136.6L909.9 138.2L911.5 140.2L913 142.3L914.1 144.6L914.9 147L915.4 149.5L915.6 152.1" stroke="#95edf2" stroke-width="5.5" opacity=".16"/>
       <path d="M915.6 152.1L915.4 154.7L914.9 157.2L914.1 159.6L913 161.9L911.5 164L909.9 166L907.9 167.6L905.8 169.1L903.5 170.2L901.1 171L898.6 171.5L896 171.7L893.4 171.5L890.9 171L888.5 170.2L886.2 169.1L884.1 167.6L882.1 166L880.5 164L879 161.9L877.9 159.6L877.1 157.2L876.6 154.7L876.4 152.1L876.6 149.5L877.1 147L877.9 144.6L879 142.3L880.5 140.2L882.1 138.2L884.1 136.6L886.2 135.1L888.5 134L890.9 133.2L893.4 132.7L896 132.5L898.6 132.7L901.1 133.2L903.5 134L905.8 135.1L907.9 136.6L909.9 138.2L911.5 140.2L913 142.3L914.1 144.6L914.9 147L915.4 149.5L915.6 152.1" stroke="#95edf2" stroke-width="1.9"/>

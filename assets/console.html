@@ -45,13 +45,13 @@
       <a href="intent-loom.svg">
         <picture>
           <source media="(prefers-reduced-motion: reduce)" srcset="intent-loom.svg#still">
-          <img src="intent-loom.svg" width="960" height="330" alt="Fabric Intent: compare the expected order ID with the observed ID">
+          <img src="intent-loom.svg" width="960" height="330" alt="Fabric Intent: expected order 31. A missing ID gives HOLD, 12 gives REVISE, and 31 gives ACCEPT.">
         </picture>
       </a>
       <a href="intent-in-motion.svg">
         <picture>
           <source media="(prefers-reduced-motion: reduce)" srcset="intent-in-motion.svg#still">
-          <img src="intent-in-motion.svg" width="960" height="584" alt="Audit the March export, find the duplicate, check permission and confirm the write">
+          <img src="intent-in-motion.svg" width="960" height="584" alt="The March CSV repeats order 12 instead of 31. Correcting the IDs passes the comparison, but a write still needs permission and a receipt.">
         </picture>
       </a>
     </div>
@@ -59,19 +59,19 @@
       <a href="verification-dispatch-pipeline.svg">
         <picture>
           <source media="(prefers-reduced-motion: reduce)" srcset="verification-dispatch-pipeline.svg#still">
-          <img src="verification-dispatch-pipeline.svg" width="960" height="320" alt="Compare row counts: revise, accept or hold">
+          <img src="verification-dispatch-pipeline.svg" width="960" height="320" alt="Count only: 41 of 42 rows gives REVISE, 42 gives ACCEPT, and no count gives HOLD. This does not check IDs or authorize a write.">
         </picture>
       </a>
       <a href="search-trace.svg">
         <picture>
           <source media="(prefers-reduced-motion: reduce)" srcset="search-trace.svg#still">
-          <img src="search-trace.svg" width="960" height="380" alt="Trace three repeated search requests without editing any files">
+          <img src="search-trace.svg" width="960" height="380" alt="One search for linen sends three sequential requests of 240 ms each, totaling 720 ms. No edits.">
         </picture>
       </a>
       <a href="time-zone-handoff.svg">
         <picture>
           <source media="(prefers-reduced-motion: reduce)" srcset="time-zone-handoff.svg#still">
-          <img src="time-zone-handoff.svg" width="960" height="380" alt="Prepare a provisional handoff showing the New York and UTC cutoffs">
+          <img src="time-zone-handoff.svg" width="960" height="380" alt="The same order is in March in New York but April in UTC. The report owner must choose a time zone.">
         </picture>
       </a>
     </div>

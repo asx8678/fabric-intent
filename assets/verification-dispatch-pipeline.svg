@@ -1,6 +1,6 @@
 <svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-labelledby="rc-title rc-desc">
   <title id="rc-title">Row-count comparison: 41 REVISE, 42 ACCEPT, absent HOLD</title>
-  <desc id="rc-desc">Three cases share an expected count of 42. Observing 41 rows gives REVISE, one row short. Observing 42 rows gives ACCEPT: the count matches only, row IDs are not compared, and acceptance is not permission to act. When no count is reported, the result is HOLD; an absent count is not zero.</desc>
+  <desc id="rc-desc">Three cases share an expected count of 42. Observing 41 rows gives REVISE, one row short. Observing 42 rows gives ACCEPT: the count matches only, row IDs are not compared, and acceptance is not permission to act. When no count is reported, the result is HOLD; an absent count is not zero. The static frame highlights the 41-row REVISE case.</desc>
 
   <style>
     :root { --ground:#060c10; --ice:#e0fbff; --cyan:#95edf2; --ink2:#8fb6c2; --rule:#38616b; --hold:#f7eda8; --fault:#ff704e; }
@@ -18,7 +18,7 @@
     .st-ok { fill: var(--cyan); }
     .st-hold { fill: var(--hold); }
     .sub, .foot { font-size: 17px; font-weight: 400; letter-spacing: .1px; fill: var(--ink2); }
-    .delta-lab { font-size: 8.5px; font-weight: 600; letter-spacing: .5px; fill: var(--ink2); }
+    .delta-lab { font-size: 10.5px; font-weight: 600; letter-spacing: .35px; fill: var(--ink2); }
     .delta-val { font-size: 23px; font-weight: 500; }
     .dv-fault { fill: var(--fault); }
     .dv-ok { fill: var(--cyan); }
@@ -120,7 +120,13 @@
       @keyframes seal { 0%, 48.5% { opacity: .32; } 52.5% { opacity: 1; } 56%, 62.5% { opacity: .85; } 66%, 100% { opacity: .32; } }
       @keyframes open { 0%, 70% { opacity: .4; } 74% { opacity: .85; } 77% { opacity: 1; } 82% { opacity: .7; } 90% { opacity: .85; } 96%, 100% { opacity: .4; } }
     }
+    /* Pin the poster values too: a cached SVG can replay keyframes after switching back to #still. */
     :root:target * { animation: none !important; }
+    :root:target :is(.sweep, .frame-2, .frame-3, .hand-2, .hand-3) { opacity: 0 !important; }
+    :root:target .frame-1 { opacity: .7 !important; }
+    :root:target :is(.hand-1, .gapmark, .seal, .openmark) { opacity: 1 !important; }
+    :root:target .hand-1 { transform: translate(178.75px, 159px) !important; }
+    :root:target .lead { transform: translateX(0) !important; }
   </style>
 
   <defs>
@@ -254,7 +260,7 @@
   </g>
   <g class="hand hand-2"><use href="#hand-closed"/></g>
   <text class="status st-ok" x="480" y="246" text-anchor="middle">ACCEPT</text>
-  <text class="sub" x="480" y="267" text-anchor="middle">Count matches</text>
+  <text class="sub" x="480" y="267" text-anchor="middle">Count matches only</text>
 
   <!-- Case 3 · expected 42, no observation → HOLD (absent, never zero) -->
   <g clip-path="url(#col3-clip)"><rect class="sweep s3" x="541" y="38" width="90" height="236" fill="url(#sweep-hold)"/></g>

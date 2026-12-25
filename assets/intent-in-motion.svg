@@ -1,6 +1,6 @@
 <svg id="still" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 584" width="960" height="584" role="img" aria-labelledby="fi-title fi-desc">
-  <title id="fi-title">Fabric Intent — 42 rows, 41 distinct orders</title>
-  <desc id="fi-desc">A six-step, 36-second loop. 01 Scope: include March orders from March 1 up to, not including, April 1, and preserve the report and time zone. 02 Count: both totals reach 42 rows, but the required order ID check is missing, so HOLD. 03 Identity: an orange thread traces a second copy of order 12 in the CSV to the row where order 31 belongs, while report order 31 has no match, so REVISE. 04 Recheck: a corrected candidate restores order 31, all 42 IDs appear once, and fresh checks confirm the report and time zone unchanged, so ACCEPT for comparison only. 05 Permission: the evidence is accepted, but the host has no authority to write, so HOLD and the file stays untouched. 06 Commit: the host is authorized, confirms no prior write, writes the CSV, and returns a receipt; only a receipt confirms the commit. The static frame shows step 03: the duplicate branch and REVISE.</desc>
+  <title id="fi-title">Fabric Intent — 42 rows, 41 distinct order IDs in the March export</title>
+  <desc id="fi-desc">A six-step, 36-second loop. 01 Scope: include March orders from March 1 up to, not including, April 1, and preserve the report and time zone. 02 Count: both totals reach 42 rows, but the required order ID check is missing, so HOLD. 03 Identity: an orange thread traces a second copy of order 12 in the CSV to the row where order 31 belongs, while report order 31 has no match, so REVISE. 04 Recheck: a corrected candidate removes the duplicate 12, restores order 31, all 42 IDs appear once, and fresh checks confirm the report and time zone unchanged, so ACCEPT for comparison only. 05 Permission: the evidence is accepted, but the host has no authority to write, so HOLD and the file stays untouched. 06 Receipt: the host is authorized, confirms no prior write, writes the CSV, and returns a receipt; only a receipt confirms the commit. With reduced motion or in a still frame, step 03 is shown: the duplicate branch and REVISE.</desc>
 
   <style>
     :root {
@@ -12,7 +12,7 @@
       font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
     }
     .micro { font-size: 12px; font-weight: 600; letter-spacing: 2.4px; fill: var(--ice); opacity: .85; }
-    .micro-r { font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 11.5px; font-weight: 500; letter-spacing: 1.6px; fill: var(--ink); opacity: .85; }
+    .micro-r { font-family: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 12px; font-weight: 500; letter-spacing: 1.6px; fill: var(--ink); opacity: .85; }
     .stage { font-size: 13px; font-weight: 600; letter-spacing: 1.8px; fill: var(--cyan); }
     .headline { font-size: 38px; font-weight: 500; letter-spacing: -.6px; fill: var(--ice); }
     .body { font-size: 22px; font-weight: 400; fill: var(--ink); }
@@ -21,17 +21,17 @@
     .interval { font-size: 29px; font-weight: 400; letter-spacing: -.2px; fill: var(--cyan); }
     .v-accept { fill: var(--cyan); } .v-revise { fill: var(--fault); } .v-hold { fill: var(--hold); }
     .ilabel { font-size: 13px; font-weight: 600; letter-spacing: 1.8px; fill: var(--ink); }
-    .mono-xs { font-size: 11px; font-weight: 600; letter-spacing: 1.1px; fill: var(--ink); }
+    .mono-xs { font-size: 11.5px; font-weight: 600; letter-spacing: 1.1px; fill: var(--ink); }
     .id-label { font-size: 25px; font-weight: 700; letter-spacing: .5px; }
-    .id-cap { font-size: 11px; font-weight: 600; letter-spacing: 1.1px; }
+    .id-cap { font-size: 11.5px; font-weight: 600; letter-spacing: 1.1px; }
     .num-md { font-size: 30px; font-weight: 700; fill: var(--ice); }
     .big-num { font-size: 56px; font-weight: 400; letter-spacing: -1px; fill: var(--ice); }
     .unit { font-size: 18px; font-weight: 400; fill: var(--ink); }
     .tag { font-size: 18px; font-weight: 400; fill: var(--ice); }
     .readout-big { font-size: 26px; font-weight: 700; letter-spacing: 1.2px; }
     .receipt-word { font-size: 18px; font-weight: 600; fill: var(--ice); }
-    .cap1 { font-size: 11px; font-weight: 600; letter-spacing: 1.2px; }
-    .cap2 { font-size: 10.5px; font-weight: 500; letter-spacing: 1px; fill: var(--ink); }
+    .cap1 { font-size: 11.5px; font-weight: 600; letter-spacing: 1.1px; }
+    .cap2 { font-size: 11.5px; font-weight: 500; letter-spacing: .9px; fill: var(--ink); }
     .cyan { fill: var(--cyan); } .fault { fill: var(--fault); } .hold { fill: var(--hold); }
 
     .calib { fill: none; stroke: var(--rule); stroke-width: 1; }
@@ -52,7 +52,7 @@
     .axis-dot { fill: var(--ink); opacity: .65; }
     .axis-marks { fill: none; stroke: var(--ink); stroke-width: 1; opacity: .5; }
     .step-on { opacity: .58; }
-    .step-on text { font-size: 11.5px; font-weight: 600; letter-spacing: 1.8px; fill: var(--ice); }
+    .step-on text { font-size: 12px; font-weight: 600; letter-spacing: 1.8px; fill: var(--ice); }
     .clock-line { fill: none; stroke: var(--cyan); stroke-width: 2; opacity: .85; transform: scaleX(.4167); transform-origin: 28px 546px; transform-box: view-box; }
     .playhead { transform: translateX(376.7px); }
     .playhead path { fill: none; stroke: var(--ice); stroke-width: 1.4; }
@@ -122,7 +122,7 @@
     .ray-in5 { --slot: -12s; }
     .ray-gate6 { --slot: -6s; }
 
-    /* Six 6 s stages on one 36 s clock. Fade out only at the end of each slot; never overlap messages. */
+    /* Six 6 s stages on one 36 s clock. Fade in and out inside each slot; never overlap messages. */
     @media (prefers-reduced-motion: no-preference) {
       .scene { animation: sceneIn 36s linear var(--slot) infinite; }
       .step-on { animation: stepIn 36s linear var(--slot) infinite; }
@@ -156,8 +156,8 @@
       .return-pulse { animation: returnRun 36s linear var(--slot) infinite; }
       .receipt { animation: receipt 36s cubic-bezier(.23,1,.32,1) var(--slot) infinite; }
 
-      @keyframes sceneIn { 0%, 16.2% { opacity: 1; } 16.66%, 100% { opacity: 0; } }
-      @keyframes stepIn { 0%, 16.2% { opacity: 1; } 16.66%, 100% { opacity: .58; } }
+      @keyframes sceneIn { 0% { opacity: 0; } 0.45%, 16.2% { opacity: 1; } 16.66%, 100% { opacity: 0; } }
+      @keyframes stepIn { 0% { opacity: .58; } 0.45%, 16.2% { opacity: 1; } 16.66%, 100% { opacity: .58; } }
       @keyframes clock { from { transform: scaleX(0); } to { transform: scaleX(1); } }
       @keyframes play { from { transform: translateX(0); } to { transform: translateX(904px); } }
       @keyframes scopePulse {
@@ -214,7 +214,15 @@
       }
       @keyframes receipt { 0%, 6.4% { opacity: 0; transform: translateY(5px); } 7.5%, 100% { opacity: 1; transform: translateY(0); } }
     }
+    /* Pin the poster values too: a cached SVG can replay keyframes after switching back to #still. */
     :root:target * { animation: none !important; }
+    :root:target .scene { opacity: 0 !important; }
+    :root:target .step-on { opacity: .58 !important; }
+    :root:target :is(.v3.scene, .p3.scene, .s3.step-on) { opacity: 1 !important; }
+    :root:target :is(.e0, .e1, .e2, .e3, .e4, .e5, .e6, .e7, .result) { opacity: 1 !important; transform: none !important; }
+    :root:target :is(.draw-a, .draw-b) { stroke-dashoffset: 0 !important; }
+    :root:target .clock-line { transform: scaleX(.4167) !important; }
+    :root:target .playhead { transform: translateX(376.7px) !important; }
   </style>
 
   <defs>
@@ -457,9 +465,9 @@
       <path class="scan-brk" d="M90 402v14h8M438 402v14h-8"/>
     </g>
     <g class="read-scan">
-      <text class="num-md" x="166" y="465" text-anchor="middle">42</text>
+      <text class="num-md" x="166" y="459" text-anchor="middle">42</text>
       <text class="mono-xs" x="166" y="480" text-anchor="middle">REPORT ROWS</text>
-      <text class="num-md" x="362" y="465" text-anchor="middle">42</text>
+      <text class="num-md" x="362" y="459" text-anchor="middle">42</text>
       <text class="mono-xs" x="362" y="480" text-anchor="middle">CSV ROWS</text>
     </g>
     <g class="id-missing">
@@ -510,12 +518,12 @@
     <text class="id-label fault e6" x="55" y="368.2" text-anchor="middle">31</text>
     <text class="id-cap fault e6" x="55" y="383.7" text-anchor="middle">MISSING</text>
     <g class="e7">
-      <text class="num-md" x="166" y="465" text-anchor="middle">42</text>
+      <text class="num-md" x="166" y="459" text-anchor="middle">42</text>
       <text class="mono-xs" x="166" y="480" text-anchor="middle">ROWS</text>
       <path class="readout-div" d="M264 443V476"/>
       <rect class="pip-dim" x="262" y="441" width="4" height="4"/>
       <rect class="pip-dim" x="262" y="474" width="4" height="4"/>
-      <text class="num-md fault" x="362" y="465" text-anchor="middle">41</text>
+      <text class="num-md fault" x="362" y="459" text-anchor="middle">41</text>
       <text class="mono-xs" x="362" y="480" text-anchor="middle">UNIQUE IDS</text>
     </g>
   </g>
@@ -555,8 +563,8 @@
     <text class="ilabel" x="381" y="110" text-anchor="middle">CSV</text>
     <path class="calib-tick" d="M121 118H173M355 118H407"/>
     <g class="e6">
-      <text class="mono-xs cyan" x="264" y="102" text-anchor="middle">REPORT UNCHANGED</text>
-      <text class="mono-xs cyan" x="264" y="116" text-anchor="middle">TIME ZONE UNCHANGED</text>
+      <text class="mono-xs cyan" x="264" y="87" text-anchor="middle">REPORT UNCHANGED</text>
+      <text class="mono-xs cyan" x="264" y="101" text-anchor="middle">TIME ZONE UNCHANGED</text>
     </g>
     <text class="id-label cyan e1" x="55" y="203.8" text-anchor="middle">12</text>
     <text class="id-label cyan e2" x="482" y="203.8" text-anchor="middle">12</text>
@@ -565,11 +573,11 @@
     <text class="id-label cyan e4" x="482" y="368.2" text-anchor="middle">31</text>
     <text class="id-cap cyan e4" x="482" y="383.7" text-anchor="middle">FOUND</text>
     <g class="e7">
-      <text class="num-md" x="166" y="465" text-anchor="middle">42</text>
+      <text class="num-md" x="166" y="459" text-anchor="middle">42</text>
       <text class="mono-xs" x="166" y="480" text-anchor="middle">ROWS</text>
       <path class="verify-check" d="M214 461L218 465L226 456"/>
       <text class="mono-xs cyan" x="232" y="466">EACH ID ONCE</text>
-      <text class="num-md" x="362" y="465" text-anchor="middle">42</text>
+      <text class="num-md" x="362" y="459" text-anchor="middle">42</text>
       <text class="mono-xs" x="362" y="480" text-anchor="middle">MATCHED</text>
     </g>
   </g>
@@ -658,7 +666,7 @@
       <g class="e4">
         <rect class="csv-glow" x="400" y="247" width="28" height="34"/>
         <use href="#csv-doc" x="414" y="264" class="csv-lit"/>
-        <text class="mono-xs cyan" x="414" y="296" text-anchor="middle">WRITE</text>
+        <text class="mono-xs cyan" x="450" y="296" text-anchor="middle">WRITE</text>
       </g>
       <path class="write-run" pathLength="100" d="M350 264H402"/>
       <g class="receipt">
@@ -687,7 +695,7 @@
     </g>
   </g>
   <g class="p2 scene">
-    <text class="stage" x="532" y="104">02 · ROW COUNT</text>
+    <text class="stage" x="532" y="104">02 · COUNT</text>
     <text class="headline" x="532" y="162">42 rows each</text>
     <text class="body" x="532" y="210">Matching totals can hide a</text>
     <text class="body" x="532" y="242">duplicate. We still need to</text>
@@ -698,7 +706,7 @@
     </g>
   </g>
   <g class="p3 scene">
-    <text class="stage" x="532" y="104">03 · IDENTITY CHECK</text>
+    <text class="stage" x="532" y="104">03 · IDENTITY</text>
     <text class="headline" x="532" y="162">One ID repeats</text>
     <text class="body" x="532" y="210">The CSV lists order 12 twice.</text>
     <text class="body" x="532" y="242">Order 31 is missing, even</text>
@@ -709,9 +717,9 @@
     </g>
   </g>
   <g class="p4 scene">
-    <text class="stage" x="532" y="104">04 · CORRECTED CANDIDATE</text>
+    <text class="stage" x="532" y="104">04 · RECHECK</text>
     <text class="headline" x="532" y="162">All 42 match</text>
-    <text class="body" x="532" y="210">Each order ID appears once.</text>
+    <text class="body" x="532" y="210">Duplicate 12 removed; 31 restored.</text>
     <text class="body" x="532" y="242">Fresh checks confirm the report</text>
     <text class="body" x="532" y="274">and time zone are unchanged.</text>
     <g class="result">
@@ -733,7 +741,7 @@
     </g>
   </g>
   <g class="p6 scene">
-    <text class="stage" x="532" y="104">06 · HOST WRITE</text>
+    <text class="stage" x="532" y="104">06 · RECEIPT</text>
     <text class="headline" x="532" y="162">Confirm the write</text>
     <text class="body" x="532" y="210">The host now has permission.</text>
     <text class="body" x="532" y="242">It checks for a prior write before</text>
@@ -755,8 +763,8 @@
     <g class="playhead"><path d="M28 536V556"/><rect x="25" y="543" width="6" height="6"/></g>
   </g>
   <g class="step-on s1"><rect class="pip" x="101.33" y="511" width="4" height="4"/><text x="103.33" y="530" text-anchor="middle">01 SCOPE</text></g>
-  <g class="step-on s2"><rect class="pip" x="252" y="511" width="4" height="4"/><text x="254" y="530" text-anchor="middle">02 TOTALS</text></g>
-  <g class="step-on s3"><rect class="pip" x="402.67" y="511" width="4" height="4"/><text x="404.67" y="530" text-anchor="middle">03 IDS</text></g>
+  <g class="step-on s2"><rect class="pip" x="252" y="511" width="4" height="4"/><text x="254" y="530" text-anchor="middle">02 COUNT</text></g>
+  <g class="step-on s3"><rect class="pip" x="402.67" y="511" width="4" height="4"/><text x="404.67" y="530" text-anchor="middle">03 IDENTITY</text></g>
   <g class="step-on s4"><rect class="pip" x="553.33" y="511" width="4" height="4"/><text x="555.33" y="530" text-anchor="middle">04 RECHECK</text></g>
   <g class="step-on s5"><rect class="pip" x="704" y="511" width="4" height="4"/><text x="706" y="530" text-anchor="middle">05 PERMISSION</text></g>
   <g class="step-on s6"><rect class="pip" x="854.67" y="511" width="4" height="4"/><text x="856.67" y="530" text-anchor="middle">06 RECEIPT</text></g>
