@@ -11,7 +11,7 @@ To see all five examples together, open [assets/console.html](assets/console.htm
 
 ## Get started
 
-Install Pi Fabric before adding the skill. If it’s already installed, make sure it’s enabled and skip the first command.
+Install Pi Fabric before adding the skill. If it’s already installed and enabled, skip the first command. For [adaptive workers](#adaptive-workers), use `pi install npm:pi-fabric@0.154.3` instead of the unversioned install below.
 
 ```sh
 pi install npm:pi-fabric
@@ -20,12 +20,10 @@ npx skills add asx8678/fabric-intent -g
 
 For engineering work, including code review and debugging, you’ll also need [GDP-wired](https://github.com/monotykamary/gdp-wired) installed locally. The skill doesn’t install it for you. Simple lookups and wording edits don’t need a solver.
 
-In Pi, run `/reload`, then try a read-only investigation:
+In Pi, run `/reload`, then `/skill:fabric-intent version` to check which copy loaded. Try a read-only investigation:
 
 ```text
-/skill:fabric-intent Why are there
-42 orders in the March report but
-only 41 in the CSV? No edits.
+/skill:fabric-intent Why are there 42 orders in the March report but only 41 in the CSV? No edits.
 ```
 
 The agent traces the missing order without editing the export. Two ways to follow up:
@@ -80,23 +78,83 @@ For substantive engineering, Fabric Intent requires both a local GDP-wired proof
 
 > **Provisional handoff:** Ask the report owner which time zone defines March. Test the order placed at `2025-04-01T03:30:00Z`. Include it if the report uses New York time (March 31, 23:30); exclude it if the report uses UTC (April 1, 03:30). Wait for the owner’s decision before implementing. This handoff does not authorize edits.
 
+## Adaptive workers
+
+Your current Pi model (**Main**) can ask other models for a second opinion without switching models or giving them access to your project. Workers are optional and off by default. **Installing the skill, loading the extension, and approving workers are separate steps.**
+
+### Load the extension
+
+Workers require a trusted, interactive **Pi 1.11.0** session with stock **Pi Fabric 0.154.3**. Configure at least one of these providers in Pi:
+
+| Reviewer | Exact model ID | Supported thinking levels |
+| --- | --- | --- |
+| DeepSeek Flash | `deepseek/deepseek-flash` | `off`, `low`, `high`, `max` |
+| Gemini Neon | `google-ai-ultra/gemini-4-neon` | `low`, `medium`, `high`, `xhigh` |
+
+Run `/intent-workers status` in Pi. If `enabled` is `false`, [enable workers](#enable-workers). If it’s `true`, check the approved models and [try a review](#try-a-review-then-reuse-it). **Only if the command is missing**, choose one of these terminal commands:
+
+| Goal | Terminal command |
+| --- | --- |
+| Try a globally installed skill for one session | `pi -e "$HOME/.agents/skills/fabric-intent/pi/workers.ts"` |
+| Load the extension on future starts | `pi install "$HOME/.agents/skills/fabric-intent/pi/workers.ts"` then start Pi or run `/reload` |
+| Try this checkout from the repository root without loading other skills | `pi --no-skills --skill ./skills/fabric-intent -e ./skills/fabric-intent/pi/workers.ts` |
+
+The local `pi install` command registers the file in place. To undo it, run `pi remove "$HOME/.agents/skills/fabric-intent/pi/workers.ts"` and reload Pi.
+
+### Enable workers
+
+1. Run `/scoped-models` and select a subset that includes the reviewer you want. Selecting **all** or **none** leaves no explicit scope for workers. Your Main model can be different.
+2. Run `/intent-workers enable` and check the listed models and thinking levels before confirming. To restrict approval to the example below, run `/intent-workers enable march deepseek/deepseek-flash max` **instead**.
+3. Run `/intent-workers status`. Look for `enabled: true` and your choice under `routes`. An empty `workers` list is normal until Main assigns work.
+
+Approval lets Main use those reviewers for authorized tasks. It doesn’t activate the skill, authorize disclosure of private data, or set a spending budget. Provider charges can apply.
+
+### Try a review, then reuse it
+
+Send this in Pi with DeepSeek Flash at `max` approved:
+
+```text
+/skill:fabric-intent For task ID march, ask DeepSeek Flash at max to compare these synthetic order IDs: report [12, 31, 44], CSV [12, 12, 44]. Share only this example. Verify the answer yourself. No edits.
+```
+
+Both lists have three rows, but the CSV repeats `12` and omits `31`. Follow up **in the same session** without resending the report:
+
+```text
+For task ID march, ask the same worker to recheck the corrected CSV [44, 31, 12]. Order doesn’t matter. Verify its answer. No edits.
+```
+
+The corrected IDs should match. Compare `/intent-workers status` after each request: the worker name should stay the same and the run ID should change.
+
+You can also steer delegation in plain language:
+
+- **Let Main decide:** “Check these examples. Use a reviewer if it would help.”
+- **Get independent opinions** (if both are approved): “Ask DeepSeek Flash and Gemini Neon to review the same synthetic examples in parallel, using fresh conversations. Check where they disagree.”
+- **Skip delegation:** “Do this yourself. Don’t send anything to workers.”
+
+### How it works
+
+- **Main assigns work.** Main chooses how many workers to use and which tasks depend on earlier results. Pi Fabric can run independent reviews in parallel in the background. Each conversation handles one assignment at a time. Workers see only the material Main supplies and their own history. They can suggest a patch, but can’t read files, run commands, or edit the project.
+- **Workers return to Main.** A `QUESTION` or `BLOCKED` result pauses that assignment. Main can answer and resume it without holding up other workers. `READY_FOR_REVIEW` means Main must still check the evidence, apply any authorized changes, and decide whether the task is complete.
+- **Pi keeps the conversation in memory.** Main can reuse it with the same model, effort, and data-sharing limits. Pi compacts long histories automatically. Reuse may help provider caching, but there’s no keep-alive traffic or guarantee of cache hits.
+- **The extension checks each request**, including compaction, against the approved selection and the current Pi scope. Removing a model blocks further sends. Adding one requires renewed approval. If a required reviewer is unavailable, Main reports `HOLD` rather than substituting another model.
+
+### Change or stop workers
+
+| In Pi | Effect |
+| --- | --- |
+| `/intent-workers status` | Show approval, eligible models, workers, and the latest run for each conversation. |
+| `/intent-workers refresh` | Confirm a new selection while enabled. **Discards worker histories** and keeps existing task limits unless you specify new ones. |
+| `/intent-workers disable` | Revoke approval, request cancellation, and discard the conversations. |
+
+Reloading Pi, forking, switching sessions or restarting also ends approval. Stopping a worker can’t retract text already sent. If status says `RECONCILE`, check the original request before retrying.
+
+If enabling fails, check provider credentials, thinking levels, and the [host requirements](skills/fabric-intent/references/workers.md#host-requirements-and-limits). An older Pi SDK in a parent `node_modules` can cause a version mismatch even when `pi --version` is correct. Don’t weaken approval policies to make the check pass. The extension guards the Intent worker path, not other extensions or arbitrary shell commands.
+
 ## Integration
 
 **[Pi Fabric](skills/fabric-intent/references/fabric.md) is required.** The agent uses `fabric_exec` to combine authorized tools, coordinate workers and track long-running jobs. If `fabric_exec` is unavailable, the agent stops and asks you to install or enable Pi Fabric instead of falling back to native host tools.
 
 The skill guides the agent. Only the host or service can enforce permissions. The portable [JavaScript module](pi/decision.mjs) provides `evaluate` to compare evidence and `guarded` to check a proposed operation before dispatch. An `ACCEPT` verdict is not permission to act.
-
-### Optional session reviewers
-
-To try this checkout without replacing an installed copy, start a trusted Pi TUI with only this skill for that run:
-
-```sh
-pi --no-skills --skill ./skills/fabric-intent -e ./skills/fabric-intent/pi/workers.ts
-```
-
-Select an explicit subset in `/scoped-models`, run `/intent-workers enable`, and confirm the list. For a narrower grant, use `/intent-workers enable parser deepseek/deepseek-flash max` instead: only task `parser` on that exact route is eligible. `/intent-workers status` shows eligible routes and outstanding work. `/intent-workers refresh` replaces the grant and conversations. `/intent-workers disable` revokes it. Loading the extension alone does not grant permission or activate the skill.
-
-[Adaptive workers](skills/fabric-intent/references/workers.md) currently support **tool-free** DeepSeek Flash and Gemini Neon reviews on stock Pi 1.11.0 with Pi Fabric 0.154.3. They reuse in-memory conversations until the owning session ends. Main controls tasks, edits and verification. This guards Intent’s reviewer path, not arbitrary shell commands, other extensions or every model call in the host. Read the host requirements before enabling.
 
 <details>
 <summary>Try the three verdicts in Node.js</summary>
@@ -166,4 +224,4 @@ In Pi, run `/reload` and then `/skill:fabric-intent version`. This release repor
 
 </details>
 
-[Skill](skills/fabric-intent/SKILL.md) · [Verification](skills/fabric-intent/references/verification.md) · [Tests](test/decision.test.mjs) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+[Skill](skills/fabric-intent/SKILL.md) · [Verification](skills/fabric-intent/references/verification.md) · [Worker guide](skills/fabric-intent/references/workers.md) · [Tests](test/) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
