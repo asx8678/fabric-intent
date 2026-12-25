@@ -6,6 +6,10 @@ All notable changes to Fabric Intent are documented here.
 
 - Support Intent workers on Pi 1.12.0 as well as 1.11.0 with stock Pi Fabric 0.154.3. Report unsupported versions separately from missing UI, subagent and project trust errors.
 - Require matching Pi SDK versions in the offline release suite and check that the new version keeps the same worker safeguards.
+- Invalidate outstanding worker briefs when Main compacts. Preserve receipts, check reported summary models and limit recovery records shown to Main to the approved selection.
+- Keep superseded rewrites cancellable, recognize Fabric's startup reminder and select bounded TypeScript or Python lookups. Fall back to wording alone when the profile is unknown.
+- Require a local GDP-wired receipt and independent observations for engineering decisions in the JavaScript gate. Main still chooses the approach, tools and workers.
+- Check the Pi TUI version and Node test features before release. Require separate dispatch, recovery, compaction and proof checks.
 
 ## [6.3.1] - 2026-12-25
 

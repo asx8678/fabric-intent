@@ -58,6 +58,15 @@ export async function openConversation(route, thinking, send) {
           maxRetries: 0, transport: 'sse', timeoutMs: 90000,
           signal: options.signal ? AbortSignal.any([turn.signal, options.signal]) : turn.signal,
           fetch: sender(turn, route, send),
+          // Native summaries bypass message_end. Check reported identities on the
+          // provider stream before Pi can save the text as conversation history.
+          onProviderStreamEvent(event) {
+            const reported = model.provider === 'deepseek' ? event?.model : event?.interaction?.model;
+            if (reported != null && reported !== model.id) {
+              turn.failure ??= 'model_mismatch';
+              throw new Error('Unexpected worker response model.');
+            }
+          },
         });
       },
     });

@@ -29,7 +29,7 @@ function response(body, answer, tokens = 250, finishReason = 'stop') {
     { event_type: 'step.start', index: 0, step: { type: 'model_output' } },
     { event_type: 'step.delta', index: 0, delta: { type: 'text', text: answer } },
     { event_type: 'step.stop', index: 0 },
-    { event_type: 'interaction.completed', interaction: { status: 'completed', id: 'ok' } },
+    { event_type: 'interaction.completed', interaction: { status: 'completed', id: 'ok', model: body.responseModel } },
   ] : [{ id: 'fixture', model: body.model, object: 'chat.completion.chunk', created: 1,
     choices: [{ index: 0, delta: { role: 'assistant', content: answer }, finish_reason: finishReason }],
     usage: { prompt_tokens: tokens, completion_tokens: 8, total_tokens: tokens + 8 } }, '[DONE]'];
@@ -485,8 +485,10 @@ integration('scope and generation are rechecked after credential resolution, not
   }
 });
 
-integration('native threshold summary uses the same guarded path and can be revoked independently', async t => {
-  for (const deny of [false, true]) {
+test('native summaries require live authorization and matching response identity before reuse', {
+  tags: ['summary-model'], skip: sdk ? false : 'HOLD: local Pi SDK required',
+}, async t => {
+  for (const mode of ['valid', 'revoke', 'mismatch']) {
     const f = await fixture(t); await f.control('enable');
     // Pi retains the most recent 20,000 estimated tokens. Supply enough real text
     // to cross that cutoff, independently of the provider-reported usage threshold.
@@ -499,17 +501,29 @@ integration('native threshold summary uses the same guarded path and can be revo
     let n = 0;
     reg.getApiKeyAndHeaders = async m => {
       const auth = await getAuth(m);
-      if (++n === 2 && deny) f.ctx.scopedModels = [];
+      if (++n === 2 && mode === 'revoke') f.ctx.scopedModels = [];
       return auth;
     };
     // The synthetic summary retains the old zone but loses the order and the two outputs.
     f.state.answer = 'READY_FOR_REVIEW: Earlier cutoff: America/New_York.';
     f.state.tokens = f.model(deep).contextWindow - 100;
+    if (mode === 'mismatch') f.state.respond = () => n === 1
+      ? response(f.sent.at(-1).body, f.state.answer, f.state.tokens)
+      : response({ model: 'unexpected-model' }, 'PRIVATE summary');
     const second = f.ask({ replyTo: first.run, prompt: 'latest '.repeat(4000) });
-    if (deny) await assert.rejects(second);
-    const completed = deny ? undefined : await second;
+    if (mode === 'mismatch') {
+      await assert.rejects(second, /model_mismatch.*reconcile/);
+      const info = await f.status(), slot = info.workers[0];
+      assert.equal(slot.status, 'RECONCILE');
+      assert.equal(info.reconciliation[0].code, 'model_mismatch');
+      assert.deepEqual(info.reconciliation[0].requests.map(r => r.phase), ['primary', 'summary']);
+      assert.doesNotMatch(JSON.stringify(info), /PRIVATE/);
+      await assert.rejects(f.ask({ replyTo: slot.run }), /quarantined/);
+    }
+    if (mode === 'revoke') await assert.rejects(second);
+    const completed = mode === 'valid' ? await second : undefined;
     assert.equal(n, 2);
-    assert.equal(f.sent.length - before, deny ? 1 : 2);
+    assert.equal(f.sent.length - before, mode === 'revoke' ? 1 : 2);
     if (completed) {
       assert.match(JSON.stringify(f.sent.at(-1).body), /conversation to summarize/);
       assert.deepEqual(completed.requests.map(r => r.phase), ['primary', 'summary']);
@@ -526,6 +540,13 @@ integration('native threshold summary uses the same guarded path and can be revo
       assert.equal(f.sent.length - before, 4);
     }
   }
+});
+
+integration('Google interactions reject a conflicting model when the provider reports one', async t => {
+  const f = await fixture(t); await f.control('enable');
+  f.state.respond = () => response({ ...f.sent.at(-1).body, responseModel: 'other' }, 'READY_FOR_REVIEW: wrong');
+  await assert.rejects(f.ask({ model: neon, thinking: 'xhigh' }), /model_mismatch.*reconcile/);
+  assert.equal((await f.status()).reconciliation[0].code, 'model_mismatch');
 });
 
 integration('late replies after model drift, withdrawal or live scope loss cannot become a review', async t => {
@@ -705,6 +726,40 @@ integration('failed rollback explicitly resets the conversation; no unsent input
   await f.ask({ prompt: 'new question' });
   assert.equal(f.sent.length, 2);
   assert.doesNotMatch(JSON.stringify(f.sent.at(-1).body), /original question|abandoned input/);
+});
+
+test('receipt visibility follows approved model choices even without a command model limit', {
+  tags: ['receipt-scope'], skip: sdk ? false : 'HOLD: local Pi SDK required',
+}, async t => {
+  const f = await fixture(t);
+  const [d, g] = f.ctx.scopedModels;
+  f.ctx.scopedModels = [d]; await f.control('enable job');
+  f.state.respond = () => {
+    const res = response(f.sent.at(-1).body, 'READY_FOR_REVIEW: ok');
+    res.headers.set('x-request-id', 'success-id');
+    return res;
+  };
+  await f.ask({ worker: 'successful' });
+  f.state.respond = () => new Response('busy', { status: 429, headers: { 'x-request-id': 'previous-id' } });
+  await assert.rejects(f.ask({ operation: 'lost-review' }), /rate_limit/);
+  const original = (await f.status()).reconciliation;
+  assert.equal(original[0].requests[0].requestId, 'previous-id');
+  f.ctx.scopedModels = [g];
+  const narrowed = await f.status();
+  assert.deepEqual(narrowed.reconciliation, []);
+  assert.doesNotMatch(JSON.stringify(narrowed), /success-id|previous-id/);
+  await f.control('status');
+  assert.match(f.notices.at(-1), /success-id/);
+  await f.control('refresh');
+  const current = await f.status();
+  assert.deepEqual(current.routes.map(r => r.model), [neon]);
+  assert.doesNotMatch(JSON.stringify(current), /lost-review|previous-id/);
+  await f.control('status');
+  assert.deepEqual(JSON.parse(f.notices.at(-1)).reconciliation, original);
+  f.ctx.scopedModels = [g, d];
+  assert.deepEqual((await f.status()).reconciliation, []);
+  await f.control('refresh');
+  assert.deepEqual((await f.status()).reconciliation, original);
 });
 
 integration('retirement and reapproval do not grant access to another task’s receipts', async t => {
@@ -1001,8 +1056,8 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
   assert.deepEqual(errors, []);
 });
 
-test('installed Fabric executes a guarded review through its own tool and rejects an unscoped route', {
-  tags: ['pi-fabric'],
+test('installed Fabric guards worker scope and stale reviews during Main compaction', {
+  tags: ['pi-fabric', 'main-compaction'],
   skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: set INTENT_TEST_FABRIC in a disposable offline host', timeout: 30000,
 }, async t => {
   assert(process.permission && !process.permission.has('net'));
@@ -1011,6 +1066,7 @@ test('installed Fabric executes a guarded review through its own tool and reject
   const { runtime, model } = await root(t);
   const sent = [], notices = [], errors = [];
   const entered = Promise.withResolvers(), scopeEdit = Promise.withResolvers();
+  let pauseCompaction, pauseResponse;
   // Load the exact distributed entry points and intercept only the final network boundary.
   const originalFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = originalFetch; });
@@ -1023,12 +1079,16 @@ test('installed Fabric executes a guarded review through its own tool and reject
     }
     if (sent.length === 4) return new Response('PRIVATE', { status: 429, headers: { 'x-request-id': 'pi-trace-4' } });
     if (sent.length === 5) return response(body, 'DONE: PRIVATE malformed reply');
+    if (pauseResponse) await pauseResponse();
     return response(body, 'READY_FOR_REVIEW: fixture result');
   };
   const settingsManager = sdk.SettingsManager.inMemory({ cacheWarming: 'off' });
   const skill = resolve(process.env.INTENT_TEST_SKILL ?? 'skills/fabric-intent');
   const loader = new sdk.DefaultResourceLoader({ cwd, agentDir, settingsManager, noExtensions: true,
     noSkills: true, additionalSkillPaths: [skill], noContextFiles: true, noThemes: true, noPromptTemplates: true,
+    extensionFactories: [pi => { pi.on('session_before_compact', async () => {
+      if (pauseCompaction) { await pauseCompaction(); return { cancel: true }; }
+    }); }],
     additionalExtensionPaths: [process.env.INTENT_TEST_FABRIC, resolve(skill, 'pi/workers.ts'), resolve(skill, 'pi/draft.ts')] });
   await loader.reload();
   assert.deepEqual(loader.getExtensions().errors, []);
@@ -1137,6 +1197,60 @@ test('installed Fabric executes a guarded review through its own tool and reject
   assert.doesNotMatch(JSON.stringify(disabled), /PRIVATE|synthetic/);
   await session.prompt('/intent-workers enable');
   assert.match(notices.at(-1), /workers enabled/);
+  // A real Pi compaction with a final hook holding it open. The TUI stores a
+  // follow-up outside the session's pending count until compaction has ended.
+  for (let i = 0; i < 4; i++) {
+    session.sessionManager.appendMessage({ role: 'user', content: 'earlier context '.repeat(2000), timestamp: Date.now() });
+    appendReply('ok', 'stop');
+  }
+  const ctx = runner.createContext(), registry = ctx.modelRegistry;
+  const auth = registry.getApiKeyAndHeaders.bind(registry);
+  const tui = Object.assign(Object.create(sdk.InteractiveMode.prototype), {
+    compactionQueuedMessages: [], editor: { getText: () => 'Use April instead.', setText() {} },
+    updatePendingMessagesDisplay() {}, showStatus() {},
+  });
+  Object.defineProperty(tui, 'session', { value: session });
+  for (const phase of ['credentials', 'response', 'unchanged']) {
+    const before = sent.length, paused = Promise.withResolvers(), proceed = Promise.withResolvers();
+    const entered = Promise.withResolvers(), finish = Promise.withResolvers();
+    const pause = () => { paused.resolve(); return proceed.promise; };
+    pauseCompaction = () => { entered.resolve(); return finish.promise; };
+    if (phase === 'credentials') registry.getApiKeyAndHeaders = async m => { await pause(); return auth(m); };
+    else pauseResponse = pause;
+    const pending = execute(deep).catch(e => e.message);
+    await paused.promise;
+    const compact = assert.rejects(session.compact(), /Compaction cancelled/);
+    try {
+      await Promise.race([entered.promise, compact.then(() => assert.fail('Main did not reach the compaction hook'))]);
+      assert(session.isCompacting);
+      if (phase !== 'unchanged') {
+        await tui.handleFollowUp();
+        assert.equal(tui.compactionQueuedMessages[0].text, 'Use April instead.');
+        assert(!ctx.hasPendingMessages());
+      }
+      proceed.resolve();
+      const result = await pending;
+      assert.equal(sent.length, before + Number(phase !== 'credentials'));
+      assert.doesNotMatch(result, /fixture result/);
+      if (phase === 'credentials') assert.match(result, /No request sent/);
+      else {
+        assert.match(result, /superseded/);
+        await session.prompt('/intent-workers status');
+        const receipt = JSON.parse(notices.at(-1)).workers.at(-1);
+        assert.equal(receipt.status, 'BLOCKED'); assert(receipt.stale);
+        assert.deepEqual(receipt.requests, [{ phase: 'primary', httpStatus: 200 }]);
+      }
+      assert.match(await execute(deep).catch(e => e.message), /Input changed/);
+    } finally {
+      proceed.resolve(); finish.resolve(); await compact;
+      registry.getApiKeyAndHeaders = auth;
+      pauseResponse = pauseCompaction = undefined;
+    }
+    const queued = tui.compactionQueuedMessages.shift();
+    if (queued) await runner.emit({ type: 'message_start', message: { role: 'user', content: queued.text } });
+    else await runner.emit({ type: 'message_start', message: { role: 'assistant', content: [] } });
+    assert.match(await execute(deep), /fixture result/);
+  }
   await runner.emit({ type: 'session_before_fork', entryId: 'synthetic' });
   await session.prompt('/intent-workers status');
   assert.match(notices.at(-1), /"enabled": false/);

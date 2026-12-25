@@ -148,7 +148,9 @@ For example, if you asked about March, then corrected it to April, the draft sho
 
 **3. Review before sending.** The completed rewrite appears above anything you typed while waiting. Edit it or discard it. Press Enter only if you want to send the **entire editor contents**. You don’t need to run `/intent-draft` afterward.
 
-The rewrite uses your current model and stays in session history. It allows only read-only Fabric lookups (`read`, `grep`, `find`, `ls`), with a 30-second limit **per lookup**, not for the whole rewrite. It can’t run shell commands, write files, start background jobs or delegate. This restriction doesn’t sandbox other extensions or prevent access to sensitive files. Keep secrets out of prompts.
+The rewrite uses your current model and stays in session history. You can cancel the running rewrite even after a correction makes its result stale. Fabric’s hidden startup reminder won’t discard a valid draft.
+
+With a recognized TypeScript or Python kernel in Fabric’s `full-code` or `enforce` mode, the rewrite allows only read-only lookups (`read`, `grep`, `find`, `ls`) with a 30-second limit per lookup. Otherwise it works from the supplied wording and flags uncertain facts. It can’t run shell commands, write files, start background jobs or delegate. This restriction doesn’t sandbox other extensions or prevent access to sensitive files. Keep secrets out of prompts.
 
 ### Edit the reply in Pi
 
@@ -237,7 +239,9 @@ node examples/march-export.mjs
 
 The [demo](examples/march-export.mjs) prints `HOLD` for the count alone, `REVISE` for the wrong IDs, then `ACCEPT` for the corrected IDs. It simulates revoked permission, a lost reply and a confirmed write. It never writes a CSV or calls a model. The demo illustrates the comparison, not a GDP proof.
 
-For substantive engineering, Intent requires both a local GDP-wired proof of the rule and independent checks of the actual implementation. For the export, check the report **and** the CSV, including duplicate IDs and the month boundary. A missing check leaves that claim on `HOLD`; independent work can continue.
+For substantive engineering, Intent requires both a local GDP-wired proof of the rule and independent checks of the actual implementation. For the export, check the report **and** the CSV, including duplicate IDs and the month boundary. A missing check leaves that claim on `HOLD`. Independent work can continue.
+
+Hosts using the [JavaScript gate](skills/fabric-intent/references/verification.md#engineering-receipts) mark engineering work before verification. Acceptance and dispatch then require a live proof receipt for that exact plan and revision. A pasted verdict or a row labelled `gdp-wired` cannot satisfy the check. Main chooses how to investigate, test and divide the work.
 
 Open [assets/console.html](assets/console.html) locally to explore all five examples. Select a panel to enlarge it or choose **Still frames** to study the diagrams without motion.
 
@@ -331,7 +335,7 @@ A provider `output_limit` needs **reconciliation**, even if some text was genera
 - **The final brief is checked before dispatch.** Main checks the meaning against your latest instructions. The extension pins the exact assignment before Fabric approval and checks it again on the way to the provider. A new message invalidates unsent work from earlier calls. A changed brief requires a fresh check, not a silent rewrite. [See the worker protocol](skills/fabric-intent/references/workers.md#check-the-assembled-brief).
 - **Workers return to Main.** A `QUESTION` or `BLOCKED` result pauses that assignment. For a malformed or clipped reply, `replyIssue` distinguishes `invalid_format` or `truncated` from a worker’s own dependency. Main may request a correction if authorized. `READY_FOR_REVIEW` still requires Main to verify the evidence and decide whether the task is complete.
 - **Pi keeps the conversation in memory.** Main can reuse it with the same model, effort, and data-sharing limits. Pi compacts long histories automatically. Reuse may help provider caching, but there’s no keep-alive traffic or guarantee of cache hits.
-- **The extension checks each request**, including compaction, against the approved selection and the current Pi scope. Removing a model blocks further sends. Adding one requires renewed approval. If a required reviewer is unavailable, Main reports `HOLD` rather than substituting another model.
+- **The extension checks each request** against the approved selection and the current Pi scope. It also checks model identities when providers report them, including on summaries. Removing a model blocks further sends and hides its provider receipts from Main. Adding one requires renewed approval. If a required reviewer is unavailable, Main reports `HOLD`.
 
 ### Change or stop workers
 
@@ -345,7 +349,9 @@ Use `/intent-workers disable` for immediate revocation. Reloading Pi, navigating
 
 **If you correct a request mid-review**, tell Main what changed and what to keep. For example: “Use April instead of March. Keep the same sharing limits. Check whether the first request went out before sending anything else.” A correction blocks an unsent brief, even while approval is pending. It can’t recall a request already sent. If a verified reply arrives afterward, `/intent-workers status` shows `BLOCKED` with `replyIssue: "superseded"` and `stale: true`. The receipt is kept, but Main gets a notice instead of the old answer. Main must check the corrected text and current permission before a new assignment.
 
-**If a review fails**, run `/intent-workers status` before reloading or leaving the session.
+**When Main compacts its history**, Pi can queue corrections out of sight. Intent interrupts outstanding reviews even if you made no edits. Main must recheck the request after compaction and start a fresh Fabric call for any new assignment. The worker grant stays in place.
+
+**If a review fails**, run `/intent-workers status` before reloading or leaving the session. This human command retains recovery records even for a model removed from scope.
 
 - **`RECONCILE`:** Save the full `operation`, `run` and any provider `requestId` values from `reconciliation`. These records survive disabling workers in the same session, not a restart. Check the provider’s request history. Don’t resend unless you’ve confirmed the original had no effect and nothing remains queued or in flight.
 - **Nothing sent:** `Conversation preserved` means you can continue after fixing the cause. `Conversation reset` means start fresh. Neither message grants permission to retry. See [recovery](skills/fabric-intent/references/workers.md#recovering-a-failed-review).

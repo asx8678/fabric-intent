@@ -1,6 +1,11 @@
 // Node counts skipped tests as passes in the event stream. Only real passes provide coverage.
 export async function releaseFailure(events) {
-  const missing = new Set(['decision', 'draft', 'gdp-draft', 'improve', 'pi-improve', 'gdp-improve', 'brief', 'gdp-brief', 'post-send', 'gdp-post-send', 'pi-sdk', 'pi-fabric', 'pi-profile', 'gdp-profile', 'gdp-scope', 'gdp-send', 'gdp-slot', 'gdp-recovery', 'gdp-reply', 'gdp-availability']);
+  const missing = new Set([
+    'decision', 'dispatch-local', 'dispatch-shared', 'shared-claim', 'reconcile', 'proof-gate', 'gdp-binding', 'gdp-acceptance',
+    'draft', 'gdp-draft', 'improve', 'pi-improve', 'gdp-improve', 'improve-cancel', 'improve-context', 'improve-lookups',
+    'brief', 'gdp-brief', 'post-send', 'gdp-post-send', 'main-compaction', 'gdp-compaction', 'summary-model', 'receipt-scope',
+    'pi-sdk', 'pi-fabric', 'pi-profile', 'gdp-profile', 'gdp-scope', 'gdp-send', 'gdp-slot', 'gdp-recovery', 'gdp-reply', 'gdp-availability',
+  ]);
   let summary, passed = 0;
   for await (const { type, data } of events) {
     if (type === 'test:summary' && !data.file) summary = data;

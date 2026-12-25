@@ -20,6 +20,71 @@ function check(rule, laws, trace, control) {
   }
 }
 
+// One engineering plan. Count distinct matched proof obligations separately from raw rows.
+// Trust and consumer independence are inputs requiring separate binding tests.
+test('GDP: engineering acceptance needs complete current proofs and independent evidence', { tags: ['gdp-acceptance'], skip }, () => {
+  const { rule, nat, bool, all, any, yes, no } = sdk;
+  const good = { required: 2, matched: 2, rows: 2, plan: 1, proofPlan: 1, revision: 1, proofRev: 1,
+    trusted: 1, checked: 1, proven: 1, independent: 1, observedPlan: 1, observedRev: 1, agrees: 1 };
+  const cases = { valid: {}, empty: { required: 0, matched: 0, rows: 0 }, partial: { matched: 1, rows: 1 },
+    duplicate: { matched: 1 }, swapped: { proofPlan: 2 }, stale: { proofRev: 2 }, label: { trusted: 0 },
+    unchecked: { checked: 0 }, unproven: { proven: 0 }, proofOnly: { independent: 0 },
+    otherResult: { observedPlan: 2 }, oldResult: { observedRev: 2 }, mismatch: { agrees: 0 }, never: {} };
+  for (const [bug, delta] of Object.entries(cases)) {
+    const r = rule(`acceptance_${bug}`).inputs({ required: nat, matched: nat, rows: nat, plan: nat,
+      proofPlan: nat, revision: nat, proofRev: nat, trusted: bool, checked: bool, proven: bool,
+      independent: bool, observedPlan: nat, observedRev: nat, agrees: bool })
+      .state({ accept: bool.from(false), hold: bool.from(false) }).step(x => {
+        const guard = (defect, condition) => bug === defect ? yes : condition;
+        const complete = all(guard('empty', x.required.gt(0)), guard('partial', x.rows.eq(x.required)),
+          guard('duplicate', x.matched.eq(x.rows)), guard('swapped', x.plan.eq(x.proofPlan)),
+          guard('stale', x.proofRev.eq(x.revision)), guard('label', x.trusted),
+          guard('unchecked', x.checked), guard('unproven', x.proven), guard('proofOnly', x.independent),
+          guard('otherResult', x.observedPlan.eq(x.plan)), guard('oldResult', x.observedRev.eq(x.revision)));
+        return { hold: complete.not(), accept: bug === 'never' ? no : all(complete, guard('mismatch', x.agrees)) };
+      });
+    const laws = [
+      r.stepLaw('exact_coverage', (x, y) => y.hold, x => any(x.required.eq(0), x.matched.eq(x.required).not(),
+        x.rows.eq(x.required).not(), x.plan.eq(x.proofPlan).not(), x.plan.eq(x.observedPlan).not())),
+      r.stepLaw('verified_only', (x, y) => y.hold, x => any(x.trusted.not(), x.checked.not(), x.proven.not(),
+        x.independent.not(), x.proofRev.eq(x.revision).not(), x.observedRev.eq(x.revision).not())),
+      r.stepLaw('decide_complete', (x, y) => y.hold.not(), x => all(x.required.atLeast(1), x.matched.eq(x.required),
+        x.rows.eq(x.required), x.plan.eq(x.proofPlan), x.plan.eq(x.observedPlan), x.trusted, x.checked, x.proven, x.independent,
+        x.proofRev.eq(x.revision), x.observedRev.eq(x.revision))),
+      r.stepLaw('accept_only_agreement', (x, y) => y.accept.iff(all(y.hold.not(), x.agrees))),
+    ];
+    check(r, laws, [{ ...good, ...delta }], bug === 'valid');
+  }
+});
+
+// One otherwise authorized root. Main compaction can hide queued input even after it ends.
+test('GDP: compaction invalidates a worker root without discarding sent receipts', { tags: ['gdp-compaction'], skip }, () => {
+  const { rule, bool, all, any, yes, no } = sdk;
+  const idle = { compact: 0, request: 0, reply: 0 }, compact = { ...idle, compact: 1 };
+  const send = { ...idle, request: 1 }, reply = { ...idle, reply: 1 };
+  const cases = { valid: [send, reply], during: [{ ...send, compact: 1 }], forget: [compact, send],
+    leak: [send, compact, reply], discard: [send, compact, reply], never: [send, reply] };
+  for (const [bug, trace] of Object.entries(cases)) {
+    const r = rule(`compaction_${bug}`).inputs({ compact: bool, request: bool, reply: bool })
+      .state({ stale: bool.from(false), sent: bool.from(false), dispatch: bool.from(false),
+        receipt: bool.from(false), expose: bool.from(false) }).step(x => {
+        const stale = any(x.stale, x.compact);
+        const dispatch = all(x.request, bug === 'during' ? x.stale.not() : bug === 'forget' ? x.compact.not() : stale.not());
+        const received = all(x.sent, x.reply);
+        return { stale, dispatch, sent: any(x.sent, dispatch),
+          receipt: all(received, bug === 'discard' ? stale.not() : yes),
+          expose: bug === 'never' ? no : all(received, bug === 'leak' ? yes : stale.not()) };
+      });
+    const laws = [
+      r.stepLaw('invalidate', (x, y) => all(y.stale, y.dispatch.not(), y.expose.not()), x => any(x.stale, x.compact)),
+      r.stepLaw('uninterrupted', (x, y) => all(y.stale.not(), y.dispatch.iff(x.request), y.expose.iff(y.receipt)),
+        x => all(x.stale.not(), x.compact.not())),
+      r.stepLaw('account_for_send', (x, y) => all(y.sent.iff(any(x.sent, y.dispatch)), y.receipt.iff(all(x.sent, x.reply)))),
+    ];
+    check(r, laws, trace, bug === 'valid');
+  }
+});
+
 // Version labels 1 and 2 mean exact releases 1.11.0 and 1.12.0. All other labels are unsupported.
 test('GDP: only the new trusted Pi host gains access; release SDK versions must match', { tags: ['gdp-profile'], skip }, () => {
   const { rule, nat, bool, all, any, yes } = sdk;
