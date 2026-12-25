@@ -172,8 +172,13 @@ the dependent operation on HOLD; continue independent permitted checks.
 Admission is not confirmation of delivery. Reconcile uncertain effects by
 operation ID before any retry.
 
-Across workers, deduplicate `telemetry.executions` by `execution.id`, not by
-adding per-check totals. Count proved, refuted, failed and unknown runs once
+Unless an exact output format takes precedence, end solver work or required
+proof reports with this line **only when the counts are supported**:
+
+`GDP validation — N runs | CPU: C | GPU: G | mixed: M | unknown: U`
+
+Report zero only when observed. Across workers, deduplicate
+`telemetry.executions` by `execution.id`, not by adding per-check totals. Count proved, refuted, failed and unknown runs once
 by backend; exclude cached and blocked attempts. For missing IDs, conflicting
 receipts, incomplete ledgers or `telemetry.runs === null`, explain the gap
 and omit the total. Use `unknown` for a real run with no backend attribution.

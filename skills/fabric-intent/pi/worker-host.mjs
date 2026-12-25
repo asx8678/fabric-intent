@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { getAgentDir, VERSION } from '@earendil-works/pi-coding-agent';
-import { authorized, capture, checkAssignment, identifier, liveChoices, Refusal, requireWorker } from './worker-policy.mjs';
+import { authorized, capture, checkAssignment, identifier, liveChoices, Refusal, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
 import { catalog } from './worker-transport.mjs';
 import { openConversation } from './worker-session.mjs';
 
@@ -13,7 +13,7 @@ const actions = [
   ['assign', 'Request a tool-free opinion. Use a new operation ID; replyTo must identify the last run for reuse.', {
     ...worker, boundary: token, operation: token, task: token, revision: token, replyTo: token,
     model: { type: 'string', maxLength: 128 }, thinking: { type: 'string', maxLength: 12 },
-    prompt: { type: 'string', minLength: 1, maxLength: 32000 },
+    prompt: { type: 'string', minLength: 1, maxLength: WORKER_LIMITS.promptUtf16 },
   }],
   ['retire', 'Stop and discard a specific Intent conversation.', { ...worker, replyTo: token }],
 ].map(([name, description, properties]) => ({
@@ -180,7 +180,8 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       : grant.choices.length ? { availability: 'unavailable', hint: 'Check model availability and provider setup in Pi.' }
       : { availability: 'reapproval_required',
           hint: 'Check /scoped-models before confirming /intent-workers refresh. Refresh discards worker histories.' };
-    return { enabled: true, ...access, grant: grant.id, task: grant.task, routes, reconciliation, workers: [...pool].map(([worker, s]) => ({
+    return { enabled: true, ...access, grant: grant.id, task: grant.task, routes,
+      limits: { ...WORKER_LIMITS }, reconciliation, workers: [...pool].map(([worker, s]) => ({
       worker, boundary: s.boundary, model: s.model, thinking: s.thinking,
       ...(s.active ? { status: 'RUNNING', run: s.active.run, operation: s.active.operation,
         task: s.active.task, revision: s.active.revision } : s.last),

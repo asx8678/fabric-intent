@@ -32,7 +32,26 @@ Pi 1.11.0 does not emit `model_select` for `/scoped-models` edits. While work is
 
 Only consider this during active Intent work when the host indicates a worker grant exists. Do not probe for simple direct work or version requests. Respect “do this yourself” by withholding work and stopping the affected assignments. A named reviewer or effort is a requirement, not permission. If an exact required route is unavailable, report HOLD for that result and continue independent work. Never silently substitute a different model or change Main's selection.
 
-Read the final `prompt` after assembling inputs. Can the worker answer from what it will actually see? Intent sends `{previous}` literally: substitute the permitted result yourself if the task needs it, but leave it alone when discussing that literal. Check the assembled text against the disclosure boundary. Replace chat-only references or stale facts with the smallest authorized excerpt or fixture and a specific question. A path alone is not evidence for a tool-free worker. Leave a sufficient brief alone. If a necessary fact cannot be shared, check it on Main or report the gap.
+### Size the assignment before sending
+
+Check `limits` in the enabled status alongside the task and route. The prompt
+ceiling (`promptUtf16`, 32,000 UTF-16 units) is not a target. The provider
+request uses at most `maxGenerationTokens` (4,096 tokens, possibly less). On
+reasoning models, thinking can use part of that allowance. Separately the
+parser accepts up to `replyBodyUtf16` (4,000 UTF-16 units) after the status
+prefix and surrounding whitespace. Neither limit guarantees a complete reply.
+
+Prefer one decision, a minimal original excerpt or fixture and a short answer
+shape, e.g. “Give the strongest counterexample, the expected result and one
+uncertainty in three bullets.” Keep the requested effort. If the task won't
+fit, keep synthesis on Main; split only independent, authorized work within
+the existing cost and disclosure limits. Never split a failed request to
+bypass reconciliation. A provider `output_limit` is **not** local `truncated`;
+see [recovery](#recovering-a-failed-review) before any follow-up.
+
+### Check the assembled brief
+
+Read the final `prompt` after assembling inputs. Can the worker answer from what it will actually see? Intent sends `{previous}` literally: substitute the permitted result yourself if the task needs it, but leave it alone when discussing that literal. Check the assembled text against the disclosure boundary. Replace chat-only references or stale facts with the smallest authorized excerpt or fixture and a specific question. A path alone is not evidence for a tool-free worker. Verify names, commands and expected results on Main. Supply the missing fact or mark it unknown; do not enlarge the assignment or change the user's decision. Keep its order, wording and constraints where possible. Leave a sufficient brief alone. If a necessary fact cannot be shared, check it on Main or report the gap.
 
 Changing `revision` updates the receipt, not the worker’s instructions. Say which rule replaces which and preserve relevant constraints. If history may have been summarized, restate the essential facts that could be missing. For example, instead of “Recheck”:
 

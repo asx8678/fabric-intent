@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -326,7 +327,10 @@ integration('every offered thinking level serializes without clamping on a real 
   const f = await fixture(t);
   delete f.ctx.scopedModels[1].thinkingLevel;
   await f.control('enable');
-  const { routes } = await f.status();
+  const { routes, limits } = await f.status();
+  assert.deepEqual(limits, { promptUtf16: 32000, maxGenerationTokens: 4096, replyBodyUtf16: 4000 });
+  const assign = await f.host.provider.describe('assign');
+  assert.equal(assign.inputSchema.properties.prompt.maxLength, limits.promptUtf16);
   assert.deepEqual(routes, [
     { model: deep, efforts: ['off', 'low', 'high', 'max'] },
     { model: neon, efforts: ['low', 'medium', 'high', 'xhigh'] },
@@ -336,6 +340,7 @@ integration('every offered thinking level serializes without clamping on a real 
     assert.equal(reply.status, 'READY_FOR_REVIEW');
     const { body } = f.sent.at(-1);
     const instructions = model === neon ? body.system_instruction : body.messages[0].content;
+    assert.match(instructions, /4096 tokens/);
     assert.match(instructions, /4000 UTF-16 code units/);
     for (const prefix of ['QUESTION:', 'BLOCKED:', 'READY_FOR_REVIEW:']) assert(instructions.includes(prefix));
     assert.equal(model === neon ? body.generation_config.max_output_tokens : body.max_tokens, 4096);
@@ -730,6 +735,27 @@ integration('stock profile: RPC does not confer TUI authority; unsafe policy nev
   assert.equal(approvals, 1); assert.equal(f.sent.length, 0);
 });
 
+integration('the checkout loads prompt instructions and the draft command without workers', async () => {
+  const skill = resolve(process.env.INTENT_TEST_SKILL ?? 'skills/fabric-intent');
+  const loader = new sdk.DefaultResourceLoader({ cwd: process.cwd(), agentDir: '/__intent_no_agent_dir__',
+    settingsManager: sdk.SettingsManager.inMemory(), noExtensions: true, noSkills: true, noThemes: true,
+    noContextFiles: true, noPromptTemplates: true, additionalSkillPaths: [skill],
+    additionalExtensionPaths: [resolve(skill, 'pi/draft.ts')] });
+  await loader.reload();
+  const { extensions, errors } = loader.getExtensions();
+  assert.deepEqual(errors, []);
+  assert.deepEqual(extensions.flatMap(e => [...e.commands.keys()]), ['intent-draft']);
+  const { skills } = loader.getSkills();
+  assert.deepEqual(skills.map(s => s.name), ['fabric-intent']);
+  const source = readFileSync(skills[0].filePath, 'utf8');
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert(source.includes(`# Fabric Intent v${version}\n`));
+  assert(source.includes('](references/prompts.md)'));
+  const guide = readFileSync(resolve(skills[0].baseDir, 'references/prompts.md'), 'utf8');
+  assert.match(guide, /^## Improve a prompt$/m);
+  assert.match(guide, /^## Handoff /m);
+});
+
 integration('Pi loads the explicit extension through its public CLI loader', async () => {
   const eventBus = sdk.createEventBus();
   const loader = new sdk.DefaultResourceLoader({ cwd: process.cwd(), agentDir: '/__intent_no_agent_dir__', eventBus,
@@ -741,6 +767,7 @@ integration('Pi loads the explicit extension through its public CLI loader', asy
   const result = loader.getExtensions();
   assert.deepEqual(result.errors, []);
   assert(result.extensions.some(e => e.commands.has('intent-workers')));
+  assert(!result.extensions.some(e => e.commands.has('intent-draft')));
   let provider;
   eventBus.emit('pi-fabric:provider:discover:v1', { version: 1, register: p => { provider = p; } });
   assert.deepEqual((await provider.list()).map(d => d.name), ['workers', 'assign', 'retire']);
@@ -777,7 +804,7 @@ test('installed Fabric executes a guarded review through its own tool and reject
   const skill = resolve(process.env.INTENT_TEST_SKILL ?? 'skills/fabric-intent');
   const loader = new sdk.DefaultResourceLoader({ cwd, agentDir, settingsManager, noExtensions: true,
     noSkills: true, additionalSkillPaths: [skill], noContextFiles: true, noThemes: true, noPromptTemplates: true,
-    additionalExtensionPaths: [process.env.INTENT_TEST_FABRIC, resolve(skill, 'pi/workers.ts')] });
+    additionalExtensionPaths: [process.env.INTENT_TEST_FABRIC, resolve(skill, 'pi/workers.ts'), resolve(skill, 'pi/draft.ts')] });
   await loader.reload();
   assert.deepEqual(loader.getExtensions().errors, []);
   assert.deepEqual(loader.getSkills().skills.map(s => s.name), ['fabric-intent']);
@@ -791,7 +818,9 @@ test('installed Fabric executes a guarded review through its own tool and reject
     await runner.emit({ type: 'session_shutdown', reason: 'quit' });
     session.dispose();
   });
-  const uiContext = { ...runner.getUIContext(), notify: text => notices.push(text), confirm: async () => true };
+  let editor = '  keep this draft\n';
+  const uiContext = { ...runner.getUIContext(), notify: text => notices.push(text), confirm: async () => true,
+    getEditorText: () => editor, setEditorText: text => { editor = text; } };
   await session.bindExtensions({ mode: 'tui', uiContext, onError: e => errors.push(e.error) });
   assert.deepEqual(errors, []);
   const preamble = async () => (await runner.emitBeforeAgentStart(
@@ -800,6 +829,22 @@ test('installed Fabric executes a guarded review through its own tool and reject
   assert.doesNotMatch(await preamble(), /intent\.workers/);
   await session.prompt('/intent-workers enable');
   assert.match(notices.at(-1) ?? '', /workers enabled/);
+  await session.prompt('/intent-workers status');
+  const beforeDraft = JSON.parse(notices.at(-1));
+  assert.deepEqual(beforeDraft.limits, { promptUtf16: 32000, maxGenerationTokens: 4096, replyBodyUtf16: 4000 });
+  const appendReply = (text, stopReason) => session.sessionManager.appendMessage({ role: 'assistant',
+    content: [{ type: 'text', text }], timestamp: Date.now(), stopReason });
+  const leaf = appendReply('Compare IDs, not only counts.', 'stop');
+  await session.prompt('/intent-draft');
+  assert.equal(editor, 'Compare IDs, not only counts.\n\n  keep this draft\n');
+  assert.equal(session.sessionManager.getLeafId(), leaf);
+  const empty = appendReply('', 'stop');
+  await session.prompt('/intent-draft');
+  assert.equal(editor, 'Compare IDs, not only counts.\n\n  keep this draft\n');
+  assert.equal(session.sessionManager.getLeafId(), empty);
+  await session.prompt('/intent-workers status');
+  assert.deepEqual(JSON.parse(notices.at(-1)), beforeDraft);
+  assert.equal(sent.length, 0);
   const fabric = session.agent.state.tools.find(tool => tool.name === 'fabric_exec');
   assert(fabric, `Found ${session.getActiveToolNames()}`);
   async function execute(key, background = false, query) {

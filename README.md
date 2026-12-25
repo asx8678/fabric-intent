@@ -5,35 +5,158 @@
   </picture>
 </h1>
 
-Fabric Intent is a coding agent skill that requires [Pi Fabric](skills/fabric-intent/references/fabric.md). It keeps investigations read-only, writes handoffs other agents can use, and checks fixes against the outcome you requested.
+Fabric Intent is a [Pi skill](skills/fabric-intent/SKILL.md) for improving prompts, investigating problems, writing handoffs and verifying fixes. Tell it **what you want, what must stay the same, and where to stop**. Your current Pi model (**Main**) does the work using [Pi Fabric](skills/fabric-intent/references/fabric.md). Extra reviewers are optional.
 
-To see all five examples together, open [assets/console.html](assets/console.html) locally. Select a panel to enlarge it or choose **Still frames** to study the diagrams without motion.
+[Get started](#get-started) · [Try it in Pi](#try-it-in-pi) · [Improve a prompt](#improve-a-prompt) · [Review and fix code](#review-and-fix-code) · [Understand the verdict](#what-counts-as-verified) · [Use workers](#adaptive-workers) · [Troubleshoot](#troubleshooting)
 
 ## Get started
 
-Install Pi Fabric before adding the skill. If it’s already installed and enabled, skip the first command. For [adaptive workers](#adaptive-workers), use `pi install npm:pi-fabric@0.154.3` instead of the unversioned install below.
+Already installed? [Check the loaded version](#try-it-in-pi) or [try the prompt editor from this checkout](#edit-the-reply-in-pi).
+
+You need [Pi](https://github.com/earendil-works/pi) with a configured model and **Pi Fabric** enabled. In your terminal, skip the first command if you already have Fabric. For [optional workers](#adaptive-workers), use `pi install npm:pi-fabric@0.154.3` instead of the first command.
 
 ```sh
 pi install npm:pi-fabric
-npx skills add asx8678/fabric-intent -g
+npx skills add asx8678/fabric-intent --skill fabric-intent --agent pi -g
 ```
 
-For engineering work, including code review and debugging, you’ll also need [GDP-wired](https://github.com/monotykamary/gdp-wired) installed locally. The skill doesn’t install it for you. Simple lookups and wording edits don’t need a solver.
+Start `pi` in the directory you want to work in. If Pi is already open, run `/reload` there. A reload ends worker approval, so [save any recovery IDs first](#change-or-stop-workers).
 
-In Pi, run `/reload`, then `/skill:fabric-intent version` to check which copy loaded. Try a read-only investigation:
+<details>
+<summary>Try the checkout without installing the skill globally</summary>
+
+With Pi Fabric enabled, run this from the repository root:
+
+```sh
+pi --no-skills --skill ./skills/fabric-intent
+```
+
+This loads the checkout instead of auto-discovered skills for this session. It doesn’t install or approve reviewers.
+
+</details>
+
+### Try it in Pi
+
+**1. Check the skill.** Send this as a message in Pi, not in your shell:
 
 ```text
-/skill:fabric-intent Why are there 42 orders in the March report but only 41 in the CSV? No edits.
+/skill:fabric-intent version
 ```
 
-The agent traces the missing order without editing the export. Two ways to follow up:
+For this checkout the reply should be exactly `Fabric Intent v6.2.1`. This checks which skill loaded, not Fabric, GDP-wired or either optional extension.
 
-- **Handoff.** “Write a prompt for the export team.” You get a self-contained brief with reproduction steps, constraints, and checks. No files change.
-- **Fix.** “Fix the CSV on this branch. Keep the report and time zone unchanged.” The agent can now edit the export and check both outputs.
+**2. Check Fabric.** This example needs no project files, extra models or solver:
 
-You can also say **use Fabric Intent**, select the skill in your host, or use `$fabric-intent` or `@fabric-intent` where supported. Quoting a trigger doesn’t activate the skill.
+```text
+/skill:fabric-intent Use fabric_exec to compare these sample IDs in memory. Report: [12, 31, 44]. CSV: [12, 12, 44]. Ignore order but count duplicates. Which IDs are missing or repeated? No edits or workers.
+```
+
+Look for a `fabric_exec` call in Pi’s activity. Both lists have three entries, but the CSV is **missing 31** and **repeats 12**. The right answer without a tool call doesn’t confirm Fabric is working.
+
+**3. Follow up in the same conversation.** Send a new message:
+
+```text
+Same check, but the CSV is now [44, 31, 12]. Keep the same limits.
+```
+
+The IDs now match. Related follow-ups keep the earlier constraints until you change them. For a new task, use `/skill:fabric-intent` again. You can also say **use Fabric Intent**, select the skill in your host, or use `$fabric-intent` or `@fabric-intent` where supported. Quoting a trigger doesn’t activate it.
+
+## Improve a prompt
+
+**Ask for a rewrite when you want a better request, not the work itself.** The skill returns the prompt alone by default. No editor extension or worker approval is needed.
+
+Send this in Pi:
+
+```text
+/skill:fabric-intent Improve this prompt: Make my application faster.
+```
+
+A possible reply:
+
+> Find the slowest part of the application using a reproducible workload. Measure it before making changes, identify the bottleneck from a trace, then make the smallest fix that preserves behavior. Repeat the same workload and report the before-and-after timings and regression checks.
+
+That’s a draft. Intent hasn’t run a benchmark or changed your code. If you only want an investigation, include **“No edits”** in the original request. Intent keeps that restriction in the rewrite.
+
+Intent considers four questions without making you answer a questionnaire:
+
+1. What would a specialist notice that changes the result?
+2. Which original evidence would settle it?
+3. Which method and available tools fit the job?
+4. What independent check would expose a mistake?
+
+A sufficient prompt comes back unchanged. For a teammate without this conversation, ask for a [self-contained handoff](skills/fabric-intent/references/prompts.md#handoff-to-another-person-or-agent) instead.
+
+### Edit the reply in Pi
+
+The optional `/intent-draft` command **copies a reply; it doesn’t generate or send one**. To try the full workflow:
+
+**1. In your terminal**, start Pi with the editor extension. With Pi Fabric enabled, choose **one** command.
+
+From the `fabric-intent/` repository root, use the checkout without updating your global installation:
+
+```sh
+pi --no-skills --skill ./skills/fabric-intent -e ./skills/fabric-intent/pi/draft.ts
+```
+
+Or, if you have **6.2.1 installed** at the standard path, run this from the project you want to work on:
+
+```sh
+pi -e "$HOME/.agents/skills/fabric-intent/pi/draft.ts"
+```
+
+**2. In Pi**, send the [prompt-improvement request](#improve-a-prompt) above. Wait for the reply to finish, then enter this as a separate command, without arguments:
+
+```text
+/intent-draft
+```
+
+**3. Review the editor.** The reply appears above any existing draft. Edit or discard it, or press Enter to send the full editor contents. The command makes no model call, doesn’t fork or rewind the conversation, and leaves worker approval unchanged.
+
+Omit `-e` on the next start to stop loading the command. To use reviewers too, load the [worker extension](#load-the-extension) with a second `-e` and approve workers separately.
+
+## Review and fix code
+
+For engineering work, including reviews and debugging, you need [GDP-wired](https://github.com/monotykamary/gdp-wired) locally. Intent won’t install it. Simple lookups and wording changes don’t need a solver. A handoff passes the checks to the recipient.
+
+<details>
+<summary>Check the local GDP-wired setup</summary>
+
+If you use the Node.js SDK, run this from the project you want reviewed:
+
+```sh
+node --input-type=module -e "console.log(import.meta.resolve('gdp-wired'))"
+```
+
+A file URL tells you which package Node would load, not whether a proof passed. If it’s missing, use your project’s approved setup or a [trusted local binding](skills/fabric-intent/references/verification.md#use-local-gdp-wired). This repo’s release checks use `gdp-wired@0.75.0`.
+
+</details>
+
+Here’s a review you can run in a Git checkout with local changes:
+
+```text
+/skill:fabric-intent Review my staged and unstaged changes for regressions. For each finding, show the file and line, a failing case and the expected behavior. Separate confirmed bugs from risks. No edits or workers.
+```
+
+**Choose the next step.** These are alternative follow-ups, not a script to run in sequence.
+
+| I want… | Send this in the same conversation |
+| --- | --- |
+| A plan only | “Plan a fix for the first confirmed bug. Include a regression test and a case that should still pass. Stop before editing.” |
+| A handoff | “Write one copyable prompt for a teammate. Include the repro, paths relative to the repo root, constraints, checks and unresolved decisions. Prompt only; no edits.” |
+| A local fix | “Fix only the first confirmed bug and add a regression test. Preserve the public API and unrelated changes. Run the relevant checks and show the results. No commit, push or deployment.” |
+| A narrower scope | “Leave the API code alone. Update only the tests and tell me what still fails.” |
+
+A review, plan or handoff stays read-only. When you ask for a change, Intent checks the request against the project, tests the fix and reports what it could and couldn’t verify. If a decision changes the right answer, such as which time zone defines March, it should ask you first.
 
 ## What counts as verified?
+
+| Verdict | Meaning | What to do next |
+| --- | --- | --- |
+| `HOLD` | A required observation, proof or permission is missing. | Check what’s missing. If a request might already have run, reconcile it before retrying. |
+| `REVISE` | Evidence contradicts the requirement. | Use the failing case to correct the result, then recheck it. |
+| `ACCEPT` | The checked result meets the stated requirements. | Check what was covered. Passing a comparison doesn’t authorize a write or prove one happened. |
+
+For example, suppose a March report has **42 orders**, but its CSV has **41**.
 
 The first fix fills the gap left by order **31** with a second copy of order **12**. Both files now have **42 rows**, but the CSV has only **41 distinct orders**. Follow the orange thread to see why a count alone misses the error.
 
@@ -54,9 +177,17 @@ The first fix fills the gap left by order **31** with a second copy of order **1
 
 </details>
 
-Replay the [March example](examples/march-export.mjs) from the repository root with `node examples/march-export.mjs`. It compares the IDs in memory, then simulates three outcomes: permission revoked, a lost reply, and a confirmed write. It never writes a CSV.
+**Run the example locally.** From the repository root, with Node.js:
 
-For substantive engineering, Fabric Intent requires both a local GDP-wired proof of the rule and independent checks of the actual implementation. If a required proof or observation is missing, the affected result stays on `HOLD`. Independent work can continue.
+```sh
+node examples/march-export.mjs
+```
+
+The [demo](examples/march-export.mjs) prints `HOLD` for the count alone, `REVISE` for the wrong IDs, then `ACCEPT` for the corrected IDs. It simulates revoked permission, a lost reply and a confirmed write. It never writes a CSV or calls a model. The demo illustrates the comparison, not a GDP proof.
+
+For substantive engineering, Intent requires both a local GDP-wired proof of the rule and independent checks of the actual implementation. For the export, check the report **and** the CSV, including duplicate IDs and the month boundary. A missing check leaves that claim on `HOLD`; independent work can continue.
+
+Open [assets/console.html](assets/console.html) locally to explore all five examples. Select a panel to enlarge it or choose **Still frames** to study the diagrams without motion.
 
 ## Two more requests
 
@@ -80,7 +211,7 @@ For substantive engineering, Fabric Intent requires both a local GDP-wired proof
 
 ## Adaptive workers
 
-Your current Pi model (**Main**) can ask other models for a second opinion without switching models or giving them access to your project. Workers are optional and off by default. **Installing the skill, loading the extension, and approving workers are separate steps.**
+Workers are optional and off by default. Main can ask other models for a second opinion without switching models or giving them project access. **Installing the skill, loading the extension and approving workers are separate steps.**
 
 ### Load the extension
 
@@ -91,7 +222,7 @@ Workers require a trusted, interactive **Pi 1.11.0** session with stock **Pi Fab
 | DeepSeek Flash | `deepseek/deepseek-flash` | `off`, `low`, `high`, `max` |
 | Gemini Neon | `google-ai-ultra/gemini-4-neon` | `low`, `medium`, `high`, `xhigh` |
 
-Run `/intent-workers status` in Pi. If `enabled` is `false`, [enable workers](#enable-workers). If it’s `true`, check `availability` and `routes` before you [try a review](#try-a-review-then-reuse-it). **Only if the command is missing**, choose one of these terminal commands:
+Run `/intent-workers status` in Pi. If you get a status report, [check the grant and available routes](#enable-workers) below. **Only if the command is missing**, choose one of these terminal commands. Don’t load a second copy.
 
 | Goal | Terminal command |
 | --- | --- |
@@ -103,26 +234,31 @@ The local `pi install` command registers the file in place. To undo it, run `pi 
 
 ### Enable workers
 
-1. Run `/scoped-models` and select a subset that includes the reviewer you want. Select at least one available model and leave at least one out. This applies to startup patterns too, even if you pin a single reviewer at approval. Your Main model can be different.
-2. Run `/intent-workers enable` and check the listed models and thinking levels before confirming. To restrict approval to the example below, run `/intent-workers enable march deepseek/deepseek-flash max` **instead**.
-3. Run `/intent-workers status`. `enabled: true` means a grant exists. Look for `availability: "available"` **and** your model and effort under `routes`. An empty `workers` list is normal until Main assigns work.
+1. In Pi, run `/scoped-models`. Select the reviewer you want and leave at least one available model out. Selecting all models or none won’t work, even if you limit the grant later. Main can be a different model.
+2. For the example below, run `/intent-workers enable march deepseek/deepseek-flash max`. This limits the grant to task `march`, that model and that effort. Alternatively, `/intent-workers enable` offers all supported routes in your selection. Read the list and confirm only what you intend to allow in Pi’s interactive prompt.
+3. Run `/intent-workers status` again. **`enabled: true` means a grant exists, not that a reviewer can run.** Check `availability`:
 
-If `routes` is empty, `unavailable` means check model availability and provider setup. `reapproval_required` means no approved selection remains: check `/scoped-models` and confirm `/intent-workers refresh` if appropriate. Refresh discards existing worker histories. A disabled grant requires `/intent-workers enable`.
+| Status | Next step |
+| --- | --- |
+| `available` | Check the top-level `task` limit, if present. Match the model and effort in `routes`. An empty `workers` list is normal before the first assignment. |
+| `unavailable` | An approved selection remains, but no route is usable right now. Check model availability and provider setup in Pi. |
+| `reapproval_required` | No approved selection remains. Check `/scoped-models`, then confirm `/intent-workers refresh` if appropriate. Reselecting alone doesn’t restore approval. Refresh discards worker histories. |
+| `disabled` | No grant exists. Stay on Main or use `/intent-workers enable` if you want reviewers. |
 
-Approval lets Main use those reviewers for authorized tasks. It doesn’t activate the skill, authorize disclosure of private data, or set a spending budget. Provider charges can apply.
+Approving a route doesn’t activate the skill, authorize sharing private data or set a spending budget. Provider charges can apply. Workers can’t open paths in your repo: give permission to share only the material needed, or keep the work on Main.
 
 ### Try a review, then reuse it
 
-Send this in Pi with DeepSeek Flash at `max` approved:
+With task `march` allowed and DeepSeek Flash at `max` available, send this in Pi. It asks for a real provider call using synthetic data:
 
 ```text
-/skill:fabric-intent For task ID march, ask DeepSeek Flash at max to compare these synthetic order IDs: report [12, 31, 44], CSV [12, 12, 44]. Share only this example. Verify the answer yourself. No edits.
+/skill:fabric-intent For task ID march, ask DeepSeek Flash at max to compare these synthetic order IDs: report [12, 31, 44], CSV [12, 12, 44]. Ignore order but count duplicates. Share only this example. Verify the answer yourself. No edits.
 ```
 
-Both lists have three rows, but the CSV repeats `12` and omits `31`. With the original report still in context, follow up **in the same session** without resending it. If a summary may have dropped the IDs, include them again:
+The CSV repeats `12` and omits `31`. To reuse the conversation, follow up **in the same session**. Restate the essential facts in case the history has been summarized:
 
 ```text
-For task ID march, ask the same worker to recheck the corrected CSV [44, 31, 12]. Order doesn’t matter. Verify its answer. No edits.
+For task ID march, ask the same worker to compare the same report [12, 31, 44] with the corrected CSV [44, 31, 12]. Ignore order but count duplicates. Share only this example. Verify its answer. No edits.
 ```
 
 The corrected IDs should match. Compare `/intent-workers status` after each request: the worker name should stay the same and the run ID should change. Fabric’s `Intent review · 12ab34cd` label shows the last eight characters of that run ID. Use the full ID for control.
@@ -135,6 +271,10 @@ You can also steer delegation in plain language:
 
 ### How it works
 
+**Size a review before sending it.** When enabled, `/intent-workers status` and `intent.workers` show three different limits. The prompt can contain 32,000 UTF-16 units. The provider request allows at most 4,096 generation tokens, which may include thinking. The returned body after the status prefix is limited separately to 4,000 UTF-16 units. Prefer one question with a small fixture and a short answer, such as “Give one counterexample and the expected result.” See [brief sizing](skills/fabric-intent/references/workers.md#size-the-assignment-before-sending).
+
+A provider `output_limit` needs **reconciliation**, even if some text was generated. It is not the same as a completed response clipped locally (`replyIssue: truncated`). Don't resend or change effort to work around it.
+
 - **Main assigns work.** Main chooses how many workers to use and which tasks depend on earlier results. Pi Fabric can run independent reviews in parallel in the background. Each conversation handles one assignment at a time. Workers see only the material Main supplies and their own history. They can suggest a patch, but can’t read files, run commands, or edit the project.
 - **Workers return to Main.** A `QUESTION` or `BLOCKED` result pauses that assignment. For a malformed or clipped reply, `replyIssue` distinguishes `invalid_format` or `truncated` from a worker’s own dependency. Main may request a correction if authorized. `READY_FOR_REVIEW` still requires Main to verify the evidence and decide whether the task is complete.
 - **Pi keeps the conversation in memory.** Main can reuse it with the same model, effort, and data-sharing limits. Pi compacts long histories automatically. Reuse may help provider caching, but there’s no keep-alive traffic or guarantee of cache hits.
@@ -145,18 +285,31 @@ You can also steer delegation in plain language:
 | In Pi | Effect |
 | --- | --- |
 | `/intent-workers status` | Show approval, eligible models, active and latest runs, and recovery records for this session. |
-| `/intent-workers refresh` | Confirm a new selection while enabled. **Discards worker histories** and keeps existing task limits unless you specify new ones. |
+| `/intent-workers refresh` | Confirm a new selection while enabled. **Discards worker histories** and keeps the existing task, model and effort limits unless you specify new ones. |
 | `/intent-workers disable` | Revoke approval, request cancellation, and discard the conversations. |
 
-While reviews are active, the extension checks Pi’s scope every 100 ms and requests cancellation when a route loses approval. Use `/intent-workers disable` for immediate revocation. Reloading Pi, forking, switching sessions or restarting also ends approval. An unchanged `/scoped-models` refresh keeps verified selections. If Pi removes a model or changes its effort pin, confirm a new selection before using it again.
+Use `/intent-workers disable` for immediate revocation. Reloading Pi, navigating the session tree (including a rewind), forking, switching sessions or restarting also ends approval. While a review runs, the extension checks scope on each send and reply and polls for changes every 100 ms. If Pi removes a reviewer or changes its effort pin, confirm a new selection before using it again.
 
-**If a review fails**, run `/intent-workers status`. `reconciliation` lists uncertain operations, their failure codes and any available provider request IDs, even after disabling workers in the same session. A stop doesn’t retract a sent request. Don’t resend until you know the original had no effect and nothing remains in flight. If a follow-up failed **before** sending, the error tells you whether to continue the original conversation or start fresh. See [recovery](skills/fabric-intent/references/workers.md#recovering-a-failed-review).
+**If a review fails**, run `/intent-workers status` before reloading or leaving the session.
 
-If enabling fails, check provider credentials, thinking levels, and the [host requirements](skills/fabric-intent/references/workers.md#host-requirements-and-limits). An older Pi SDK in a parent `node_modules` can cause a version mismatch even when `pi --version` is correct. Don’t weaken approval policies to make the check pass. The extension guards the Intent worker path, not other extensions or arbitrary shell commands.
+- **`RECONCILE`:** Save the full `operation`, `run` and any provider `requestId` values from `reconciliation`. These records survive disabling workers in the same session, not a restart. Check the provider’s request history. Don’t resend unless you’ve confirmed the original had no effect and nothing remains queued or in flight.
+- **Nothing sent:** `Conversation preserved` means you can continue after fixing the cause. `Conversation reset` means start fresh. Neither message grants permission to retry. See [recovery](skills/fabric-intent/references/workers.md#recovering-a-failed-review).
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Pi doesn’t recognize the skill or reports an older version | Use `/skill:fabric-intent version`, not `/intent` (which can refer to a different skill). Check Pi’s startup diagnostics for duplicate copies, then `/reload` or [try the checkout](#get-started). |
+| The version works but `fabric_exec` is missing | Install or enable Pi Fabric, reload and repeat the [sample comparison](#try-it-in-pi). Intent requires Fabric and won’t fall back to other host tools. |
+| A review or fix is on `HOLD` | Ask “Which check is missing, and what would settle it?” If a proof is missing, check the local GDP-wired binding in the target project. A passing test alone doesn’t replace the proof. |
+| `/intent-draft` is missing | Loading the skill alone doesn’t register the command. [Start Pi with `pi/draft.ts`](#edit-the-reply-in-pi) in an interactive terminal. |
+| `/intent-draft` won’t copy a reply | Wait until Pi is idle and the queue is empty. Only the current completed assistant reply is eligible. Empty, partial and tool-call replies, leading `!` or `/`, and unsafe control characters are refused. If the conversation has moved on, copy the earlier text manually. |
+| `/intent-workers` is missing | The skill and extension load separately. [Load the extension](#load-the-extension) only if you want reviewers. |
+| Worker approval fails | Check the [host requirements](skills/fabric-intent/references/workers.md#host-requirements-and-limits), credentials and supported efforts. A parent `node_modules` can supply an older Pi SDK even when `pi --version` is correct. Don’t weaken approval policies. Continue on Main if the review is optional. |
 
 ## Integration
 
-**[Pi Fabric](skills/fabric-intent/references/fabric.md) is required.** The agent uses `fabric_exec` to combine authorized tools, coordinate workers and track long-running jobs. If `fabric_exec` is unavailable, the agent stops and asks you to install or enable Pi Fabric instead of falling back to native host tools.
+Pi Fabric provides `fabric_exec` for composing authorized tool calls, coordinating workers and tracking long-running jobs. The worker extension guards the Intent worker path, not other extensions or arbitrary shell commands.
 
 The skill guides the agent. Only the host or service can enforce permissions. The portable [JavaScript module](pi/decision.mjs) provides `evaluate` to compare evidence and `guarded` to check a proposed operation before dispatch. An `ACCEPT` verdict is not permission to act.
 
@@ -209,24 +362,17 @@ These rows are illustrative. Your integration must verify their source, authoriz
 
 </details>
 
-<details>
-<summary>Other install options and updates</summary>
+## Updating and manual installation
+
+For a global install managed by the `skills` CLI, run this in your terminal:
 
 ```sh
-bunx skills add asx8678/fabric-intent -g
+npx skills update fabric-intent -g
 ```
 
-To update an existing installation:
+You can use `bunx` instead of `npx` for the `skills` commands. For a manual install, copy the **entire** [fabric-intent folder](skills/fabric-intent/) to `~/.agents/skills/fabric-intent/`, not just `SKILL.md`. Back up any local changes first.
 
-```sh
-bunx skills update fabric-intent -g -y
-```
-
-For a manual install, copy the entire [fabric-intent folder](skills/fabric-intent/) into your host’s skills directory, such as `~/.agents/skills/`.
-
-In Pi, run `/reload` and then `/skill:fabric-intent version`. This version reports `Fabric Intent v6.1.4`.
-
-</details>
+If you use the optional extensions, check that `pi/draft.ts` and/or `pi/workers.ts` come from the same release. Updating the skill won’t replace an extension installed from a separate copy. Save any [recovery IDs](#change-or-stop-workers), run `/reload` in Pi and repeat the [skill and Fabric checks](#try-it-in-pi). Confirm worker access again only if needed.
 
 For release verification, use [`npm run test:release`](skills/fabric-intent/references/workers.md#offline-checks-maintainers) with the pinned local packages and `FABRIC_BOOTSTRAP`. Unlike `node --test`, it rejects skipped or missing checks.
 

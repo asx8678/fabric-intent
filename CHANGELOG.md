@@ -2,6 +2,13 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.2.1] - 2026-12-25
+
+- Add read-only prompt improvement and four questions for grounding work in original evidence without expanding scope. Separate prompt and handoff instructions from the core skill.
+- Add the optional `/intent-draft` TUI command. Copy only the current completed reply, without submitting it or navigating the session tree.
+- Expose worker prompt, generation and reply limits in enabled status. Size briefs before sending; distinguish provider output limits from local clipping. No increase in generation limits or automatic retries.
+- Require editor behavior and GDP draft checks in the offline release suite.
+
 ## [6.1.4] - 2026-12-25
 
 - Check assembled handoffs in the recipient’s context, preserve unaffected material, narrow searches and verify actual source observations.

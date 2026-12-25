@@ -1,6 +1,6 @@
 interface:
   display_name: "Fabric Intent"
-  short_description: "Clarify the goal, choose an approach and verify results"
+  short_description: "Improve a prompt, clarify the goal or verify a result"
   default_prompt: "Use $fabric-intent to clarify my goal, respect the scope and verify the result."
   icon_small: "./assets/icon.svg"
   icon_large: "./assets/icon.svg"

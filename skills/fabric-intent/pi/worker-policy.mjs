@@ -85,13 +85,18 @@ export function authorized(choices, request, task) {
   return route;
 }
 
+// Wire generation tokens and JavaScript string lengths have different units.
+export const WORKER_LIMITS = Object.freeze({
+  promptUtf16: 32000, maxGenerationTokens: 4096, replyBodyUtf16: 4000,
+});
+
 export const identifier = '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$';
 const id = new RegExp(identifier);
 export function checkAssignment(args, worker) {
   for (const field of ['worker', 'boundary', 'operation', 'task', 'revision']) {
     requireWorker(typeof args[field] === 'string' && id.test(args[field]), `Invalid ${field}.`);
   }
-  requireWorker(hasText(args.prompt) && args.prompt.length <= 32000, 'Expected a bounded text assignment.');
+  requireWorker(hasText(args.prompt) && args.prompt.length <= WORKER_LIMITS.promptUtf16, 'Expected a bounded text assignment.');
   requireWorker(!worker?.active && !worker?.uncertain && !worker?.retiring, 'Worker busy or quarantined. Reconcile first.');
   if (!worker) {
     requireWorker(args.replyTo === undefined, 'Conversation no longer exists.');
@@ -103,7 +108,7 @@ export function checkAssignment(args, worker) {
   requireWorker(worker.last.status === 'READY_FOR_REVIEW' || worker.last.task === args.task, 'Resolve the outstanding question or retire the worker first.');
 }
 
-export const REPLY_BODY_LIMIT = 4000;
+export const REPLY_BODY_LIMIT = WORKER_LIMITS.replyBodyUtf16;
 
 // Only parse verified, nonempty replies. A worker cannot declare completion.
 export function outcome(text) {
