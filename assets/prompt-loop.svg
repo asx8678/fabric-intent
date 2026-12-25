@@ -2,112 +2,142 @@
   <title id="title">One prompt, two model turns · a Pi Fabric example</title>
   <desc id="desc">Pi sends the selected Fabric Intent instructions and the question to the model. It requests fabric_exec. The host allows the program to read two lists. Returning the comparison to the next turn lets the model answer: order 31 is missing from the CSV. No edits.</desc>
   <style>
-    text { fill:#e9fbff; font-family:'Helvetica Neue',Arial,sans-serif; font-size:16px }
-    .mono { font-family:ui-monospace,Consolas,'Liberation Mono',Menlo,monospace }
-    .tag { font-family:ui-monospace,Consolas,'Liberation Mono',Menlo,monospace; font-size:13px; letter-spacing:.8px; fill:#7d9aa2 }
-    .title { font-size:26px; font-weight:600 }
-    .small { font-size:14px; fill:#a9c6cd }
-    .gold { fill:#f7eda8 } .accent { fill:#8bf3ed } .fault { fill:#ff8b6b } .faint { fill:#7d9aa2 }
-    .hair { fill:none; stroke:#22353a; stroke-width:1 }
+    text { font-family:'Helvetica Neue',Arial,sans-serif; fill:#e0fbff }
+    .head { font-size:26px; font-weight:500 }
+    .body { font-size:20px; fill:#b1cfd7 }
+    .tag,.number,.value { font-family:ui-monospace,Consolas,'Liberation Mono',monospace }
+    .tag { font-size:14px; fill:#9adce1; letter-spacing:1.3px }
+    .number { font-size:52px; fill:#95edf2 }
+    .value { font-size:24px; fill:#f7eda8 }
     .phase { opacity:1 }
-    .mark { opacity:0 }
-    .prog { transform-box:fill-box; transform-origin:left center }
+    .caption { opacity:0 }
+    .caption.t5 { opacity:1 }
+    .link { stroke:#456974; stroke-width:1.3; fill:none }
+    .light { fill:none; stroke:#95edf2; stroke-width:2 }
     @media (prefers-reduced-motion:no-preference) {
-      .t1 { animation:s1 14000ms cubic-bezier(.22,1,.36,1) infinite }
-      .t2 { animation:s2 14000ms cubic-bezier(.22,1,.36,1) infinite }
-      .t3 { animation:s3 14000ms cubic-bezier(.22,1,.36,1) infinite }
-      .t4 { animation:s4 14000ms cubic-bezier(.22,1,.36,1) infinite }
-      .t5 { animation:s5 14000ms cubic-bezier(.22,1,.36,1) infinite }
-      .mark { animation:hop 14000ms linear infinite }
-      .prog { animation:prog 14000ms linear infinite }
-      @keyframes s1 { 0%,16%,100% { opacity:1 } 18.5%,97% { opacity:.5 } 99.5% { opacity:1 } }
-      @keyframes s2 { 0%,16%,37%,100% { opacity:.5 } 18.5%,34.5% { opacity:1 } }
-      @keyframes s3 { 0%,34.5%,55.5%,100% { opacity:.5 } 37%,53% { opacity:1 } }
-      @keyframes s4 { 0%,53%,74%,100% { opacity:.5 } 55.5%,71.5% { opacity:1 } }
-      @keyframes s5 { 0%,71.5%,94.5%,100% { opacity:.5 } 74%,92% { opacity:1 } }
-      @keyframes hop {
-        0%,16% { transform:translate(0px,0px); opacity:1 }
-        18.5%,34.5% { transform:translate(188px,0px); opacity:1 }
-        37%,53% { transform:translate(376px,0px); opacity:1 }
-        55.5%,71.5% { transform:translate(564px,0px); opacity:1 }
-        74%,92% { transform:translate(752px,0px); opacity:1 }
-        94% { transform:translate(752px,0px); opacity:0 }
-        96% { transform:translate(0px,0px); opacity:0 }
-        98.5%,100% { transform:translate(0px,0px); opacity:1 }
-      }
-      @keyframes prog { 0% { transform:scaleX(0) } 100% { transform:scaleX(1) } }
+      /* Five 4.8-second readings. Only the route for this reading carries a pulse. */
+      .phase { animation:phase 24s linear infinite }
+      .t2 { animation-delay:-19.2s } .t3 { animation-delay:-14.4s }
+      .t4 { animation-delay:-9.6s } .t5 { animation-delay:-4.8s }
+      .pulse { stroke-dasharray:20 170; animation:travel 2.4s linear infinite }
+      .ring { animation:orbit 48s linear infinite }
+      .weave { animation:orbit 96s linear infinite reverse }
+      .seen { animation:evidence 24s linear infinite }
+      .answer { animation:answer 24s linear infinite }
+      @keyframes phase { 0%,19.45%,100% {opacity:1} 19.97%,99.48% {opacity:0} }
+      @keyframes travel { to { stroke-dashoffset:-190 } }
+      @keyframes orbit { to { transform:rotate(360deg) } }
+      @keyframes evidence { 0%,45%,100% {opacity:0} 46%,99% {opacity:1} }
+      @keyframes answer { 0%,80%,100% {opacity:0} 81%,99% {opacity:1} }
     }
-    #still:target * { animation:none !important }
-    @media (prefers-reduced-motion:reduce) { * { animation:none !important } .phase { opacity:1 !important } }
+    :root:target * { animation:none !important }
   </style>
-  <rect width="960" height="424" fill="#05090b"/>
-  <text x="24" y="34" class="title">One prompt, two model turns</text>
-  <text x="932" y="32" class="tag" text-anchor="end">PI FABRIC / READ ONLY</text>
-  <path class="hair" d="M24 48H936"/>
+  <defs>
+    <radialGradient id="field"><stop stop-color="#12313b"/><stop offset="1" stop-color="#060c10"/></radialGradient>
+    <radialGradient id="shell"><stop stop-color="#0a2028"/><stop offset=".86" stop-color="#0c333f"/><stop offset="1" stop-color="#1d525c"/></radialGradient>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle r=".9" cx="1" cy="1" fill="#254049"/></pattern>
+    <g id="mesh"><ellipse rx="15" ry="96"/><ellipse rx="29.7" ry="96"/><ellipse rx="43.6" ry="96"/><ellipse rx="56.4" ry="96"/><ellipse rx="67.9" ry="96"/><ellipse rx="77.7" ry="96"/><ellipse rx="85.5" ry="96"/><ellipse rx="91.3" ry="96"/><ellipse rx="94.8" ry="96"/></g>
+    <path id="longitude" d="M0-96Q67-47 0 0T0 96"/>
+    <path id="bank" d="M0 0v10M4 0v10M8 0v10M12 0v10M16 0v10M20 0v10M24 0v10M28 0v10M32 0v10M36 0v10M40 0v10M44 0v10M48 0v10M52 0v10M56 0v10M60 0v10M64 0v10M68 0v10M72 0v10M76 0v10M80 0v10M84 0v10M88 0v10M92 0v10M96 0v10M100 0v10M104 0v10M108 0v10M112 0v10M116 0v10M120 0v10M124 0v10M128 0v10M132 0v10M136 0v10M140 0v10M144 0v10M148 0v10M152 0v10M156 0v10M160 0v10M164 0v10" stroke-width="2.4"/>
+    <path id="request" d="M228 157H298L316 139H380"/>
+    <path id="call" d="M580 139H644L662 157H732"/>
+    <path id="result" d="M732 241H662L644 259H580"/>
+    <path id="answer" d="M380 259H316L298 241H228"/>
+    <path id="lead" d="M0 0l-8-4v8z" fill="#95edf2"/>
+    <path id="rail" d="M0 0H176" stroke-width="3"/>
+  </defs>
+  <rect width="960" height="424" fill="#060c10"/>
+  <rect x="222" y="54" width="516" height="262" fill="url(#field)"/>
+  <rect x="12" y="54" width="936" height="262" fill="url(#dots)"/>
+  <path class="link" d="M24 10H936M24 54H936M24 409H936M24 413H936M24 96H216M744 96H936M24 218H216M744 214H936M24 306H216M744 306H936"/>
+  <path stroke="#95edf2" stroke-width="2" d="M24 10H84M24 54H32M928 54H936M918 10H936"/>
+  <text x="24" y="42" class="head">One prompt, two model turns</text>
+  <text x="936" y="39" class="tag" text-anchor="end">PI FABRIC  /  READ ONLY</text>
 
-  <g class="phase t1">
-    <text x="28" y="78" class="tag">PI + FABRIC INTENT</text>
-    <text x="28" y="118" style="font-size:28px;font-weight:500">Which order</text>
-    <text x="28" y="152" style="font-size:28px;font-weight:500">is missing?</text>
-    <text x="28" y="186" class="gold" style="font-size:18px">No edits.</text>
-    <text x="300" y="112" class="tag">REQUEST</text>
-    <path class="hair" d="M268 124H426"/>
-    <rect x="28" y="312" width="28" height="2" fill="#8bf3ed" aria-hidden="true"/>
-    <text x="28" y="344" class="mono accent" style="font-size:16px">01</text>
-    <text x="64" y="344" style="font-size:16px">Build the request</text>
-    <text x="28" y="366" class="small">Skill, question, history</text>
+  <!-- The arc closes only after tool evidence returns to the conversation. -->
+  <text x="25" y="85" class="tag">PI + FABRIC INTENT</text>
+  <text x="25" y="132" class="head">Which order</text>
+  <text x="25" y="162" class="head">is missing?</text>
+  <text x="25" y="198" class="body">No edits.</text>
+  <text x="25" y="244" class="tag">ANSWER</text>
+  <g class="answer"><text x="25" y="285" class="head">Order</text><text x="122" y="289" class="number">31</text></g>
+  <text x="744" y="85" class="tag">HOST  /  TOOL</text>
+  <text x="744" y="126" class="value">fabric_exec</text>
+  <text x="744" y="161" class="body">Report</text>
+  <text x="744" y="244" class="body">CSV</text>
+  <g class="seen">
+    <text x="922" y="161" class="value" text-anchor="end">42</text>
+    <text x="922" y="244" class="value" text-anchor="end">41</text>
+    <use href="#bank" x="747" y="176" stroke="#75c7d0"/>
+    <use href="#bank" x="747" y="259" stroke="#75c7d0"/>
+    <path d="M867 258V270" stroke="#060c10" stroke-width="3"/>
+    <path d="M867 187V255M863 255h8" stroke="#ff9279" stroke-width="1.5" stroke-dasharray="3 2"/>
+    <text x="922" y="293" class="tag" style="fill:#ff9279" text-anchor="end">31 ABSENT</text>
   </g>
-  <g class="phase t2">
-    <text x="612" y="112" class="tag">CALL</text>
-    <path class="hair" d="M534 124H700"/>
-    <rect x="216" y="312" width="28" height="2" fill="#8bf3ed" aria-hidden="true"/>
-    <text x="216" y="344" class="mono accent" style="font-size:16px">02</text>
-    <text x="252" y="344" style="font-size:16px">Names a tool</text>
-    <text x="216" y="366" class="small">fabric_exec, not run</text>
+  <g class="link"><use href="#request"/><use href="#call"/><use href="#result"/><use href="#answer"/></g>
+  <g class="light">
+    <g class="phase t1"><use class="pulse" href="#request"/></g>
+    <g class="phase t2"><use class="pulse" href="#call"/></g>
+    <g class="phase t3"><path d="M733 177V96H746M733 240V306H746M932 177V143M932 239V273"/></g>
+    <g class="phase t4"><use class="pulse" href="#result"/></g>
+    <g class="phase t5"><use class="pulse" href="#answer"/></g>
   </g>
-  <g class="phase t3">
-    <text x="720" y="78" class="tag">HOST / TOOL</text>
-    <text x="720" y="114" class="gold" style="font-size:22px;font-weight:500">fabric_exec</text>
-    <text x="720" y="156" style="font-size:16px">Report</text>
-    <text x="900" y="156" text-anchor="end" class="mono" style="font-size:18px">42</text>
-    <text x="720" y="186" style="font-size:16px">CSV</text>
-    <text x="900" y="186" text-anchor="end" class="mono" style="font-size:18px">41</text>
-    <text x="720" y="220" class="fault" style="font-size:15px;font-weight:600">31 ABSENT</text>
-    <rect x="404" y="312" width="28" height="2" fill="#8bf3ed" aria-hidden="true"/>
-    <text x="404" y="344" class="mono accent" style="font-size:16px">03</text>
-    <text x="440" y="344" style="font-size:16px">Two reads</text>
-    <text x="404" y="366" class="small">Lists differ at 31</text>
-  </g>
-  <g class="phase t4">
-    <text x="612" y="212" class="tag">RESULT</text>
-    <path class="hair" d="M534 224H700"/>
-    <rect x="592" y="312" width="28" height="2" fill="#8bf3ed" aria-hidden="true"/>
-    <text x="592" y="344" class="mono accent" style="font-size:16px">04</text>
-    <text x="628" y="344" style="font-size:16px">Result returns</text>
-    <text x="592" y="366" class="small">Missing ID in turn 2</text>
-  </g>
-  <g class="phase t5">
-    <text x="28" y="228" class="tag">ANSWER</text>
-    <text x="28" y="262" style="font-size:20px">Order <tspan class="accent" style="font-size:28px">31</tspan></text>
-    <text x="300" y="212" class="tag">REPLY</text>
-    <path class="hair" d="M268 224H426"/>
-    <rect x="780" y="312" width="28" height="2" fill="#8bf3ed" aria-hidden="true"/>
-    <text x="780" y="344" class="mono accent" style="font-size:16px">05</text>
-    <text x="816" y="344" style="font-size:16px">The answer</text>
-    <text x="780" y="366" class="small">31 absent. No edits.</text>
+  <use href="#lead" x="349" y="139"/><use href="#lead" x="730" y="157"/>
+  <use href="#lead" transform="translate(611 259) rotate(180)"/><use href="#lead" transform="translate(230 241) rotate(180)"/>
+  <g class="tag" text-anchor="middle">
+    <text x="289" y="126">REQUEST</text><text x="671" y="126">CALL</text>
+    <text x="289" y="284">REPLY</text><text x="671" y="284">RESULT</text>
   </g>
 
-  <g aria-hidden="true">
-    <circle cx="480" cy="174" r="72" class="hair"/>
-    <circle cx="480" cy="174" r="48" class="hair"/>
+  <!-- Original spherical braid: two curved grids, diverging meridians and a calibrated rim. -->
+  <g transform="translate(480 190)" fill="none">
+    <circle r="96" fill="url(#shell)" stroke="#95edf2"/>
+    <g stroke="#60aeb8" stroke-width=".72" opacity=".72" transform="rotate(-20)">
+      <use href="#mesh"/><use href="#mesh" transform="rotate(90)"/>
+    </g>
+    <g class="weave" stroke="#aff9ff" stroke-width=".72" opacity=".72"><use href="#longitude" transform="rotate(0)"/><use href="#longitude" transform="rotate(18)"/><use href="#longitude" transform="rotate(36)"/><use href="#longitude" transform="rotate(54)"/><use href="#longitude" transform="rotate(72)"/><use href="#longitude" transform="rotate(90)"/><use href="#longitude" transform="rotate(108)"/><use href="#longitude" transform="rotate(126)"/><use href="#longitude" transform="rotate(144)"/><use href="#longitude" transform="rotate(162)"/><use href="#longitude" transform="rotate(180)"/><use href="#longitude" transform="rotate(198)"/><use href="#longitude" transform="rotate(216)"/><use href="#longitude" transform="rotate(234)"/><use href="#longitude" transform="rotate(252)"/><use href="#longitude" transform="rotate(270)"/><use href="#longitude" transform="rotate(288)"/><use href="#longitude" transform="rotate(306)"/><use href="#longitude" transform="rotate(324)"/><use href="#longitude" transform="rotate(342)"/></g>
+    <path stroke="#6ea8b4" d="M112 0L119 0M111.6 9.8L114.6 10M110.3 19.4L113.3 20M108.2 29L111.1 29.8M105.2 38.3L108.1 39.3M101.5 47.3L104.2 48.6M97 56L103.1 59.5M91.7 64.2L94.2 66M85.8 72L88.1 73.9M79.2 79.2L81.3 81.3M72 85.8L73.9 88.1M64.2 91.7L66 94.2M56 97L59.5 103.1M47.3 101.5L48.6 104.2M38.3 105.2L39.3 108.1M29 108.2L29.8 111.1M19.4 110.3L20 113.3M9.8 111.6L10 114.6M0 112L0 119M-9.8 111.6L-10 114.6M-19.4 110.3L-20 113.3M-29 108.2L-29.8 111.1M-38.3 105.2L-39.3 108.1M-47.3 101.5L-48.6 104.2M-56 97L-59.5 103.1M-64.2 91.7L-66 94.2M-72 85.8L-73.9 88.1M-79.2 79.2L-81.3 81.3M-85.8 72L-88.1 73.9M-91.7 64.2L-94.2 66M-97 56L-103.1 59.5M-101.5 47.3L-104.2 48.6M-105.2 38.3L-108.1 39.3M-108.2 29L-111.1 29.8M-110.3 19.4L-113.3 20M-111.6 9.8L-114.6 10M-112 0L-119 0M-111.6 -9.8L-114.6 -10M-110.3 -19.4L-113.3 -20M-108.2 -29L-111.1 -29.8M-105.2 -38.3L-108.1 -39.3M-101.5 -47.3L-104.2 -48.6M-97 -56L-103.1 -59.5M-91.7 -64.2L-94.2 -66M-85.8 -72L-88.1 -73.9M-79.2 -79.2L-81.3 -81.3M-72 -85.8L-73.9 -88.1M-64.2 -91.7L-66 -94.2M-56 -97L-59.5 -103.1M-47.3 -101.5L-48.6 -104.2M-38.3 -105.2L-39.3 -108.1M-29 -108.2L-29.8 -111.1M-19.4 -110.3L-20 -113.3M-9.8 -111.6L-10 -114.6M0 -112L0 -119M9.8 -111.6L10 -114.6M19.4 -110.3L20 -113.3M29 -108.2L29.8 -111.1M38.3 -105.2L39.3 -108.1M47.3 -101.5L48.6 -104.2M56 -97L59.5 -103.1M64.2 -91.7L66 -94.2M72 -85.8L73.9 -88.1M79.2 -79.2L81.3 -81.3M85.8 -72L88.1 -73.9M91.7 -64.2L94.2 -66M97 -56L103.1 -59.5M101.5 -47.3L104.2 -48.6M105.2 -38.3L108.1 -39.3M108.2 -29L111.1 -29.8M110.3 -19.4L113.3 -20M111.6 -9.8L114.6 -10"/>
+    <circle r="102" stroke="#407887" stroke-dasharray="2 5"/>
+    <g class="ring" stroke="#8de2ec">
+      <circle r="106" stroke-width="2" stroke-dasharray="104 16 24 42 6 17"/>
+      <circle cx="106" r="4" fill="#f7eda8"/>
+    </g>
+    <circle r="60" stroke="#6cb5bf" fill="#081820" fill-opacity=".92"/>
+    <circle r="55" stroke="#42676e" stroke-dasharray="32 5"/>
+    <g text-anchor="middle">
+      <text y="-5" class="head" style="font-size:30px">LLM</text>
+      <text y="19" class="tag">MODEL</text>
+    </g>
+    <g class="phase t2"><circle r="60" stroke="#f7eda8" stroke-width="2" stroke-dasharray="78 16"/></g>
+    <g class="phase t4"><circle r="64" stroke="#95edf2" stroke-width="2" stroke-dasharray="3 5"/></g>
   </g>
-  <text x="480" y="170" text-anchor="middle" style="font-size:28px;font-weight:500">LLM</text>
-  <text x="480" y="192" text-anchor="middle" class="tag">MODEL</text>
-
-  <g aria-hidden="true">
-    <path class="hair" d="M112 392H864"/>
-    <g class="mark"><circle cx="112" cy="392" r="3.5" fill="#8bf3ed"/></g>
-    <rect x="24" y="414" width="912" height="2" fill="#22353a"/>
-    <rect class="prog" x="24" y="414" width="912" height="2" fill="#8bf3ed"/>
+  <g stroke="#385964" transform="translate(24 322)">
+    <path stroke-width="3" d="M0 0H176M184 0H360M368 0H544M552 0H728M736 0H912"/>
+    <g stroke="#95edf2"><use class="phase t1" href="#rail"/><use class="phase t2" href="#rail" x="184"/><use class="phase t3" href="#rail" x="368"/><use class="phase t4" href="#rail" x="552"/><use class="phase t5" href="#rail" x="736"/></g>
+  </g>
+  <g class="caption phase t1">
+    <text x="27" y="378" class="number">01</text>
+    <text x="122" y="360" class="head">Pi builds the first request</text>
+    <text x="122" y="390" class="body">The selected skill, question and conversation go to the model.</text>
+  </g>
+  <g class="caption phase t2">
+    <text x="27" y="378" class="number">02</text>
+    <text x="122" y="360" class="head">The model asks for a tool</text>
+    <text x="122" y="390" class="body">The response names fabric_exec. The call has not run yet.</text>
+  </g>
+  <g class="caption phase t3">
+    <text x="27" y="378" class="number">03</text>
+    <text x="122" y="360" class="head">The host allows two reads</text>
+    <text x="122" y="390" class="body">Fabric runs the checked program. The lists differ at order 31.</text>
+  </g>
+  <g class="caption phase t4">
+    <text x="27" y="378" class="number">04</text>
+    <text x="122" y="360" class="head">Pi sends the result back</text>
+    <text x="122" y="390" class="body">The second model request now includes the missing ID.</text>
+  </g>
+  <g class="caption phase t5">
+    <text x="27" y="378" class="number">05</text>
+    <text x="122" y="360" class="head">The model answers</text>
+    <text x="122" y="390" class="body">Order 31 is missing from the CSV. Neither file was changed.</text>
   </g>
 </svg>

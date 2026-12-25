@@ -1,67 +1,119 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg id="still" xmlns="http://www.w3.org/2000/svg" width="840" height="408" viewBox="0 0 840 408" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="still" width="840" height="408" viewBox="0 0 840 408" role="img" aria-labelledby="title desc">
   <title id="title">Fabric Intent — 42 rows. Is the CSV fixed?</title>
   <desc id="desc">Two order IDs show why the count is not enough. HOLD while waiting for IDs. REVISE when the CSV contains 12 twice and omits 31. ACCEPT the comparison when a fresh check of the corrected candidate finds every order exactly once.</desc>
+  <defs>
+    <!-- A fixed report above two cells from the candidate. Only the candidate changes. -->
+    <path id="art-shape-face" d="M-56-46H43L56-33V46H-56Z"/>
+    <g id="art-num-12" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="bevel">
+      <path d="M-36-15L-23-21H-22V21 M-6-21H25Q35-21 35-12V-10Q35-4 28 0L-5 20V21H37"/>
+    </g>
+    <g id="art-num-31" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="bevel">
+      <path d="M-36-21H-4V-20L-22-3H-14Q-4-3-4 6V12Q-4 21-14 21H-37 M11-15L24-21H25V21"/>
+    </g>
+    <linearGradient id="cell" x2="0" y2="1">
+      <stop stop-color="#245662"/><stop offset="1" stop-color="#11323b"/>
+    </linearGradient>
+    <linearGradient id="fault" x2="0" y2="1">
+      <stop stop-color="#9f3019"/><stop offset="1" stop-color="#5f221a"/>
+    </linearGradient>
+    <g id="art-tile-pending">
+      <use href="#art-shape-face" xlink:href="#art-shape-face" fill="#10262e"/>
+      <path d="M-32 0H-7M7 0H32" stroke="#acc9cd" stroke-width="5"/>
+    </g>
+    <g id="art-tile">
+      <use href="#art-shape-face" xlink:href="#art-shape-face" fill="url(#cell)"/>
+      <path d="M-56-46h32v3h-32z" fill="#89d6da"/>
+    </g>
+    <g id="art-tile-cyan-12" color="#b8fff8">
+      <use href="#art-tile" xlink:href="#art-tile"/>
+      <use href="#art-num-12" xlink:href="#art-num-12"/>
+    </g>
+    <g id="art-tile-cyan-31" color="#b8fff8">
+      <use href="#art-tile" xlink:href="#art-tile"/>
+      <use href="#art-num-31" xlink:href="#art-num-31"/>
+    </g>
+    <g id="art-tile-fault-12" color="#fff3d9">
+      <use href="#art-shape-face" xlink:href="#art-shape-face" fill="url(#fault)"/>
+      <path d="M-56-46H43L47-42H-56Z" fill="#ff7149"/>
+      <use href="#art-num-12" xlink:href="#art-num-12"/>
+    </g>
+  </defs>
+
+  <defs>
+    <radialGradient id="glass" cx="75%" cy="55%" r="74%">
+      <stop stop-color="#11282f"/><stop offset=".53" stop-color="#091418"/><stop offset="1" stop-color="#070b0d"/>
+    </radialGradient>
+    <pattern id="registration" x="4" y="7" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r=".95" fill="#a1eceb" opacity=".19"/>
+    </pattern>
+  </defs>
+  <rect width="840" height="408" fill="url(#glass)"/>
+  <rect width="840" height="408" fill="url(#registration)"/>
+  <!-- Mark and custom lettering. -->
+  <g aria-label="Fabric Intent" transform="translate(39 26)">
+    <path fill="#abfaf3" d="M0 0H36L31 7H5ZM7 10H28L23 17H12ZM14 20H21L17.5 25Z"/>
+    <path fill="#679ca7" d="M41 0H49L31 25H23Z"/>
+    <g transform="translate(65 4)" fill="none" stroke-width="2.8" stroke-linejoin="bevel">
+      <path stroke="#e2ffff" d="M0 18V1H17M0 9H13 M18 18L28 1H29L39 18M25 13H36 M45 9H59L62 6V4L59 1H45V17H60L63 14V12L60 9H59 M70 18V1H85L88 4V8L85 11H70M79 11L88 18 M96 0V18 M122 1H108L104 5V13L108 17H122"/>
+      <path stroke="#8fe7e4" d="M143 0V18 M152 18V1L170 17V0 M176 1H196M186 1V18 M219 1H202V17H219M202 9H215 M227 18V1L245 17V0 M251 1H271M261 1V18"/>
+    </g>
+  </g>
+  <g fill="#a5cad1" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="18" font-weight="600" letter-spacing="2">
+    <text x="720" y="46" text-anchor="end">VERIFY IDS</text>
+    <path d="M743 30h10l-6 16h-10z M759 30h10l-6 16h-10z M775 30h10l-6 16h-10z M791 30h10l-6 16h-10z" fill="#31515a"/>
+    <path d="M775 30h10l-6 16h-10z" fill="#fff6b5"/>
+  </g>
+  <path stroke="#45636a" d="M39 70.5H801"/>
+  <path stroke="#8af2ed" stroke-width="2" d="M39 70.5H83 M793 70.5H801"/>
+  <path stroke="#6c9da3" d="M39 377v8h8M793 385h8v-8"/>
   <style>
-    text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace; }
-    .phase { opacity: 1; }
-    .mark { transform: translate(104px, 214px); }
-    .prog { transform-box: fill-box; transform-origin: left center; transform: scaleX(0); }
+    .question { font: 400 48px Arial, Helvetica, sans-serif; letter-spacing: -1.1px; fill: #e4fbff; }
+    .answer { font: 400 38px Arial, Helvetica, sans-serif; letter-spacing: -.4px; }
+    .detail { font: 26px Arial, Helvetica, sans-serif; fill: #b6d0d6; }
+    .candidate { font: 24px ui-monospace, Menlo, Consolas, monospace; fill: #c8e9e9; }
+    .incomplete, .exact { opacity: 0; }
+    /* Each verdict shares a parent with its evidence. The still shows the defect. */
     @media (prefers-reduced-motion: no-preference) {
-      .phase-1 { animation: ph1 14000ms cubic-bezier(.22,1,.36,1) 0s infinite; }
-      .phase-2 { animation: ph2 14000ms cubic-bezier(.22,1,.36,1) 0s infinite; }
-      .phase-3 { animation: ph3 14000ms cubic-bezier(.22,1,.36,1) 0s infinite; }
-      .mark { animation: travel 14000ms cubic-bezier(.22,1,.36,1) 0s infinite; }
-      .prog { animation: grow 14000ms linear 0s infinite; }
-      @keyframes ph1 { 0%, 30.5% { opacity: 1 } 33%, 91.5% { opacity: 0.5 } 94%, 100% { opacity: 1 } }
-      @keyframes ph2 { 0%, 30.5% { opacity: 0.5 } 33%, 63.5% { opacity: 1 } 66%, 100% { opacity: 0.5 } }
-      @keyframes ph3 { 0%, 63.5% { opacity: 0.5 } 66%, 91.5% { opacity: 1 } 94%, 100% { opacity: 0.5 } }
-      @keyframes travel { 0%, 30.5% { transform: translate(104px, 214px); } 33%, 63.5% { transform: translate(104px, 286px); } 66%, 91.5% { transform: translate(104px, 358px); } 94%, 100% { transform: translate(104px, 214px); } }
-      @keyframes grow { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+      #still:not(:target) .incomplete { animation: awaitIds 12s step-end infinite; }
+      #still:not(:target) .mismatch { animation: duplicateIds 12s step-end infinite; }
+      #still:not(:target) .exact { animation: correctIds 12s step-end infinite; }
+      #still:not(:target) .mismatch .replacement { animation: compare 12s cubic-bezier(.23,1,.32,1) infinite; }
+      #still:not(:target) .exact .replacement { animation: resolve 12s cubic-bezier(.23,1,.32,1) infinite; }
     }
-    :root:target * { animation: none !important; }
-</style>
-  <rect width="840" height="408" fill="#05090b"/>
-  <text class="mono" x="28" y="28" fill="#7d9aa2" font-size="12" letter-spacing="1.1">08  ·  VERIFY IDS  ·  42 ROWS</text>
-  <text x="28" y="60" fill="#e9fbff" font-size="19" font-weight="600">42 rows. Is it fixed?</text>
-  <text x="28" y="84" fill="#a9c6cd" font-size="13">Count is not enough.</text>
-  <text class="mono" x="28" y="124" fill="#7d9aa2" font-size="12" letter-spacing="1">REPORT</text>
-  <rect x="120" y="100" width="72" height="44" fill="none" stroke="#22353a"/>
-  <text x="156" y="128" text-anchor="middle" fill="#e9fbff" font-size="16" font-weight="600">12</text>
-  <rect x="204" y="100" width="72" height="44" fill="none" stroke="#22353a"/>
-  <text x="240" y="128" text-anchor="middle" fill="#e9fbff" font-size="16" font-weight="600">31</text>
-  <path d="M104 168V358" fill="none" stroke="#22353a" stroke-width="1"/>
-  <g class="phase phase-1" data-phase="1">
-    <text class="mono" x="28" y="196" fill="#7d9aa2" font-size="12" letter-spacing="0.8">CSV R1</text>
-    <rect x="120" y="192" width="72" height="44" fill="none" stroke="#22353a"/>
-    <text x="156" y="220" text-anchor="middle" fill="#f7eda8" font-size="16" font-weight="600">—</text>
-    <rect x="204" y="192" width="72" height="44" fill="none" stroke="#22353a"/>
-    <text x="240" y="220" text-anchor="middle" fill="#f7eda8" font-size="16" font-weight="600">—</text>
-    <text x="300" y="210" fill="#f7eda8" font-size="18" font-weight="700">HOLD</text>
-    <text x="300" y="232" fill="#a9c6cd" font-size="13">IDs not checked yet.</text>
+    @keyframes awaitIds     { 0% { opacity: 1 } 25%, 100% { opacity: 0 } }
+    @keyframes duplicateIds { 0%, 62.5%, 100% { opacity: 0 } 25% { opacity: 1 } }
+    @keyframes correctIds   { 0% { opacity: 0 } 62.5%, 100% { opacity: 1 } }
+    @keyframes compare { 0%, 25% { transform: translateY(-12px) } 30%, 100% { transform: none } }
+    @keyframes resolve { 0%, 62.5% { transform: translateY(-12px) } 67.5%, 100% { transform: none } }
+  </style>
+  <text class="question" x="40" y="155">42 rows.<tspan x="40" dy="54">Is it fixed?</tspan></text>
+  <text class="candidate" x="434" y="179">REPORT</text>
+  <use href="#art-tile-cyan-12" xlink:href="#art-tile-cyan-12" x="601" y="171"/>
+  <use href="#art-tile-cyan-31" xlink:href="#art-tile-cyan-31" x="729" y="171"/>
+  <path d="M594 235H608L601 243ZM722 235H736L729 243Z" fill="#79bec4"/>
+
+  <g data-stage="hold" class="incomplete" color="#fff2a6">
+    <path d="M42 271 54 281 42 291Z" fill="currentColor"/>
+    <text class="answer" x="68" y="294" fill="currentColor">HOLD</text>
+    <text class="detail" x="68" y="335">IDs not checked yet.</text>
+    <text class="candidate" x="434" y="315">CSV r1</text>
+    <use href="#art-tile-pending" xlink:href="#art-tile-pending" x="601" y="307"/>
+    <use href="#art-tile-pending" xlink:href="#art-tile-pending" x="729" y="307"/>
   </g>
-  <g class="phase phase-2" data-phase="2">
-    <text class="mono" x="28" y="268" fill="#7d9aa2" font-size="12" letter-spacing="0.8">CSV R1</text>
-    <rect x="120" y="264" width="72" height="44" fill="none" stroke="#ff8b6b"/>
-    <text x="156" y="292" text-anchor="middle" fill="#ff8b6b" font-size="16" font-weight="600">12</text>
-    <rect x="204" y="264" width="72" height="44" fill="none" stroke="#ff8b6b"/>
-    <text x="240" y="292" text-anchor="middle" fill="#ff8b6b" font-size="16" font-weight="600">12</text>
-    <text x="300" y="282" fill="#ff8b6b" font-size="18" font-weight="700">REVISE</text>
-    <text x="300" y="304" fill="#a9c6cd" font-size="13">12 repeats. 31 is missing.</text>
+  <g data-stage="revise" class="mismatch" color="#ff805e">
+    <path d="M42 271 54 281 42 291Z" fill="currentColor"/>
+    <text class="answer" x="68" y="294" fill="currentColor">REVISE</text>
+    <text class="detail" x="68" y="335">12 repeats. 31 is missing.</text>
+    <text class="candidate" x="434" y="315">CSV r1</text>
+    <use href="#art-tile-cyan-12" xlink:href="#art-tile-cyan-12" x="601" y="307"/>
+    <use class="replacement" href="#art-tile-fault-12" xlink:href="#art-tile-fault-12" x="729" y="307"/>
   </g>
-  <g class="phase phase-3" data-phase="3">
-    <text class="mono" x="28" y="340" fill="#7d9aa2" font-size="12" letter-spacing="0.8">CSV R2</text>
-    <rect x="120" y="336" width="72" height="44" fill="none" stroke="#74f2bc"/>
-    <text x="156" y="364" text-anchor="middle" fill="#74f2bc" font-size="16" font-weight="600">12</text>
-    <rect x="204" y="336" width="72" height="44" fill="none" stroke="#74f2bc"/>
-    <text x="240" y="364" text-anchor="middle" fill="#74f2bc" font-size="16" font-weight="600">31</text>
-    <text x="300" y="354" fill="#74f2bc" font-size="18" font-weight="700">ACCEPT</text>
-    <text x="300" y="376" fill="#a9c6cd" font-size="13">Each ID appears once.</text>
-  </g>
-  <g class="mark" aria-hidden="true"><circle r="2" fill="#8bf3ed"/></g>
-  <g aria-hidden="true" transform="translate(28 396)">
-    <rect width="784" height="2" fill="#22353a"/>
-    <rect class="prog" width="784" height="2" fill="#8bf3ed"/>
+  <g data-stage="accept" class="exact" color="#95f6ed">
+    <path d="M42 271 54 281 42 291Z" fill="currentColor"/>
+    <text class="answer" x="68" y="294" fill="currentColor">ACCEPT</text>
+    <text class="detail" x="68" y="335">Each ID appears once.</text>
+    <text class="candidate" x="434" y="315">CSV r2</text>
+    <use href="#art-tile-cyan-12" xlink:href="#art-tile-cyan-12" x="601" y="307"/>
+    <use class="replacement" href="#art-tile-cyan-31" xlink:href="#art-tile-cyan-31" x="729" y="307"/>
   </g>
 </svg>

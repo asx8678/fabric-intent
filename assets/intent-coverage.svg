@@ -1,61 +1,173 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg id="still" xmlns="http://www.w3.org/2000/svg" width="840" height="408" viewBox="0 0 840 408" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="still" width="840" height="408" viewBox="0 0 840 408" role="img" aria-labelledby="title desc">
   <title id="title">Fabric Intent — Is another test needed?</title>
   <desc id="desc">The agent runs two existing tests. Both local and shared cases show that revoking access during inspection stops the next call. Both pass, so no new test is needed.</desc>
+  <defs>
+    <linearGradient id="art-lamp">
+      <stop stop-color="#5baab2"/><stop offset="1" stop-color="#adfff4"/>
+    </linearGradient>
+    <linearGradient id="art-shield" x2=".8" y2="1">
+      <stop stop-color="#b1fff1"/><stop offset="1" stop-color="#4fb8c3"/>
+    </linearGradient>
+    <radialGradient id="art-bloom">
+      <stop stop-color="#42d9dd" stop-opacity=".32"/><stop offset="1" stop-color="#43dfe1" stop-opacity="0"/>
+    </radialGradient>
+    <!-- One illuminated half for each independent test. -->
+    <g id="bank" fill="none" transform="translate(630.5 214.5)">
+      <path d="M-23 -108A110.4 110.4 0 0 0 -23 108" stroke="#468590" stroke-width="19" opacity=".33"/>
+      <path d="M-23 -108A110.4 110.4 0 0 0 -23 108" stroke="url(#art-lamp)" stroke-width="17" stroke-dasharray="33.2 4.83"/>
+      <path d="M-52 -114A125.3 125.3 0 0 0 -52 114" stroke="#99edea" stroke-width="2.5"/>
+      <path d="M-51 -67A84 84 0 0 0 -51 67" stroke="#74c7cb" stroke-width="2" stroke-dasharray="4 5"/>
+    </g>
+  </defs>
   <style>
-    text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace; }
-    .phase { opacity: 1; }
-    .mark { transform: translate(36px, 128px); }
-    .prog { transform-box: fill-box; transform-origin: left center; transform: scaleX(0); }
-    @media (prefers-reduced-motion: no-preference) {
-      .phase-1 { animation: ph1 14000ms cubic-bezier(.22,1,.36,1) 0s infinite; }
-      .phase-2 { animation: ph2 14000ms cubic-bezier(.22,1,.36,1) 0s infinite; }
-      .phase-3 { animation: ph3 14000ms cubic-bezier(.22,1,.36,1) 0s infinite; }
-      .phase-4 { animation: ph4 14000ms cubic-bezier(.22,1,.36,1) 0s infinite; }
-      .mark { animation: travel 14000ms cubic-bezier(.22,1,.36,1) 0s infinite; }
-      .prog { animation: grow 14000ms linear 0s infinite; }
-      @keyframes ph1 { 0%, 22.5% { opacity: 1 } 25%, 92% { opacity: 0.5 } 94.5%, 100% { opacity: 1 } }
-      @keyframes ph2 { 0%, 22.5% { opacity: 0.5 } 25%, 47.5% { opacity: 1 } 50%, 100% { opacity: 0.5 } }
-      @keyframes ph3 { 0%, 47.5% { opacity: 0.5 } 50%, 72.5% { opacity: 1 } 75%, 100% { opacity: 0.5 } }
-      @keyframes ph4 { 0%, 72.5% { opacity: 0.5 } 75%, 92% { opacity: 1 } 94.5%, 100% { opacity: 0.5 } }
-      @keyframes travel { 0%, 22.5% { transform: translate(36px, 128px); } 25%, 47.5% { transform: translate(500px, 108px); } 50%, 72.5% { transform: translate(700px, 108px); } 75%, 92% { transform: translate(36px, 348px); } 94.5%, 100% { transform: translate(36px, 128px); } }
-      @keyframes grow { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+    .art-bank-l, .art-bank-r, .art-bloom, .art-shield-core {
+      transform-box: view-box;
+      transform-origin: 630.5px 214.5px;
     }
-    :root:target * { animation: none !important; }
-</style>
-  <rect width="840" height="408" fill="#05090b"/>
-  <text class="mono" x="28" y="28" fill="#7d9aa2" font-size="12" letter-spacing="1.1">06  ·  COVERAGE  ·  CHECK TESTS</text>
-  <text x="28" y="64" fill="#e9fbff" font-size="19" font-weight="600">Add a test for revoked access.</text>
-  <path d="M36 108H700" fill="none" stroke="#22353a" stroke-width="1"/>
-  <path d="M36 128V348" fill="none" stroke="#22353a" stroke-width="1"/>
-  <g class="phase phase-1" data-phase="1">
-    <text x="52" y="128" fill="#f7eda8" font-size="16" font-weight="600">Running tests</text>
-    <text x="52" y="152" fill="#a9c6cd" font-size="13">Is the next call blocked?</text>
+    .art-tick { transform-box: view-box; transform-origin: 630.75px 214.25px; }
+    .art-lamp-l { transform-box: view-box; transform-origin: 514px 378px; }
+    .art-lamp-s { transform-box: view-box; transform-origin: 683px 378px; }
+    .art-label-text {
+      font-family: ui-monospace, monospace;
+      font-size: 24px;
+      font-weight: 500;
+      letter-spacing: 2.5px;
+      fill: #dffffd;
+    }
+    .art-bloom { opacity: 1; }
+    @media (prefers-reduced-motion:no-preference) {
+      #still:not(:target) .art-bank-l { animation: art-bank-left 8s linear infinite; }
+      #still:not(:target) .art-bank-r { animation: art-bank-right 8s linear infinite; }
+      #still:not(:target) .art-lamp-l { animation: art-lamp-left 8s linear infinite; }
+      #still:not(:target) .art-lamp-s { animation: art-lamp-shared 8s linear infinite; }
+      #still:not(:target) .art-tick { animation: art-tick-seat 8s linear infinite; }
+      #still:not(:target) .art-shield-core { animation: art-shield-seat 8s linear infinite; }
+      #still:not(:target) .art-bloom { animation: art-bloom-rise 8s linear infinite; }
+      @keyframes art-bank-left {
+        0%, 11.25% { opacity: .23; transform: translate(-5px, 0) rotate(-2deg) scale(.985); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+        18.75%, 93.75% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+        97.5%, 100% { opacity: .23; transform: translate(-5px, 0) rotate(-2deg) scale(.985); }
+      }
+      @keyframes art-bank-right {
+        0%, 27.5% { opacity: .23; transform: translate(5px, 0) rotate(2deg) scale(.985); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+        35%, 93.75% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+        97.5%, 100% { opacity: .23; transform: translate(5px, 0) rotate(2deg) scale(.985); }
+      }
+      @keyframes art-lamp-left {
+        0%, 11.25% { opacity: .22; transform: scaleX(.28); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+        18.75%, 93.75% { opacity: 1; transform: scaleX(1); animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+        97.5%, 100% { opacity: .22; transform: scaleX(.28); }
+      }
+      @keyframes art-lamp-shared {
+        0%, 27.5% { opacity: .22; transform: scaleX(.28); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+        35%, 93.75% { opacity: 1; transform: scaleX(1); animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+        97.5%, 100% { opacity: .22; transform: scaleX(.28); }
+      }
+      @keyframes art-tick-seat {
+        0%, 36.875% { opacity: 0; transform: translateY(-10px) scale(1.12) rotate(-3deg); animation-timing-function: cubic-bezier(.2, .85, .25, 1); }
+        39.375%, 93.75% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+        97.5%, 100% { opacity: 0; transform: translateY(-10px) scale(1.12) rotate(-3deg); }
+      }
+      @keyframes art-shield-seat {
+        0%, 36.875% { opacity: .8; transform: scale(.982); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+        39.375%, 93.75% { opacity: 1; transform: scale(1); animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+        97.5%, 100% { opacity: .8; transform: scale(.982); }
+      }
+      @keyframes art-bloom-rise {
+        0%, 11.25% { opacity: .28; transform: scale(.965); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+        18.75%, 27.5% { opacity: .46; transform: scale(.985); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+        35%, 36.875% { opacity: .62; transform: scale(1); animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+        39.375%, 93.75% { opacity: 1; transform: scale(1); animation-timing-function: cubic-bezier(.4, 0, .6, 1); }
+        97.5%, 100% { opacity: .28; transform: scale(.965); }
+      }
+    }
+  </style>
+  <defs>
+    <radialGradient id="glass" cx="75%" cy="55%" r="74%">
+      <stop stop-color="#11282f"/><stop offset=".53" stop-color="#091418"/><stop offset="1" stop-color="#070b0d"/>
+    </radialGradient>
+    <pattern id="registration" x="4" y="7" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r=".95" fill="#a1eceb" opacity=".19"/>
+    </pattern>
+  </defs>
+  <rect width="840" height="408" fill="url(#glass)"/>
+  <rect width="840" height="408" fill="url(#registration)"/>
+  <!-- Mark and custom lettering. -->
+  <g aria-label="Fabric Intent" transform="translate(39 26)">
+    <path fill="#abfaf3" d="M0 0H36L31 7H5ZM7 10H28L23 17H12ZM14 20H21L17.5 25Z"/>
+    <path fill="#679ca7" d="M41 0H49L31 25H23Z"/>
+    <g transform="translate(65 4)" fill="none" stroke-width="2.8" stroke-linejoin="bevel">
+      <path stroke="#e2ffff" d="M0 18V1H17M0 9H13 M18 18L28 1H29L39 18M25 13H36 M45 9H59L62 6V4L59 1H45V17H60L63 14V12L60 9H59 M70 18V1H85L88 4V8L85 11H70M79 11L88 18 M96 0V18 M122 1H108L104 5V13L108 17H122"/>
+      <path stroke="#8fe7e4" d="M143 0V18 M152 18V1L170 17V0 M176 1H196M186 1V18 M219 1H202V17H219M202 9H215 M227 18V1L245 17V0 M251 1H271M261 1V18"/>
+    </g>
   </g>
-  <g class="phase phase-2" data-phase="2">
-    <text class="mono" x="500" y="136" text-anchor="middle" fill="#7d9aa2" font-size="12" letter-spacing="1.2">LOCAL</text>
-    <circle cx="500" cy="188" r="28" fill="none" stroke="#22353a"/>
-    <path d="M486 188H514" fill="none" stroke="#74f2bc" stroke-width="1.5"/>
-    <text x="500" y="240" text-anchor="middle" fill="#e9fbff" font-size="13">Revoke during inspection</text>
-    <text x="500" y="262" text-anchor="middle" fill="#a9c6cd" font-size="13">Next call stopped</text>
-    <text x="500" y="292" text-anchor="middle" fill="#74f2bc" font-size="18" font-weight="700">PASS</text>
+  <g fill="#a5cad1" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="18" font-weight="600" letter-spacing="2">
+    <text x="720" y="46" text-anchor="end">CHECK TESTS</text>
+    <path d="M743 30h10l-6 16h-10z M759 30h10l-6 16h-10z M775 30h10l-6 16h-10z M791 30h10l-6 16h-10z" fill="#31515a"/>
+    <path d="M743 30h10l-6 16h-10z" fill="#fff6b5"/>
   </g>
-  <g class="phase phase-3" data-phase="3">
-    <text class="mono" x="700" y="136" text-anchor="middle" fill="#7d9aa2" font-size="12" letter-spacing="1.2">SHARED</text>
-    <circle cx="700" cy="188" r="28" fill="none" stroke="#22353a"/>
-    <path d="M686 188H714" fill="none" stroke="#74f2bc" stroke-width="1.5"/>
-    <text x="700" y="240" text-anchor="middle" fill="#e9fbff" font-size="13">Revoke during inspection</text>
-    <text x="700" y="262" text-anchor="middle" fill="#a9c6cd" font-size="13">Next call stopped</text>
-    <text x="700" y="292" text-anchor="middle" fill="#74f2bc" font-size="18" font-weight="700">PASS</text>
+  <path stroke="#45636a" d="M39 70.5H801"/>
+  <path stroke="#8af2ed" stroke-width="2" d="M39 70.5H83 M793 70.5H801"/>
+  <path stroke="#6c9da3" d="M39 377v8h8M793 385h8v-8"/>
+  <style>
+    .question { font: 400 48px Arial, Helvetica, sans-serif; letter-spacing: -1.1px; fill: #e4fbff; }
+    .answer { font: 400 38px Arial, Helvetica, sans-serif; letter-spacing: -.4px; }
+    .detail { font: 26px Arial, Helvetica, sans-serif; fill: #b6d0d6; }
+    .checking { opacity: 0; }
+    @media (prefers-reduced-motion: no-preference) {
+      #still:not(:target) .checking { animation: look 8s step-end infinite; }
+      #still:not(:target) .finding { animation: report 8s step-end infinite; }
+    }
+    @keyframes look   { 0%, 93.75% { opacity: 1 } 39.375% { opacity: 0 } }
+    @keyframes report { 0%, 93.75% { opacity: 0 } 39.375% { opacity: 1 } }
+  </style>
+  <text class="question" x="40" y="155">Add a test for<tspan x="40" dy="54">revoked access.</tspan></text>
+  <g class="checking" color="#fff2a6">
+    <path d="M42 271 54 281 42 291Z" fill="currentColor"/>
+    <text class="answer" x="68" y="294" fill="currentColor">Running tests</text>
+    <text class="detail" x="68" y="335">Is the next call blocked?</text>
   </g>
-  <g class="phase phase-4" data-phase="4">
-    <text x="52" y="344" fill="#74f2bc" font-size="16" font-weight="600">Already covered</text>
-    <text x="52" y="368" fill="#a9c6cd" font-size="13">2 tests passed. No edits. No new test.</text>
+  <g class="finding" color="#95f6ed">
+    <path d="M42 271 54 281 42 291Z" fill="currentColor"/>
+    <text class="answer" x="68" y="294" fill="currentColor">Already covered</text>
+    <text class="detail" x="68" y="335">2 tests passed. No edits.</text>
   </g>
-  <g class="mark" aria-hidden="true"><circle r="2" fill="#8bf3ed"/></g>
-  <g aria-hidden="true" transform="translate(28 396)">
-    <rect width="784" height="2" fill="#22353a"/>
-    <rect class="prog" width="784" height="2" fill="#8bf3ed"/>
+
+  <g transform="translate(630.5 215) scale(.92) translate(-630.5 -214.5)">
+    <circle class="art-bloom" cx="630.5" cy="214.5" r="172" fill="url(#art-bloom)"/>
+    <g transform="translate(630.5 214.5)" fill="none">
+      <circle r="132" stroke="#77bfc6" stroke-width="4" stroke-dasharray="1.8 8.567" opacity=".68"/>
+      <circle r="95" stroke="#53909a" stroke-width="1.3"/>
+      <path d="M-9 -132H9L0 -121ZM-9 132H9L0 121Z" fill="#a4f5ed"/>
+    </g>
+    <g class="art-bank-l"><use href="#bank" xlink:href="#bank"/></g>
+    <g class="art-bank-r"><use href="#bank" xlink:href="#bank" transform="translate(1261 0) scale(-1 1)"/></g>
+    <path d="M625.5 106.5 L630.5 101.5 L635.5 106.5 L635.5 110.5 L630.5 115.5 L625.5 110.5 Z" fill="#06151a" stroke="#479fa7" stroke-width="1.1"/>
+    <circle cx="630.5" cy="108.5" r="1.9" fill="#8bf3ed"/>
+    <path d="M625.5 318.5 L630.5 313.5 L635.5 318.5 L635.5 322.5 L630.5 327.5 L625.5 322.5 Z" fill="#06151a" stroke="#479fa7" stroke-width="1.1"/>
+    <circle cx="630.5" cy="320.5" r="1.9" fill="#8bf3ed"/>
+    <circle cx="475" cy="214.5" r="5" fill="#081c23" stroke="#2c6872" stroke-width=".9"/>
+    <circle cx="475" cy="214.5" r="1.8" fill="#8bf3ed"/>
+    <circle cx="475" cy="214.5" r=".6" fill="#dffffd" fill-opacity=".85"/>
+    <circle cx="786" cy="214.5" r="5" fill="#081c23" stroke="#2c6872" stroke-width=".9"/>
+    <circle cx="786" cy="214.5" r="1.8" fill="#8bf3ed"/>
+    <circle cx="786" cy="214.5" r=".6" fill="#dffffd" fill-opacity=".85"/>
+
+    <g class="art-shield-core">
+      <path d="M630.5 149.5 L692 165.4 L691 216.5 C689 242.8 665.5 265.2 630.5 280.2 C595.5 265.2 572 242.8 570 216.5 L569 165.4 Z" fill="url(#art-shield)"/>
+      <path d="M630.5 150 692 166 691 216.5C689 243 666 265 630.5 280Z" fill="#157481" opacity=".32"/>
+      <path d="M630.5 150 692 166 686 172 630.5 158 575 172 569 166Z" fill="#c4fffa" opacity=".75"/>
+    </g>
+    <g class="art-tick">
+      <path d="M598 215 L607.5 205.5 L622.5 220.5 L654 189 L663.5 198.5 L622.5 239.5 Z" fill="#072027"/>
+    </g>
+  </g>
+  <g transform="translate(0 -8)">
+    <text class="art-label-text" x="542" y="372.5" text-anchor="middle">LOCAL</text>
+    <text class="art-label-text" x="719" y="372.5" text-anchor="middle">SHARED</text>
+    <rect x="514" y="376.5" width="56" height="3" rx="1.5" fill="#1c3e47"/>
+    <rect class="art-lamp-l" x="514" y="376.5" width="56" height="3" rx="1.5" fill="url(#art-lamp)"/>
+    <rect x="683" y="376.5" width="72" height="3" rx="1.5" fill="#1c3e47"/>
+    <rect class="art-lamp-s" x="683" y="376.5" width="72" height="3" rx="1.5" fill="url(#art-lamp)"/>
   </g>
 </svg>
