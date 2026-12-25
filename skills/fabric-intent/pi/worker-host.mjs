@@ -171,10 +171,17 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
 
   function status(ctx, human = false) {
     const routes = grant && routesForMain(verify(ctx, grant));
+    const approved = model => grant?.choices.some(c => c.key === model);
     const reconciliation = [...(journal(ctx)?.values() ?? [])]
-      .filter(row => human || ((!grant?.task || grant.task === row.task) && (!grant?.model || grant.model === row.model)))
+      .filter(row => human || ((!grant?.task || grant.task === row.task) && approved(row.model)))
       .map(({ task, ...receipt }) => structuredClone(receipt));
     if (!grant) return { enabled: false, availability: 'disabled', reconciliation };
+    function latest(slot) {
+      if (!slot.active && (human || approved(slot.model))) return slot.last;
+      // Keep local stop and retirement handles after deselection, without provider receipts.
+      const { run, operation, task, revision, status } = slot.active ?? slot.last;
+      return slot.active ? { status: 'RUNNING', run, operation, task, revision } : { status, run, operation };
+    }
     // Verification removes lost selections from the grant, but not temporarily unavailable routes.
     const access = routes.length ? { availability: 'available' }
       : grant.choices.length ? { availability: 'unavailable', hint: 'Check model availability and provider setup in Pi.' }
@@ -183,8 +190,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     return { enabled: true, ...access, grant: grant.id, task: grant.task, routes,
       limits: { ...WORKER_LIMITS }, reconciliation, workers: [...pool].map(([worker, s]) => ({
       worker, boundary: s.boundary, model: s.model, thinking: s.thinking,
-      ...(s.active ? { status: 'RUNNING', run: s.active.run, operation: s.active.operation,
-        task: s.active.task, revision: s.active.revision } : s.last),
+      ...latest(s),
       ...(s.uncertain ? { status: 'RECONCILE' } : {}),
     })) };
   }
@@ -232,10 +238,10 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     }
   }
 
-  function begin(event, ctx) {
+  function begin(event, ctx, awaitingMain = false) {
     if (event.toolName !== 'fabric_exec' || event.parentToolCallId || !event.toolCallId || !grant) return;
     if (ctx.sessionManager !== grant.owner || ctx.sessionManager.getSessionId() !== grant.root) void revoke();
-    else calls.set(event.toolCallId, { grant, briefs: new Map(), stale: Boolean(ctx.hasPendingMessages?.()) });
+    else calls.set(event.toolCallId, { grant, briefs: new Map(), stale: awaitingMain || Boolean(ctx.hasPendingMessages?.()) });
   }
 
   // A correction can be queued while an approval or credential lookup is pending.
@@ -253,7 +259,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
 
   function currentInput(root, ctx) {
     requireWorker(!inputChanged(root, ctx),
-      'Input changed. Recheck the final brief in a new root fabric_exec call.');
+      'Input changed or Main compacted. Recheck the final brief in a new root fabric_exec call.');
   }
 
   function preflight(name, args, call) {
@@ -348,7 +354,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       // Only a verified send reaches here. Keep its receipt, never its obsolete answer.
       const stale = inputChanged(root, call.extensionContext);
       const { status, text, replyIssue } = stale
-        ? { status: 'BLOCKED', replyIssue: 'superseded', text: 'Input changed after dispatch. Recheck the current request.' }
+        ? { status: 'BLOCKED', replyIssue: 'superseded', text: 'Input changed or Main compacted after dispatch. Recheck the current request.' }
         : result;
       const receipt = { task, revision, run, operation, status, ...(replyIssue ? { replyIssue } : {}),
         ...(stale ? { stale: true } : {}), requests: structuredClone(turn.requests) };

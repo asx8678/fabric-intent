@@ -8,6 +8,8 @@ import { SUPPORTED_PI_VERSIONS } from '../skills/fabric-intent/pi/worker-policy.
 
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major !== 26 || minor < 2) throw Error('Release tests require Node 26.2+ (26.x) with test tags.');
+if (!process.allowedNodeEnvironmentFlags.has('--test-forbid-only'))
+  throw Error('This Node build lacks --test-forbid-only. Use a newer 26.x release.');
 const input = process.env.FABRIC_BOOTSTRAP;
 if (!input || !isAbsolute(input)) throw Error('Set FABRIC_BOOTSTRAP to the absolute path of pi-fabric/dist/extension-bootstrap.js.');
 const bootstrap = realpathSync(input);
@@ -22,8 +24,9 @@ function requireVersion(name, versions, file = findPackageJSON(name, import.meta
 requireVersion('pi-fabric', ['0.154.3'], join(fabric, 'package.json'));
 const piVersion = requireVersion('@earendil-works/pi-coding-agent', SUPPORTED_PI_VERSIONS);
 requireVersion('@earendil-works/pi-ai', [piVersion]);
+requireVersion('@earendil-works/pi-tui', [piVersion]);
 requireVersion('gdp-wired', ['0.75.0']);
-console.log(`Testing Intent workers with Pi ${piVersion} and matching pi-ai.`);
+console.log(`Testing Intent workers with Pi ${piVersion} and matching pi-ai and pi-tui.`);
 
 const root = resolve(import.meta.dirname, '..');
 const home = mkdtempSync(join(realpathSync(tmpdir()), 'intent-host-'));

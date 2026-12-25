@@ -62,8 +62,9 @@ Update only what needs to change, including dependent examples, diagrams and che
 
 ## Choose your approach
 
-Use a direct answer when sufficient. Otherwise choose the simplest approach
-that meets the whole goal. Invent tools, experiments, roles or meshes as needed.
+Main chooses the method, order, tools and degree of parallelism. Use a direct
+answer when sufficient. Invent, combine or revise experiments, workflows,
+roles and meshes as needed. No preset sequence or reviewer count is required.
 Compare alternatives, test competing explanations and look for overlooked
 failure modes. Reuse current evidence. Investigate only to inform a decision,
 resolve relevant uncertainty or meet a required check.
@@ -116,8 +117,10 @@ analysis, review, debugging, fixes, refactoring, migrations and workflow changes
 Follow [verification](references/verification.md). Before changing behavior,
 derive falsifiable laws independently. Require nonempty matching checked proofs
 on the final revision and independent checks of each affected consumer.
-Challenge checks with a plausible defect and valid control. A model proof alone
-cannot establish implementation behavior. Use only trusted authorized bindings.
+Challenge checks with a plausible defect and valid control. Use a trusted
+local binding. For the [JavaScript gate](references/verification.md#engineering-receipts),
+require an engineering plan and its live GDP receipt for acceptance and dispatch.
+Never downgrade to a plain comparison when a proof is required.
 Never install dependencies automatically. Missing, blocked or inconclusive
 required proof leaves dependent acceptance on HOLD. Continue independent work
 and report demonstrated defects.

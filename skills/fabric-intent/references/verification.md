@@ -84,7 +84,7 @@ function checkCap(name, fits) {
   return { cap, laws, steps, verdict: proveSteps(cap, laws, steps, { from: 'any' }) };
 }
 
-const { verdict: ok } = checkCap('monthly_cap', (total, limit) => total.atMost(limit));
+const { verdict: ok, cap, laws, steps } = checkCap('monthly_cap', (total, limit) => total.atMost(limit));
 if (ok.checked !== true || ok.proven !== true || ok.assumes) throw Error('Unproved cap');
 
 // A failed induction step alone is not a reachable defect. Replay 0 → 8 → exact fit.
@@ -166,8 +166,9 @@ Do not substitute a different proof obligation or weaken a claim to obtain a pas
 
 ## Host gates and proof accounting
 
-This skill supplies no host gate. If one is required, inspect its live contract
-and permissions. Never enable or replace it yourself. A missing binding leaves
+The engineering gate below verifies proofs inside the calling process. The
+host owns permissions, task classification and source provenance. Inspect any
+required host gate and never replace it yourself. A missing binding leaves
 the dependent operation on HOLD; continue independent permitted checks.
 Admission is not confirmation of delivery. Reconcile uncertain effects by
 operation ID before any retry.
@@ -186,8 +187,9 @@ and omit the total. Use `unknown` for a real run with no backend attribution.
 ## Portable JavaScript
 
 Import `evaluate` and `guarded` from the trusted [decision module](../pi/decision.mjs).
-They compare supplied evidence, not its provenance. They cannot replace GDP
-proofs, host gates, or service-side authorization and deduplication.
+The host must establish observation provenance and authorize effects separately.
+Use the [engineering contract](#engineering-receipts) for all substantive engineering.
+Ordinary comparisons keep the original two-argument API.
 
 - Before checking, set `pin = JSON.stringify(plan)` for a plan containing
   `{operation,contract,revision,mode,requirements,checks}`. Use a stable operation
@@ -196,7 +198,8 @@ proofs, host gates, or service-side authorization and deduplication.
 - Call `evaluate(plan, rows)` on reconciled evidence. Each row needs
   `{operation,contract,revision,rid,id,source,ref,status,actual}`. Use unique
   references, canonical nonempty strings and `status: "observed"` only after
-  verifying provenance, terminal results and required proofs. Gaps or conflicts
+  verifying provenance and terminal results. Reserve `gdp-wired` for the
+  proof channel. It cannot supply a consumer observation. Gaps or conflicts
   mean HOLD. With complete evidence any mismatch yields REVISE; otherwise
   ACCEPT applies to the comparison alone.
 - `await guarded(pin, io)` rejects malformed JSON or a structurally invalid plan with
@@ -227,3 +230,46 @@ proofs, host gates, or service-side authorization and deduplication.
 The result is `{action: "dispatch",status,reason,effect,reconcileRequired,result?}`.
 Check `effect` separately from `status`. Dispatch exceptions return HOLD with
 `reconcileRequired: true`. Confirm delivery independently.
+
+### Engineering receipts
+
+The trusted caller sets `engineering: true` on the plan and on `io` before
+dispatch. Keep that policy outside model-supplied data. Pin the complete plan
+before observing results. Use pure, deterministic rules from a trusted project.
+The [adapter](../pi/gdp.mjs) loads the local npm package from the working
+directory only when `runProofs` is called. It never installs dependencies.
+
+For example, given an independently defined `cap`, `laws` and `steps` as in the
+monthly cap example, and a plan covering the actual consumer, run this in
+the same Node process as the host. Import paths below start at the skill root.
+
+```js
+import { proofSpec, runProofs, evaluate, guarded } from './pi/decision.mjs';
+
+const jobs = [{ id: 'cap', method: 'proveSteps', args: [cap, laws, steps, { from: 'any' }] }];
+const plan = { ...consumerPlan, engineering: true, proofs: jobs.map(proofSpec) };
+const pin = JSON.stringify(plan);
+const receipt = await runProofs(pin, jobs);
+const verdict = evaluate(plan, observedRows, receipt);
+// Only for separately authorized execution. Each live snapshot must include
+// the original receipt while its revision, scope and assumptions still hold.
+if (verdict === 'ACCEPT' && authorizedToDispatch) {
+  io.engineering = true;
+  const result = await guarded(pin, io);
+  // Inspect result.effect and result.reconcileRequired before any retry.
+}
+```
+
+Supply the same receipt object in `io.current()` and optional `io.inspect()`.
+Withdraw it on invalidation. Copies, JSON labels, missing laws, changed jobs
+and receipts from another plan or process leave the operation on HOLD.
+Recheck after a revision change. A proof alone cannot replace missing rows.
+
+The adapter supports JSON-compatible compiled obligations for `proveDecision`,
+`proveRule`, `proveSteps` and `proveLeadsTo`. It checks reported vacuity,
+rejects assumptions and incomplete translations, and requires checked proofs.
+Independently check reachability and the connection to real consumers. For
+other methods use the trusted local GDP binding and its verified contract.
+Never substitute an easier law. Each adapter invocation records actual proof
+calls in `telemetry.executions`. The SDK does not identify the backend, so
+these entries use `unknown`. Deduplicate receipts by execution ID.

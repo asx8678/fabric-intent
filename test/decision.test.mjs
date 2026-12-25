@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluate, guarded, hasText, isThenable, ownsClaim } from '../pi/decision.mjs';
+import { evaluate, guarded, hasText, isThenable, ownsClaim, proofSpec, runProofs } from '../pi/decision.mjs';
 
 const target = { operation: 'export', contract: 'march', revision: '1' };
 const check = { rid: 'orders', id: 'csv', source: 'file' };
@@ -141,7 +141,7 @@ function fixture(mode, version = 1) {
 }
 
 for (const [mode, expected] of [['local', ['dispatch']], ['shared', ['get', 'put', 'get', 'shared']]]) {
-  test(`${mode}: inspection and live verdicts at every resource boundary`, async () => {
+  test(`${mode}: inspection and live verdicts at every resource boundary`, { tags: [`dispatch-${mode}`] }, async () => {
     const verdicts = ['ACCEPT', 'REVISE', 'HOLD'];
     // Columns: current() accepts, disagrees, or has incomplete evidence.
     const matrix = [
@@ -248,7 +248,7 @@ test('only open versions with a safe successor can start a claim', async () => {
   assert.deepEqual(received, { ...target, key: 'fi/operations/export', owner: 'writer', version: Number.MAX_SAFE_INTEGER });
 });
 
-test('a stale CAS receipt or a changed claim prevents shared dispatch', async () => {
+test('a stale CAS receipt or a changed claim prevents shared dispatch', { tags: ['shared-claim'] }, async () => {
   for (const stage of ['put', 'readback']) {
     for (const field of ['owner', 'version']) {
       const { pin, io, calls } = fixture('shared');
@@ -280,7 +280,7 @@ test('admission and delivery are separate for local and shared dispatch', async 
   assertOutcome(await guarded(pin, io), 'HOLD', 'unknown');
 });
 
-test('failures require reconciliation only once a write or dispatch has started', async () => {
+test('failures require reconciliation only once a write or dispatch has started', { tags: ['reconcile'] }, async () => {
   const fail = async () => { throw new Error('lost reply'); };
   const local = fixture('local');
   local.io.dispatch = fail;
@@ -302,5 +302,94 @@ test('failures require reconciliation only once a write or dispatch has started'
     if (stage === 'dispatch') io.dispatchIfCurrent = fail;
     assertOutcome(await guarded(pin, io), 'HOLD', effect, reason);
     assert.ok(!calls.includes('shared'));
+  }
+});
+
+test('engineering cannot use an ordinary row, copied verdict or downgraded plan as proof', { tags: ['proof-gate'] }, async () => {
+  const labelled = { ...plan, checks: [{ ...plan.checks[0], source: 'gdp-wired' }] };
+  assert.equal(evaluate(labelled, [{ ...row, source: 'gdp-wired' }]), 'HOLD');
+  for (const mode of ['local', 'shared']) {
+    const { pin, io, calls, live } = fixture(mode);
+    io.engineering = true;
+    assert.equal((await guarded(pin, io)).status, 'HOLD');
+    for (const proofs of [undefined, [], [{}]]) {
+      const target = { ...plan, mode, engineering: true, proofs };
+      live.pin = JSON.stringify(target);
+      live.receipt = { status: 'PROVEN', checked: true, proven: true };
+      assert.equal(evaluate(target, live.rows, live.receipt), 'HOLD');
+      assert.equal((await guarded(live.pin, io)).status, 'HOLD');
+    }
+    assert.deepEqual(calls, []);
+  }
+});
+
+const gdp = await import('gdp-wired').catch(e => { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; });
+test('real GDP receipts bind all law bodies to the exact revision and every dispatch boundary', {
+  tags: ['gdp-binding'], skip: gdp ? false : 'HOLD: local GDP-wired required',
+}, async () => {
+  const rule = gdp.rule('counter').inputs({ delta: gdp.nat }).state({ n: 0 }).step(x => ({ n: x.n.plus(x.delta) }));
+  const step = (strict = false) => ({ id: 'increase', method: 'proveSteps', args: [rule, [],
+    [rule.stepLaw('monotone', (x, y) => strict ? y.n.gt(x.n) : y.n.atLeast(x.n))], { from: 'any' }] });
+  const decision = gdp.rule('request').inputs({ n: gdp.nat }).decide('zero', () => [], x => x.n.atLeast(0));
+  const jobs = [step(), { id: 'domain', method: 'proveDecision', args: [decision] }];
+  const engineering = { ...plan, engineering: true, proofs: jobs.map(proofSpec) };
+  const pin = JSON.stringify(engineering);
+  const receipt = await runProofs(pin, jobs);
+  assert.equal(receipt.status, 'PROVEN', receipt.reason);
+  assert.equal(receipt.telemetry.runs, 2);
+  assert.equal(new Set(receipt.telemetry.executions.map(x => x.id)).size, 2);
+  assert(receipt.telemetry.executions.every(x => x.backend === 'unknown' && x.outcome === 'proved'));
+  assert.equal(evaluate(engineering, [row], receipt), 'ACCEPT');
+  assert.equal(evaluate(engineering, [row], structuredClone(receipt)), 'HOLD');
+  assert.equal(evaluate(engineering, [], receipt), 'HOLD');
+  assert.equal(evaluate(engineering, [{ ...row, actual: '41' }], receipt), 'REVISE');
+  assert.equal(evaluate({ ...engineering, revision: '2' }, [{ ...row, revision: '2' }], receipt), 'HOLD');
+  for (const bad of [[], [step()], [step(), step()], [step(true), jobs[1]]]) {
+    assert.equal((await runProofs(pin, bad)).status, 'HOLD');
+  }
+  const bad = [step(true)];
+  const failing = runProofs(JSON.stringify({ ...engineering, proofs: bad.map(proofSpec) }), bad);
+  bad.length = 0; // Mutating the caller's array during an import cannot erase a required check.
+  const rejected = await failing;
+  assert.equal(rejected.status, 'HOLD');
+  assert.equal(rejected.telemetry.executions[0].outcome, 'unproved');
+  const vacuous = { ...step(), args: [rule, [], [
+    rule.stepLaw('impossible', (x, y) => y.n.lt(0), x => x.delta.lt(0))]] };
+  const unreachable = decision.rule.decide('impossible', x => x.n.lt(0), x => x.n.gt(0));
+  for (const job of [vacuous, { ...jobs[1], args: [unreachable] }]) {
+    const empty = await runProofs(JSON.stringify({ ...engineering, proofs: [proofSpec(job)] }), [job]);
+    assert.equal(empty.status, 'HOLD');
+    assert.equal(empty.telemetry.runs, 0);
+  }
+  const substituted = { ...decision, steps: { rule, law: step().args[2][0] } };
+  assert.equal((await runProofs(pin, [step(), { ...jobs[1], args: [substituted] }])).status, 'HOLD');
+  // Both versions satisfy the law. A proof of the second cannot certify the first.
+  let reads = 0;
+  const changing = gdp.rule('changing').state({ n: 0 }).step(x => ({ n: ++reads <= 2 ? x.n : x.n.plus(1) }));
+  const drift = { ...step(), args: [changing, [], [
+    changing.stepLaw('nondecreasing', (x, y) => y.n.atLeast(x.n))], { from: 'any' }] };
+  assert.equal((await runProofs(JSON.stringify({ ...engineering, proofs: [proofSpec(drift)] }), [drift])).status, 'HOLD');
+  const laws = [rule.law('nonnegative', x => x.n.atLeast(0))];
+  const progress = rule.leadsTo('leave_zero', { from: x => x.n.eq(0), to: x => x.n.gt(0),
+    rank: x => x.n.plus(1), helpful: () => ({ delta: 1 }) });
+  const other = [{ id: 'state', method: 'proveRule', args: [rule, laws] },
+    { id: 'progress', method: 'proveLeadsTo', args: [rule, laws, progress] }];
+  const more = { ...engineering, proofs: other.map(proofSpec) };
+  assert.equal(evaluate(more, [row], await runProofs(JSON.stringify(more), other)), 'ACCEPT');
+  for (const mode of ['local', 'shared']) {
+    const currentPin = JSON.stringify({ ...engineering, mode });
+    const confirmed = await runProofs(currentPin, jobs);
+    const good = fixture(mode);
+    Object.assign(good.live, { pin: currentPin, receipt: confirmed });
+    assert.equal((await guarded(currentPin, good.io)).effect, 'committed');
+    const { io, calls, live } = fixture(mode);
+    Object.assign(live, { pin: currentPin, receipt: confirmed });
+    io.engineering = true;
+    io.inspect = async () => ({ ...live });
+    io.current = () => ({ ...live, receipt: mode === 'shared' && calls.length < 2 ? live.receipt : undefined });
+    const result = await guarded(live.pin, io);
+    assert.equal(result.status, 'HOLD');
+    assert.equal(result.reconcileRequired, mode === 'shared');
+    assert.deepEqual(calls, mode === 'shared' ? ['get', 'put'] : []);
   }
 });

@@ -1,3 +1,6 @@
+import { proofMatches } from './gdp.mjs';
+export { proofSpec, runProofs } from './gdp.mjs';
+
 function hasText(x) {
   return typeof x === "string" && /[^\s\p{Cc}\p{Cf}]/u.test(x);
 }
@@ -18,6 +21,8 @@ function indexChecks(c) {
   if (!c || ![c.operation, c.contract, c.revision].every(hasText) ||
       !["local", "shared"].includes(c.mode) || !denseTexts(c.requirements) ||
       !Array.isArray(c.checks)) return null;
+  if (c.engineering !== undefined && typeof c.engineering !== "boolean") return null;
+  if (c.engineering ? !Array.isArray(c.proofs) || !c.proofs.length : c.proofs !== undefined) return null;
   const required = new Set(c.requirements), covered = new Set(), checks = new Map();
   if (required.size !== c.requirements.length) return null;
   for (let i = 0; i < c.checks.length; i++) {
@@ -25,7 +30,7 @@ function indexChecks(c) {
     const check = c.checks[i];
     if (!hasText(check?.rid) || !required.has(check.rid) ||
         ![check.id, check.source, check.expected].every(hasText) ||
-        checks.has(check.id)) return null;
+        check.source.trim().toLowerCase() === "gdp-wired" || checks.has(check.id)) return null;
     covered.add(check.rid);
     checks.set(check.id, check);
   }
@@ -52,8 +57,12 @@ function compareRows(c, checks, rows) {
   return verdict;
 }
 
-function evaluate(c, rows) {
+function evaluate(c, rows, receipt) {
   const checks = indexChecks(c);
+  if (checks && c.engineering) {
+    try { if (!proofMatches(receipt, JSON.stringify(c))) return "HOLD"; }
+    catch { return "HOLD"; }
+  }
   return checks ? compareRows(c, checks, rows) : "HOLD";
 }
 
@@ -82,6 +91,7 @@ async function guarded(pin, io) {
   try { c = JSON.parse(pin); } catch { return hold("invalid pin"); }
   const checks = indexChecks(c);
   if (!checks) return hold("invalid pin");
+  if (io?.engineering === true && !c.engineering) return hold("engineering proof required");
   const shared = c.mode === "shared";
   if (shared && !/^[a-zA-Z0-9_-]+$/.test(c.operation)) return hold("coordination");
   if (typeof (shared ? io?.dispatchIfCurrent : io?.dispatch) !== "function") return hold("missing binding");
@@ -92,6 +102,7 @@ async function guarded(pin, io) {
       Promise.resolve(live).catch(() => {});
       return "HOLD";
     }
+    if ((c.engineering || live?.engineering === true) && !proofMatches(live?.receipt, pin)) return "HOLD";
     return live?.pin === pin && live.authorized === true && live.prior === "clear" &&
       (!shared || live.coordinate === true) ? compareRows(c, checks, live.rows) : "HOLD";
   };
