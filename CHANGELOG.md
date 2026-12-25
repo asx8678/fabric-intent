@@ -2,6 +2,12 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.1.0] - 2026-12-25
+
+- Add optional, session-scoped Pi reviewers for DeepSeek Flash and Gemini Neon. Main can reuse conversations, answer questions and run independent reviews in the background with native Pi compaction and Fabric cancellation.
+- Require explicit interactive consent and check the live Pi model scope, task limits, exact route and effort before each request. Reviewers have no tools. Main applies changes and verifies results.
+- Require Pi Fabric for Intent work. See [Adaptive workers](skills/fabric-intent/references/workers.md) for installation, supported host versions, limits and offline tests.
+
 ## [6.0.4] - 2026-12-24
 
 - Keep the full objective and require evidence for each requirement. Stop when the outcome and required checks are satisfied.

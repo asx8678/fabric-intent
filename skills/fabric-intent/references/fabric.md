@@ -65,25 +65,19 @@ Choose any permitted combination of direct work, agents, workflows or mesh.
 A user-only workflow needs its own explicit invocation. You may suggest it.
 Never load or reproduce it to bypass that boundary. Respect resource budgets.
 
-For a required Pi model, check the canonical `provider/id` against the exact
-`key` in `agents.models({runner:"pi", model})` before launch. On supported Pi
-runners (`pi` or `pi-durable`), use that key with `modelMatch:"exact"` and the
-requested `thinking` in `agents.run` or `agents.spawn`. If unsupported, report
-the gap and skip that launch. Never silently substitute. At completion verify
-the same run's observed `model` and effective effort. A launch label alone
-cannot establish either. Report drift or clamping and enforce disclosure
-limits separately.
+For model delegation use [Adaptive workers](workers.md). `agents.models` is
+availability, **not** Main's explicit Pi scope. `modelMatch:"exact"` constrains
+selection, not actual dispatch. Neither a launch label nor post-run attribution
+protects a prompt. Never fall back to `agents.run`, `spawn`, actors, delegated
+workflows, nested models or external CLIs when the guarded path is unavailable.
 
-Give each worker the goal, current scope, exclusions, inputs, stop conditions
-and only the access it needs. For file-only Pi reviews, limit tools and use
-`readOnly:true`, `shell:"deny"`, `recursive:false`, `worktree:false`,
-`extensions:false`. Check whether
-even the launch persists data. Let independent reviewers reach their own
-conclusions. Resolve disagreement with a distinguishing observation.
-Keep an owner for each effect. Delegate writes only when workers can receive
-stops and recheck authority at the moment of action. Keep private data out of
-shared state. A shared claim needs an authorized conditional store and service
-admission. Never downgrade a shared operation to an uncoordinated local retry.
+Share only authorized, relevant text. Reviewers cannot read files or perform
+edits. Main can supply a permitted excerpt, inspect a proposed patch, apply it
+through the ordinary authorized path and verify the resulting checkout. Use
+fresh conversations for independent views. Keep one owner for each effect and
+private data out of shared state. A shared claim needs an authorized conditional
+store and service admission. Never downgrade a shared operation to an
+uncoordinated local retry.
 
 ## Long jobs and recovery
 

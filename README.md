@@ -86,6 +86,18 @@ For substantive engineering, Fabric Intent requires both a local GDP-wired proof
 
 The skill guides the agent. Only the host or service can enforce permissions. The portable [JavaScript module](pi/decision.mjs) provides `evaluate` to compare evidence and `guarded` to check a proposed operation before dispatch. An `ACCEPT` verdict is not permission to act.
 
+### Optional session reviewers
+
+To try this checkout without replacing an installed copy, start a trusted Pi TUI with only this skill for that run:
+
+```sh
+pi --no-skills --skill ./skills/fabric-intent -e ./skills/fabric-intent/pi/workers.ts
+```
+
+Select an explicit subset in `/scoped-models`, run `/intent-workers enable`, and confirm the list. For a narrower grant, use `/intent-workers enable parser deepseek/deepseek-flash max` instead: only task `parser` on that exact route is eligible. `/intent-workers status` shows eligible routes and outstanding work. `/intent-workers refresh` replaces the grant and conversations. `/intent-workers disable` revokes it. Loading the extension alone does not grant permission or activate the skill.
+
+[Adaptive workers](skills/fabric-intent/references/workers.md) currently support **tool-free** DeepSeek Flash and Gemini Neon reviews on stock Pi 1.11.0 with Pi Fabric 0.154.3. They reuse in-memory conversations until the owning session ends. Main controls tasks, edits and verification. This guards Intent’s reviewer path, not arbitrary shell commands, other extensions or every model call in the host. Read the host requirements before enabling.
+
 <details>
 <summary>Try the three verdicts in Node.js</summary>
 
@@ -150,7 +162,7 @@ bunx skills update fabric-intent -g -y
 
 For a manual install, copy the entire [fabric-intent folder](skills/fabric-intent/) into your host’s skills directory, such as `~/.agents/skills/`.
 
-In Pi, run `/reload` and then `/skill:fabric-intent version`. This release reports `Fabric Intent v6.0.4`.
+In Pi, run `/reload` and then `/skill:fabric-intent version`. This release reports `Fabric Intent v6.1.0`.
 
 </details>
 

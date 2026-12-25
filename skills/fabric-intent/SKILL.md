@@ -4,21 +4,25 @@ description: >-
   Use only on explicit host selection, /skill:fabric-intent, $fabric-intent,
   @fabric-intent or "use Fabric Intent" and related follow-ups. Ignore mentions,
   quotes and examples alone. Clarify intent, advise, write a handoff or deliver
-  verified work. Substantive engineering requires local GDP-wired.
+  verified work. Requires Pi Fabric. Substantive engineering also requires
+  local GDP-wired.
 license: MIT
 metadata:
-  version: "6.0.4"
+  version: "6.1.0"
 ---
 
-# Fabric Intent v6.0.4
+# Fabric Intent v6.1.0
 
 Activate only on explicit host selection, `/skill:fabric-intent`,
 `$fabric-intent`, `@fabric-intent` or "use Fabric Intent". Ignore mentions,
 quotations and examples. Continue related follow-ups until deselected or the
 goal changes. Skip activation announcements. For a version-only
-request return exactly `Fabric Intent v6.0.4` from the loaded skill, or
+request return exactly `Fabric Intent v6.1.0` from the loaded skill, or
 `Fabric Intent version unknown` if unavailable. No probes, extra text or change
 to pending work.
+
+**Pi Fabric is required.** If `fabric_exec` is unavailable, stop and ask the
+user to install or enable Pi Fabric. Do not fall back to native host tools.
 
 ## Understand the intent
 
@@ -62,13 +66,13 @@ After an unexpected result, inspect the actual state and use what you learn
 before retrying. If the same approach fails twice, change strategy materially
 or report the precise blocker. Do not alternate between failed approaches.
 
-Use known capabilities directly. Discover unfamiliar ones on demand. With Pi
-Fabric, compose authorized operations in `fabric_exec` using the active kernel.
+Use known capabilities directly. Discover unfamiliar ones on demand. Compose
+authorized operations in `fabric_exec` using the active kernel.
 Prefer functions and data local to one execution. Test invented helpers against
 a known success and a revealing failure before relying on them. Persist only
 authorized deliverables or explicitly permitted reusable work. Consult
-[Fabric capabilities](references/fabric.md) when useful. Without Fabric, use
-the available host tools. Respect user-only workflows and resource limits.
+[Fabric capabilities](references/fabric.md) when useful. Respect user-only
+workflows and resource limits.
 
 For complex work or a new dynamic workflow, show the route once known, before
 dependent actions when possible. Prefer a compact Mermaid diagram or use a
@@ -78,6 +82,17 @@ actual progress. Update the route on material changes, explaining why and
 which results still hold. Use safe labels without private data. A diagram
 grants no authority. Honor format and visual preferences. Skip ceremony for
 simple tasks.
+
+## Adaptive workers
+
+During authorized Intent work, choose whether delegation improves the result.
+Use only [scoped workers](references/workers.md) with a current human grant
+and verified enforcement of the originating Pi scope on every request. Create,
+reuse or retire conversations as appropriate. Never change Main's model, widen
+permissions or substitute an unguarded route. A grant does not activate Intent
+or authorize data sharing, spending or edits. Main answers questions, applies
+changes and independently verifies results. Without enforcement, keep optional
+work on Main and report required delegation as blocked.
 
 ## Keep the evidence independent
 

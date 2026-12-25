@@ -1,0 +1,90 @@
+// Session-private capability state. Never round-trip a grant through Main, a worker or a transcript.
+export class Refusal extends Error {}
+export function requireWorker(condition, reason) {
+  if (!condition) throw new Refusal(reason);
+}
+
+export const keyOf = model => `${model.provider}/${model.id}`;
+const valid = s => typeof s === 'string' && s.length > 0 && s.trim() === s && !/[\s\x00-\x1f]/u.test(s);
+const levels = new Set(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
+
+function snapshot(ctx) {
+  const scope = ctx.scopedModels;
+  requireWorker(Array.isArray(scope) && scope.length, 'Select an explicit subset in /scoped-models; empty or all is not a worker grant.');
+  const entries = new Map();
+  for (const item of scope) {
+    const m = item?.model;
+    requireWorker(valid(m?.provider) && !m.provider.includes('/') && valid(m.id) &&
+      (item.thinkingLevel === undefined || levels.has(item.thinkingLevel)) && !entries.has(keyOf(m)), 'Invalid or ambiguous Pi scope.');
+    entries.set(keyOf(m), item);
+  }
+  return { scope, entries };
+}
+
+export function capture(ctx, catalog, limits = []) {
+  const [task, model, thinking] = limits;
+  requireWorker(limits.length <= 3 && (task === undefined || id.test(task)),
+    'Use enable [task [provider/id [effort]]].');
+  const { scope, entries } = snapshot(ctx);
+  const choices = catalog(ctx).flatMap(route => {
+    const item = entries.get(route.key);
+    if (!item || (model && route.key !== model) || item.model.api !== route.model.api || item.model.baseUrl !== route.model.baseUrl) return [];
+    const efforts = route.efforts.filter(e => (!thinking || thinking === e) &&
+      (item.thinkingLevel === undefined || item.thinkingLevel === e));
+    return efforts.length ? [{ ...route, efforts, entry: item, pin: item.thinkingLevel }] : [];
+  });
+  requireWorker(choices.length, 'No supported exact model and effort in live Pi scope.');
+  const root = ctx.sessionManager.getSessionId();
+  requireWorker(valid(root) && ctx.cwd && ctx.modelRegistry, 'Missing root session identity.');
+  return { scope, choices, task, model, thinking, owner: ctx.sessionManager, root, registry: ctx.modelRegistry, cwd: ctx.cwd };
+}
+
+export function liveChoices(grant, ctx, catalog) {
+  requireWorker(grant && grant.owner === ctx.sessionManager && grant.registry === ctx.modelRegistry &&
+    grant.root === ctx.sessionManager.getSessionId() && grant.cwd === ctx.cwd, 'Worker grant is not for this root.');
+  const { entries } = snapshot(ctx);
+  const available = catalog(ctx);
+  // In Pi 1.11 persisted defaults can append entries. Removal, repinning or rebuilding an
+  // entry loses its provenance. Never revive it if a later snapshot looks identical.
+  grant.choices = grant.choices.filter(c => {
+    const current = entries.get(c.key);
+    return current === c.entry && current.thinkingLevel === c.pin &&
+      current.model.api === c.model.api && current.model.baseUrl === c.model.baseUrl;
+  });
+  return grant.choices.flatMap(c => {
+    const now = available.find(r => r.key === c.key);
+    const efforts = c.efforts.filter(e => now?.efforts.includes(e));
+    return efforts.length ? [{ ...c, efforts }] : [];
+  });
+}
+
+export function authorized(choices, request, task) {
+  requireWorker(task === undefined || task === request.task, 'Task outside the current grant.');
+  const route = choices.find(c => c.key === request.model);
+  requireWorker(route?.efforts.includes(request.thinking), 'Model or effort no longer authorized. Check /intent-workers status.');
+  return route;
+}
+
+export const identifier = '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$';
+const id = new RegExp(identifier);
+export function checkAssignment(args, worker) {
+  for (const field of ['worker', 'boundary', 'operation', 'task', 'revision']) {
+    requireWorker(typeof args[field] === 'string' && id.test(args[field]), `Invalid ${field}.`);
+  }
+  requireWorker(typeof args.prompt === 'string' && args.prompt.trim() && args.prompt.length <= 32000, 'Expected a bounded text assignment.');
+  requireWorker(!worker?.active && !worker?.uncertain && !worker?.retiring, 'Worker busy or quarantined. Reconcile first.');
+  if (!worker) {
+    requireWorker(args.replyTo === undefined, 'Conversation no longer exists.');
+    return;
+  }
+  requireWorker(worker.boundary === args.boundary, 'Use a fresh conversation for a different disclosure boundary.');
+  requireWorker(worker.model === args.model && worker.thinking === args.thinking, 'Start fresh for a different model or effort.');
+  requireWorker(worker.last && args.replyTo === worker.last.run, 'A continuation must name the latest run.');
+  requireWorker(worker.last.status === 'READY_FOR_REVIEW' || worker.last.task === args.task, 'Resolve the outstanding question or retire the worker first.');
+}
+
+// The model can provide evidence, not a trusted completion transition.
+export function outcome(text) {
+  const match = /^(QUESTION|BLOCKED|READY_FOR_REVIEW)\s*:\s*([\s\S]+)$/u.exec(text.trim());
+  return match ? { status: match[1], text: match[2] } : { status: 'BLOCKED', text: 'Unexpected worker response format. Review before continuing.' };
+}
