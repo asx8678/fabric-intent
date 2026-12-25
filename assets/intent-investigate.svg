@@ -1,218 +1,105 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="still" width="840" height="408" viewBox="0 0 840 408" role="img" aria-labelledby="title desc">
-  <title id="title">Fabric Intent — Which March order is missing?</title>
-  <desc id="desc">The agent compares the report’s 42 order IDs with the 41 in the CSV. An empty slot marks order 31. Neither file changes. The lists alone don’t explain the omission.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" id="still" width="800" height="340" viewBox="0 0 800 340" role="img" aria-labelledby="title desc">
+  <title id="title">Fabric Intent — Investigate: order 31 is missing from the CSV</title>
+  <desc id="desc">Two perforated order tapes aligned by ID show the window from order 29 to order 33. The report has 42 rows and the CSV has 41. An inspection loupe scans to ID 31 and reveals an empty slot. Read-only comparison: order 31 is missing and no files changed. This shows the gap, not its cause. The still state shows the loupe focused on 31.</desc>
   <defs>
-    <linearGradient id="art-signal" x2="0" y2="1">
-      <stop stop-color="#23515a"/><stop offset="1" stop-color="#10333e"/>
-    </linearGradient>
-    <g id="art-block">
-      <path d="M0 0H38L44 6V34H0Z" fill="url(#art-signal)"/>
-      <path d="M0 0h15v2H0Z" fill="#73cbc9" opacity=".6"/>
+    <g id="weave" fill="none" stroke="#95edf2" stroke-width="2.3">
+      <path d="M2 5h15l14 22h15M2 16h8l7-11h29M2 27h15L31 5M31 27l7-11h8"/>
+      <circle cx="24" cy="16" r="3" fill="#95edf2" stroke="none"/>
     </g>
-    <g id="art-gap">
-      <path d="M0 0H38L44 6V34H0Z" fill="#b93920"/>
-      <path d="M0 0h38l6 6H0Z" fill="#ff7952"/>
-    </g>
-    <path id="art-beam-tile" d="M0 0H38L44 6V34H0Z" fill="#67fff0" opacity=".21"/>
-    <radialGradient id="art-bloom">
-      <stop stop-color="#ff5826" stop-opacity=".46"/>
-      <stop offset="1" stop-color="#ff5826" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <style>
-    .art-label, .art-id { font-family: ui-monospace, Menlo, Consolas, monospace; }
-    .art-label { font-size: 23px; fill: #c3e2e9; letter-spacing: 1px; }
-    .art-label-ice { fill: #8bf3ed; font-weight: bold; }
-    .art-label-warn { fill: #fff2a6; font-weight: bold; }
-    .art-dot { fill: #479fa7; opacity: .62; }
-    .art-dot-core { fill: #8bf3ed; }
-    .art-id { font-size: 22px; font-weight: 500; fill: #c7efef; }
-    .art-id-gap { fill: #fff9eb; font-weight: bold; }
-    .art-beam-mid { opacity: 0; }
-    @keyframes art-scan {
-      0%, 3% { transform: translateY(-160px) }
-      35%, 100% { transform: none }
-    }
-    @keyframes art-notch {
-      0%, 32% { opacity: 1 }
-      35%, 100% { opacity: 0 }
-    }
-    @keyframes art-lock {
-      0%, 34%, 100% { opacity: .08 }
-      37.5%, 93.75% { opacity: 1 }
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      #still:not(:target) .art-beam { animation: art-scan 8s steps(4, end) infinite; }
-      #still:not(:target) .art-beam-mid { animation: art-notch 8s linear infinite; }
-      #still:not(:target) :is(.art-slot-missing, .art-lock-bloom, .art-lock-brackets) { animation: art-lock 8s ease-out infinite; }
-    }
-  </style>
-  <defs>
-    <radialGradient id="glass" cx="75%" cy="55%" r="74%">
-      <stop stop-color="#11282f"/><stop offset=".53" stop-color="#091418"/><stop offset="1" stop-color="#070b0d"/>
-    </radialGradient>
-    <pattern id="registration" x="4" y="7" width="32" height="32" patternUnits="userSpaceOnUse">
-      <circle cx="1" cy="1" r=".95" fill="#a1eceb" opacity=".19"/>
+    <pattern id="perf" width="24" height="8" patternUnits="userSpaceOnUse">
+      <rect x="8" y="2" width="8" height="4" rx="2" fill="#060c10"/>
     </pattern>
+    <g id="tape">
+      <rect width="596" height="60" rx="5" fill="#10272e" stroke="#38616b"/>
+      <rect x="10" width="576" height="8" fill="url(#perf)"/>
+      <rect x="10" width="576" height="8" transform="translate(0 52)" fill="url(#perf)"/>
+      <path d="M136 13v34m108-34v34m108-34v34m108-34v34" stroke="#38616b"/>
+    </g>
+    <g id="neighbors" class="mono" font-size="30" text-anchor="middle" fill="#e0fbff">
+      <text x="82" y="40">29</text>
+      <text x="190" y="40">30</text>
+      <text x="406" y="40">32</text>
+      <text x="514" y="40">33</text>
+    </g>
+    <radialGradient id="lens" cx="35%" cy="30%" r="72%">
+      <stop offset="0" stop-color="#95edf2" stop-opacity=".22"/>
+      <stop offset=".55" stop-color="#95edf2" stop-opacity=".07"/>
+      <stop offset="1" stop-color="#95edf2" stop-opacity=".02"/>
+    </radialGradient>
   </defs>
-  <rect width="840" height="408" fill="url(#glass)"/>
-  <rect width="840" height="408" fill="url(#registration)"/>
-  <!-- Mark and custom lettering. -->
-  <g aria-label="Fabric Intent" transform="translate(39 26)">
-    <path fill="#abfaf3" d="M0 0H36L31 7H5ZM7 10H28L23 17H12ZM14 20H21L17.5 25Z"/>
-    <path fill="#679ca7" d="M41 0H49L31 25H23Z"/>
-    <g transform="translate(65 4)" fill="none" stroke-width="2.8" stroke-linejoin="bevel">
-      <path stroke="#e2ffff" d="M0 18V1H17M0 9H13 M18 18L28 1H29L39 18M25 13H36 M45 9H59L62 6V4L59 1H45V17H60L63 14V12L60 9H59 M70 18V1H85L88 4V8L85 11H70M79 11L88 18 M96 0V18 M122 1H108L104 5V13L108 17H122"/>
-      <path stroke="#8fe7e4" d="M143 0V18 M152 18V1L170 17V0 M176 1H196M186 1V18 M219 1H202V17H219M202 9H215 M227 18V1L245 17V0 M251 1H271M261 1V18"/>
-    </g>
-  </g>
-  <g fill="#a5cad1" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="18" font-weight="600" letter-spacing="2">
-    <text x="720" y="46" text-anchor="end">READ ONLY</text>
-    <path d="M743 30h10l-6 16h-10z M759 30h10l-6 16h-10z M775 30h10l-6 16h-10z M791 30h10l-6 16h-10z" fill="#31515a"/>
-    <path d="M759 30h10l-6 16h-10z" fill="#fff6b5"/>
-  </g>
-  <path stroke="#45636a" d="M39 70.5H801"/>
-  <path stroke="#8af2ed" stroke-width="2" d="M39 70.5H83 M793 70.5H801"/>
-  <path stroke="#6c9da3" d="M39 377v8h8M793 385h8v-8"/>
   <style>
-    .question { font: 400 48px Arial, Helvetica, sans-serif; letter-spacing: -1.1px; fill: #e4fbff; }
-    .answer { font: 400 38px Arial, Helvetica, sans-serif; letter-spacing: -.4px; }
-    .detail { font: 26px Arial, Helvetica, sans-serif; fill: #b6d0d6; }
-    .checking { opacity: 0; }
-    @media (prefers-reduced-motion: no-preference) {
-      #still:not(:target) .checking { animation: look 8s step-end infinite; }
-      #still:not(:target) .finding { animation: report 8s step-end infinite; }
+    .sans { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+    .mono { font-family: "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Courier New", monospace; }
+    .searching { opacity: 0; }
+    @keyframes scan {
+      0%, 8% { transform: translateX(-216px); }
+      21%, 29% { transform: translateX(-108px); }
+      38%, 86% { transform: translateX(0px); }
+      100% { transform: translateX(-216px); }
     }
-    @keyframes look   { 0%, 93.75% { opacity: 1 } 37.5% { opacity: 0 } }
-    @keyframes report { 0%, 93.75% { opacity: 0 } 37.5% { opacity: 1 } }
+    @keyframes found {
+      0%, 38%, 88%, 100% { opacity: 0; }
+      41%, 85% { opacity: 1; }
+    }
+    @keyframes searching {
+      0%, 35%, 92%, 100% { opacity: 1; }
+      38%, 88% { opacity: 0; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      :root:not(:target) .loupe { animation: scan 12s cubic-bezier(.23,1,.32,1) infinite; }
+      :root:not(:target) .found { animation: found 12s linear infinite; }
+      :root:not(:target) .searching { animation: searching 12s linear infinite; }
+    }
   </style>
-  <text class="question" x="40" y="155">Which order<tspan x="40" dy="54">is missing?</tspan></text>
-  <g class="checking" color="#fff2a6">
-    <path d="M42 271 54 281 42 291Z" fill="currentColor"/>
-    <text class="answer" x="68" y="294" fill="currentColor">Comparing IDs</text>
-    <text class="detail" x="68" y="335">March report and CSV</text>
+
+  <rect width="800" height="340" fill="#060c10"/>
+
+  <use href="#weave" transform="translate(30 24) scale(0.74)"/>
+  <text x="78" y="43" class="sans" font-size="24" font-weight="600" fill="#e0fbff">Fabric Intent</text>
+  <text x="770" y="42" text-anchor="end" class="mono" font-size="16" fill="#a0c0ca" letter-spacing="1.3">01 / INVESTIGATE</text>
+  <line x1="30" y1="62" x2="770" y2="62" stroke="#38616b" stroke-width="1" opacity=".7"/>
+
+  <g class="mono" fill="#a0c0ca" font-size="17" letter-spacing="1.2">
+    <text x="30" y="109">REPORT</text>
+    <text x="30" y="203">CSV</text>
   </g>
-  <g class="finding" color="#ff805e">
-    <path d="M42 271 54 281 42 291Z" fill="currentColor"/>
-    <text class="answer" x="68" y="294" fill="currentColor">Order 31</text>
-    <text class="detail" x="68" y="335">No files changed.</text>
-  </g>
-
-  <text class="art-label" x="448" y="108">REPORT <tspan class="art-label-ice">42</tspan></text>
-  <text class="art-label" x="792" y="108" text-anchor="end">CSV <tspan class="art-label-warn">41</tspan></text>
-  <circle class="art-dot" cx="608" cy="97.5" r="1.6"/>
-  <circle class="art-dot-core" cx="620" cy="97.5" r="1.8"/>
-  <circle class="art-dot" cx="632" cy="97.5" r="1.6"/>
-
-  <g class="art-slot" data-order="01" transform="translate(448 127)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="02" transform="translate(498 127)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="03" transform="translate(548 127)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="04" transform="translate(598 127)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="05" transform="translate(648 127)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="06" transform="translate(698 127)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="07" transform="translate(748 127)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="08" transform="translate(448 167)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="09" transform="translate(498 167)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="10" transform="translate(548 167)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="11" transform="translate(598 167)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="12" transform="translate(648 167)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="13" transform="translate(698 167)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="14" transform="translate(748 167)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="15" transform="translate(448 207)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="16" transform="translate(498 207)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="17" transform="translate(548 207)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="18" transform="translate(598 207)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="19" transform="translate(648 207)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="20" transform="translate(698 207)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="21" transform="translate(748 207)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="22" transform="translate(448 247)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="23" transform="translate(498 247)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="24" transform="translate(548 247)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="25" transform="translate(598 247)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="26" transform="translate(648 247)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="27" transform="translate(698 247)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="28" transform="translate(748 247)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="29" transform="translate(448 287)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="30" transform="translate(498 287)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot art-slot-missing" data-order="31" data-missing="true" transform="translate(548 287)"><use href="#art-gap" xlink:href="#art-gap"/></g>
-  <g class="art-slot" data-order="32" transform="translate(598 287)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="33" transform="translate(648 287)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="34" transform="translate(698 287)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="35" transform="translate(748 287)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="36" transform="translate(448 327)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="37" transform="translate(498 327)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="38" transform="translate(548 327)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="39" transform="translate(598 327)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="40" transform="translate(648 327)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="41" transform="translate(698 327)"><use href="#art-block" xlink:href="#art-block"/></g>
-  <g class="art-slot" data-order="42" transform="translate(748 327)"><use href="#art-block" xlink:href="#art-block"/></g>
-
-  <g transform="translate(448 287)">
-    <g class="art-beam">
-      <use href="#art-beam-tile" xlink:href="#art-beam-tile" x="0"/>
-      <use href="#art-beam-tile" xlink:href="#art-beam-tile" x="50"/>
-      <use class="art-beam-mid" href="#art-beam-tile" xlink:href="#art-beam-tile" x="100"/>
-      <use href="#art-beam-tile" xlink:href="#art-beam-tile" x="150"/>
-      <use href="#art-beam-tile" xlink:href="#art-beam-tile" x="200"/>
-      <use href="#art-beam-tile" xlink:href="#art-beam-tile" x="250"/>
-      <use href="#art-beam-tile" xlink:href="#art-beam-tile" x="300"/>
-    </g>
+  <g class="sans" fill="#e0fbff" font-size="25">
+    <text x="30" y="138">42 rows</text>
+    <text x="30" y="232">41 rows</text>
   </g>
 
-  <g transform="translate(570 304)">
-    <g class="art-lock-bloom">
-      <ellipse rx="52" ry="40" fill="url(#art-bloom)"/>
-    </g>
+  <!-- The ID positions stay fixed. Only the lens and its finding move. -->
+  <g transform="translate(174 86)">
+    <use href="#tape"/>
+    <use href="#neighbors"/>
+    <text x="298" y="40" class="mono" font-size="30" fill="#e0fbff" text-anchor="middle">31</text>
+  </g>
+  <g transform="translate(174 180)">
+    <use href="#tape"/>
+    <use href="#neighbors"/>
+    <rect x="258" y="12" width="80" height="36" rx="4" fill="#060c10" stroke="#38616b" stroke-dasharray="5 4"/>
+  </g>
+  <g class="found" stroke="#ff7a59" stroke-width="2" stroke-linecap="round" fill="none">
+    <rect x="432" y="98" width="80" height="36" rx="4"/>
+    <path d="M472 140v28m-6-6 6 6 6-6"/>
+    <rect x="432" y="192" width="80" height="36" rx="4" fill="#ff7a59" fill-opacity=".14" stroke-dasharray="5 4"/>
+    <path d="M462 210h20"/>
   </g>
 
-  <g>
-    <text class="art-id" x="470" y="151.7" text-anchor="middle">01</text>
-    <text class="art-id" x="520" y="151.7" text-anchor="middle">02</text>
-    <text class="art-id" x="570" y="151.7" text-anchor="middle">03</text>
-    <text class="art-id" x="620" y="151.7" text-anchor="middle">04</text>
-    <text class="art-id" x="670" y="151.7" text-anchor="middle">05</text>
-    <text class="art-id" x="720" y="151.7" text-anchor="middle">06</text>
-    <text class="art-id" x="770" y="151.7" text-anchor="middle">07</text>
-    <text class="art-id" x="470" y="191.7" text-anchor="middle">08</text>
-    <text class="art-id" x="520" y="191.7" text-anchor="middle">09</text>
-    <text class="art-id" x="570" y="191.7" text-anchor="middle">10</text>
-    <text class="art-id" x="620" y="191.7" text-anchor="middle">11</text>
-    <text class="art-id" x="670" y="191.7" text-anchor="middle">12</text>
-    <text class="art-id" x="720" y="191.7" text-anchor="middle">13</text>
-    <text class="art-id" x="770" y="191.7" text-anchor="middle">14</text>
-    <text class="art-id" x="470" y="231.7" text-anchor="middle">15</text>
-    <text class="art-id" x="520" y="231.7" text-anchor="middle">16</text>
-    <text class="art-id" x="570" y="231.7" text-anchor="middle">17</text>
-    <text class="art-id" x="620" y="231.7" text-anchor="middle">18</text>
-    <text class="art-id" x="670" y="231.7" text-anchor="middle">19</text>
-    <text class="art-id" x="720" y="231.7" text-anchor="middle">20</text>
-    <text class="art-id" x="770" y="231.7" text-anchor="middle">21</text>
-    <text class="art-id" x="470" y="271.7" text-anchor="middle">22</text>
-    <text class="art-id" x="520" y="271.7" text-anchor="middle">23</text>
-    <text class="art-id" x="570" y="271.7" text-anchor="middle">24</text>
-    <text class="art-id" x="620" y="271.7" text-anchor="middle">25</text>
-    <text class="art-id" x="670" y="271.7" text-anchor="middle">26</text>
-    <text class="art-id" x="720" y="271.7" text-anchor="middle">27</text>
-    <text class="art-id" x="770" y="271.7" text-anchor="middle">28</text>
-    <text class="art-id" x="470" y="311.7" text-anchor="middle">29</text>
-    <text class="art-id" x="520" y="311.7" text-anchor="middle">30</text>
-    <text class="art-id art-id-gap" x="570" y="311.7" text-anchor="middle">31</text>
-    <text class="art-id" x="620" y="311.7" text-anchor="middle">32</text>
-    <text class="art-id" x="670" y="311.7" text-anchor="middle">33</text>
-    <text class="art-id" x="720" y="311.7" text-anchor="middle">34</text>
-    <text class="art-id" x="770" y="311.7" text-anchor="middle">35</text>
-    <text class="art-id" x="470" y="351.7" text-anchor="middle">36</text>
-    <text class="art-id" x="520" y="351.7" text-anchor="middle">37</text>
-    <text class="art-id" x="570" y="351.7" text-anchor="middle">38</text>
-    <text class="art-id" x="620" y="351.7" text-anchor="middle">39</text>
-    <text class="art-id" x="670" y="351.7" text-anchor="middle">40</text>
-    <text class="art-id" x="720" y="351.7" text-anchor="middle">41</text>
-    <text class="art-id" x="770" y="351.7" text-anchor="middle">42</text>
+  <!-- Inspection loupe; base state rests on ID 31 -->
+  <g transform="translate(472 210)">
+    <g class="loupe"><g transform="scale(1.12)">
+      <line x1="22" y1="22" x2="44" y2="44" stroke="#95edf2" stroke-width="7" stroke-linecap="round"/>
+      <line x1="25" y1="25" x2="41" y2="41" stroke="#0b1c22" stroke-width="2.4" stroke-linecap="round"/>
+      <circle r="31" fill="url(#lens)" stroke="#95edf2" stroke-width="2.2"/>
+      <circle r="25.5" fill="none" stroke="#95edf2" stroke-width="1" opacity=".3"/>
+      <path d="M-19 -9A22 22 0 0 1 -7 -20.5" fill="none" stroke="#e0fbff" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+    </g></g>
   </g>
 
-  <g transform="translate(570 304)">
-    <g class="art-lock-brackets">
-      <path d="M-26 -10.5V-20H-16.5M16.5 -20H26V-10.5M-26 10.5V20H-16.5M16.5 20H26V10.5" fill="none" stroke="#ff6a46" stroke-width="2.3"/>
-    </g>
+  <g class="sans" font-size="24" fill="#e0fbff">
+    <text class="searching" x="30" y="303">Compare the two lists by order ID.</text>
+    <text class="found" x="30" y="303">Order <tspan fill="#ff7a59" font-weight="600">31</tspan> is missing. <tspan fill="#a0c0ca">No files changed.</tspan></text>
   </g>
+  <text x="770" y="302" text-anchor="end" class="mono" font-size="16" fill="#a0c0ca">fabric_exec</text>
 </svg>
