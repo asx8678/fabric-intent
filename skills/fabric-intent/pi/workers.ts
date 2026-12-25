@@ -20,6 +20,10 @@ export default function workers(pi: ExtensionAPI) {
     if (!host.enabled()) return;
     return { systemPrompt: event.systemPrompt + '\nFor authorized Fabric Intent work only: a worker grant exists but may have no eligible routes. When useful, check intent.workers for the task, model and effort before intent.assign via fabric_exec (see references/workers.md). Do not substitute another worker path. This does not activate Intent or authorize sharing data.' };
   });
+  pi.on('input', host.invalidateBriefs);
+  pi.on('message_start', ({ message }) => {
+    if (message.role === 'user') host.invalidateBriefs();
+  });
   pi.on('tool_call', host.begin);
   pi.on('session_start', host.start);
   pi.on('model_select', host.revalidate);

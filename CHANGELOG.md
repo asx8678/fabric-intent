@@ -2,6 +2,12 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.3.1] - 2026-12-25
+
+- Add the optional `/intent-improve [prompt]` command. Use Main, bounded Fabric lookups and a cancellable progress indicator. Copy only the current completed rewrite, above any existing input, without submitting it. `/intent-draft` still works independently.
+- Pin each worker assignment before approval, reserve its operation ID and check the serialized brief on both supported routes. New input invalidates unsent work. Verified replies superseded in flight retain their receipts but return `BLOCKED` with `replyIssue: "superseded"` instead of obsolete text. Uncertain sends still require reconciliation. No automatic retries or provider changes.
+- Require real Pi editor and Fabric checks, worker drift tests and GDP-wired proofs for both flows in the offline release suite.
+
 ## [6.2.1] - 2026-12-25
 
 - Add read-only prompt improvement and four questions for grounding work in original evidence without expanding scope. Separate prompt and handoff instructions from the core skill.

@@ -351,6 +351,118 @@ integration('every offered thinking level serializes without clamping on a real 
   assert.equal(f.sent.length, 8);
 });
 
+test('a prepared brief is exact, single-use, root-bound and invalidated by corrections', {
+  tags: ['brief'], skip: sdk ? false : 'HOLD: local Pi SDK required',
+}, async t => {
+  const f = await fixture(t); await f.control('enable');
+  const { provider } = f.host;
+  const prompt = '  Check March. No edits. Discuss {previous} literally. 🚀\n';
+  const c = f.call();
+  const prepare = args => provider.prepareArguments('assign', args, c);
+  const send = (args, call = c) => provider.invoke('assign', args, call);
+  await assert.rejects(send(await f.args({ prompt })), /brief/);
+  for (const change of [{ prompt: 'Check February. No edits.' }, { prompt: prompt.trim() },
+    { revision: 'r2' }, { boundary: 'other' }, { worker: 'beta' }, { task: 'two' }, { thinking: 'low' },
+    { model: neon, thinking: 'xhigh' }, { replyTo: 'stale' }, { grant: 'other' }]) {
+    const args = await f.args({ prompt });
+    const candidate = prepare(args);
+    Object.assign(candidate, change);
+    await assert.rejects(send(candidate), /changed/);
+    await assert.rejects(send(args), /brief/);
+    assert.throws(() => prepare(args), /uplicate/);
+  }
+  const once = prepare(await f.args({ prompt }));
+  assert.throws(() => prepare({ ...once, prompt: 'different' }), /uplicate/);
+  await assert.rejects(send(once), /brief/);
+  const before = prepare(await f.args({ prompt }));
+  await assert.rejects(send(before, f.call()), /brief/);
+  f.host.invalidateBriefs();
+  await assert.rejects(send(before), /stale/);
+  const fresh = await f.args({ prompt });
+  assert.throws(() => prepare(fresh), /Input changed/);
+  assert.equal(f.sent.length, 0);
+  await provider.invocationEnded(c.parentToolCallId);
+  for (const route of [{ model: deep, thinking: 'max' }, { model: neon, thinking: 'xhigh' }]) {
+    const reply = await f.ask({ ...route, prompt, worker: randomUUID() });
+    assert.equal(reply.status, 'READY_FOR_REVIEW');
+    const body = f.sent.at(-1).body;
+    assert.deepEqual((body.input ?? body.messages).at(-1).content, [{ type: 'text', text: prompt }]);
+    assert(!JSON.stringify(await f.status()).includes('Check March'));
+  }
+});
+
+integration('a correction or mutation while credentials resolve blocks the primary send', async t => {
+  for (const cause of ['input', 'queued', 'mutate', 'ended']) {
+    const f = await fixture(t); await f.control('enable');
+    const c = f.call(), args = f.host.provider.prepareArguments('assign', await f.args(), c);
+    const registry = f.ctx.modelRegistry, auth = registry.getApiKeyAndHeaders.bind(registry);
+    let entered = false;
+    registry.getApiKeyAndHeaders = async model => {
+      entered = true;
+      if (cause === 'input') f.host.invalidateBriefs();
+      if (cause === 'queued') f.ctx.hasPendingMessages = () => true;
+      if (cause === 'mutate') args.prompt = 'unreviewed';
+      if (cause === 'ended') await f.host.provider.invocationEnded(c.parentToolCallId);
+      return auth(model);
+    };
+    await assert.rejects(f.host.provider.invoke('assign', args, c), /No request sent/);
+    assert(entered); assert.equal(f.sent.length, 0);
+    assert.deepEqual((await f.status()).reconciliation, []);
+  }
+});
+
+test('a correction during a sent review keeps the receipt but not the obsolete answer', {
+  tags: ['post-send'], skip: sdk ? false : 'HOLD: local Pi SDK required',
+}, async t => {
+  for (const [model, thinking, queued] of [[deep, 'high', false], [neon, 'xhigh', true]]) {
+    const f = await fixture(t); await f.control('enable');
+    const route = { model, thinking };
+    const sent = Promise.withResolvers(), resume = Promise.withResolvers();
+    f.state.respond = async () => {
+      sent.resolve(); await resume.promise;
+      return response(f.sent.at(-1).body, 'READY_FOR_REVIEW: obsolete March result');
+    };
+    const pending = f.ask({ ...route, prompt: 'Check March.' });
+    await sent.promise;
+    if (queued) f.ctx.hasPendingMessages = () => true;
+    else f.host.invalidateBriefs();
+    resume.resolve();
+    const result = await pending;
+    f.ctx.hasPendingMessages = () => false;
+    const info = await f.status();
+    await f.control('status');
+    const human = JSON.parse(f.notices.at(-1));
+    for (const row of [result, info.workers[0], human.workers[0]]) {
+      assert.equal(row.status, 'BLOCKED'); assert.equal(row.replyIssue, 'superseded');
+      assert.equal(row.stale, true); assert.equal(row.revision, 'r1');
+      assert.equal(row.run, result.run); assert.equal(row.operation, result.operation);
+      assert.deepEqual(row.requests, [{ phase: 'primary', httpStatus: 200 }]);
+      assert.doesNotMatch(JSON.stringify(row), /obsolete March/);
+    }
+    assert.deepEqual(info.reconciliation, []);
+    assert(!f.settled.some(s => s.summary === 'READY_FOR_REVIEW'));
+    await assert.rejects(f.ask({ ...route, task: 'other', replyTo: result.run }), /question/);
+    await assert.rejects(f.ask({ ...route, operation: result.operation, replyTo: result.run }), /duplicate/);
+    assert.equal(f.sent.length, 1);
+    f.state.respond = undefined;
+    f.state.answer = 'READY_FOR_REVIEW: April';
+    const fresh = await f.ask({ ...route, revision: 'r2', prompt: 'April replaces March.', replyTo: result.run });
+    assert.equal(fresh.status, 'READY_FOR_REVIEW'); assert.equal(fresh.text, 'April');
+    assert(!fresh.stale); assert.equal((await f.status()).workers[0].replyIssue, undefined);
+    assert.equal(f.sent.length, 2);
+  }
+});
+
+integration('input changes do not turn an uncertain send into a superseded reply', async t => {
+  const f = await fixture(t); await f.control('enable');
+  f.state.respond = () => { f.host.invalidateBriefs(); throw Error('lost reply'); };
+  await assert.rejects(f.ask(), /reconcile/);
+  const info = await f.status();
+  assert.equal(info.workers[0].status, 'RECONCILE');
+  assert.equal(info.reconciliation[0].requests.length, 1);
+  assert.equal(f.sent.length, 1);
+});
+
 integration('scope and generation are rechecked after credential resolution, not just before SDK startup', async t => {
   for (const mutation of ['remove', 'revoke', 'regrant', 'repin', 'profile', 'unavailable', 'full']) {
     const f = await fixture(t); await f.control('enable');
@@ -688,12 +800,17 @@ integration('one-shot transport denies rewrites, hidden retries, redirects and u
   const { sender, catalog } = await import('../skills/fabric-intent/pi/worker-transport.mjs');
   const { registry } = await root(t);
   const route = catalog({ modelRegistry: registry }).find(r => r.key === deep);
-  const body = { stream: true, model: route.model.id, thinking: { type: 'enabled' }, reasoning_effort: 'max' };
+  const user = text => ({ role: 'user', content: [{ type: 'text', text }] });
+  const body = { stream: true, model: route.model.id, thinking: { type: 'enabled' }, reasoning_effort: 'max',
+    messages: [user('approved')] };
   const options = changes => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, ...changes }) });
-  const turn = { registry, thinking: 'max', requests: [], check() {}, signal: new AbortController().signal };
+  const turn = { registry, thinking: 'max', requests: [], prompt: 'approved', check() {}, signal: new AbortController().signal };
   const seen = [];
   const create = () => sender(turn, route, req => seen.push(req));
-  for (const mutation of [{ model: 'deepseek-v4-pro' }, { reasoning_effort: 'low' }, { thinking: { type: 'disabled' } }, { tools: [{}] }]) {
+  for (const mutation of [{ messages: [] }, { messages: [user('approved'), user('changed')] },
+    { messages: [{ role: 'assistant', content: user('approved').content }] },
+    { messages: [{ role: 'user', content: [...user('approved').content, ...user('extra').content] }] },
+    { model: 'deepseek-v4-pro' }, { reasoning_effort: 'low' }, { thinking: { type: 'disabled' } }, { tools: [{}] }]) {
     await assert.rejects(create()(route.endpoint, options(mutation)));
   }
   await assert.rejects(create()('https://other.invalid/chat/completions', options()));
@@ -776,6 +893,114 @@ integration('Pi loads the explicit extension through its public CLI loader', asy
 
 // Opt in explicitly. Run with isolated HOME/cwd, a disposable agent directory, and
 // node --permission without network access. See references/workers.md.
+test('installed Pi runs /intent-improve on Main, reads through Fabric, and returns one editable prompt', {
+  tags: ['pi-improve'], skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: needs isolated offline Pi', timeout: 30000,
+}, async t => {
+  assert(process.permission && !process.permission.has('net'));
+  const { createAssistantMessageEventStream } = await import('@earendil-works/pi-ai');
+  const { visibleWidth } = await import('@earendil-works/pi-tui');
+  const { runtime, model } = await root(t);
+  const cwd = process.env.HOME, agentDir = process.env.PI_CODING_AGENT_DIR, skill = process.env.INTENT_TEST_SKILL;
+  const settingsManager = sdk.SettingsManager.inMemory({ cacheWarming: 'off', retry: { enabled: false } });
+  const loader = new sdk.DefaultResourceLoader({ cwd, agentDir, settingsManager, noExtensions: true,
+    noSkills: true, additionalSkillPaths: [skill], noContextFiles: true, noThemes: true, noPromptTemplates: true,
+    additionalExtensionPaths: [process.env.INTENT_TEST_FABRIC, resolve(skill, 'pi/improve.ts')] });
+  await loader.reload();
+  assert.deepEqual(loader.getExtensions().errors, []);
+  const { session } = await sdk.createAgentSession({ cwd, agentDir, resourceLoader: loader, settingsManager,
+    sessionManager: sdk.SessionManager.inMemory(cwd), model: model(deep), modelRuntime: runtime, tools: ['fabric_exec'] });
+  const runner = session.extensionRunner;
+  t.after(async () => { await runner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); });
+  const requests = [], notices = [], errors = [], statuses = [], writes = [];
+  const uiContext = { ...runner.getUIContext(), notify: text => notices.push(text), confirm: async () => true,
+    setStatus(key, text) { if (key === 'intent-improve') statuses.push(text); },
+    getEditorText: () => '  my draft\n', setEditorText: text => writes.push(text) };
+  await session.bindExtensions({ mode: 'tui', uiContext, onError: e => errors.push(e.error),
+    commandContextActions: { waitForIdle: () => session.waitForIdle() } });
+  const prompt = 'Audit March using the original export. No edits.';
+  const calls = [
+    ['return await pi.read({path:π.path,offset:Number(π.offset),limit:160})', { path: `${skill}/SKILL.md`, offset: '1' }],
+    ['return await pi.ls(π.path)', { path: skill }],
+  ];
+  // Only Main's token stream is synthetic. Pi still validates, dispatches through
+  // the real Fabric extension, persists, settles and calls the real command hooks.
+  session.agent.streamFunction = (selected, context) => {
+    requests.push({ selected: selected.id, messages: structuredClone(context.messages) });
+    const stream = createAssistantMessageEventStream();
+    const lookup = calls.shift();
+    const content = lookup ? [{ type: 'toolCall', id: randomUUID(), name: 'fabric_exec',
+      arguments: { code: lookup[0], payloads: lookup[1] } }] : [{ type: 'text', text: prompt }];
+    const message = { role: 'assistant', api: selected.api, model: selected.id, provider: selected.provider,
+      content, stopReason: lookup ? 'toolUse' : 'stop', timestamp: Date.now(),
+      usage: { input: 4, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 9,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } };
+    stream.push({ type: 'start', partial: message });
+    if (!lookup) stream.push({ type: 'text_delta', contentIndex: 0, delta: prompt, partial: message });
+    stream.push({ type: 'done', reason: message.stopReason, message });
+    return stream;
+  };
+  await session.prompt('/intent-improve Audit March. No edits.');
+  assert.deepEqual(errors, []);
+  assert.equal(requests.length, 3, notices.join('; '));
+  assert(requests.every(r => r.selected === 'deepseek-flash'));
+  const first = JSON.stringify(requests[0].messages.at(-1));
+  assert.match(first, /Audit March\. No edits\./);
+  const results = session.messages.filter(m => m.role === 'toolResult');
+  assert.equal(results.length, 2);
+  assert.match(JSON.stringify(results[0].content), /Deepen the work/);
+  assert.match(JSON.stringify(results[1].content), /SKILL\.md/);
+  assert(results.every(m => !m.isError));
+  assert.deepEqual(writes, [`${prompt}\n\n  my draft\n`], notices.join('; '));
+  assert.equal(session.sessionManager.getLeafEntry().message.role, 'assistant');
+  assert.equal(statuses.at(-1), undefined);
+  for (const stage of ['Reading sources', 'Checking constraints', 'Drafting']) assert(statuses.some(s => s?.includes(stage)));
+  sdk.initTheme('dark', false);
+  const footer = new sdk.FooterComponent(session, { getGitBranch: () => null, getAvailableProviderCount: () => 1,
+    getExtensionStatuses: () => new Map([['intent-improve', statuses[0]]]) });
+  for (const width of [36, 80, 120]) {
+    const row = footer.render(width).at(-1);
+    assert(visibleWidth(row) <= width); assert.match(row, /Intent:/);
+    if (width >= 80) assert.match(row, /intent-improve-cancel/);
+  }
+  await session.prompt('/intent-improve');
+  assert.equal(requests.length, 4); assert.equal(writes.length, 2);
+  assert.match(JSON.stringify(requests[3].messages.at(-1)), /current user request/);
+
+  // A valid Fabric program outside the lookup list must not run, even with
+  // argument approval enabled. The next allowed read must still work.
+  calls.push(['return 1234567', { path: skill }], ['return await pi.ls(π.path)', { path: skill }]);
+  await session.prompt('/intent-improve Review only.');
+  const [refusal, read] = session.messages.filter(m => m.role === 'toolResult').slice(-2);
+  assert(refusal.isError); assert.match(JSON.stringify(refusal.content), /read-only Fabric/);
+  assert(!read.isError); assert.match(JSON.stringify(read.content), /SKILL\.md/);
+  assert.equal(writes.length, 3);
+
+  // Hold the model response while real Pi queues a correction or cancels the run.
+  const respond = session.agent.streamFunction;
+  for (const interrupt of ['steer', 'cancel']) {
+    const started = Promise.withResolvers(), resume = Promise.withResolvers();
+    session.agent.streamFunction = async (...args) => {
+      started.resolve(args[2].signal);
+      await resume.promise;
+      return respond(...args);
+    };
+    const pending = session.prompt('/intent-improve Audit March.');
+    const signal = await started.promise;
+    if (interrupt === 'steer') await session.prompt('Use April instead.', { streamingBehavior: 'steer' });
+    else await session.prompt('/intent-improve-cancel');
+    resume.resolve();
+    await pending;
+    if (interrupt === 'steer') assert.match(JSON.stringify(requests.at(-1).messages.at(-1)), /Use April instead/);
+    else assert(signal.aborted);
+    assert.equal(writes.length, 3, interrupt);
+    assert.equal(statuses.at(-1), undefined);
+  }
+  session.agent.streamFunction = respond;
+  await session.prompt('/intent-improve A fresh request.');
+  assert.equal(writes.length, 4);
+  assert.deepEqual(errors, []);
+});
+
 test('installed Fabric executes a guarded review through its own tool and rejects an unscoped route', {
   tags: ['pi-fabric'],
   skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: set INTENT_TEST_FABRIC in a disposable offline host', timeout: 30000,
@@ -847,16 +1072,20 @@ test('installed Fabric executes a guarded review through its own tool and reject
   assert.equal(sent.length, 0);
   const fabric = session.agent.state.tools.find(tool => tool.name === 'fabric_exec');
   assert(fabric, `Found ${session.getActiveToolNames()}`);
-  async function execute(key, background = false, query) {
+  async function execute(key, background = false, query, correct = false) {
     const id = randomUUID();
     const input = { background, code: query ?? `const v = await tools.call({ ref: 'intent.workers', args: {} }) as any;
       return await tools.call({ ref: 'intent.assign', args: { grant:v.grant, model:'${key}', thinking:'max',
         worker:'${id}', boundary:'fixture', task:'t', operation:'${id}', revision:'r', prompt:'synthetic' } });` };
     const check = await runner.emitToolCall({ type: 'tool_call', toolName: 'fabric_exec', toolCallId: id, input });
     assert(!check?.block);
+    if (correct) await runner.emitInput('Use April instead.', undefined, 'interactive', 'steer');
     const result = await fabric.execute(id, input, AbortSignal.timeout(15000));
     return result.content.map(c => c.text).join('\n');
   }
+  const stale = await execute(deep, false, undefined, true).catch(e => e.message);
+  assert.match(stale, /Input changed/);
+  assert.equal(sent.length, 0);
   assert.match(await execute(deep), /fixture result/);
   assert.equal(sent.length, 1);
   assert.match(sent[0].messages[0].content, /4000 UTF-16 code units/);

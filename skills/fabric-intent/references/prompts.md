@@ -16,7 +16,10 @@ equivalent explicit instruction. It is not the default for an ordinary task.
 2. Apply the four depth questions in the skill. Check relevant originals via
    Fabric: a failing input, the command in a manifest or a screenshot rather
    than a description of it. Respect limits on sources and time. If only
-   wording is requested, don't turn it into a project audit.
+   wording is requested, don't turn it into a project audit. For interactive
+   drafts, keep each lookup under a hard 30-second ceiling or the user's
+   shorter limit. Start with the project and named sources. After a timeout,
+   narrow the search or state the uncertainty; don't repeat it unchanged.
 3. Add only facts, methods or independent success checks that change how to do
    this job. Preserve required techniques; don't invent filenames, measurements,
    causes or decisions. State unresolved facts conditionally, with the source

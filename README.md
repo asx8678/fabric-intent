@@ -11,9 +11,11 @@ Fabric Intent is a [Pi skill](skills/fabric-intent/SKILL.md) for improving promp
 
 ## Get started
 
-Already installed? [Check the loaded version](#try-it-in-pi) or [try the prompt editor from this checkout](#edit-the-reply-in-pi).
+You need [Pi](https://github.com/earendil-works/pi) with a configured model and **Pi Fabric** enabled. Already have both? [Try the v6.3 editor commands from this checkout](#try-the-checkout) or [check your installed version](#try-it-in-pi).
 
-You need [Pi](https://github.com/earendil-works/pi) with a configured model and **Pi Fabric** enabled. In your terminal, skip the first command if you already have Fabric. For [optional workers](#adaptive-workers), use `pi install npm:pi-fabric@0.154.3` instead of the first command.
+### Install the skill globally
+
+Run these commands in your terminal. Skip the first if you already have Fabric. For [optional workers](#adaptive-workers), use `pi install npm:pi-fabric@0.154.3` instead of the first command.
 
 ```sh
 pi install npm:pi-fabric
@@ -22,16 +24,40 @@ npx skills add asx8678/fabric-intent --skill fabric-intent --agent pi -g
 
 Start `pi` in the directory you want to work in. If Pi is already open, run `/reload` there. A reload ends worker approval, so [save any recovery IDs first](#change-or-stop-workers).
 
-<details>
-<summary>Try the checkout without installing the skill globally</summary>
+### Try the checkout
 
-With Pi Fabric enabled, run this from the repository root:
+**Using v6.2.1?** It has `/intent-draft` but not `/intent-improve`. You can try both commands from this v6.3.1 checkout without replacing your installed skill.
+
+**In your terminal**, from the `fabric-intent/` repository root, run:
 
 ```sh
-pi --no-skills --skill ./skills/fabric-intent
+pi --no-skills --skill ./skills/fabric-intent \
+  -e ./skills/fabric-intent/pi/improve.ts \
+  -e ./skills/fabric-intent/pi/draft.ts
 ```
 
-This loads the checkout instead of auto-discovered skills for this session. It doesn’t install or approve reviewers.
+`--no-skills` skips skill auto-discovery; `--skill` loads just this skill. Each `-e` loads one optional extension for this session. To try the skill alone, run `pi --no-skills --skill ./skills/fabric-intent`. Neither setup enables workers.
+
+**In Pi**, try this first:
+
+```text
+/intent-improve Check my CSV against the report. Ignore row order. No edits.
+```
+
+You should get an editable prompt, **not** a CSV analysis. Check that it still says to ignore row order and make no edits. Edit or discard it. Nothing is sent for execution unless you submit the draft.
+
+<details>
+<summary>Use this checkout while working in another project</summary>
+
+Start in the `fabric-intent/` repository root. Replace `/path/to/your-project` with your project directory:
+
+```sh
+intent="$PWD/skills/fabric-intent"
+cd "/path/to/your-project" && pi --no-skills --skill "$intent" \
+  -e "$intent/pi/improve.ts" -e "$intent/pi/draft.ts"
+```
+
+Pi starts in your project, so relative paths in your request refer to that project, not the skill repository.
 
 </details>
 
@@ -43,7 +69,7 @@ This loads the checkout instead of auto-discovered skills for this session. It d
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.2.1`. This checks which skill loaded, not Fabric, GDP-wired or either optional extension.
+For this checkout the reply should be exactly `Fabric Intent v6.3.1`. This checks which skill loaded, not Fabric, GDP-wired or the optional extensions. To check the editor commands, type `/intent-` and look for them in Pi’s suggestions.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -63,7 +89,17 @@ The IDs now match. Related follow-ups keep the earlier constraints until you cha
 
 ## Improve a prompt
 
-**Ask for a rewrite when you want a better request, not the work itself.** The skill returns the prompt alone by default. No editor extension or worker approval is needed.
+Choose what you want Pi to do. None of these commands runs the task described in the draft.
+
+| Goal | In Pi | Optional extension |
+| --- | --- | --- |
+| Get a rewrite in chat | `/skill:fabric-intent Improve this prompt: …` | None |
+| Generate an editable prompt | [`/intent-improve …`](#improve-a-prompt-in-the-editor) | `pi/improve.ts` |
+| Rewrite the current request with its corrections | `/intent-improve` with no arguments | `pi/improve.ts` |
+| Stop a rewrite without copying it | `/intent-improve-cancel` | `pi/improve.ts` |
+| Copy the latest completed reply without another model call | [`/intent-draft`](#edit-the-reply-in-pi) | `pi/draft.ts` |
+
+### Get a rewrite in chat
 
 Send this in Pi:
 
@@ -86,33 +122,49 @@ Intent considers four questions without making you answer a questionnaire:
 
 A sufficient prompt comes back unchanged. For a teammate without this conversation, ask for a [self-contained handoff](skills/fabric-intent/references/prompts.md#handoff-to-another-person-or-agent) instead.
 
-### Edit the reply in Pi
+### Improve a prompt in the editor
 
-The optional `/intent-draft` command **copies a reply; it doesn’t generate or send one**. To try the full workflow:
-
-**1. In your terminal**, start Pi with the editor extension. With Pi Fabric enabled, choose **one** command.
-
-From the `fabric-intent/` repository root, use the checkout without updating your global installation:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.3.1 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
-pi --no-skills --skill ./skills/fabric-intent -e ./skills/fabric-intent/pi/draft.ts
+pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
 ```
 
-Or, if you have **6.2.1 installed** at the standard path, run this from the project you want to work on:
+**1. Choose the input.** Wait until Pi is idle and the message queue is empty. For a new request, put the text after the command:
+
+```text
+/intent-improve Investigate why the March export has duplicate rows. No edits.
+```
+
+For a request you’ve already discussed, run this instead:
+
+```text
+/intent-improve
+```
+
+For example, if you asked about March, then corrected it to April, the draft should say **April** and keep **No edits**. This uses the conversation on the current branch, not unsent text in the editor. In a new session, supply the prompt explicitly.
+
+**2. Watch or cancel.** The footer shows the current stage and elapsed time. To stop the rewrite, run `/intent-improve-cancel` or use Pi’s interrupt key (Esc by default). Typing notes is fine. **Sending** a new message while the rewrite runs prevents the old result from being inserted. Once Pi is idle, run `/intent-improve` again to include your correction.
+
+**3. Review before sending.** The completed rewrite appears above anything you typed while waiting. Edit it or discard it. Press Enter only if you want to send the **entire editor contents**. You don’t need to run `/intent-draft` afterward.
+
+The rewrite uses your current model and stays in session history. It allows only read-only Fabric lookups (`read`, `grep`, `find`, `ls`), with a 30-second limit **per lookup**, not for the whole rewrite. It can’t run shell commands, write files, start background jobs or delegate. This restriction doesn’t sandbox other extensions or prevent access to sensitive files. Keep secrets out of prompts.
+
+### Edit the reply in Pi
+
+Use `/intent-draft` when the answer you want is **already in chat**. If you didn’t load it with the [checkout command](#try-the-checkout), start Pi with the installed extension:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/draft.ts"
 ```
 
-**2. In Pi**, send the [prompt-improvement request](#improve-a-prompt) above. Wait for the reply to finish, then enter this as a separate command, without arguments:
+Ask for a [rewrite in chat](#get-a-rewrite-in-chat) or another text reply. When Pi is idle, enter this as a separate command, without arguments:
 
 ```text
 /intent-draft
 ```
 
-**3. Review the editor.** The reply appears above any existing draft. Edit or discard it, or press Enter to send the full editor contents. The command makes no model call, doesn’t fork or rewind the conversation, and leaves worker approval unchanged.
-
-Omit `-e` on the next start to stop loading the command. To use reviewers too, load the [worker extension](#load-the-extension) with a second `-e` and approve workers separately.
+Pi copies only the current completed reply above your existing draft. It makes no model call, doesn’t submit the text, and leaves worker approval unchanged. It won’t search older replies. To stop loading a command, omit its `-e` flag next time.
 
 ## Review and fix code
 
@@ -276,6 +328,7 @@ You can also steer delegation in plain language:
 A provider `output_limit` needs **reconciliation**, even if some text was generated. It is not the same as a completed response clipped locally (`replyIssue: truncated`). Don't resend or change effort to work around it.
 
 - **Main assigns work.** Main chooses how many workers to use and which tasks depend on earlier results. Pi Fabric can run independent reviews in parallel in the background. Each conversation handles one assignment at a time. Workers see only the material Main supplies and their own history. They can suggest a patch, but can’t read files, run commands, or edit the project.
+- **The final brief is checked before dispatch.** Main checks the meaning against your latest instructions. The extension pins the exact assignment before Fabric approval and checks it again on the way to the provider. A new message invalidates unsent work from earlier calls. A changed brief requires a fresh check, not a silent rewrite. [See the worker protocol](skills/fabric-intent/references/workers.md#check-the-assembled-brief).
 - **Workers return to Main.** A `QUESTION` or `BLOCKED` result pauses that assignment. For a malformed or clipped reply, `replyIssue` distinguishes `invalid_format` or `truncated` from a worker’s own dependency. Main may request a correction if authorized. `READY_FOR_REVIEW` still requires Main to verify the evidence and decide whether the task is complete.
 - **Pi keeps the conversation in memory.** Main can reuse it with the same model, effort, and data-sharing limits. Pi compacts long histories automatically. Reuse may help provider caching, but there’s no keep-alive traffic or guarantee of cache hits.
 - **The extension checks each request**, including compaction, against the approved selection and the current Pi scope. Removing a model blocks further sends. Adding one requires renewed approval. If a required reviewer is unavailable, Main reports `HOLD` rather than substituting another model.
@@ -290,6 +343,8 @@ A provider `output_limit` needs **reconciliation**, even if some text was genera
 
 Use `/intent-workers disable` for immediate revocation. Reloading Pi, navigating the session tree (including a rewind), forking, switching sessions or restarting also ends approval. While a review runs, the extension checks scope on each send and reply and polls for changes every 100 ms. If Pi removes a reviewer or changes its effort pin, confirm a new selection before using it again.
 
+**If you correct a request mid-review**, tell Main what changed and what to keep. For example: “Use April instead of March. Keep the same sharing limits. Check whether the first request went out before sending anything else.” A correction blocks an unsent brief, even while approval is pending. It can’t recall a request already sent. If a verified reply arrives afterward, `/intent-workers status` shows `BLOCKED` with `replyIssue: "superseded"` and `stale: true`. The receipt is kept, but Main gets a notice instead of the old answer. Main must check the corrected text and current permission before a new assignment.
+
 **If a review fails**, run `/intent-workers status` before reloading or leaving the session.
 
 - **`RECONCILE`:** Save the full `operation`, `run` and any provider `requestId` values from `reconciliation`. These records survive disabling workers in the same session, not a restart. Check the provider’s request history. Don’t resend unless you’ve confirmed the original had no effect and nothing remains queued or in flight.
@@ -302,8 +357,9 @@ Use `/intent-workers disable` for immediate revocation. Reloading Pi, navigating
 | Pi doesn’t recognize the skill or reports an older version | Use `/skill:fabric-intent version`, not `/intent` (which can refer to a different skill). Check Pi’s startup diagnostics for duplicate copies, then `/reload` or [try the checkout](#get-started). |
 | The version works but `fabric_exec` is missing | Install or enable Pi Fabric, reload and repeat the [sample comparison](#try-it-in-pi). Intent requires Fabric and won’t fall back to other host tools. |
 | A review or fix is on `HOLD` | Ask “Which check is missing, and what would settle it?” If a proof is missing, check the local GDP-wired binding in the target project. A passing test alone doesn’t replace the proof. |
-| `/intent-draft` is missing | Loading the skill alone doesn’t register the command. [Start Pi with `pi/draft.ts`](#edit-the-reply-in-pi) in an interactive terminal. |
-| `/intent-draft` won’t copy a reply | Wait until Pi is idle and the queue is empty. Only the current completed assistant reply is eligible. Empty, partial and tool-call replies, leading `!` or `/`, and unsafe control characters are refused. If the conversation has moved on, copy the earlier text manually. |
+| `/intent-improve` or `/intent-draft` is missing | The skill alone doesn’t register editor commands. [Start interactive Pi with the matching `-e` flags](#try-the-checkout). The v6.2.1 install doesn’t include `pi/improve.ts`. |
+| `/intent-improve` won’t start | Select a model, enable Fabric and wait for Pi to finish the current turn and queued messages. If there’s no current request, use `/intent-improve` followed by the prompt. |
+| A reply appears but the editor stays unchanged | Cancellation, a new message or navigating away prevents automatic insertion. Both editor commands reject empty, incomplete or tool-call replies, text starting with `!` or `/`, and unsafe terminal controls. Review the text in chat before copying it manually. |
 | `/intent-workers` is missing | The skill and extension load separately. [Load the extension](#load-the-extension) only if you want reviewers. |
 | Worker approval fails | Check the [host requirements](skills/fabric-intent/references/workers.md#host-requirements-and-limits), credentials and supported efforts. A parent `node_modules` can supply an older Pi SDK even when `pi --version` is correct. Don’t weaken approval policies. Continue on Main if the review is optional. |
 
@@ -372,7 +428,7 @@ npx skills update fabric-intent -g
 
 You can use `bunx` instead of `npx` for the `skills` commands. For a manual install, copy the **entire** [fabric-intent folder](skills/fabric-intent/) to `~/.agents/skills/fabric-intent/`, not just `SKILL.md`. Back up any local changes first.
 
-If you use the optional extensions, check that `pi/draft.ts` and/or `pi/workers.ts` come from the same release. Updating the skill won’t replace an extension installed from a separate copy. Save any [recovery IDs](#change-or-stop-workers), run `/reload` in Pi and repeat the [skill and Fabric checks](#try-it-in-pi). Confirm worker access again only if needed.
+If you use the optional extensions, keep `pi/improve.ts`, `pi/draft.ts` and `pi/workers.ts` from the same release. Updating the skill won’t replace an extension installed from a separate copy. Save any [recovery IDs](#change-or-stop-workers), run `/reload` in Pi and repeat the [skill and Fabric checks](#try-it-in-pi). Confirm worker access again only if needed.
 
 For release verification, use [`npm run test:release`](skills/fabric-intent/references/workers.md#offline-checks-maintainers) with the pinned local packages and `FABRIC_BOOTSTRAP`. Unlike `node --test`, it rejects skipped or missing checks.
 

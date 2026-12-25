@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { getAgentDir, VERSION } from '@earendil-works/pi-coding-agent';
@@ -10,7 +11,7 @@ const token = { type: 'string', pattern: identifier };
 const worker = { worker: token, grant: token };
 const actions = [
   ['workers', 'List authorized Intent routes, private worker handles and current grant.', {}],
-  ['assign', 'Request a tool-free opinion. Use a new operation ID; replyTo must identify the last run for reuse.', {
+  ['assign', 'Request a tool-free opinion. Check the final prompt against the latest task, exclusions and disclosure limits before submitting. Use a new operation ID; replyTo must identify the last run for reuse.', {
     ...worker, boundary: token, operation: token, task: token, revision: token, replyTo: token,
     model: { type: 'string', maxLength: 128 }, thinking: { type: 'string', maxLength: 12 },
     prompt: { type: 'string', minLength: 1, maxLength: WORKER_LIMITS.promptUtf16 },
@@ -235,11 +236,30 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
   function begin(event, ctx) {
     if (event.toolName !== 'fabric_exec' || event.parentToolCallId || !event.toolCallId || !grant) return;
     if (ctx.sessionManager !== grant.owner || ctx.sessionManager.getSessionId() !== grant.root) void revoke();
-    else calls.set(event.toolCallId, grant);
+    else calls.set(event.toolCallId, { grant, briefs: new Map(), stale: Boolean(ctx.hasPendingMessages?.()) });
+  }
+
+  // A correction can be queued while an approval or credential lookup is pending.
+  // Invalidate unsent work, not the human grant or a provider receipt already owed.
+  function invalidateBriefs() {
+    for (const root of calls.values()) {
+      root.stale = true;
+      root.briefs.clear();
+    }
+  }
+
+  function inputChanged(root, ctx) {
+    return root.stale || Boolean(ctx.hasPendingMessages?.());
+  }
+
+  function currentInput(root, ctx) {
+    requireWorker(!inputChanged(root, ctx),
+      'Input changed. Recheck the final brief in a new root fabric_exec call.');
   }
 
   function preflight(name, args, call) {
-    const expected = calls.get(call.parentToolCallId);
+    const root = calls.get(call.parentToolCallId);
+    const expected = root?.grant;
     requireWorker(call.participants && expected && grant === expected, 'Use a new root fabric_exec call after enabling workers.');
     call.signal?.throwIfAborted();
     const ctx = call.extensionContext;
@@ -251,7 +271,8 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       requireWorker(slot && (slot.active ?? slot.last)?.run === args.replyTo, 'Stale retirement request.');
       return;
     }
-    requireWorker(name === 'assign' && !operations.has(args.operation), 'Unknown or duplicate operation. Reconcile before retrying.');
+    requireWorker(name === 'assign', 'Unknown worker action.');
+    currentInput(root, ctx);
     checkAssignment(args, slot);
     return authorized(choices, args, expected.task);
   }
@@ -272,15 +293,15 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     if (!slot.uncertain && pool.get(worker) === slot) pool.delete(worker);
   }
 
-  async function assign(args, call, route) {
-    const expected = grant;
+  async function assign(args, call, route, root, submitted) {
+    const expected = root.grant;
     const { worker, boundary, task, revision, operation, model, thinking } = args;
     const slot = pool.get(worker) ?? { model, thinking, boundary };
     const controller = new AbortController();
     const run = randomUUID();
     let finish;
     const turn = {
-      run, operation, task, revision, thinking, registry: expected.registry, signal: controller.signal,
+      run, operation, task, revision, thinking, prompt: args.prompt, registry: expected.registry, signal: controller.signal,
       requests: [], canResume: Boolean(slot.session && slot.last),
       done: new Promise(resolve => { finish = resolve; }),
       abort() {
@@ -291,18 +312,21 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         stopWatchIfIdle();
         void slot.session?.abort().catch(() => {});
       },
-      check() {
+      check(sending = false) {
         controller.signal.throwIfAborted();
         call.signal?.throwIfAborted();
-        requireWorker(slot.active === turn && pool.get(worker) === slot && calls.get(call.parentToolCallId) === expected,
+        requireWorker(slot.active === turn && pool.get(worker) === slot && calls.get(call.parentToolCallId) === root,
           'Stale worker assignment.');
+        if (sending || !turn.requests.length) {
+          currentInput(root, call.extensionContext);
+          requireWorker(isDeepStrictEqual(args, { ...submitted }), 'Worker brief changed after approval.');
+        }
         authorized(verify(call.extensionContext, expected), { model, thinking, task }, expected.task);
       },
     };
     // Claim synchronously before SDK startup. A second assignment cannot pass preflight during an await.
     slot.active = turn;
     pool.set(worker, slot);
-    operations.add(operation);
     call.signal?.addEventListener('abort', turn.abort, { once: true });
     let participant;
     try {
@@ -322,10 +346,14 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       const { input, output, cacheRead, cacheWrite, cost } = result.usage;
       const usage = { input, output, cacheRead, cacheWrite, cost: cost.total };
       participant.update({ phase: 'returned', usage });
-      const { status, text, replyIssue } = result;
+      // Only a verified send reaches here. Keep its receipt, never its obsolete answer.
+      const stale = inputChanged(root, call.extensionContext);
+      const { status, text, replyIssue } = stale
+        ? { status: 'BLOCKED', replyIssue: 'superseded', text: 'Input changed after dispatch. Recheck the current request.' }
+        : result;
       const receipt = { task, revision, run, operation, status, ...(replyIssue ? { replyIssue } : {}),
-        requests: structuredClone(turn.requests) };
-      participant.settle({ status: 'completed', summary: status });
+        ...(stale ? { stale: true } : {}), requests: structuredClone(turn.requests) };
+      participant.settle({ status: 'completed', summary: stale ? 'BLOCKED: superseded' : status });
       slot.last = receipt;
       return { ...receipt, worker, boundary, model, thinking, grant: expected.id, usage, text,
         truncated: replyIssue === 'truncated' };
@@ -358,13 +386,32 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     async list() { return actions; },
     async describe(name) { return actions.find(a => a.name === name); },
     prepareArguments(name, args, call) {
-      try { preflight(name, args, call); return args; } catch (error) { throw new Refusal(reason(error)); }
+      try {
+        if (name !== 'assign') { preflight(name, args, call); return args; }
+        // All assignment fields are scalars. Keep our own snapshot, never an alias
+        // of the object reviewed by Fabric or one supplied back after approval.
+        const pin = Object.freeze({ ...args });
+        const root = calls.get(call.parentToolCallId);
+        root?.briefs.delete(pin.operation);
+        preflight(name, pin, call);
+        requireWorker(!operations.has(pin.operation), 'Unknown or duplicate operation. Reconcile before retrying.');
+        operations.add(pin.operation);
+        root.briefs.set(pin.operation, pin);
+        return { ...pin };
+      } catch (error) { throw new Refusal(reason(error)); }
     },
     async invoke(name, args, call) {
       try {
-        const route = preflight(name, args, call);
+        if (name === 'assign') {
+          const root = calls.get(call.parentToolCallId);
+          const pin = root?.briefs.get(args.operation);
+          root?.briefs.delete(args.operation); // Consume even on mismatch, cancellation or refusal.
+          requireWorker(pin && isDeepStrictEqual(pin, { ...args }), 'Worker brief missing, stale or changed after preparation.');
+          const route = preflight(name, pin, call);
+          return await assign(pin, call, route, root, args);
+        }
+        preflight(name, args, call);
         if (name === 'workers') return status(call.extensionContext);
-        if (name === 'assign') return await assign(args, call, route);
         const slot = pool.get(args.worker);
         slot.retiring = true;
         requireWorker(await stop(slot), 'Stop unconfirmed. Reconcile before retiring.');
@@ -376,7 +423,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     async close() { await revoke(); },
   };
   return {
-    command, provider, begin, revoke: provider.close, enabled: () => Boolean(grant),
+    command, provider, begin, invalidateBriefs, revoke: provider.close, enabled: () => Boolean(grant),
     async start(_event, ctx) { profile.start?.(ctx); await revoke(); },
     revalidate(_event, ctx) {
       if (grant) {

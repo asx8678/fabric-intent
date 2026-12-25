@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { getBuiltinModel } from '@earendil-works/pi-ai/providers/all';
 import { getSupportedThinkingLevels } from '@earendil-works/pi-ai/compat';
 import { keyOf, requireWorker } from './worker-policy.mjs';
@@ -45,6 +46,17 @@ function requestId(headers, token) {
   }
 }
 
+// The SDK formats a single text block differently on the two supported routes.
+// Check the final user message, not an occurrence somewhere in older history.
+function verifyBrief(body, model, prompt) {
+  const deep = model.provider === 'deepseek';
+  const messages = deep ? body.messages : body.input;
+  const content = [{ type: 'text', text: prompt }];
+  const expected = deep ? { role: 'user', content } : { type: 'user_input', content };
+  requireWorker(typeof prompt === 'string' && Array.isArray(messages) && isDeepStrictEqual(messages.at(-1), expected),
+    'Worker request does not match the prepared brief.');
+}
+
 function httpFailure(status) {
   if (status === 401) return 'authentication';
   if (status === 403) return 'forbidden';
@@ -80,6 +92,7 @@ export function sender(turn, route, send) {
       'Unexpected worker endpoint or request type.');
     const body = await request.json();
     verifyBody(body, model, turn.thinking);
+    if (!turn.compacting) verifyBrief(body, model, turn.prompt);
     turn.check();
     const token = await credentials(turn, model);
     const signal = AbortSignal.any([turn.signal, request.signal]);
@@ -89,7 +102,7 @@ export function sender(turn, route, send) {
       headers: { authorization: `Bearer ${token}`, accept: 'text/event-stream', 'content-type': 'application/json' },
     });
     signal.throwIfAborted();
-    turn.check();
+    turn.check(true);
     // No await or scheduler between the final synchronous check and initiating the send.
     const attempt = { phase: turn.compacting ? 'summary' : 'primary' };
     turn.requests.push(attempt);

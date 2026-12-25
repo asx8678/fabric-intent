@@ -8,16 +8,16 @@ description: >-
   local GDP-wired.
 license: MIT
 metadata:
-  version: "6.2.1"
+  version: "6.3.1"
 ---
 
-# Fabric Intent v6.2.1
+# Fabric Intent v6.3.1
 
 Activate only on explicit host selection, `/skill:fabric-intent`,
 `$fabric-intent`, `@fabric-intent` or "use Fabric Intent". Ignore mentions,
 quotations and examples. Continue related follow-ups until deselected or the
 goal changes. Skip activation announcements. For a version-only request return
-exactly `Fabric Intent v6.2.1` from the loaded skill, or `Fabric Intent version unknown`
+exactly `Fabric Intent v6.3.1` from the loaded skill, or `Fabric Intent version unknown`
 if unavailable. No probes, extra text or change to pending work.
 
 **Pi Fabric is required.** If `fabric_exec` is unavailable, stop and ask the
@@ -91,12 +91,13 @@ simple tasks. A diagram grants no authority.
 For delegation use only [scoped workers](references/workers.md) under a current
 human grant with the originating Pi scope enforced on every request. Choose
 whether delegation helps. Create, reuse or retire conversations as appropriate.
-Check the assembled brief from the worker's view;
-repair only consequential gaps. Match the requested model and effort. Never
-switch Main, widen permissions or substitute an unguarded route. A grant doesn't
-activate Intent or authorize disclosure, spending or edits. Without enforcement,
-keep optional work on Main and report required delegation as blocked. Main
-answers questions, applies changes and independently verifies results.
+Check the exact final brief from the worker's view. Repair only consequential
+gaps before approval; recheck after corrections. Match the requested model and
+effort. Never switch Main, widen permissions or substitute an unguarded route.
+A grant doesn't activate Intent or authorize disclosure, spending or edits.
+Without enforcement, keep optional work on Main and report required delegation
+as blocked. Main answers questions, applies changes and independently verifies
+results.
 
 ## Keep the evidence independent
 
