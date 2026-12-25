@@ -26,7 +26,7 @@ Start `pi` in the directory you want to work in. If Pi is already open, run `/re
 
 ### Try the checkout
 
-**Using v6.2.1?** It has `/intent-draft` but not `/intent-improve`. You can try both commands from this v6.3.1 checkout without replacing your installed skill.
+**Using v6.2.1?** It has `/intent-draft` but not `/intent-improve`. You can try both commands from this v6.3.2 checkout without replacing your installed skill.
 
 **In your terminal**, from the `fabric-intent/` repository root, run:
 
@@ -69,7 +69,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.3.1`. This checks which skill loaded, not Fabric, GDP-wired or the optional extensions. To check the editor commands, type `/intent-` and look for them in Pi’s suggestions.
+For this checkout the reply should be exactly `Fabric Intent v6.3.2`. This checks which skill loaded, not Fabric, GDP-wired or the optional extensions. To check the editor commands, type `/intent-` and look for them in Pi’s suggestions.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -124,7 +124,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.3.1 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.3.2 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -267,7 +267,7 @@ Workers are optional and off by default. Main can ask other models for a second 
 
 ### Load the extension
 
-Workers require a trusted, interactive **Pi 1.11.0** session with stock **Pi Fabric 0.154.3**. Configure at least one of these providers in Pi:
+Workers require **Pi 1.11.0 or 1.12.0** with stock **Pi Fabric 0.154.3**. Run them in the main interactive Pi session in a trusted project. Configure at least one of these providers in Pi:
 
 | Reviewer | Exact model ID | Supported thinking levels |
 | --- | --- | --- |
@@ -430,6 +430,6 @@ You can use `bunx` instead of `npx` for the `skills` commands. For a manual inst
 
 If you use the optional extensions, keep `pi/improve.ts`, `pi/draft.ts` and `pi/workers.ts` from the same release. Updating the skill won’t replace an extension installed from a separate copy. Save any [recovery IDs](#change-or-stop-workers), run `/reload` in Pi and repeat the [skill and Fabric checks](#try-it-in-pi). Confirm worker access again only if needed.
 
-For release verification, use [`npm run test:release`](skills/fabric-intent/references/workers.md#offline-checks-maintainers) with the pinned local packages and `FABRIC_BOOTSTRAP`. Unlike `node --test`, it rejects skipped or missing checks.
+For release verification, use [`npm run test:release`](skills/fabric-intent/references/workers.md#offline-checks-maintainers) once for each supported Pi version with matching local SDK packages and `FABRIC_BOOTSTRAP`. Unlike `node --test`, it rejects skipped or missing checks.
 
 [Skill](skills/fabric-intent/SKILL.md) · [Verification](skills/fabric-intent/references/verification.md) · [Worker guide](skills/fabric-intent/references/workers.md) · [Tests](test/) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

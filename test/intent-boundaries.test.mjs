@@ -20,6 +20,32 @@ function check(rule, laws, trace, control) {
   }
 }
 
+// Version labels 1 and 2 mean exact releases 1.11.0 and 1.12.0. All other labels are unsupported.
+test('GDP: only the new trusted Pi host gains access; release SDK versions must match', { tags: ['gdp-profile'], skip }, () => {
+  const { rule, nat, bool, all, any, yes } = sdk;
+  const root = { pi: 2, ai: 2, tui: 1, ui: 1, child: 0, trusted: 1 };
+  const cases = { valid: root, old: root, unlisted: { ...root, pi: 0 }, untrusted: { ...root, trusted: 0 },
+    mixed: { ...root, ai: 1 } };
+  for (const [bug, sample] of Object.entries(cases)) {
+    const r = rule(`profile_${bug}`).inputs({ pi: nat, ai: nat, tui: bool, ui: bool, child: bool, trusted: bool })
+      .state({ profile: bool.from(false), release: bool.from(false) }).step(x => {
+        const supported = v => any(v.eq(1), v.eq(2));
+        const allowed = bug === 'old' ? x.pi.eq(1) : bug === 'unlisted' ? yes : supported(x.pi);
+        return {
+          profile: all(allowed, x.tui, x.ui, x.child.not(), bug === 'untrusted' ? yes : x.trusted),
+          release: all(supported(x.pi), bug === 'mixed' ? supported(x.ai) : x.pi.eq(x.ai)),
+        };
+      });
+    const eligible = x => all(x.trusted, x.child.not(), x.tui, x.ui);
+    const laws = [
+      r.stepLaw('only_add_112', (x, y) => y.profile.iff(all(x.pi.eq(1), eligible(x))), x => x.pi.eq(2).not()),
+      r.stepLaw('trusted_112', (x, y) => y.profile.iff(eligible(x)), x => x.pi.eq(2)),
+      r.stepLaw('matched_pair', (x, y) => y.release.iff(any(all(x.pi.eq(1), x.ai.eq(1)), all(x.pi.eq(2), x.ai.eq(2))))),
+    ];
+    check(r, laws, [sample], bug === 'valid');
+  }
+});
+
 test('GDP: a prepared brief can only be dispatched once, unchanged and current', { tags: ['gdp-brief'], skip }, () => {
   const { rule, all, any, bool, nat, when, yes, no } = sdk;
   const prepare = { prepare: 1, invoke: 0, accepted: 1, stale: 0, text: 1, metadata: 1, wire: 1 };

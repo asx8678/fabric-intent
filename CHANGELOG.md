@@ -2,6 +2,11 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.3.2] - 2026-12-25
+
+- Support Intent workers on Pi 1.12.0 as well as 1.11.0 with stock Pi Fabric 0.154.3. Report unsupported versions separately from missing UI, subagent and project trust errors.
+- Require matching Pi SDK versions in the offline release suite and check that the new version keeps the same worker safeguards.
+
 ## [6.3.1] - 2026-12-25
 
 - Add the optional `/intent-improve [prompt]` command. Use Main, bounded Fabric lookups and a cancellable progress indicator. Copy only the current completed rewrite, above any existing input, without submitting it. `/intent-draft` still works independently.

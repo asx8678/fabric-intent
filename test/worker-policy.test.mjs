@@ -1,6 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { authorized, capture, checkAssignment, liveChoices, outcome, REPLY_BODY_LIMIT } from '../skills/fabric-intent/pi/worker-policy.mjs';
+import { authorized, capture, checkAssignment, checkPiHost, liveChoices, outcome, REPLY_BODY_LIMIT } from '../skills/fabric-intent/pi/worker-policy.mjs';
+
+test('workers require an exact supported Pi version and a trusted main TUI', { tags: ['pi-profile'] }, () => {
+  const root = { mode: 'tui', hasUI: true, isProjectTrusted: () => true };
+  for (const version of ['1.11.0', '1.12.0']) {
+    assert.doesNotThrow(() => checkPiHost(version, root));
+    for (const mode of ['rpc', 'json', 'print']) {
+      assert.throws(() => checkPiHost(version, { ...root, mode }), /TUI/);
+    }
+    assert.throws(() => checkPiHost(version, { ...root, hasUI: false }), /TUI/);
+    assert.throws(() => checkPiHost(version, root, 'child'), /main Pi session/);
+    assert.throws(() => checkPiHost(version, { ...root, isProjectTrusted: () => false }), /trusted project/);
+  }
+  for (const version of ['1.10.0', '1.11.1', '1.12.0-rc.1', '1.12.1', '1.13.0']) {
+    assert.throws(() => checkPiHost(version, root), { message: `Intent workers require Pi 1.11.0 or 1.12.0; found ${version}.` });
+  }
+});
 
 function setup() {
   const model = { provider: 'red', id: 'org/sample-v1', api: 'red', baseUrl: 'https://red.invalid' };

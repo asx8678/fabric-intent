@@ -6,6 +6,17 @@ export function requireWorker(condition, reason) {
   if (!condition) throw new Refusal(reason);
 }
 
+// Expand only after the isolated release suite passes on the exact SDK pair.
+export const SUPPORTED_PI_VERSIONS = Object.freeze(['1.11.0', '1.12.0']);
+
+export function checkPiHost(version, ctx, lineage) {
+  requireWorker(SUPPORTED_PI_VERSIONS.includes(version),
+    `Intent workers require Pi ${SUPPORTED_PI_VERSIONS.join(' or ')}; found ${version}.`);
+  requireWorker(ctx.mode === 'tui' && ctx.hasUI === true, 'Run /intent-workers in the interactive Pi TUI.');
+  requireWorker(!lineage, 'Run /intent-workers in the main Pi session, not a subagent.');
+  requireWorker(ctx.isProjectTrusted() === true, 'Intent workers require a trusted project.');
+}
+
 export const keyOf = model => `${model.provider}/${model.id}`;
 const valid = s => typeof s === 'string' && s.length > 0 && s.trim() === s && !/[\s\x00-\x1f]/u.test(s);
 const validModel = m => valid(m?.provider) && !m.provider.includes('/') && valid(m.id);

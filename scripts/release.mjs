@@ -4,6 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } fr
 import { findPackageJSON } from 'node:module';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
+import { SUPPORTED_PI_VERSIONS } from '../skills/fabric-intent/pi/worker-policy.mjs';
 
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major !== 26 || minor < 2) throw Error('Release tests require Node 26.2+ (26.x) with test tags.');
@@ -13,14 +14,16 @@ const bootstrap = realpathSync(input);
 const fabric = resolve(bootstrap, '../..');
 if (bootstrap !== join(fabric, 'dist', 'extension-bootstrap.js')) throw Error('Unexpected Pi Fabric entry point.');
 
-function requireVersion(name, version, file = findPackageJSON(name, import.meta.url)) {
+function requireVersion(name, versions, file = findPackageJSON(name, import.meta.url)) {
   const pkg = JSON.parse(readFileSync(file, 'utf8'));
-  if (pkg.name !== name || pkg.version !== version) throw Error(`Release tests require ${name}@${version}.`);
+  if (pkg.name !== name || !versions.includes(pkg.version)) throw Error(`Release tests require ${name}@${versions.join(' or ')}.`);
+  return pkg.version;
 }
-requireVersion('pi-fabric', '0.154.3', join(fabric, 'package.json'));
-requireVersion('@earendil-works/pi-coding-agent', '1.11.0');
-requireVersion('@earendil-works/pi-ai', '1.11.0');
-requireVersion('gdp-wired', '0.75.0');
+requireVersion('pi-fabric', ['0.154.3'], join(fabric, 'package.json'));
+const piVersion = requireVersion('@earendil-works/pi-coding-agent', SUPPORTED_PI_VERSIONS);
+requireVersion('@earendil-works/pi-ai', [piVersion]);
+requireVersion('gdp-wired', ['0.75.0']);
+console.log(`Testing Intent workers with Pi ${piVersion} and matching pi-ai.`);
 
 const root = resolve(import.meta.dirname, '..');
 const home = mkdtempSync(join(realpathSync(tmpdir()), 'intent-host-'));

@@ -2,7 +2,7 @@
 
 ## Opt in (human only)
 
-Use stock Pi 1.11.0 and Pi Fabric 0.154.3 in a trusted interactive project. For a checkout-only trial use `pi --no-skills --skill ./skills/fabric-intent -e ./skills/fabric-intent/pi/workers.ts` (other skills are not loaded for this trial). With a manual whole-folder install use `pi -e "$HOME/.agents/skills/fabric-intent/pi/workers.ts"`. Copying a skill does not load an extension. Omit `-e` on the next start to remove it. Do not edit global settings, auto-install dependencies or load this code on the user's behalf.
+Use stock Pi 1.11.0 or 1.12.0 with Pi Fabric 0.154.3 in the main interactive Pi session in a trusted project. For a checkout-only trial use `pi --no-skills --skill ./skills/fabric-intent -e ./skills/fabric-intent/pi/workers.ts` (other skills are not loaded for this trial). With a manual whole-folder install use `pi -e "$HOME/.agents/skills/fabric-intent/pi/workers.ts"`. Copying a skill does not load an extension. Omit `-e` on the next start to remove it. Do not edit global settings, auto-install dependencies or load this code on the user's behalf.
 
 1. In `/scoped-models` select an explicit **subset**. The selection must include at least one currently available provider/model pair and exclude at least one. This applies to `--models` and `enabledModels` after expansion, before any reviewer or effort limits. If the available catalog shrinks to the selection, the grant is revoked on the next check. The available guarded routes are `deepseek/deepseek-flash` (off, low, high, max) and `google-ai-ultra/gemini-4-neon` (low, medium, high, xhigh), further restricted by the live grant and Pi. No virtual, extension-provided or alternate-endpoint models.
 2. `/intent-workers enable` shows the exact routes and efforts. Read the confirmation, check the host and provider terms, and explicitly approve. This is independent of skill activation. A model, quoted command, RPC caller or prior conversation cannot substitute for TUI confirmation.
@@ -19,7 +19,7 @@ Use stock Pi 1.11.0 and Pi Fabric 0.154.3 in a trusted interactive project. For 
 | `reapproval_required` | No approved selection remains. Reselect an explicit subset and confirm `/intent-workers refresh` if appropriate. Reselection alone never restores approval. |
 | `disabled` | Only the human status command can show this state. `intent.workers` still requires an active grant. |
 
-Pi 1.11.0 does not emit `model_select` for `/scoped-models` edits. While work is active, one local timer samples scope every 100 ms and aborts affected requests on the first observed loss. A busy event loop can delay this check. Each send (including summaries) and reply still checks live scope synchronously. No timer runs while idle.
+Neither supported Pi version emits `model_select` for `/scoped-models` edits. While work is active, one local timer samples scope every 100 ms and aborts affected requests on the first observed loss. A busy event loop can delay this check. Each send (including summaries) and reply still checks live scope synchronously. No timer runs while idle.
 
 ## Host requirements and limits
 
@@ -100,7 +100,7 @@ return await tools.call({ref: 'intent.assign', args: {
 
 `node --test` is a development check. It can skip missing prerequisites, including the full host fixture. A skip means HOLD, not acceptance.
 
-For a release, use Node 26.2 or later in the 26.x series with locally resolvable `@earendil-works/pi-coding-agent` and `@earendil-works/pi-ai` 1.11.0 and `gdp-wired` 0.75.0. Point `FABRIC_BOOTSTRAP` at the absolute path of your trusted, stock Pi Fabric 0.154.3 installation. From the repository root:
+For a release, run the suite twice: once with `@earendil-works/pi-coding-agent` and `@earendil-works/pi-ai` both at **1.11.0**, and once with both at **1.12.0**. Each run checks the packages resolved from the checkout, not `pi` on your `PATH`. Mixed versions are rejected. Use Node 26.2 or later in the 26.x series and local `gdp-wired` 0.75.0. Point `FABRIC_BOOTSTRAP` at the absolute path of your trusted, stock Pi Fabric 0.154.3 installation. From the repository root:
 
 ```sh
 FABRIC_BOOTSTRAP=/absolute/path/to/pi-fabric/dist/extension-bootstrap.js npm run test:release

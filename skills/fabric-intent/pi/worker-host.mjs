@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { getAgentDir, VERSION } from '@earendil-works/pi-coding-agent';
-import { authorized, capture, checkAssignment, identifier, liveChoices, Refusal, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
+import { authorized, capture, checkAssignment, checkPiHost, identifier, liveChoices, Refusal, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
 import { catalog } from './worker-transport.mjs';
 import { openConversation } from './worker-session.mjs';
 
@@ -50,8 +50,7 @@ export function fabricProfile(pi) {
 // Stock Pi Fabric 0.154.3 reads these two files at startup. Refuse nonstandard or changing
 // profiles instead of trying to override Fabric approvals. prepareArguments precedes approval.
 export function stockProfile(ctx) {
-  requireWorker(VERSION === '1.11.0' && ctx.mode === 'tui' && ctx.hasUI === true && !process.env.PI_FABRIC_LINEAGE &&
-    ctx.isProjectTrusted() === true, 'Requires a trusted root Pi 1.11.0 TUI.');
+  checkPiHost(VERSION, ctx, process.env.PI_FABRIC_LINEAGE);
   return configIdentity(ctx, true);
 }
 
