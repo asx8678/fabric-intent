@@ -1,74 +1,13 @@
 <h1>
   <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/pi-fabric-intent/06-end-to-end-lifecycle.svg#still">
-    <img src="assets/pi-fabric-intent/06-end-to-end-lifecycle.svg" width="100%" alt="Pi Fabric Intent end-to-end lifecycle: explicit trigger and mandatory fabric_exec gate route through isolated execution, local GDP-wired proofs, strict evaluate() verdicts, and guarded() synchronous dispatch, with a REVISE loopback and separate Evidence HOLD and Effect Unknown stops.">
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/intent-loom.svg#still">
+    <img src="assets/intent-loom.svg" alt="Fabric Intent" width="100%">
   </picture>
 </h1>
 
 Fabric Intent is a coding agent skill that requires [Pi Fabric](skills/fabric-intent/references/fabric.md). It keeps investigations read-only, writes handoffs other agents can use, and checks fixes against the outcome you requested.
 
-[Get started](#get-started) · [How Pi Fabric Intent works](#how-pi-fabric-intent-works) · [Open the SVG walkthrough](assets/pi-fabric-intent/index.html) · [Worked examples](assets/console.html) · [Run the example](#replay-the-example)
-
-## How Pi Fabric Intent works
-
-### 01 · Activation, Pi Fabric gate & mode routing
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="assets/pi-fabric-intent/01-activation-and-routing.svg#still">
-  <img src="assets/pi-fabric-intent/01-activation-and-routing.svg" width="100%" alt="Explicit triggers activate Fabric Intent while mentions and quotes stay dormant. A mandatory fabric_exec gate stops without native fallback if Pi Fabric is absent, checks the baseline first, and routes cleanly into read-only advice, copyable handoffs, or user- and host-authorized execution.">
-</picture>
-
-The [skill](skills/fabric-intent/SKILL.md) activates only on an explicit trigger (such as `/skill:fabric-intent`, `$fabric-intent`, `@fabric-intent`, or “use Fabric Intent”) and stops if `fabric_exec` is unavailable instead of falling back to native host tools. Before changing anything, the agent checks the baseline—for example, running the [two existing revocation tests](test/decision.test.mjs) to confirm a goal already holds with zero edits:
-
-```sh
-node --test --test-name-pattern="revocation during inspection" test/decision.test.mjs
-```
-
-### 02 · `fabric_exec` kernel, host bridge & optional workers
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="assets/pi-fabric-intent/02-fabric-exec-and-workers.svg#still">
-  <img src="assets/pi-fabric-intent/02-fabric-exec-and-workers.svg" width="100%" alt="Example isolated TypeScript and QuickJS profile behind Pi validation, crossing a controlled JSON host bridge for core tools, fabric.tools discovery, Schema transactions, and non-polling waits, with optional least-privilege workers pinned via exact model admission and audited after completion.">
-</picture>
-
-The agent composes authorized tools inside `fabric_exec` under caller authority ([Fabric capabilities](skills/fabric-intent/references/fabric.md)). When parallel workers help, each requested Pi model is checked against `agents.models({ runner: "pi", model })`, launched with `modelMatch: "exact"` and least-privilege flags, and audited on the same run for observed model and effective thinking effort.
-
-### 03 · Independent ground truth & local GDP-wired proofs
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="assets/pi-fabric-intent/03-gdp-wired-evidence.svg#still">
-  <img src="assets/pi-fabric-intent/03-gdp-wired-evidence.svg" width="100%" alt="Independent contract-first laws pinned before edits, checked with local gdp-wired proveSteps valid control and plausible defect counterexample, verified against the real implementation and affected consumers, holding on missing or stale proofs, and summarized with deduplicated execution accounting.">
-</picture>
-
-For substantive engineering, the agent derives falsifiable laws from requirements before editing, verifies them with [local GDP-wired](skills/fabric-intent/references/verification.md) (`checked === true && proven === true && !ok.assumes`, plus `checked && provenConflictFree` for `checkConflicts`), challenges checks with a plausible defect and valid control, and tests the real implementation and affected consumers. Missing, blocked, inconclusive, or stale proofs leave dependent claims on **HOLD**, and real executions are deduplicated by `execution.id`.
-
-### 04 · Portable `evaluate(plan, rows)` verdict engine
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="assets/pi-fabric-intent/04-evaluate-verdict-engine.svg#still">
-  <img src="assets/pi-fabric-intent/04-evaluate-verdict-engine.svg" width="100%" alt="Portable evaluate(plan, rows) validates plan structure with indexChecks and every observation row against six strict HOLD gates before any value mismatch becomes a decisive REVISE. Matching complete evidence returns ACCEPT for the comparison alone, never permission to act.">
-</picture>
-
-In [`pi/decision.mjs`](pi/decision.mjs), `evaluate(plan, rows)` validates the pinned plan (`indexChecks`) and requires complete, bound, distinct `observed` rows (`compareRows`). Any gap, pending row, stale revision, or duplicate `ref` returns **HOLD**—even if another row already mismatches. Only complete evidence produces **REVISE** on mismatch or **ACCEPT** on match, and **ACCEPT** never grants permission to act.
-
-### 05 · `guarded(pin, io)`: synchronous authority barrier & shared CAS
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="assets/pi-fabric-intent/05-guarded-local-and-shared-cas.svg#still">
-  <img src="assets/pi-fabric-intent/05-guarded-local-and-shared-cas.svg" width="100%" alt="guarded(pin, io) validates the pin fail-closed, runs optional async inspect() before synchronous current() in the same turn as each resource call, and separates Local dispatch from 4-step Shared CAS across four status and effect outcomes including HOLD/not_started, HOLD/unknown, ACCEPT/unknown, and ACCEPT/committed.">
-</picture>
-
-**Passing checks doesn’t grant permission.** Before every resource call, [`guarded(pin, io)`](pi/decision.mjs) verifies live synchronous authority (`io.current()`, rejecting promises via `isThenable()`) and starts the call in the same synchronous turn—across one boundary in `local` mode or four guarded boundaries in `shared` CAS mode (`store.get` open `< Number.MAX_SAFE_INTEGER` → `store.put` conditional claim → `store.get` readback → `dispatchIfCurrent`). Pre-write blocks yield `effect: "not_started"`; post-claim uncertainty, lost replies, or admitted returns without `committed: true` yield `effect: "unknown"` (`HOLD` or `ACCEPT`) with `reconcileRequired: true`.
-
-## Replay the example
-
-Open [assets/pi-fabric-intent/index.html](assets/pi-fabric-intent/index.html) for all six architecture animations or [assets/console.html](assets/console.html) for the worked March examples (both support **Still frames**). To replay the March example locally:
-
-```sh
-node examples/march-export.mjs
-```
-
-The [replay](examples/march-export.mjs) calls the real `evaluate` and `guarded` functions with in-memory data and a mock writer. It doesn’t edit a file. If the writer returns without confirming the commit, `guarded` can still report `ACCEPT` with an `unknown` effect. See the [tests](test/decision.test.mjs).
+**[Follow a prompt through Pi](#from-prompt-to-answer)** or open the [18-step player](assets/trace.html) from a local checkout. The [five-screen console](assets/console.html) shows verification, search and handoff examples. Both viewers work offline and have a **Still frames** mode.
 
 ## Get started
 
@@ -81,14 +20,94 @@ npx skills add asx8678/fabric-intent -g
 
 For engineering work, including code review and debugging, you’ll also need [GDP-wired](https://github.com/monotykamary/gdp-wired) installed locally. The skill doesn’t install it for you. Simple lookups and wording edits don’t need a solver.
 
-In Pi, run `/reload`. From this checkout you can ask a question the agent can answer from the source:
+In Pi, run `/reload`, then try a read-only investigation:
 
 ```text
-/skill:fabric-intent Compare the missing and duplicate samples in assets/trace.js.
-Which order is absent from both? No edits.
+/skill:fabric-intent Why are there
+42 orders in the March report but
+only 41 in the CSV? No edits.
 ```
 
+The agent traces the missing order without editing the export. Two ways to follow up:
+
+- **Handoff.** “Write a prompt for the export team.” You get a self-contained brief with reproduction steps, constraints, and checks. No files change.
+- **Fix.** “Fix the CSV on this branch. Keep the report and time zone unchanged.” The agent can now edit the export and check both outputs.
+
 You can also say **use Fabric Intent**, select the skill in your host, or use `$fabric-intent` or `@fabric-intent` where supported. Quoting a trigger doesn’t activate the skill.
+
+## From prompt to answer
+
+> `/skill:fabric-intent Which March order is missing from the CSV? No edits.`
+
+This lookup takes **two model turns**. In the first, the model asks to compare the lists. In the second, it receives the comparison and answers. The skill supplies instructions. Pi manages the conversation. Pi Fabric runs the requested program only if the host allows it.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/prompt-loop.svg#still">
+  <img src="assets/prompt-loop.svg" width="100%" alt="The model requests fabric_exec. The host permits two reads. The comparison returns to the next model turn, which answers that order 31 is missing. Neither file changes.">
+</picture>
+
+Open **[assets/trace.html](assets/trace.html)** locally. Use the arrow keys, drag the timeline or choose **Play tour**. Select the diagram to enlarge it. Expand the message trace to see how the call ID connects the two turns. Under **Would this CSV pass?**, replace the missing row with a duplicate and watch what happens to the ID check. All data is illustrative; the player doesn’t call a model or access your files.
+
+| Steps | Standalone animation | What to follow |
+| --- | --- | --- |
+| 01–03 | [Prompt intake](assets/prompt-intake.svg) | Pi expands the explicit skill command. The question still says “No edits.” |
+| 04–06 | [Request assembly](assets/context-assembly.svg) | Only the active branch contributes conversation history. System instructions, messages, tools and settings form the request. |
+| 07–09 | [Inside a decoder](assets/model-pass.svg) | An illustration of tokenization, embeddings, causal attention and repeated next-token selection, not recorded model internals. |
+| 10–12 | [Tool execution](assets/fabric-bridge.svg) | Pi checks the call. In this profile, Fabric checks TypeScript and runs it in QuickJS. The host controls access to both files. |
+| 13–15 | [Evidence return](assets/evidence-return.svg) | A tool result joins the history. The model can now name order 31, but the lists don’t tell it why the order disappeared. |
+| 16–18 | [A new request](assets/revision-check.svg) | **Separately**, the user requests a local fix. Follow the independent checks, permission and receipt. Publishing is outside scope. |
+
+<details>
+<summary>Which parts depend on the host?</summary>
+
+This walkthrough uses [Pi 1.11.0](https://www.npmjs.com/package/@earendil-works/pi-coding-agent/v/1.11.0) with [Pi Fabric 0.154.2](https://www.npmjs.com/package/pi-fabric/v/0.154.2) in full code mode. For the Pi lifecycle see the package’s `docs/how-pi-works.md`, `docs/skills.md` and `docs/extensions.md`. For Fabric’s execution boundary see `docs/architecture.md` and `docs/kernels.md` in Pi Fabric. The portable [skill](skills/fabric-intent/SKILL.md), [tool guidance](skills/fabric-intent/references/fabric.md) and [verification contract](skills/fabric-intent/references/verification.md) describe what the agent should do.
+
+The two turns illustrate one possible route. A text-only response can finish without a tool. A blocked call cannot supply a file observation. Engineering work may need many more turns; parallel workers are optional. The decoder panel shows a common mechanism, not the exact tokenizer, scores or architecture of any particular provider.
+
+</details>
+
+## What counts as verified?
+
+The first fix brings the CSV back to **42 rows**. Does it contain the same **42 orders**? Follow the threads from the report to the CSV and look for order **31**.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/intent-in-motion.svg#still">
+  <img src="assets/intent-in-motion.svg" alt="Both files have 42 rows, but order 12 appears twice in the CSV and order 31 is missing. Fixing the IDs passes the comparison. The host still needs permission to write, and a receipt confirms the commit." width="100%">
+</picture>
+
+<details>
+<summary>Read the six steps · 36-second loop</summary>
+
+1. **Scope.** Include orders from the start of March up to, but not including, the start of April. Preserve the report and its time zone.
+2. **Hold.** Both counts reach 42. The required check of order IDs is still missing.
+3. **Revise.** The orange thread traces a second copy of order 12 to the row where order 31 belongs.
+4. **Accept.** On the corrected revision, every order appears exactly once. Fresh checks also confirm that the report and time zone are unchanged.
+5. **Check permission.** The evidence passes, but the host has no permission to write. The file stays untouched.
+6. **Confirm the write.** In this example the host now has permission, confirms no prior write, and returns a commit receipt. If that receipt were missing, the effect would be unknown. Check what happened before retrying.
+
+</details>
+
+For substantive engineering, Fabric Intent requires both a local GDP-wired proof of the rule and independent checks of the actual implementation. If a required proof or observation is missing, the affected result stays on `HOLD`. Independent work can continue.
+
+## Two more requests
+
+### “Why is search slow? No edits.”
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/search-trace.svg#still">
+  <img src="assets/search-trace.svg" alt="One search triggers three identical requests in sequence. Each takes 240 ms, for 720 ms in total. The investigation changes no files." width="100%">
+</picture>
+
+The trace shows the same request running three times in a row. Fabric Intent reports the repetition and stops. Removing the extra calls would be a separate task.
+
+### “Write a handoff for the March export.”
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/time-zone-handoff.svg#still">
+  <img src="assets/time-zone-handoff.svg" alt="The same order falls on March 31 at 23:30 in New York and April 1 at 03:30 UTC. The handoff stays provisional until the report owner chooses a time zone." width="100%">
+</picture>
+
+This time the reporting time zone is missing. The handoff gives the next agent a test case: include that order if the report uses New York time, exclude it if it uses UTC. The report owner decides which rule applies. The handoff itself grants no permission to edit.
 
 ## Integration
 
@@ -97,20 +116,56 @@ You can also say **use Fabric Intent**, select the skill in your host, or use `$
 The skill guides the agent. Only the host or service can enforce permissions. The portable [JavaScript module](pi/decision.mjs) provides `evaluate` to compare evidence and `guarded` to check a proposed operation before dispatch. An `ACCEPT` verdict is not permission to act.
 
 <details>
-<summary>Explore the Pi tool call and change the sample data</summary>
+<summary>Try the three verdicts in Node.js</summary>
 
-Open [assets/trace.html](assets/trace.html) locally. The 18-step player shows [one possible two-turn lookup](assets/prompt-loop.svg). Use the arrow keys or **Play tour**. Under **Would this CSV pass?**, switch between a missing row, a duplicate, an exact match, denied access and a stale revision. The player uses sample data, not a live model or your files.
+This example checks **only the row count**, so 42 rows earn `ACCEPT`. To catch the duplicate above, the plan must also require a comparison of order IDs.
 
-This walkthrough uses [Pi 1.11.0](https://www.npmjs.com/package/@earendil-works/pi-coding-agent/v/1.11.0) with [Pi Fabric 0.154.2](https://www.npmjs.com/package/pi-fabric/v/0.154.2) in full code mode. For the Pi lifecycle see the package’s `docs/how-pi-works.md`, `docs/skills.md` and `docs/extensions.md`. For Fabric’s execution boundary see `docs/architecture.md` and `docs/kernels.md` in Pi Fabric. The [skill](skills/fabric-intent/SKILL.md), [tool guidance](skills/fabric-intent/references/fabric.md) and [verification contract](skills/fabric-intent/references/verification.md) describe what the agent should do.
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/verification-dispatch-pipeline.svg#still">
+  <img src="assets/verification-dispatch-pipeline.svg" alt="The expected count is 42. Observing 41 rows gives REVISE, 42 gives ACCEPT, and no observation gives HOLD." width="100%">
+</picture>
 
-This is one possible route through Pi. Fabric Intent doesn’t prescribe a number of model turns or require parallel workers.
+Save as `check.mjs` in the repository root and run `node check.mjs`:
+
+```js
+import { evaluate } from './pi/decision.mjs';
+
+const plan = {
+  operation: 'march-report',
+  contract: 'orders-v2',
+  revision: 'r1',
+  mode: 'local',
+  requirements: ['csv-total'],
+  checks: [{
+    rid: 'csv-total', id: 'csv',
+    source: 'export', expected: '42',
+  }],
+};
+
+const observed = [{
+  operation: 'march-report',
+  contract: 'orders-v2',
+  revision: 'r1',
+  rid: 'csv-total',
+  id: 'csv',
+  source: 'export',
+  ref: 'run-1',
+  status: 'observed',
+  actual: '41',
+}];
+
+console.log(evaluate(plan, observed)); // REVISE
+observed[0].actual = '42';
+console.log(evaluate(plan, observed)); // ACCEPT
+console.log(evaluate(plan, []));       // HOLD
+```
+
+These rows are illustrative. Your integration must verify their source, authorize the commit, and prevent duplicate effects. See the [verification guide](skills/fabric-intent/references/verification.md#portable-javascript) for the full contract.
 
 </details>
 
 <details>
-<summary>Other ways to install and update the skill</summary>
-
-These options still require Pi Fabric.
+<summary>Other install options and updates</summary>
 
 ```sh
 bunx skills add asx8678/fabric-intent -g
