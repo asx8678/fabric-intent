@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { proofSpec, runProofs } from '../pi/decision.mjs';
+import { deep, fixture, neon, response, sdk } from './worker-fixture.mjs';
+
+const reviewer = 'openrouter/openai/gpt-4o';
+const row = (model, roles, thinking) => ({ model, roles, thinking, tier: 'standard', activation: 'auto', maxTokens: 512, maxRequests: null });
+const source = (worker, extra) => ({ worker, thinking: 'high', ...extra });
+const seat = (worker, escalateFrom) => ({ worker, role: 'council', question: 'Any unresolved issue?',
+  model: reviewer, thinking: 'off', escalateFrom });
+const review = (name, fn) => test(name, { tags: ['escalation-order'], skip: sdk ? false : 'HOLD: Pi SDK required', timeout: 30000 }, fn);
+
+async function setup(t, { stranded = false, roles = ['council'], activation = 'escalation', parallel = 4, rounds = 2 } = {}) {
+  const policy = { version: 1, state: 'ready', revision: 'v1', profile: 'Reviews',
+    reviewAuthorization: { maxParallel: parallel, maxRequestsPerTask: 15, maxCouncilRounds: rounds },
+    models: [row(neon, stranded ? ['main'] : ['main', 'secondOpinion'], 'xhigh'),
+      ...(stranded ? [] : [row(deep, ['worker'], 'high')]),
+      { ...row(reviewer, roles, 'off'), activation, tier: 'premium', maxRequests: 4 }] };
+  const f = await fixture(t, { router: true, readPolicy: () => policy });
+  f.ctx.scopedModels.push({ model: f.ctx.modelRegistry.find('openrouter', 'openai/gpt-4o') });
+  await f.host.start({}, f.ctx);
+  return f;
+}
+
+review('only the latest verified completion per source model can escalate; retirement cannot revive a prior', async t => {
+  const f = await setup(t);
+  const a = await f.ask(source('A'));
+  const b = await f.ask(source('B'));
+  await assert.rejects(f.ask(seat('oldA', a.run)), /Escalation/);
+  assert.equal(f.sent.length, 2);
+  assert.equal((await f.ask(seat('currentB', b.run))).status, 'READY_FOR_REVIEW');
+  const a2 = await f.ask(source('A', { replyTo: a.run })); // supersession does not break continuation
+  await assert.rejects(f.ask(seat('oldB', b.run)), /Escalation/);
+  const state = await f.status();
+  assert.equal(state.workers.find(w => w.worker === 'B').supersededForEscalation, true);
+  await f.invoke('retire', { grant: state.grant, worker: 'A', replyTo: a2.run });
+  await assert.rejects(f.ask(seat('retired', a2.run)), /Escalation/);
+  await assert.rejects(f.ask(seat('stillOld', b.run)), /Escalation/);
+  assert.equal((await f.status()).routes.find(r => r.model === reviewer).blocked.council, 'prior_required');
+  assert.deepEqual(f.sent.map(x => x.body.model), ['deepseek-flash', 'deepseek-flash', 'openai/gpt-4o', 'deepseek-flash']);
+});
+
+review('completion order wins over start order across concurrent source handles', async t => {
+  const f = await setup(t);
+  const entered = Promise.withResolvers(), resume = Promise.withResolvers();
+  f.state.respond = async () => {
+    const body = f.sent.at(-1).body;
+    if (f.sent.length === 1) { entered.resolve(); await resume.promise; }
+    return response(body, 'READY_FOR_REVIEW: checked');
+  };
+  const first = f.ask(source('startedFirst'));
+  let b;
+  try {
+    await Promise.race([entered.promise, first]);
+    b = await f.ask(source('finishedFirst'));
+  } finally { resume.resolve(); }
+  const a = await first;
+  await assert.rejects(f.ask(seat('wrong', b.run)), /Escalation/);
+  assert.equal(f.sent.length, 2);
+  assert.equal((await f.ask(seat('right', a.run))).status, 'READY_FOR_REVIEW');
+  assert.equal(f.sent.length, 3);
+});
+
+review('a different source, task, revision, boundary or non-ready result does not supersede evidence', async t => {
+  const f = await setup(t);
+  const a = await f.ask(source('A'));
+  await f.ask(source('otherTask', { task: 'next' }));
+  await f.ask(source('otherRevision', { revision: 'v2' }));
+  await f.ask(source('otherBoundary', { boundary: 'other' }));
+  await f.ask({ worker: 'otherModel', role: 'secondOpinion', question: 'Any issue?', model: neon, thinking: 'xhigh' });
+  f.state.answer = 'BLOCKED: no evidence';
+  await f.ask(source('blocked'));
+  f.state.respond = () => {
+    f.host.invalidateBriefs();
+    return response(f.sent.at(-1).body, 'READY_FOR_REVIEW: obsolete');
+  };
+  assert.equal((await f.ask(source('stale'))).replyIssue, 'superseded');
+  delete f.state.respond;
+  f.state.answer = 'READY_FOR_REVIEW: checked';
+  assert.equal((await f.ask(seat('allowed', a.run))).status, 'READY_FOR_REVIEW');
+  assert.equal(f.sent.length, 8);
+});
+
+for (const phase of ['approval', 'credentials']) review(`newer source evidence during ${phase} blocks the send without charging`, async t => {
+  const f = await setup(t);
+  const a = await f.ask(source('A'));
+  const call = f.call(), provider = f.host.provider;
+  const pin = provider.prepareArguments('assign', await f.args(seat('pending', a.run)), call);
+  let b;
+  if (phase === 'approval') b = await f.ask(source('B'));
+  else {
+    const reg = f.ctx.modelRegistry, auth = reg.getApiKeyAndHeaders.bind(reg);
+    reg.getApiKeyAndHeaders = async m => {
+      const result = await auth(m);
+      if (m.provider === 'openrouter' && !b) b = await f.ask(source('B'));
+      return result;
+    };
+  }
+  try { await assert.rejects(provider.invoke('assign', pin, call), /Escalation|No request sent/); }
+  finally { await provider.invocationEnded(call.parentToolCallId); }
+  const state = await f.status();
+  assert.equal(b.status, 'READY_FOR_REVIEW');
+  assert.equal(state.requestBudget.used, 2);
+  assert.equal(state.reviewAuthorization.councilRoundsUsed, 0);
+  assert.equal(f.sent.length, 2);
+  assert.equal((await f.ask(seat('fresh', b.run))).status, 'READY_FOR_REVIEW');
+  assert.equal(f.sent.length, 3);
+});
+
+review('discovery keeps conditional routes but distinguishes missing evidence and exhausted rounds', async t => {
+  const f = await setup(t, { stranded: true });
+  const s = await f.status();
+  assert.equal(s.availability, 'unavailable');
+  assert.deepEqual(s.routes[0].blocked, { council: 'prior_required' });
+  assert.equal(s.requestBudget.remaining, 15);
+  await assert.rejects(f.ask(seat('cannotStart')), /Escalation/);
+  assert.equal(f.sent.length, 0);
+  const g = await setup(t, { stranded: true, activation: 'auto', rounds: 1 });
+  await g.ask(seat('onlyRound'));
+  const after = await g.status();
+  assert.equal(after.availability, 'unavailable');
+  assert.deepEqual(after.routes[0].blocked, { council: 'round_limit' });
+  assert.equal(after.requestBudget.remaining, 14);
+  await assert.rejects(g.ask(seat('extra')), /round limit/);
+  assert.equal(g.sent.length, 1);
+  g.host.input({ source: 'interactive' }, g.ctx);
+  assert.equal((await g.status()).availability, 'available');
+  assert.equal((await g.status()).routes[0].blocked, undefined);
+});
+
+review('busy slots and open waves agree with dispatch, and a blocked council does not hide another role', async t => {
+  const f = await setup(t, { stranded: true, roles: ['council', 'secondOpinion'], activation: 'auto', parallel: 2, rounds: 1 });
+  const entered = Promise.withResolvers(), full = Promise.withResolvers(), resume = Promise.withResolvers();
+  f.state.respond = async () => {
+    const body = f.sent.at(-1).body;
+    (f.sent.length === 1 ? entered : full).resolve();
+    await resume.promise;
+    return response(body, 'READY_FOR_REVIEW: ok');
+  };
+  const first = f.ask(seat('one'));
+  let second;
+  try {
+    await Promise.race([entered.promise, first]);
+    assert.equal((await f.status()).routes[0].blocked, undefined); // the last permitted wave is open
+    second = f.ask(seat('two'));
+    await Promise.race([full.promise, second]);
+    const busy = await f.status();
+    assert.equal(busy.availability, 'unavailable');
+    assert.deepEqual(busy.routes[0].blocked, { council: 'parallel_limit', secondOpinion: 'parallel_limit' });
+    await assert.rejects(f.ask(seat('three')), /parallel limit/);
+  } finally { resume.resolve(); await Promise.all([first, second]); }
+  const open = await f.status();
+  assert.equal(open.availability, 'available');
+  assert.deepEqual(open.routes[0].blocked, { council: 'round_limit' });
+  assert.equal((await f.ask({ ...seat('opinion'), role: 'secondOpinion' })).status, 'READY_FOR_REVIEW');
+  assert.equal(f.sent.length, 3);
+});
+
+// One source model, two handles in a fixed evidence domain, and one sequential
+// Council round per task. The oracle uses completion ordinals, not slot flags.
+const gdp = await import('gdp-wired').catch(error => { if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error; });
+test('GDP: latest verified evidence and an open round are both required, including after retirement', {
+  tags: ['gdp-escalation'], skip: sdk && gdp ? false : 'HOLD: local Pi SDK and GDP-wired required',
+}, async t => {
+  const { rule, oneOf, bool, all, any, when, yes, replayRefutation } = gdp;
+  const trace = ['askA', 'A', 'B', 'askA', 'askB', 'askB', 'reset', 'A', 'askB', 'askA', 'reset',
+    'retireA', 'askB', 'B', 'askB'].map(event => ({ event }));
+  for (const defect of ['per-handle', 'catalog-only', 'none']) {
+    const id = 'escalation-' + defect;
+    const r = rule(id).inputs({ event: oneOf('A', 'B', 'askA', 'askB', 'reset', 'retireA') })
+      .state({ tick: 0, a: 0, b: 0, retired: bool.from(false), spent: bool.from(false),
+        available: bool.from(false), send: bool.from(false) }).step(x => {
+        const a = x.event.is('A'), b = x.event.is('B'), next = x.tick.plus(1);
+        const currentA = all(x.retired.not(), defect === 'per-handle' ? x.a.atLeast(1) : x.b.lt(x.a));
+        const currentB = defect === 'per-handle' ? x.b.atLeast(1) : x.a.lt(x.b);
+        const send = all(x.spent.not(), any(all(x.event.is('askA'), currentA), all(x.event.is('askB'), currentB)));
+        return { tick: when(any(a, b), next, x.tick), a: when(a, next, x.a), b: when(b, next, x.b),
+          retired: any(x.event.is('retireA'), all(a.not(), x.retired)),
+          spent: all(x.event.is('reset').not(), any(x.spent, send)), send,
+          available: defect === 'catalog-only' ? yes : all(x.spent.not(), any(currentA, currentB)) };
+      });
+    const laws = [
+      r.stepLaw('A must be current and live', (x,y) => y.send.iff(all(x.b.lt(x.a), x.retired.not(), x.spent.not())), x => x.event.is('askA')),
+      r.stepLaw('B must be current even after A retires', (x,y) => y.send.iff(all(x.a.lt(x.b), x.spent.not())), x => x.event.is('askB')),
+      r.stepLaw('no candidate before evidence', (_,y) => y.available.not(), x => all(x.a.eq(0), x.b.eq(0))),
+      r.stepLaw('no new wave when spent', (_,y) => all(y.available.not(), y.send.not()), x => x.spent),
+      r.stepLaw('advertise every legal send', (_,y) => y.send.implies(y.available)),
+      r.stepLaw('retirement cannot restore an older B', (_,y) => y.available.not(), x => all(x.retired, x.b.lt(x.a))),
+    ];
+    const inputs = trace.map(e => r.encodeInput(e, {}));
+    const bad = inputs.some((_,i) => replayRefutation(r, [], laws, {}, inputs.slice(0, i + 1), trace.length));
+    assert.equal(bad, defect !== 'none');
+    const jobs = [{ id, method: 'proveSteps', args: [r, [], laws, { from: 'any' }], witness: { trace } }];
+    const plan = { operation: 'escalation', revision: 'v1', contract: 'current evidence and round', engineering: true, proofs: jobs.map(proofSpec) };
+    const receipt = await runProofs(JSON.stringify(plan), jobs);
+    t.diagnostic(JSON.stringify(receipt.telemetry));
+    if (defect !== 'none') { assert.equal(receipt.code, 'refuted'); continue; }
+    assert.equal(receipt.status, 'PROVEN');
+
+    const f = await setup(t, { rounds: 1 }), vm = r.interpreter(), runs = {};
+    let state = vm.init({});
+    for (const [i, { event }] of trace.entries()) {
+      const expected = r.decode(state = vm.step({}, state, inputs[i]));
+      const route = (await f.status()).routes.find(route => route.model === reviewer);
+      assert.equal(!route.blocked?.council, expected.available, `route at step ${i + 1}`);
+      if (event === 'reset') f.host.input({ source: 'interactive' }, f.ctx);
+      else if (event === 'retireA') await f.invoke('retire', { grant: (await f.status()).grant, worker: 'A', replyTo: runs.A });
+      else if (event.startsWith('ask')) {
+        const before = f.sent.length, attempt = f.ask(seat('seat' + i, runs[event.at(-1)]));
+        if (expected.send) assert.equal((await attempt).status, 'READY_FOR_REVIEW');
+        else await assert.rejects(attempt, /Escalation|round limit/);
+        assert.equal(f.sent.length - before, Number(expected.send));
+      } else runs[event] = (await f.ask(source(event, { replyTo: runs[event] }))).run;
+    }
+  }
+});

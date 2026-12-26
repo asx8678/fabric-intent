@@ -17,11 +17,13 @@ Use stock Pi 1.11.0 or 1.12.0 with Pi Fabric 0.154.3 in the main interactive Pi 
 
 | `availability` | What to do |
 | --- | --- |
-| `available` | At least one route is eligible. Still match the task, model and effort before sending. |
-| `unavailable` | An approved selection remains but no route is eligible now. Check Pi’s model availability and provider setup. This does not establish the cause. |
+| `available` | At least one candidate role has no known blocker. The requested task, revision, boundary, model, role and effort still have to match at dispatch. |
+| `unavailable` | An approved selection remains but no candidate can start now. Check `routes[].blocked` first. If no candidates are listed, check Pi’s model availability and provider setup. |
 | `reapproval_required` | No approved selection remains. Reselect an explicit subset and confirm `/intent-workers refresh` if appropriate. Reselection alone never restores approval. |
 | `exhausted` | No further worker model request can start. Check `requestBudget` and reconcile interrupted work. |
 | `disabled` | `intent.workers` returns only `enabled: false` and `availability: "disabled"`. Only the human status command can inspect retained recovery records while disabled. |
+
+`routes` lists candidates, not permission to send. The optional `blocked` field maps each affected role to its current reason. For example, `{"council":"round_limit"}` leaves an assigned `secondOpinion` usable. `parallel_limit` means all automatic slots are busy; `round_limit` means no Council wave is open and no round remains; `prior_required` means no other model has eligible evidence. Discovery has no proposed revision or disclosure boundary, so even a route without a blocker can fail its assignment check. Never substitute a different role to bypass a limit.
 
 Neither supported Pi version emits `model_select` for `/scoped-models` edits. While work is active, one local timer samples scope every 100 ms and aborts affected requests on the first observed loss. A busy event loop can delay this check. A removal restored between observations may go unseen. Use `/intent-workers disable` for immediate revocation. Each send (including summaries) and reply still checks live scope synchronously. No timer runs while idle.
 
@@ -37,7 +39,7 @@ An automatic grant reports `reviewAuthorization` and `requestBudget`. Its defaul
 
 - `worker` (default) allows a reusable **tool-free** advisory assignment. Main and Implementer are not delegation permissions. There is no code-writing subagent in this channel.
 - `secondOpinion` and `council` require a new worker handle, one `question` (up to 1,000 UTF-16 units) and `prompt` containing only the authorized supporting material. The host assembles the review brief under the overall 32,000-unit limit. No `replyTo`, continuations or extra summaries. One call creates one independent seat, not a fan-out to every eligible model. The host constrains the channel and request count, not the semantic meaning of a question.
-- `auto` is eligible within the grant. `explicit` requires a human grant restricted to the specific task and model. `escalation` requires an independent role and `escalateFrom` set to the full run ID of a different model’s latest completed `READY_FOR_REVIEW` in the same grant, task, revision and disclosure boundary. For example, ask an inexpensive worker first, then use its run ID for a council seat if materially needed. No prior text is forwarded. Disabled and unassigned models are unavailable.
+- `auto` is eligible within the grant. `explicit` requires a human grant restricted to the specific task and model. `escalation` requires an independent role and `escalateFrom` set to the full run ID of a different model’s latest completed `READY_FOR_REVIEW` in the same grant, task, revision and disclosure boundary. Completion order across conversations on that source model decides which run is latest. `supersededForEscalation: true` on a worker’s receipt means a newer matching result replaced it for escalation, not for `replyTo`. Retiring the newer worker does not restore an older citation. Intent rechecks freshness after approval and immediately before sending. No prior text is forwarded. Disabled and unassigned models are unavailable.
 - `maxRequests` counts provider attempts per exact model across roles, concurrent assignments, failures and summaries. Refresh does not reset it. `maxTokens` bounds each generation, including reasoning. The cost tier guides selection; it is not a price quote. These are per-grant limits, **not** durable monthly or currency budgets.
 - Only a configured profile can opt into supported built-in `openrouter/vendor/model` chat routes. Intent accepts exact built-in OpenAI-completions IDs and the stock HTTPS endpoint, not router aliases, custom providers, variant suffixes or endpoint overrides. It requests `allow_fallbacks: false` and `require_parameters: true`, checks effort and output limits, and requires the exact model ID in the response. The upstream provider is chosen by OpenRouter; that choice and actual charges cannot be independently verified here. A mismatched or unconfirmed response is not evidence. Reconcile before retrying.
 
@@ -72,9 +74,9 @@ This example uses the default TypeScript profile and synthetic data.
 
 ```ts
 const state = await fabric.tools.call({ref: 'intent.workers', args: {}}) as {
-  enabled: boolean, availability: string, grant?: string, task?: string, hint?: string, routes?: {model: string, efforts: string[], roles: string[], activation: string}[]
+  enabled: boolean, availability: string, grant?: string, task?: string, hint?: string, routes?: {model: string, efforts: string[], roles: string[], activation: string, blocked?: Record<string, string>}[]
 };
-const route = state.routes?.find(r => r.activation === 'auto' && r.roles.includes('worker') && r.efforts.length);
+const route = state.routes?.find(r => r.activation === 'auto' && r.roles.includes('worker') && !r.blocked?.worker && r.efforts.length);
 if (!state.enabled || state.availability !== 'available' || !state.grant || (state.task && state.task !== 'parser') || !route) {
   throw Error(state.hint ?? 'Requested task, model or effort unavailable.');
 }

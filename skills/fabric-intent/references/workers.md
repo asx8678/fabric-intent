@@ -13,7 +13,7 @@ spending budget or permission to act.
 From a fresh root `fabric_exec` use `await fabric.tools.call({ref:'intent.workers', args:{}})`
 in TypeScript or `await tools.call(ref="intent.workers", args={})` in Python.
 Disabled status grants no access. Check the live grant,
-task restriction, route and effort. A grant may have no eligible route.
+task restriction, route and effort. `routes` lists candidates. Require `availability: 'available'` and skip any role listed in that route’s `blocked` field. Discovery cannot verify the proposed task, revision or boundary.
 Respect reapproval, refusal and cancellation. Never substitute a model,
 effort or unguarded path. If unavailable, keep optional work on Main and
 report any required opinion blocked.
@@ -29,7 +29,7 @@ Require `roleProfile` and match the exact `roles` and `efforts` on each live rou
 
 - `role: 'worker'` permits advisory work and continuation. An absent profile does not authorize a default route.
 - `role: 'secondOpinion'` or `role: 'council'` uses a fresh `worker` and no `replyTo`. Supply `question` (≤1,000 UTF-16 units) and only the authorized supporting material in `prompt`. Leave room for the host's review framing. One assignment per independent opinion or council seat; no reuse or summaries. Check the returned role and run, then verify independently.
-- For `activation: 'escalation'`, require an unresolved question and set `escalateFrom` to a different model's latest verified READY_FOR_REVIEW run in this grant, task, revision and boundary. Do not supply that field otherwise. Respect explicit-only requests. No role grants spending, disclosure or implementation authority.
+- For `activation: 'escalation'`, require an unresolved question and set `escalateFrom` to a different model's latest verified READY_FOR_REVIEW run in this grant, task, revision and boundary. Use completion order across that model’s conversations. Never cite a run marked `supersededForEscalation`, even after the newer worker retires. Omit `escalateFrom` for other activation modes. Respect explicit-only requests. No role grants spending, disclosure or implementation authority.
 
 ## Check the assembled brief
 

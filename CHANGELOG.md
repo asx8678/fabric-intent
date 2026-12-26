@@ -2,6 +2,11 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.5.3] - 2026-12-26
+
+- Require the latest verified result across conversations on the same source model, task, revision and boundary before escalating. An older run stays superseded even if the newer worker retires.
+- Show per-role blockers for missing evidence, full parallel capacity and spent Council rounds. Keep conditional routes visible and report `unavailable` when every candidate role is blocked.
+
 ## [6.5.2] - 2026-12-26
 
 - Keep only `/intent-improve` and `/intent-workers`. Use Pi’s interrupt key (Esc by default) instead of `/intent-improve-cancel`. The editor still receives completed rewrites automatically. For other replies, copy text manually instead of using `/intent-draft`. Remove `pi/draft.ts` from any startup flags or extension settings.

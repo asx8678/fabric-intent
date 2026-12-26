@@ -4,7 +4,7 @@ export const requiredGroups = Object.freeze([
   'editor', 'gdp-editor', 'improve', 'pi-improve', 'gdp-improve', 'improve-interrupt', 'improve-context', 'improve-lookups',
   'brief', 'gdp-brief', 'post-send', 'gdp-post-send', 'main-compaction', 'gdp-compaction', 'summary-model', 'receipt-scope',
   'profile-routing', 'main-switch', 'gdp-main-switch',
-  'role-policy', 'gdp-roles', 'automatic-reviews', 'gdp-automatic-reviews', 'pi-sdk', 'pi-fabric', 'pi-profile', 'gdp-profile', 'gdp-scope', 'gdp-send', 'gdp-slot', 'gdp-recovery', 'gdp-reply', 'gdp-availability',
+  'role-policy', 'gdp-roles', 'escalation-order', 'gdp-escalation', 'automatic-reviews', 'gdp-automatic-reviews', 'pi-sdk', 'pi-fabric', 'pi-profile', 'gdp-profile', 'gdp-scope', 'gdp-send', 'gdp-slot', 'gdp-recovery', 'gdp-reply', 'gdp-availability',
   'gdp-applicability', 'gdp-diagnostics', 'observation-identity', 'admission', 'migration', 'aliases',
   'baseline', 'baseline-links', 'gdp-baseline',
   'pi-finalizers', 'pi-session-revocation', 'worker-budget', 'gdp-budget', 'summary-usage', 'review-isolation', 'worker-isolation',

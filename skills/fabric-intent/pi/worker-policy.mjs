@@ -45,12 +45,15 @@ export function requestBudget(limits, previous, automatic) {
       used = rounds = 0;
       wave = undefined; // Per-model counters still apply across this grant.
     },
-    check(role, pool) {
-      if (!automatic) return;
+    blockers(pool) {
+      if (!automatic) return {};
       const active = pool.values().filter(slot => slot.active).toArray().length;
-      requireWorker(active < automatic.maxParallel, 'Automatic review parallel limit reached.');
-      if (role === 'council') requireWorker(wave || rounds < automatic.maxCouncilRounds,
-        'Council round limit reached for this task.');
+      return { parallel: active >= automatic.maxParallel, council: !wave && rounds >= automatic.maxCouncilRounds };
+    },
+    check(role, pool) {
+      const blocked = this.blockers(pool);
+      requireWorker(!blocked.parallel, 'Automatic review parallel limit reached.');
+      requireWorker(role !== 'council' || !blocked.council, 'Council round limit reached for this task.');
     },
     // Parallel seats claimed before the first result share a round. A later
     // result-dependent seat starts another. Charge only at the network boundary.

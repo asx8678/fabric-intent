@@ -5,13 +5,14 @@ import { dirname, join, resolve } from 'node:path';
 import { getAgentDir, VERSION } from '@earendil-works/pi-coding-agent';
 import { authorized, capture, checkAssignment, checkPiHost, identifier, liveChoices, Refusal, requestBudget, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
 import { accounting, createRecovery, workerStatus } from './worker-recovery.mjs';
-import { allowsMain, checkEscalation, delegationRoles, grantLine, readProfile, readRoles, reviewBrief, routeInfo, scopedCatalog, verifyRoles } from './worker-roles.mjs';
+import { allowsMain, checkEscalation, delegationRoles, grantLine, readProfile, readRoles, recordResult,
+  reviewBrief, routeInfo, scopedCatalog, verifyRoles, workerRoutes } from './worker-roles.mjs';
 
 const token = { type: 'string', pattern: identifier };
 const worker = { worker: token, grant: token };
 const actions = [
-  ['workers', 'List authorized Intent routes, private worker handles and current grant.', {}],
-  ['assign', 'Tool-free review. Default role worker; for an allowed secondOpinion or council use a new worker, question and prompt (evidence only). Escalation needs a matching prior run in escalateFrom. Check disclosure and task limits. Use a new operation ID.', {
+  ['workers', 'List Intent route candidates, blocked roles, private worker handles and current grant.', {}],
+  ['assign', 'Tool-free review. Default role worker; for an allowed secondOpinion or council use a new worker, question and prompt (evidence only). Escalation needs another model’s latest matching READY_FOR_REVIEW run in escalateFrom. Check disclosure and task limits. Use a new operation ID.', {
     ...worker, boundary: token, operation: token, task: token, revision: token, replyTo: token,
     model: { type: 'string', maxLength: 256 }, thinking: { type: 'string', maxLength: 12 },
     role: { type: 'string', enum: delegationRoles }, question: { type: 'string', maxLength: 1000 }, escalateFrom: token,
@@ -87,7 +88,8 @@ async function closeSession(session) {
 // A temporary outage leaves the approved selection intact. An observed removal does not.
 function availability(grant, routes) {
   if (grant.budget.exhausted) return { availability: 'exhausted', hint: exhausted };
-  if (routes.length) return { availability: 'available' };
+  if (routes.some(r => r.roles.some(role => !r.blocked?.[role]))) return { availability: 'available' };
+  if (routes.length) return { availability: 'unavailable', hint: 'All candidate roles are blocked. Check routes[].blocked.' };
   if (grant.choices.length) return { availability: 'unavailable', hint: 'Check model availability and provider setup in Pi.' };
   return { availability: 'reapproval_required',
     hint: 'Check /scoped-models before confirming /intent-workers refresh. Refresh discards worker histories.' };
@@ -191,7 +193,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const history = recovery.inspect(ctx, human, grant);
     if (!grant) return { enabled: false, availability: 'disabled', ...history,
       ...(suspended && { hint: 'Select an allowed Main to resume automatic reviews.' }) };
-    const routes = grant.budget.exhausted ? [] : choices.map(c => routeInfo(c, grant.budget)).filter(r => r.remaining !== 0);
+    const routes = workerRoutes(choices, grant);
     const state = !grant.budget.exhausted && choices.length && !routes.length
       ? { availability: 'exhausted', hint: 'All eligible model request limits exhausted.' } : availability(grant, routes);
     const workers = Array.from(grant.pool, ([worker, slot]) => workerStatus(worker, slot, human, grant));
@@ -464,7 +466,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       const receipt = { task, revision, run, operation, status, ...(turn.role && { role: turn.role }), ...(replyIssue ? { replyIssue } : {}),
         ...(stale ? { stale: true } : {}), requests: turn.requests, ...metrics };
       participant.settle({ status: 'completed', summary: stale ? 'BLOCKED: superseded' : status });
-      slot.last = structuredClone(receipt);
+      recordResult(expected.pool, slot, receipt);
       return { ...receipt, worker, boundary, model, thinking, grant: expected.id, text,
         truncated: replyIssue === 'truncated' };
     } catch (error) {

@@ -76,7 +76,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.5.2`. This identifies the skill alone. If an extension shows another version or no version, reload every intended extension from the same folder.
+For this checkout the reply should be exactly `Fabric Intent v6.5.3`. This identifies the skill alone. If an extension shows another version or no version, reload every intended extension from the same folder.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -130,7 +130,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.5.2 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.5.3 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -295,8 +295,8 @@ By default, automatic reviews allow up to **4 concurrent assignments, 15 provide
 
 | Status | Next step |
 | --- | --- |
-| `available` | Check the top-level `task` limit, if present. Match the model and effort in `routes`. An empty `workers` list is normal before the first assignment. |
-| `unavailable` | An approved selection remains, but no route is usable right now. Check model availability and provider setup in Pi. |
+| `available` | At least one candidate role has no known blocker. Match the task, model, role and effort. Skip any role listed in that route’s `blocked` field. |
+| `unavailable` | No candidate can start now. Check `routes[].blocked` for a missing prior review, a full parallel limit or a spent Council round. If no routes are listed, check model availability and provider setup. |
 | `reapproval_required` | No approved selection remains. Check `/scoped-models`, then confirm `/intent-workers refresh` if appropriate. Reselecting alone doesn’t restore approval. Refresh discards worker histories. |
 | `exhausted` | The approved request count is spent. Check receipts before considering a new grant. Refresh preserves the count. |
 | `disabled` | No grant exists. Main sees only `enabled: false` and `availability: disabled`. Human recovery records remain available through `/intent-workers status` in the same session. |

@@ -130,15 +130,52 @@ export function reviewBrief(args, pool) {
   return prompt;
 }
 
+// Commit in verified completion order, not worker creation order. Mark older
+// receipts in place so retiring the winner can never revive an earlier run.
+// Continuation still uses the worker's own last run, even when superseded.
+export function recordResult(pool, slot, receipt) {
+  slot.last = structuredClone(receipt);
+  if (receipt.status !== 'READY_FOR_REVIEW') return;
+  for (const other of pool.values()) {
+    if (other === slot || other.model !== slot.model || other.boundary !== slot.boundary) continue;
+    const prior = other.last;
+    if (prior?.status === 'READY_FOR_REVIEW' && prior.task === receipt.task && prior.revision === receipt.revision) {
+      prior.supersededForEscalation = true;
+    }
+  }
+}
+
+function eligiblePrior(slot, target) {
+  return slot.model !== target && !slot.active && !slot.retiring && !slot.uncertain &&
+    slot.last?.status === 'READY_FOR_REVIEW' && !slot.last.supersededForEscalation;
+}
+
+// Discovery has no proposed task, revision or boundary. Report only known
+// blockers and keep the candidate and its assigned roles visible.
+export function workerRoutes(choices, { budget, pool }) {
+  if (budget.exhausted) return [];
+  const limits = budget.blockers(pool);
+  const routes = choices.map(c => routeInfo(c, budget)).filter(r => r.remaining !== 0);
+  for (const route of routes) {
+    const needsPrior = route.activation === 'escalation' && !pool.values().some(slot => eligiblePrior(slot, route.model));
+    for (const role of route.roles) {
+      let reason;
+      if (limits.parallel) reason = 'parallel_limit';
+      else if (role === 'council' && limits.council) reason = 'round_limit';
+      else if (needsPrior) reason = 'prior_required';
+      if (reason) (route.blocked ??= {})[role] = reason;
+    }
+  }
+  return routes;
+}
+
 export function checkEscalation(route, args, pool) {
   if (route.access?.activation !== 'escalation') {
     requireWorker(args.escalateFrom === undefined, 'Unexpected escalation reference.');
     return;
   }
-  requireWorker(hasText(args.escalateFrom) && [...pool.values()].some(slot => {
-    const prior = slot.last;
-    return prior && prior.run === args.escalateFrom && prior.status === 'READY_FOR_REVIEW' &&
-      !slot.active && !slot.retiring && !slot.uncertain && slot.model !== args.model && slot.boundary === args.boundary &&
-      prior.task === args.task && prior.revision === args.revision;
-  }), 'Escalation needs a completed independent run on another model for this task, revision and boundary.');
+  const current = hasText(args.escalateFrom) && pool.values().some(slot =>
+    eligiblePrior(slot, args.model) && slot.last.run === args.escalateFrom && slot.boundary === args.boundary &&
+    slot.last.task === args.task && slot.last.revision === args.revision);
+  requireWorker(current, 'Escalation needs the latest verified READY_FOR_REVIEW run on another model for this task, revision and boundary.');
 }
