@@ -78,7 +78,7 @@ export default function improve(pi: ExtensionAPI) {
   type Run = {
     id: string; session: string; owner: ExtensionContext['sessionManager']; status: ReturnType<typeof progress>;
     implicit: boolean; phase: 'pending' | 'request' | 'startup' | 'running';
-    stale: boolean; cancelling?: boolean; answer?: string; reads: Map<string, string>; lookups: Record<string, string>;
+    blocked?: 'discarded' | 'cancelling'; answer?: string; reads: Map<string, string>; lookups: Record<string, string>;
   };
   let active: Run | undefined;
   const sameSession = (run: Run, ctx: ExtensionContext) =>
@@ -92,8 +92,8 @@ export default function improve(pi: ExtensionAPI) {
   // Navigation can be cancelled by another extension. Invalidate the handoff
   // immediately, but keep the read-only guard until the run actually ends.
   function invalidate() {
-    if (!active || active.stale) return;
-    active.stale = true;
+    if (!active || active.blocked) return;
+    active.blocked = 'discarded';
     active.status.show('Result discarded');
   }
 
@@ -115,7 +115,7 @@ export default function improve(pi: ExtensionAPI) {
       if (!Object.keys(lookups).length) ctx.ui.notify('Fabric lookups unavailable. Wording only, using existing context.', 'info');
       const content = request(args, lookups);
       const run: Run = { id: randomUUID(), owner: ctx.sessionManager, session: ctx.sessionManager.getSessionId(),
-        implicit: !args, phase: 'pending', stale: false, reads: new Map(), lookups, status: progress(ctx) };
+        implicit: !args, phase: 'pending', reads: new Map(), lookups, status: progress(ctx) };
       active = run;
       try {
         // Custom messages bypass command, template and input expansion. Only the
@@ -131,11 +131,10 @@ export default function improve(pi: ExtensionAPI) {
   pi.registerCommand('intent-improve-cancel', {
     description: 'Cancel the active prompt rewrite without copying its result',
     async handler(_args, ctx) {
-      if (!active || !sameSession(active, ctx) || active.cancelling || ctx.isIdle()) {
+      if (!active || !sameSession(active, ctx) || active.blocked === 'cancelling' || ctx.isIdle()) {
         return ctx.ui.notify('No current rewrite to cancel.', 'info');
       }
-      active.stale = true;
-      active.cancelling = true;
+      active.blocked = 'cancelling';
       active.status.show('Cancelling');
       ctx.abort();
     },
@@ -176,7 +175,7 @@ export default function improve(pi: ExtensionAPI) {
   });
   pi.on('tool_call', event => {
     if (!active) return;
-    if (active.stale) return { block: true, reason: 'The rewrite is no longer current. Stop without further lookups.' };
+    if (active.blocked) return { block: true, reason: 'The rewrite is no longer current. Stop without further lookups.' };
     if (event.parentToolCallId && active.reads.get(event.parentToolCallId) === event.toolName) return;
     const input = event.input as Record<string, unknown>;
     const tool = !event.parentToolCallId && event.toolName === 'fabric_exec' && reader(input, active.lookups);
@@ -189,27 +188,24 @@ export default function improve(pi: ExtensionAPI) {
     active.status.show('Reading sources');
   });
   pi.on('tool_execution_end', event => {
-    if (active?.reads.delete(event.toolCallId) && !active.stale && !active.reads.size) active.status.show('Checking constraints');
+    if (active?.reads.delete(event.toolCallId) && !active.blocked && !active.reads.size) active.status.show('Checking constraints');
   });
   pi.on('message_update', event => {
-    if (active && !active.stale && event.assistantMessageEvent.type === 'text_delta') active.status.show('Drafting');
+    if (active && !active.blocked && event.assistantMessageEvent.type === 'text_delta') active.status.show('Drafting');
   });
-  pi.on('turn_end', event => {
-    if (!active) return;
-    const m = event.message;
-    active.answer = event.outcome === 'completed' && m.role === 'assistant' && m.stopReason === 'stop' &&
-      (!active.implicit || m.content.filter(p => p.type === 'text').map(p => p.text).join('\n').trim() !== missing)
-      ? event.messageEntryId : undefined;
+  pi.on('turn_end', ({ outcome, message, messageEntryId }) => {
+    if (active) active.answer = outcome === 'completed' && message.role === 'assistant' && message.stopReason === 'stop'
+      ? messageEntryId : undefined;
   });
   pi.on('agent_settled', (event, ctx) => {
     const run = active;
     if (!run) return;
     clear();
     if (!sameSession(run, ctx)) return;
-    if (run.phase !== 'running' || run.stale || event.aborted || !run.answer) {
+    if (run.phase !== 'running' || run.blocked || event.aborted || !run.answer) {
       return ctx.ui.notify('No current, completed rewrite. Editor unchanged.', 'info');
     }
-    copyReply(ctx, run.answer);
+    copyReply(ctx, run.answer, run.implicit ? missing : undefined);
   });
   pi.on('session_before_tree', invalidate);
   pi.on('session_before_fork', invalidate);

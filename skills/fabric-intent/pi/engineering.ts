@@ -5,7 +5,8 @@ import { evaluate, proofSpec, runProofs } from './decision.mjs';
 type Contract = {
   plan: { revision: string; [key: string]: unknown };
   jobs: Parameters<typeof proofSpec>[0][];
-  current(): { revision: string; rows: unknown[] };
+  receipt?: unknown;
+  current(receipt: unknown): { revision: string; rows: unknown[] };
 };
 
 // The trusted Pi host selects the engineering session, contract and finalizers.
@@ -25,9 +26,10 @@ export function engineering(
         const { plan, jobs } = contract;
         if (!current()) return 'HOLD';
         const target = { ...plan, engineering: true, proofs: jobs.map(proofSpec) };
-        const receipt = await runProofs(JSON.stringify(target), jobs);
+        // Only the trusted host can offer a prior receipt. Finalizers always reprove.
+        const receipt = await runProofs(JSON.stringify(target), jobs, tool ? undefined : contract.receipt);
         if (receipt.status !== 'PROVEN' || !current()) return 'HOLD';
-        const live = contract.current();
+        const live = contract.current(receipt);
         return live.revision === target.revision && current() && (!tool || isDeepStrictEqual(input, tool.input))
           ? evaluate(target, live.rows, receipt) : 'HOLD';
       } catch { return 'HOLD'; }

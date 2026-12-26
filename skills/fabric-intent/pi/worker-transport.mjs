@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { getBuiltinModel } from '@earendil-works/pi-ai/providers/all';
 import { getSupportedThinkingLevels } from '@earendil-works/pi-ai/compat';
-import { keyOf, requireWorker } from './worker-policy.mjs';
+import { keyOf, requireWorker, sameRoute } from './worker-policy.mjs';
 
 // Only physical models with a tested serializer. No dynamic endpoint, extension or router.
 const routes = [
@@ -18,10 +18,11 @@ export function catalog(ctx, available = ctx.modelRegistry.getAvailable()) {
     const model = getBuiltinModel(provider, id);
     const auth = reg.getProviderAuthStatus(provider);
     if (!model || !auth?.configured || !['stored', 'environment', 'runtime'].includes(auth.source) ||
-        [candidate, model, reg.find(provider, id)].some(m => m?.api !== api || m.baseUrl !== baseUrl || m.headers) ||
+        !sameRoute(model, { provider, id, api, baseUrl }) || !sameRoute(candidate, model) || !sameRoute(reg.find(provider, id), model) ||
         Boolean(reg.isUsingOAuth(candidate)) !== (provider === 'google-ai-ultra')) return [];
-    const routeEfforts = getSupportedThinkingLevels(model).filter(e => getSupportedThinkingLevels(candidate).includes(e));
-    return [{ key: keyOf(model), model, endpoint: baseUrl + path, efforts: routeEfforts }];
+    const supported = getSupportedThinkingLevels(candidate);
+    const efforts = getSupportedThinkingLevels(model).filter(e => supported.includes(e));
+    return [{ key: keyOf(model), model, endpoint: baseUrl + path, efforts }];
   });
 }
 

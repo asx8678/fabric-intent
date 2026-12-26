@@ -104,33 +104,30 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     expected.records.set(operation, { task, operation, run, model, status: 'RECONCILE', code: failure, requests });
   }
 
-  function stopWatchIfIdle() {
-    if (!scopeWatch) return;
-    for (const { active } of pool.values()) if (active && !active.signal.aborted) return;
-    clearInterval(scopeWatch);
-    scopeWatch = undefined;
-  }
-
   function enforceScope(ctx, expected) {
     const choices = liveChoices(expected, ctx, catalog);
-    for (const slot of pool.values()) {
-      if (slot.active && !choices.some(c => c.key === slot.model && c.efforts.includes(slot.thinking))) {
-        slot.active.failure ??= 'scope_lost';
-        slot.active.abort();
+    for (const { active, model, thinking } of pool.values()) {
+      if (active && !choices.some(c => c.key === model && c.efforts.includes(thinking))) {
+        active.failure ??= 'scope_lost';
+        active.abort();
       }
     }
     return choices;
   }
 
-  // Pi 1.11's setScopedModels updates a live getter without emitting model_select.
+  // Pi's setScopedModels updates a live getter without emitting model_select.
   // One in-memory check per active host; the synchronous checks at send and reply still apply.
   function watchScope(ctx, expected) {
-    if (scopeWatch) return;
-    scopeWatch = setInterval(() => {
+    scopeWatch ??= setInterval(() => {
       if (grant !== expected) return;
       try { enforceScope(ctx, expected); } catch { void revoke(); }
-    }, 100);
-    scopeWatch.unref?.();
+    }, 100).unref();
+  }
+
+  function stopWatchIfIdle() {
+    if (!scopeWatch || pool.values().some(s => s.active && !s.active.signal.aborted)) return;
+    clearInterval(scopeWatch);
+    scopeWatch = undefined;
   }
 
   async function stop(slot, code = 'cancelled') {
@@ -146,7 +143,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     } finally { clearTimeout(timer); }
   }
 
-  async function revoke() {
+  function revoke() {
     generation++;
     grant = undefined;
     calls.clear();
@@ -169,14 +166,14 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     }
   }
 
-  function status(ctx, human = false) {
+  function status(ctx, human = false, choices = grant && verify(ctx, grant)) {
     if (!human && !grant) return { enabled: false, availability: 'disabled' };
-    const routes = grant && routesForMain(verify(ctx, grant));
     const approved = model => grant?.choices.some(c => c.key === model);
     const reconciliation = [...(journal(ctx)?.values() ?? [])]
       .filter(row => human || ((!grant?.task || grant.task === row.task) && approved(row.model)))
       .map(({ task, ...receipt }) => structuredClone(receipt));
     if (!grant) return { enabled: false, availability: 'disabled', reconciliation };
+    const routes = routesForMain(choices);
     function latest(slot) {
       if (!slot.active && (human || approved(slot.model))) return slot.last;
       // Keep local stop and retirement handles after deselection, without provider receipts.
@@ -273,7 +270,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     requireWorker(call.participants && expected && grant === expected, 'Use a new root fabric_exec call after enabling workers.');
     const ctx = call.extensionContext;
     const choices = verify(ctx, expected);
-    if (name === 'workers') return;
+    if (name === 'workers') return choices;
     requireWorker(args.grant === expected.id, 'Stale worker request.');
     const slot = pool.get(args.worker);
     if (name === 'retire') {
@@ -308,11 +305,10 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const slot = pool.get(worker) ?? { model, thinking, boundary };
     const controller = new AbortController();
     const run = randomUUID();
-    let finish;
+    const { promise: done, resolve: finish } = Promise.withResolvers();
     const turn = {
       run, operation, task, revision, thinking, prompt: args.prompt, registry: expected.registry, signal: controller.signal,
-      requests: [], canResume: Boolean(slot.session && slot.last),
-      done: new Promise(resolve => { finish = resolve; }),
+      requests: [], canResume: Boolean(slot.session && slot.last), done,
       abort() {
         if (controller.signal.aborted) return;
         turn.failure ??= 'cancelled';
@@ -330,7 +326,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
           currentInput(root, call.extensionContext);
           requireWorker(isDeepStrictEqual(args, { ...submitted }), 'Worker brief changed after approval.');
         }
-        authorized(verify(call.extensionContext, expected), { model, thinking, task }, expected.task);
+        authorized(verify(call.extensionContext, expected), args, expected.task);
       },
     };
     // Claim synchronously before SDK startup. A second assignment cannot pass preflight during an await.
@@ -350,7 +346,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       slot.session ??= await openConversation(route, thinking, send);
       turn.check();
       participant.update({ phase: 'review' });
-      const result = await slot.session.ask(turn, args.prompt);
+      const result = await slot.session.ask(turn);
       turn.check();
       const { input, output, cacheRead, cacheWrite, cost } = result.usage;
       const usage = { input, output, cacheRead, cacheWrite, cost: cost.total };
@@ -419,8 +415,8 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
           const route = preflight(name, pin, call);
           return await assign(pin, call, route, root, args);
         }
-        preflight(name, args, call);
-        if (name === 'workers') return status(call.extensionContext);
+        const choices = preflight(name, args, call);
+        if (name === 'workers') return status(call.extensionContext, false, choices);
         const slot = pool.get(args.worker);
         slot.retiring = true;
         requireWorker(await stop(slot), 'Stop unconfirmed. Reconcile before retiring.');

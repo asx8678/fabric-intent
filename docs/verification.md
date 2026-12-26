@@ -24,15 +24,16 @@ export default engineering(prepareChecks, ['publish_report']);
 [engineering contract](#engineering-receipts) below. It may be asynchronous.
 Register the gate after any argument transforms. It rejects input changes
 during verification. Bind the exact operation and tool arguments. Pin the
-expected outcomes before reading results. The synchronous `current()`
-must return `{revision, rows}`
-for the live target. Never accept assertions from the model as observations.
+expected outcomes before reading results. Synchronously return the live
+`{revision, rows}` from `current()`. Observe the implementation independently
+of both the proof and the model's claims.
 See the [working Pi test](../test/engineering.test.mjs) for a small example.
 
 The [extension factory](../skills/fabric-intent/pi/engineering.ts) requires a
-trusted project and the same process and Pi working directory. It runs fresh
-local proofs before each named Pi tool and on completed answers, including
-follow-ups. It skips intermediate tool requests and standalone editor rewrites.
+trusted project and the same process and Pi working directory. Named Pi tools
+always run fresh local proofs. Completed answers and follow-ups do too unless
+the host [supplies a current receipt](#reuse-a-local-proof). Intermediate tool
+requests and standalone editor rewrites skip the answer check.
 Missing evidence yields HOLD and a confirmed disagreement yields REVISE.
 Both block the named call and flag the finalized reply without hiding findings
 or starting another model turn. Treat streamed text as provisional.
@@ -41,6 +42,26 @@ Use this extension only for the work its contract covers. It cannot authorize
 effects, undo earlier actions or intercept arbitrary programs inside
 `fabric_exec`. Bind consequential actions at the service boundary with
 [`guarded`](#portable-javascript) and the service's own authorization checks.
+
+### Reuse a local proof
+
+For example, a finalization tool and the following answer may cover the same
+unchanged rule. Pi passes the original local receipt to `current(receipt)`.
+Existing zero-argument callbacks can ignore it. To avoid repeating that proof,
+the trusted host can retain the receipt privately and return it as the optional
+`receipt` field of the next `prepareChecks` result. Only offer it in the same
+session after confirming that inputs, revision, dependencies, assumptions and
+authority still hold. Discard it on changes, uncertainty or revocation.
+
+Only unmarked `proveRule` and `proveSteps` jobs without helpers qualify. The
+adapter checks the exact plan, freshly compiled jobs, project and local SDK.
+Missing, copied or ineligible receipts trigger fresh verification. The host
+must still read fresh independent evidence on every check. An earlier ACCEPT
+cannot authorize another action. There is no persistent cache.
+
+The portable equivalent is `runProofs(pin, jobs, receipt)`. Reuse returns
+the original object and execution IDs. Count each execution only once.
+Omit the third argument to require a fresh run.
 
 ## Monthly cap example
 

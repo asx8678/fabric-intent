@@ -18,6 +18,8 @@ export function checkPiHost(version, ctx, lineage) {
 }
 
 export const keyOf = model => `${model.provider}/${model.id}`;
+export const sameRoute = (model, route) => model?.provider === route.provider && model.id === route.id &&
+  model.api === route.api && model.baseUrl === route.baseUrl && !model.headers;
 const valid = s => typeof s === 'string' && s.length > 0 && s.trim() === s && !/[\s\x00-\x1f]/u.test(s);
 const validModel = m => valid(m?.provider) && !m.provider.includes('/') && valid(m.id);
 const levels = new Set(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
@@ -37,14 +39,14 @@ function snapshot(ctx) {
   // Compare keys before filtering to supported reviewers, and use this same snapshot for routing.
   const available = ctx.modelRegistry?.getAvailable?.();
   requireWorker(Array.isArray(available), 'Cannot verify the available Pi catalog.');
-  let selected = false, omitted = false;
+  const selected = [];
   for (const model of available) {
     requireWorker(validModel(model), 'Invalid Pi catalog entry.');
-    if (entries.has(keyOf(model))) selected = true;
-    else omitted = true;
+    if (entries.has(keyOf(model))) selected.push(model);
   }
-  requireWorker(selected && omitted, subsetRequired);
-  return { scope, entries, available };
+  requireWorker(selected.length && selected.length < available.length, subsetRequired);
+  // Only scoped routes need provider and effort checks. Keep duplicates for catalog rejection.
+  return { scope, entries, available: selected };
 }
 
 export function capture(ctx, catalog, limits = []) {
@@ -54,8 +56,7 @@ export function capture(ctx, catalog, limits = []) {
   const { scope, entries, available } = snapshot(ctx);
   const choices = catalog(ctx, available).flatMap(route => {
     const item = entries.get(route.key);
-    if (!item || (model && route.key !== model) || item.model.headers ||
-        item.model.api !== route.model.api || item.model.baseUrl !== route.model.baseUrl) return [];
+    if (!item || (model && route.key !== model) || !sameRoute(item.model, route.model)) return [];
     const efforts = route.efforts.filter(e => (!thinking || thinking === e) &&
       (item.thinkingLevel === undefined || item.thinkingLevel === e));
     return efforts.length ? [{ ...route, efforts, entry: item, selectedModel: item.model, pin: item.thinkingLevel }] : [];
@@ -78,7 +79,7 @@ export function liveChoices(grant, ctx, catalog) {
     const current = entries.get(c.key);
     if (!current || current.thinkingLevel !== c.pin) return false;
     const m = current.model;
-    if (m.headers || m.api !== c.model.api || m.baseUrl !== c.model.baseUrl) return false;
+    if (!sameRoute(m, c.model)) return false;
     return (current === c.entry && m === c.selectedModel) ||
       (available.includes(m) && ctx.modelRegistry.find?.(m.provider, m.id) === m);
   });

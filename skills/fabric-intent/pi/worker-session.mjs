@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { createAgentSession, createExtensionRuntime, ModelRuntime, SessionManager, SettingsManager } from '@earendil-works/pi-coding-agent';
 import { InMemoryCredentialStore } from '@earendil-works/pi-ai/compat';
 import { hasText } from './text.mjs';
-import { keyOf, outcome, REPLY_BODY_LIMIT, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
+import { keyOf, outcome, REPLY_BODY_LIMIT, requireWorker, sameRoute, WORKER_LIMITS } from './worker-policy.mjs';
 import { sender } from './worker-transport.mjs';
 
 const { maxGenerationTokens } = WORKER_LIMITS;
@@ -45,8 +45,8 @@ export async function openConversation(route, thinking, send) {
       stream() { throw new Error('Raw streams disabled'); },
       streamSimple(requestModel, transcript, options) {
         const turn = active;
-        requireWorker(turn && !turn.failure && keyOf(requestModel) === route.key && requestModel.api === model.api &&
-          requestModel.baseUrl === model.baseUrl && (options.reasoning ?? 'off') === thinking, 'Pi changed the selected worker route.');
+        requireWorker(turn && !turn.failure && sameRoute(requestModel, route.model) &&
+          (options.reasoning ?? 'off') === thinking, 'Pi changed the selected worker route.');
         turn.check();
         if (!turn.compacting) {
           requireWorker(!turn.primary, 'Unexpected automatic worker retry.');
@@ -72,14 +72,13 @@ export async function openConversation(route, thinking, send) {
     });
     const settingsManager = SettingsManager.inMemory({
       cacheWarming: 'off', retry: { enabled: false, maxRetries: 0, provider: { maxRetries: 0 } },
-      compaction: { enabled: true },
     });
     // Use a constant synthetic working directory in the worker system prompt, not Main's path.
     const cwd = '/intent-worker';
     const result = await createAgentSession({
       cwd, agentDir: cwd, model, thinkingLevel: thinking, modelRuntime: runtime,
       sessionManager: SessionManager.inMemory(cwd), settingsManager, resourceLoader: resources(),
-      noTools: 'all', tools: [], customTools: [],
+      noTools: 'all',
     });
     session = result.session;
     await session.bindExtensions({});
@@ -109,7 +108,7 @@ export async function openConversation(route, thinking, send) {
   }
 
   return {
-    async ask(turn, prompt) {
+    async ask(turn) {
       requireWorker(!active, 'Worker already in use.');
       const checkpoint = turn.canResume && session.sessionManager.getLeafId();
       const history = checkpoint && session.messages.slice();
@@ -117,7 +116,7 @@ export async function openConversation(route, thinking, send) {
       try {
         turn.check();
         turn.canResume = false;
-        await session.prompt(prompt, { expandPromptTemplates: false, source: 'extension' });
+        await session.prompt(turn.prompt, { expandPromptTemplates: false, source: 'extension' });
         await session.waitForIdle();
         turn.check();
         const reply = session.messages.at(-1);

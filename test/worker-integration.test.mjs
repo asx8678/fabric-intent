@@ -68,6 +68,30 @@ integration('Pi startup patterns selecting every available model cannot prompt f
   assert.equal(f.sent.length, 0);
 });
 
+integration('discovery rechecks the catalog after approval and probes only scoped providers', async t => {
+  const f = await fixture(t);
+  const registry = f.ctx.modelRegistry, [d, g] = f.ctx.scopedModels;
+  f.ctx.scopedModels = [d];
+  const providers = [];
+  const auth = registry.getProviderAuthStatus.bind(registry);
+  registry.getProviderAuthStatus = provider => { providers.push(provider); return auth(provider); };
+  await f.control('enable');
+  assert.deepEqual(new Set(providers), new Set([d.model.provider]));
+  const read = t.mock.method(registry, 'getAvailable');
+  const call = f.call(), provider = f.host.provider;
+  const args = provider.prepareArguments('workers', {}, call);
+  f.ctx.scopedModels = [g];
+  const state = await provider.invoke('workers', args, call);
+  assert.equal(state.availability, 'reapproval_required');
+  assert.equal(read.mock.callCount(), 2); // one snapshot on each side of approval
+  await provider.invocationEnded(call.parentToolCallId);
+  const available = registry.getAvailable();
+  read.mock.mockImplementation(() => [...available, g.model]);
+  await f.control('refresh');
+  assert.match(f.notices.at(-1), /No supported exact model/);
+  assert.deepEqual((await f.status()).routes, []);
+});
+
 integration('grant ∩ live scope ∩ availability; no expansion, pin drift, aliases or fallback', async t => {
   const f = await fixture(t);
   const [d, g] = f.ctx.scopedModels;
