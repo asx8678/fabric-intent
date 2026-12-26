@@ -24,6 +24,28 @@ const valid = s => typeof s === 'string' && s.length > 0 && s.trim() === s && !/
 const validModel = m => valid(m?.provider) && !m.provider.includes('/') && valid(m.id);
 const levels = new Set(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
 
+// Only the human enable command creates a counter. All workers and refreshes
+// share it. A transport failure cannot refund an attempt.
+export function requestBudget(limits, previous) {
+  const flag = limits.findIndex(arg => arg.startsWith('--'));
+  let limit = null, used = 0;
+  if (flag !== -1) {
+    requireWorker(!previous && limits[flag] === '--max-requests' && flag === limits.length - 2 && /^[1-9]\d*$/.test(limits.at(-1)) &&
+      Number.isSafeInteger(Number(limits.at(-1))), 'Append --max-requests N to enable only. Use a positive integer.');
+    limit = Number(limits.pop());
+    limits.pop();
+  }
+  return previous ?? {
+    get exhausted() { return limit !== null && used >= limit; },
+    snapshot() { return { limit, used, remaining: limit === null ? null : limit - used }; },
+    consume() {
+      if (this.exhausted) return false;
+      used++;
+      return true;
+    },
+  };
+}
+
 const subsetRequired = 'Select an explicit subset in /scoped-models; empty or all is not a worker grant.';
 function snapshot(ctx) {
   const scope = ctx.scopedModels;

@@ -2,6 +2,13 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.4.2] - 2026-12-26
+
+- Require legal, complete transition windows for GDP-wired step proofs, including unguarded laws. Reject repeated predicates under new law names and report specific proof failures. Distinguish fresh and reused receipts.
+- Separate observation checks from service dispatch behind the existing API. Exercise identity mismatches, repeated delivery, shared storage and migration behavior. Flag incomplete Pi responses and test both direct and Fabric-captured finalization tools.
+- Add optional `/intent-workers enable ... --max-requests N` across reviewers, failures and summaries. Preserve counts through refresh. Report per-request usage for summaries, keep missing usage unknown and isolate recovery records from active work.
+- Test session changes, independent review failures and split-turn accounting. Show matching extension versions and distinguish skill instructions, project verification and service guarantees. Keep local GDP-wired mandatory for substantive engineering.
+
 ## [6.4.1] - 2026-12-26
 
 - Keep Main free to choose the workflow and reviewers within the user's scope. Local GDP-wired remains mandatory for substantive engineering.

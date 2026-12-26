@@ -1,3 +1,4 @@
+import { version } from './version.mjs';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { hasText } from './text.mjs';
 
@@ -28,7 +29,7 @@ export function copyReply(ctx: ExtensionContext, expectedId?: string, skipText?:
 // No turn hooks, saved draft, transcript search or model call.
 export default function draft(pi: ExtensionAPI) {
   pi.registerCommand('intent-draft', {
-    description: 'Copy the current completed reply into the editor without sending it (TUI only)',
+    description: `Intent ${version} · Copy the current completed reply into the editor without sending it (TUI only)`,
     async handler(args, ctx) {
       if (args.trim()) return ctx.ui.notify('Use /skill:fabric-intent Improve this prompt: … first, then /intent-draft alone.', 'warning');
       copyReply(ctx);

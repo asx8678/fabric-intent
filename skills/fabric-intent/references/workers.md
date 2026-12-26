@@ -32,9 +32,12 @@ different boundaries. Check live limits. A prompt can contain 32,000 UTF-16
 units, a parsed reply body 4,000. Each provider request allows 4,096 generation
 tokens including reasoning. Ask a focused question without suggesting a verdict.
 
-One assignment may trigger a separately charged automatic summary. Delegate
-only if disclosure, request and cost limits cover it. `usage` covers the final
-reply only. Count all attempts and summaries when assessing total cost.
+One assignment can send a primary request and multiple paid summaries.
+For a strict call limit, require a human grant with `--max-requests N` and
+check `requestBudget.remaining` across all reviewers. Never exceed a narrower
+user limit. If the grant cannot enforce it, stay on Main. The cap covers model
+requests, not money. Count all `requests`, including failures. Add `summaryUsage`
+to primary `usage` only when reported. Missing usage or charges are unknown.
 
 ## Assign and verify
 
@@ -42,9 +45,11 @@ Use the same kernel API to call `intent.assign` with
 `{grant, worker, boundary, task, revision, operation, model, thinking, prompt}`.
 Use distinct operation IDs of 1–64 letters, digits, dots, underscores or
 hyphens starting alphanumeric. One outstanding assignment per conversation.
-Choose roles and parallelism freely. For independent background chains set
-`background: true` on the root tool and await each result inside. Prioritize
-the user. Match the full grant, operation, worker, run, task, revision, model,
+For independent reviews use separate roots or catch each failure inside the
+batch (e.g. `Promise.allSettled` in TypeScript). An output limit on one review
+should leave its siblings running. Honor collective cancellation. For background
+chains set `background: true` on the root tool and await results inside.
+Match the full grant, operation, worker, run, task, revision, model,
 effort and boundary. Ignore stale and duplicate evidence.
 
 - Continue with `replyTo` naming the latest run. Keep worker, boundary,

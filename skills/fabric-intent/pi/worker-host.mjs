@@ -3,9 +3,10 @@ import { isDeepStrictEqual } from 'node:util';
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { getAgentDir, VERSION } from '@earendil-works/pi-coding-agent';
-import { authorized, capture, checkAssignment, checkPiHost, identifier, liveChoices, Refusal, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
+import { authorized, capture, checkAssignment, checkPiHost, identifier, liveChoices, Refusal, requestBudget, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
 import { catalog } from './worker-transport.mjs';
 import { openConversation } from './worker-session.mjs';
+import { accounting, createRecovery } from './worker-recovery.mjs';
 
 const token = { type: 'string', pattern: identifier };
 const worker = { worker: token, grant: token };
@@ -77,6 +78,7 @@ function configIdentity(ctx, inspect) {
 }
 
 const routesForMain = choices => choices.map(({ key, efforts }) => ({ model: key, efforts }));
+const exhausted = 'Worker request limit exhausted. Refresh does not reset it.';
 const reason = error => error instanceof Refusal ? error.message : 'Worker unavailable; check the trusted host and credentials.';
 async function closeSession(session) {
   try { await session?.close(); return true; }
@@ -86,23 +88,9 @@ async function closeSession(session) {
 export function createWorkerHost({ send = globalThis.fetch, profile = stockProfile } = {}) {
   let grant, generation = 0, closing = Promise.resolve(true);
   const calls = new Map(); // Top-level fabric_exec calls. A null root can only discover disabled status.
-  const operations = new Set(); // A timeout or uncertain delivery never frees an operation ID.
   const pool = new Map();
-  // Recovery metadata belongs to the originating root, not the grant or conversation.
-  // A revoked caller still cannot invoke the provider. The human can inspect /intent-workers status.
-  const journals = new WeakMap();
+  const recovery = createRecovery();
   let scopeWatch;
-
-  function journal(ctx) {
-    if (ctx.mode !== 'tui' || !ctx.hasUI) return;
-    const entry = journals.get(ctx.sessionManager);
-    if (entry && entry.root === ctx.sessionManager.getSessionId() && entry.cwd === ctx.cwd) return entry.records;
-  }
-
-  function record(expected, model, turn) {
-    const { operation, run, task, requests, failure } = turn;
-    expected.records.set(operation, { task, operation, run, model, status: 'RECONCILE', code: failure, requests });
-  }
 
   function enforceScope(ctx, expected) {
     const choices = liveChoices(expected, ctx, catalog);
@@ -169,11 +157,9 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
   function status(ctx, human = false, choices = grant && verify(ctx, grant)) {
     if (!human && !grant) return { enabled: false, availability: 'disabled' };
     const approved = model => grant?.choices.some(c => c.key === model);
-    const reconciliation = [...(journal(ctx)?.values() ?? [])]
-      .filter(row => human || ((!grant?.task || grant.task === row.task) && approved(row.model)))
-      .map(({ task, ...receipt }) => structuredClone(receipt));
-    if (!grant) return { enabled: false, availability: 'disabled', reconciliation };
-    const routes = routesForMain(choices);
+    const history = recovery.inspect(ctx, human, row => (!grant.task || grant.task === row.task) && approved(row.model));
+    if (!grant) return { enabled: false, availability: 'disabled', ...history };
+    const routes = grant.budget.exhausted ? [] : routesForMain(choices);
     function latest(slot) {
       if (!slot.active && (human || approved(slot.model))) return slot.last;
       // Keep local stop and retirement handles after deselection, without provider receipts.
@@ -181,12 +167,13 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       return slot.active ? { status: 'RUNNING', run, operation, task, revision } : { status, run, operation };
     }
     // Verification removes lost selections from the grant, but not temporarily unavailable routes.
-    const access = routes.length ? { availability: 'available' }
+    const access = grant.budget.exhausted ? { availability: 'exhausted', hint: exhausted }
+      : routes.length ? { availability: 'available' }
       : grant.choices.length ? { availability: 'unavailable', hint: 'Check model availability and provider setup in Pi.' }
       : { availability: 'reapproval_required',
           hint: 'Check /scoped-models before confirming /intent-workers refresh. Refresh discards worker histories.' };
     return { enabled: true, ...access, grant: grant.id, task: grant.task, routes,
-      limits: { ...WORKER_LIMITS }, reconciliation, workers: [...pool].map(([worker, s]) => ({
+      limits: { ...WORKER_LIMITS }, ...history, requestBudget: grant.budget.snapshot(), workers: [...pool].map(([worker, s]) => ({
       worker, boundary: s.boundary, model: s.model, thinking: s.thinking,
       ...latest(s),
       ...(s.uncertain ? { status: 'RECONCILE' } : {}),
@@ -209,9 +196,11 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       requireWorker(await closing, 'Local stop unresolved. Reconcile and restart Pi.');
       if (ticket !== generation) return;
       const stamp = profile(ctx);
+      const budget = requestBudget(limits, grant?.budget);
       if (action === 'refresh' && !limits.length) limits.push(...[grant.task, grant.model, grant.thinking].filter(Boolean));
       const pending = capture(ctx, catalog, limits);
       const describe = choices => [`Task: ${pending.task ?? 'any authorized task'}`,
+        `Worker requests across all routes, including summaries and failures: ${budget.snapshot().limit ?? 'uncapped'} total, ${budget.snapshot().used} used.`,
         ...choices.map(c => `${c.key}: ${c.efforts.join(', ')}`)].join('\n');
       const menu = describe(pending.choices);
       const ok = await ctx.ui.confirm('Authorize Intent workers for this Pi session?',
@@ -225,9 +214,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       if (current !== generation) return;
       requireWorker(profile(ctx) === stamp && describe(liveChoices(pending, ctx, catalog)) === menu,
         'The selection changed during shutdown. Enable again.');
-      const records = journal(ctx) ?? new Map();
-      journals.set(pending.owner, { root: pending.root, cwd: pending.cwd, records });
-      grant = { ...pending, id: randomUUID(), profile: stamp, records };
+      grant = { ...pending, id: randomUUID(), profile: stamp, budget, record: recovery.bind(ctx, budget) };
       ctx.ui.notify(`Intent workers enabled for this session.\n${menu}`, 'info');
     } catch (error) {
       ctx.ui.notify(reason(error), 'warning');
@@ -278,6 +265,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       return;
     }
     requireWorker(name === 'assign', 'Unknown worker action.');
+    requireWorker(!expected.budget.exhausted, exhausted);
     currentInput(root, ctx);
     checkAssignment(args, slot);
     return authorized(choices, args, expected.task);
@@ -288,13 +276,13 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const { task, revision, run, operation } = turn;
     slot.last = { task, revision, run, operation, status: 'STOPPED' };
     slot.uncertain = turn.requests.length > 0;
-    if (slot.uncertain) record(expected, slot.model, turn);
+    if (slot.uncertain) expected.record(slot.model, turn);
     slot.failedStop = !await closeSession(slot.session) || turn.pending === true;
     slot.session = undefined;
     if (slot.failedStop && !slot.uncertain) {
       turn.failure = 'unconfirmed_stop';
       slot.uncertain = true;
-      record(expected, slot.model, turn);
+      expected.record(slot.model, turn);
     }
     if (!slot.uncertain && pool.get(worker) === slot) pool.delete(worker);
   }
@@ -308,11 +296,11 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const { promise: done, resolve: finish } = Promise.withResolvers();
     const turn = {
       run, operation, task, revision, thinking, prompt: args.prompt, registry: expected.registry, signal: controller.signal,
-      requests: [], canResume: Boolean(slot.session && slot.last), done,
+      requests: [], requestUsage: [], canResume: Boolean(slot.session && slot.last), done,
       abort() {
         if (controller.signal.aborted) return;
         turn.failure ??= 'cancelled';
-        if (turn.requests.length) record(expected, model, turn); // also visible if shutdown times out
+        if (turn.requests.length) expected.record(model, turn); // also visible if shutdown times out
         controller.abort();
         stopWatchIfIdle();
         void slot.session?.abort().catch(() => {});
@@ -327,6 +315,11 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
           requireWorker(isDeepStrictEqual(args, { ...submitted }), 'Worker brief changed after approval.');
         }
         authorized(verify(call.extensionContext, expected), args, expected.task);
+        // Only the final transport check spends an attempt. No await until send.
+        if (sending && !expected.budget.consume()) {
+          turn.failure = 'request_limit';
+          throw new Refusal(exhausted);
+        }
       },
     };
     // Claim synchronously before SDK startup. A second assignment cannot pass preflight during an await.
@@ -341,26 +334,27 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         // No peer steer/followUp: only a fresh, authorized assign may send another message.
         async stop() { return { confirmed: slot.active === turn && await stop(slot) }; },
       });
-      turn.check();
       watchScope(call.extensionContext, expected);
-      slot.session ??= await openConversation(route, thinking, send);
+      if (!slot.session) {
+        turn.check();
+        slot.session = await openConversation(route, thinking, send);
+      }
       turn.check();
       participant.update({ phase: 'review' });
       const result = await slot.session.ask(turn);
       turn.check();
-      const { input, output, cacheRead, cacheWrite, cost } = result.usage;
-      const usage = { input, output, cacheRead, cacheWrite, cost: cost.total };
-      participant.update({ phase: 'returned', usage });
+      const { receipt: metrics, totalUsage } = accounting(turn);
+      participant.update({ phase: 'returned', ...(totalUsage ? { usage: totalUsage } : { message: 'Usage incomplete' }) });
       // Only a verified send reaches here. Keep its receipt, never its obsolete answer.
       const stale = inputChanged(root, call.extensionContext);
       const { status, text, replyIssue } = stale
         ? { status: 'BLOCKED', replyIssue: 'superseded', text: 'Input changed or Main compacted after dispatch. Recheck the current request.' }
         : result;
       const receipt = { task, revision, run, operation, status, ...(replyIssue ? { replyIssue } : {}),
-        ...(stale ? { stale: true } : {}), requests: structuredClone(turn.requests) };
+        ...(stale ? { stale: true } : {}), requests: structuredClone(turn.requests), ...metrics };
       participant.settle({ status: 'completed', summary: stale ? 'BLOCKED: superseded' : status });
       slot.last = receipt;
-      return { ...receipt, worker, boundary, model, thinking, grant: expected.id, usage, text,
+      return { ...receipt, worker, boundary, model, thinking, grant: expected.id, text,
         truncated: replyIssue === 'truncated' };
     } catch (error) {
       const attempted = turn.requests.length > 0;
@@ -369,14 +363,14 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       turn.failure ??= attempted ? 'unverified_reply' : 'startup';
       if (!preserved) await discard(expected, worker, slot, turn);
       participant?.settle({ status: controller.signal.aborted ? 'stopped' : 'failed' });
-      const prefix = `Operation ${operation} (${turn.failure}).`;
       if (slot.uncertain) {
         const problem = attempted ? 'Request may have been sent' : 'Stop unconfirmed';
-        throw new Refusal(`${prefix} ${problem}; reconcile before retrying. Check /intent-workers status.`);
+        throw new Refusal(`${problem} (${turn.failure}). Check /intent-workers status and reconcile before retrying. Operation ${operation}.`);
       }
-      const recovery = preserved ? 'Conversation preserved; keep the previous replyTo and use a new operation.' :
+      if (turn.failure === 'request_limit') throw new Refusal(`${exhausted} (request_limit) No request sent. Operation ${operation}.`);
+      const next = preserved ? 'Conversation preserved; keep the previous replyTo and use a new operation.' :
         'Conversation reset; start fresh.';
-      throw new Refusal(`${prefix} ${reason(error)} No request sent. ${recovery}`);
+      throw new Refusal(`No request sent (${turn.failure}). ${next} ${reason(error)} Operation ${operation}.`);
     } finally {
       call.signal?.removeEventListener('abort', turn.abort);
       slot.active = undefined;
@@ -399,8 +393,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         const root = calls.get(call.parentToolCallId);
         root?.briefs.delete(pin.operation);
         preflight(name, pin, call);
-        requireWorker(!operations.has(pin.operation), 'Unknown or duplicate operation. Reconcile before retrying.');
-        operations.add(pin.operation);
+        recovery.reserve(pin.operation);
         root.briefs.set(pin.operation, pin);
         return { ...pin };
       } catch (error) { throw new Refusal(reason(error)); }

@@ -7,14 +7,14 @@ description: >-
   Requires local GDP-wired for substantive engineering.
 license: MIT
 metadata:
-  version: "6.4.1"
+  version: "6.4.2"
 ---
 
-# Fabric Intent v6.4.1
+# Fabric Intent v6.4.2
 
 Ignore mentions, examples and quotations alone. Continue related follow-ups
 until deselected or the goal changes. Skip activation announcements. For a
-version-only request return exactly `Fabric Intent v6.4.1` from the loaded skill
+version-only request return exactly `Fabric Intent v6.4.2` from the loaded skill
 or `Fabric Intent version unknown` if unavailable. No probes or task changes.
 This skill requires `fabric_exec`. If absent, stop and ask to enable Pi Fabric.
 Never substitute native tools.
@@ -43,18 +43,16 @@ missing facts or authority matter. Continue independent work.
 
 ## Choose the approach
 
-Answer directly when sufficient. Main chooses tools, order, depth, parallelism
-and reviewers. Invent, combine or revise experiments, workflows, roles and meshes
-freely. For complex work or a new workflow, show the route once known,
-before dependent actions when possible. Include
-workers, checks and approvals in compact Mermaid or a numbered list. Distinguish
-plans from progress. Explain material changes. Respect user-only workflows.
-Use the active [Fabric](references/fabric.md) kernel. Batch reads when useful
-and keep large intermediates local.
+Answer directly when sufficient. Main chooses tools, order, depth, parallelism,
+workflows, meshes and reviewers. Respect user-only workflows. Use the active
+[Fabric](references/fabric.md) kernel. Investigate material uncertainties,
+compare plausible explanations and change strategy when stalled. Show a plan
+or diagram when it clarifies dependencies, checks or approvals. Distinguish
+plans from results and explain material changes.
 
 Delegate only when useful or required, through [scoped workers](references/workers.md).
 Check `intent.workers` on demand. Require a live human grant, Pi scope, matching
-task, model and effort on every request. Never switch Main or use another route.
+task, model, effort and budget on every send. Never switch Main or use another route.
 Without enforcement keep optional work on Main and report required review blocked.
 Main checks the final brief, applies changes and independently verifies results.
 
@@ -63,13 +61,13 @@ Main checks the final brief, applies changes and independently verifies results.
 Derive expectations from requirements before examining results. Ask what
 defect could pass. Check affected consumers and preserved behavior on the final revision
 with [independent evidence](references/verification.md).
-Change strategy when stalled. Stop when satisfied.
+Partial evidence cannot establish absence. Stop when satisfied.
 
 **Local GDP-wired is mandatory for substantive engineering**, including
 analysis, design, reviews, debugging, fixes, refactoring, migrations and workflow
-changes. Follow [proof guidance](references/gdp-wired.md). Require checked,
-relevant and sufficient laws, a reachable case, a revealing failure and an
-independent implementation check. Honor host verification gates. Never accept
+changes. Follow [proof guidance](references/gdp-wired.md). Require checked laws that address the actual
+requirement, a reachable case, a revealing failure and an independent check
+of the implementation. Honor host verification gates. Never accept
 a model's own verdict as proof. Missing or inconclusive required proof
 leaves dependent acceptance on HOLD. Report demonstrated defects and continue
 independent work. Never install automatically or weaken a claim. Pure lookups,

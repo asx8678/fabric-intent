@@ -5,6 +5,7 @@ import { hasText } from './text.mjs';
 const verified = new WeakMap();
 const record = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const list = x => Array.isArray(x) ? x : [x];
+const guards = law => law.when === undefined ? [] : list(law.when);
 
 function validWitness(method, w) {
   return w === undefined || (['proveSteps', 'proveLeadsTo'].includes(method) && record(w) &&
@@ -52,7 +53,9 @@ function validStatement(method, subject, [machine, laws, step, then]) {
   let goals;
   if (method === 'proveRule') goals = laws;
   else if (method === 'proveSteps' && Array.isArray(step) && step.length &&
-    step.every(l => condition(l?.then) && (l.when === undefined || list(l.when).every(condition))))
+    step.every(l => condition(l?.then) && (l.steps === undefined ||
+      Number.isInteger(l.steps) && l.steps >= 1 && l.steps <= 64) &&
+      guards(l).length <= (l.steps ?? 1) && guards(l).every(condition)))
     goals = [...laws, ...step];
   else if (method === 'proveLeadsTo' && condition(step?.from) && condition(step.to) &&
     list(step.rank).every(term) && (record(step.request) || Array.isArray(step.helpful)))
@@ -71,9 +74,16 @@ export function validProofs(proofs) {
       if (![id, subject, statement].every(hasText) || ids.has(id) || !validWitness(method, witness)) return false;
       const parts = JSON.parse(statement);
       if (!Array.isArray(parts) || !validStatement(method, subject, parts)) return false;
-      // Pin execution options exactly, but changing the search budget adds no coverage.
+      // Compare coverage separately from the exact execution pin. Ignore only law labels
+      // and search budgets. Machine, variable names, premises and domains still matter.
       const n = method === 'proveDecision' ? 5 : method === 'proveRule' ? 2 : 3;
       const anyState = (method === 'proveRule' || method === 'proveSteps') && parts[n]?.from === 'any';
+      if (method === 'proveRule' || method === 'proveSteps') {
+        for (let i = 1; i < n; i++) {
+          parts[i] = parts[i].map(({ name, ...predicate }) => JSON.stringify(predicate));
+          if (new Set(parts[i]).size !== parts[i].length) return false;
+        }
+      }
       const key = JSON.stringify([method, ...parts.slice(0, n), anyState]);
       if (statements.has(key)) return false;
       ids.add(id);
@@ -108,16 +118,23 @@ export function proofSpec(job) {
   return spec;
 }
 
-// Discovery can refute "the guard never fires". Require a replayed run from init,
-// not merely a satisfying state. A search miss is inconclusive.
+// Even unguarded laws need a complete legal window. A rule-level assumption
+// can prevent a second step, or even the first one, from initialization.
 async function reachesTrigger(sdk, load, { method, args: [rule, laws, goal] }, witness) {
   const progress = method === 'proveLeadsTo';
-  const pending = progress ? [] : goal.filter(l => l.when !== undefined && list(l.when).length);
-  if (!progress && !pending.length) return true;
   const r = (progress ? sdk.keyed(rule, goal) : rule).withSumsOf(laws, goal);
-  if (!progress && witness === undefined) return pending.every(({ name, when, steps }) =>
-    sdk.refuteModelByRuns(r, [], [{ name, when, steps, then: { op: 'or', xs: [] } }], rule)?.run?.trace.length);
   const machine = r.machine;
+  if (!progress && witness === undefined) {
+    // Replay the only possible requests directly, including BigInt and long windows.
+    if (!machine.params.length && !machine.inputs.length && !machine.inputMaps?.length &&
+        goal.every(l => !guards(l).length)) {
+      witness = { trace: Array(Math.max(...goal.map(l => l.steps ?? 1))).fill({}) };
+    } else {
+      // A replayed counterexample to “this window never occurs” establishes applicability.
+      return goal.every(({ name, when, steps = 1 }) =>
+        sdk.refuteModelByRuns(r, [], [{ name, when, steps, then: { op: 'or', xs: [] } }], rule)?.run?.trace.length >= steps);
+    }
+  }
   const api = await load('gdp-wired/machine');
   const test = machine.bigint ? api.evalCBig : api.evalC;
   // Only live functions supplied by the trusted host qualify for helper compilation.
@@ -145,8 +162,8 @@ async function reachesTrigger(sdk, load, { method, args: [rule, laws, goal] }, w
   }
   if (progress) return test(goal.from, ps, state, machine) === true && test(goal.to, ps, state, machine) === false;
   // A k-step condition applies at the pre-state of each step in a complete window.
-  return pending.every(l => seen.some((_, i) => i + (l.steps ?? 1) <= seen.length &&
-    list(l.when).every((c, j) => seen[i + j](c))));
+  return goal.every(l => seen.some((_, i) => i + (l.steps ?? 1) <= seen.length &&
+    guards(l).every((c, j) => seen[i + j](c))));
 }
 
 export function proofMatches(receipt, pin) {
@@ -160,26 +177,43 @@ function plainJob({ method, args: [rule, laws, steps] }) {
     [rule, ...laws, ...(method === 'proveSteps' ? steps : [])].every(x => !Object.getOwnPropertySymbols(x).length);
 }
 
+// Safe to show through the Pi gate. Never include package exceptions, payloads or source text.
+const reasons = {
+  invalid_plan: 'Invalid or duplicate GDP obligations.',
+  dependency_unavailable: 'Cannot load local GDP-wired from the project.',
+  unsupported: 'Required GDP-wired capability or translation unavailable.',
+  stale: 'GDP declarations changed. Rebuild the plan.',
+  premise_unconfirmed: 'GDP premises may be unsatisfiable.',
+  trigger_unconfirmed: 'GDP applicability unconfirmed. Supply a legal trace covering the full window.',
+  invalid_witness: 'Cannot replay GDP witness. Check inputs, helpers and SDK capabilities.',
+  refuted: 'GDP found a counterexample. Inspect the failing case.',
+  inconclusive: 'GDP did not establish the claim.',
+  execution_failed: 'GDP execution failed. Check the rule and local SDK.',
+};
+
 /** @param {unknown} [prior] Original local receipt explicitly reaffirmed by the host. */
 export async function runProofs(pin, jobs, prior) {
   const executions = [];
-  const hold = reason => ({ status: 'HOLD', reason, telemetry: { runs: executions.length, executions } });
+  const hold = code => ({ status: 'HOLD', code, reason: reasons[code], telemetry: { runs: executions.length, executions } });
+  let failure = 'invalid_plan';
   try {
     const plan = JSON.parse(pin);
     if (JSON.stringify(plan) !== pin || !Array.isArray(jobs) || plan?.engineering !== true ||
         !validProofs(plan.proofs) || jobs.length !== plan.proofs.length ||
-        ![plan.operation, plan.contract, plan.revision].every(hasText)) return hold('Invalid GDP plan');
+        ![plan.operation, plan.contract, plan.revision].every(hasText)) return hold('invalid_plan');
     jobs = Array.from(jobs, ({ id, method, args, witness }) => ({ id, method, args: [...args], witness }));
     // Resolve only when the trusted host requests a run, from its project.
     const cwd = process.cwd();
     const { createRequire } = await import('node:module');
     const { pathToFileURL } = await import('node:url');
     const project = createRequire(cwd + '/package.json');
+    failure = 'dependency_unavailable';
     const pkg = project('gdp-wired/package.json');
-    if (pkg.name !== 'gdp-wired' || !hasText(pkg.version)) return hold('Unexpected GDP package');
+    if (pkg.name !== 'gdp-wired' || !hasText(pkg.version)) return hold('dependency_unavailable');
     const load = name => import(pathToFileURL(project.resolve(name)).href);
     const sdk = await load('gdp-wired');
-    if (typeof sdk.auditRule !== 'function') return hold('GDP audit unavailable');
+    if (typeof sdk.auditRule !== 'function') return hold('unsupported');
+    failure = 'execution_failed';
     const matches = () => JSON.stringify(jobs.map(describe)) === JSON.stringify(plan.proofs);
     const last = verified.get(prior);
     if (last?.pin === pin && last.cwd === cwd && last.sdk === sdk && last.version === pkg.version &&
@@ -187,8 +221,8 @@ export async function runProofs(pin, jobs, prior) {
     for (const [i, job] of jobs.entries()) {
       const { id, method, args } = job;
       const spec = describe(job);
-      if (typeof sdk[method] !== 'function' || JSON.stringify(spec) !== JSON.stringify(plan.proofs[i]))
-        return hold('GDP subject, method or laws changed');
+      if (typeof sdk[method] !== 'function') return hold('unsupported');
+      if (JSON.stringify(spec) !== JSON.stringify(plan.proofs[i])) return hold('stale');
       const [rule, laws, steps] = args;
       const audit = method === 'proveDecision'
         ? sdk.auditRule(rule.steps?.rule ?? rule.rule, [], {
@@ -197,12 +231,12 @@ export async function runProofs(pin, jobs, prior) {
         : sdk.auditRule(rule, laws, { stepLaws: method === 'proveSteps' ? steps : [] });
       if (audit.preUnsatisfiable !== false || audit.assumeUnsatisfiable !== false ||
           !Array.isArray(audit.vacuousStepLaws) || audit.vacuousStepLaws.length)
-        return hold('Unreachable GDP premise');
+        return hold('premise_unconfirmed');
       if (method === 'proveLeadsTo' || method === 'proveSteps') {
         try {
           if (!await reachesTrigger(sdk, load, job, plan.proofs[i].witness))
-            return hold('GDP trigger unconfirmed. Supply a legal witness.');
-        } catch { return hold('Cannot replay GDP witness. Check inputs, helpers and local SDK capabilities.'); }
+            return hold('trigger_unconfirmed');
+        } catch { return hold(job.witness ? 'invalid_witness' : 'trigger_unconfirmed'); }
       }
       const run = { id: crypto.randomUUID(), proof: id, method, version: pkg.version, backend: 'unknown', outcome: 'failed' };
       executions.push(run);
@@ -210,19 +244,19 @@ export async function runProofs(pin, jobs, prior) {
       if (v?.checked !== true || v.proven !== true || v.assumes || v.stuck ||
           (v.translation !== undefined && v.translation !== 'exhaustive')) {
         run.outcome = 'unproved';
-        return hold('GDP proof incomplete or refuted');
+        if (v && sdk.explainVerdict?.(v).status === 'refuted') return hold('refuted');
+        return hold(v?.translation && v.translation !== 'exhaustive' ? 'unsupported' : 'inconclusive');
       }
       run.outcome = 'proved';
     }
     // Rule definitions can close over changing values. Reject drift across the run.
-    if (executions.length !== plan.proofs.length || !matches())
-      return hold('Incomplete or changed GDP obligations');
+    if (executions.length !== plan.proofs.length || !matches()) return hold('stale');
     const receipt = Object.freeze({ status: 'PROVEN', telemetry: Object.freeze({
       runs: executions.length, executions: Object.freeze(executions.map(Object.freeze)),
     }) });
     verified.set(receipt, { pin, receipt, cwd, sdk: jobs.every(plainJob) ? sdk : undefined, version: pkg.version });
     return receipt;
   } catch {
-    return hold('GDP binding, obligation or execution failed');
+    return hold(failure);
   }
 }

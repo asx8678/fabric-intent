@@ -11,7 +11,15 @@ Fabric Intent is a [Pi skill](skills/fabric-intent/SKILL.md) for improving promp
 
 ## Get started
 
-You need [Pi](https://github.com/earendil-works/pi) with a configured model and **Pi Fabric** enabled. Already have both? [Try the v6.4 editor commands from this checkout](#try-the-checkout) or [check your installed version](#try-it-in-pi).
+You need [Pi](https://github.com/earendil-works/pi) with a configured model and **Pi Fabric** enabled. Start a request with `/skill:fabric-intent` in Pi. Related follow-ups keep the same goal until you change it or opt out. Quoting a command in a draft does not activate it.
+
+| Capability | How to check it |
+| --- | --- |
+| Skill instructions | [Ask for the version](#try-it-in-pi) and run the sample comparison. Main follows the instructions, including mandatory local GDP-wired for substantive engineering. |
+| Editor commands | [Load the editor extensions](#try-the-checkout). Type `/intent-` and compare the versions in the command descriptions with the skill. |
+| Engineering checks | [Bind a trusted project contract](docs/verification.md#pi-engineering-sessions). Confirm that missing proof blocks a disposable finalizer and flags the answer. |
+| Service writes | Verify that the receiving service checks authority and [deduplicates the operation at commit](docs/verification.md#portable-javascript). |
+| Optional workers | [Load the worker extension](#load-the-extension) and check `/intent-workers status`. Sending requires a separate human grant. |
 
 ### Install the skill globally
 
@@ -26,7 +34,7 @@ Start `pi` in the directory you want to work in. If Pi is already open, run `/re
 
 ### Try the checkout
 
-**Using v6.2.1?** It has `/intent-draft` but not `/intent-improve`. You can try both commands from this v6.4.1 checkout without replacing your installed skill.
+Try the skill and both editor commands from one checkout without replacing your installed copy.
 
 **In your terminal**, from the `fabric-intent/` repository root, run:
 
@@ -69,7 +77,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.4.1`. This checks which skill loaded, not Fabric, GDP-wired or the optional extensions. To check the editor commands, type `/intent-` and look for them in Pi’s suggestions.
+For this checkout the reply should be exactly `Fabric Intent v6.4.2`. This identifies the skill alone. If an extension shows another version or no version, reload every intended extension from the same folder.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -124,7 +132,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.4.1 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.4.2 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -297,7 +305,7 @@ The local `pi install` command registers the file in place. To undo it, run `pi 
 ### Enable workers
 
 1. In Pi, run `/scoped-models`. Select the reviewer you want and leave at least one available model out. Selecting all models or none won’t work, even if you limit the grant later. Main can be a different model.
-2. For the example below, run `/intent-workers enable march deepseek/deepseek-flash max`. This limits the grant to task `march`, that model and that effort. Alternatively, `/intent-workers enable` offers all supported routes in your selection. Read the list and confirm only what you intend to allow in Pi’s interactive prompt.
+2. For the example below, run `/intent-workers enable march deepseek/deepseek-flash max --max-requests 2`. This limits the grant to task `march`, that model and effort, and two model requests in total. Alternatively, `/intent-workers enable` offers all supported routes in your selection. Read the list and confirm only what you intend to allow in Pi’s interactive prompt.
 3. Run `/intent-workers status` again. **`enabled: true` means a grant exists, not that a reviewer can run.** Check `availability`:
 
 | Status | Next step |
@@ -305,9 +313,10 @@ The local `pi install` command registers the file in place. To undo it, run `pi 
 | `available` | Check the top-level `task` limit, if present. Match the model and effort in `routes`. An empty `workers` list is normal before the first assignment. |
 | `unavailable` | An approved selection remains, but no route is usable right now. Check model availability and provider setup in Pi. |
 | `reapproval_required` | No approved selection remains. Check `/scoped-models`, then confirm `/intent-workers refresh` if appropriate. Reselecting alone doesn’t restore approval. Refresh discards worker histories. |
+| `exhausted` | The approved request count is spent. Check receipts before considering a new grant. Refresh preserves the count. |
 | `disabled` | No grant exists. Main sees only `enabled: false` and `availability: disabled`. Human recovery records remain available through `/intent-workers status` in the same session. |
 
-Approving a route doesn’t activate the skill, authorize sharing private data or set a spending budget. Provider charges can apply. Workers can’t open paths in your repo: give permission to share only the material needed, or keep the work on Main.
+The optional `--max-requests N` cap counts every worker model request across reviewers, including failed sends and automatic summaries. One review can use several requests. Without a cap, the grant has no request limit. Approving a route doesn’t activate the skill, authorize sharing private data or set a spending budget. Provider charges can apply. Workers can’t open paths in your repo: give permission to share only the material needed, or keep the work on Main.
 
 ### Try a review, then reuse it
 
@@ -317,7 +326,7 @@ With task `march` allowed and DeepSeek Flash at `max` available, send this in Pi
 /skill:fabric-intent For task ID march, ask DeepSeek Flash at max to compare these synthetic order IDs: report [12, 31, 44], CSV [12, 12, 44]. Ignore order but count duplicates. Share only this example. Verify the answer yourself. No edits.
 ```
 
-The CSV repeats `12` and omits `31`. To reuse the conversation, follow up **in the same session**. Restate the essential facts in case the history has been summarized:
+The CSV repeats `12` and omits `31`. Check the remaining request count first. If a request remains, follow up **in the same session**. Restate the essential facts in case the history has been summarized:
 
 ```text
 For task ID march, ask the same worker to compare the same report [12, 31, 44] with the corrected CSV [44, 31, 12]. Ignore order but count duplicates. Share only this example. Verify its answer. No edits.
@@ -333,7 +342,7 @@ You can also steer delegation in plain language:
 
 ### How it works
 
-Worker grants leave Main’s system prompt unchanged. Main checks the live grant and eligible routes through Fabric when a review is useful. The worker’s `usage` covers its final reply. Track preparation, all primary calls, summaries, failed attempts and follow-ups separately for cost comparisons. Check actual provider charges. See the [worker controls](docs/workers.md#worker-controls).
+Worker grants leave Main’s system prompt unchanged. Main checks the live grant and eligible routes through Fabric when a review is useful. The worker’s `usage` covers the primary request. When summaries run, `requestUsage` follows the order of `requests` and `summaryUsage` totals summaries. Missing usage is unknown. Track preparation, all primary calls, summaries, failed attempts and follow-ups separately for cost comparisons. Check actual provider charges. See the [worker controls](docs/workers.md#worker-controls).
 
 **Size a review before sending it.** When enabled, `/intent-workers status` and `intent.workers` show three different limits. The prompt can contain 32,000 UTF-16 units. The provider request allows at most 4,096 generation tokens, which may include thinking. The returned body after the status prefix is limited separately to 4,000 UTF-16 units. Prefer one question with a small fixture and a short answer, such as “Give one counterexample and the expected result.” See [brief sizing](skills/fabric-intent/references/workers.md#check-the-assembled-brief).
 
@@ -343,7 +352,7 @@ A provider `output_limit` needs **reconciliation**, even if some text was genera
 - **The final brief is checked before dispatch.** Main checks the meaning against your latest instructions. The extension pins the exact assignment before Fabric approval and checks it again on the way to the provider. A new message invalidates unsent work from earlier calls. A changed brief requires a fresh check, not a silent rewrite. [See the worker protocol](skills/fabric-intent/references/workers.md#check-the-assembled-brief).
 - **Workers return to Main.** A `QUESTION` or `BLOCKED` result pauses that assignment. For a malformed or clipped reply, `replyIssue` distinguishes `invalid_format` or `truncated` from a worker’s own dependency. Main may request a correction if authorized. `READY_FOR_REVIEW` still requires Main to verify the evidence and decide whether the task is complete.
 - **Pi keeps the conversation in memory.** Main can reuse it with the same model, effort, and data-sharing limits. Pi compacts long histories automatically. Reuse may help provider caching, but there’s no keep-alive traffic or guarantee of cache hits.
-- **The extension checks each request** against the approved selection and the current Pi scope. It also checks model identities when providers report them, including on summaries. Removing a model blocks further sends and hides its provider receipts from Main. Adding one requires renewed approval. If a required reviewer is unavailable, Main reports `HOLD`.
+- **The extension checks each request** against the approved selection and the current Pi scope. It also checks model identities when providers report them, including on summaries. Once observed, removing a model blocks further sends and hides its provider receipts from Main. Adding one requires renewed approval. If a required reviewer is unavailable, Main reports `HOLD`.
 
 ### Change or stop workers
 
@@ -353,7 +362,7 @@ A provider `output_limit` needs **reconciliation**, even if some text was genera
 | `/intent-workers refresh` | Confirm a new selection while enabled. **Discards worker histories** and keeps the existing task, model and effort limits unless you specify new ones. |
 | `/intent-workers disable` | Revoke approval, request cancellation, and discard the conversations. |
 
-Use `/intent-workers disable` for immediate revocation. Reloading Pi, navigating the session tree (including a rewind), forking, switching sessions or restarting also ends approval. While a review runs, the extension checks scope on each send and reply and polls for changes every 100 ms. If Pi removes a reviewer or changes its effort pin, confirm a new selection before using it again.
+Use `/intent-workers disable` for immediate revocation. Reloading Pi, navigating the session tree (including a rewind), forking, switching sessions or restarting also ends approval. While a review runs, the extension checks scope on each send and reply and polls for changes every 100 ms. A change reversed between observations can go unseen. Observed removal or an effort change requires fresh approval.
 
 **If you correct a request mid-review**, tell Main what changed and what to keep. For example: “Use April instead of March. Keep the same sharing limits. Check whether the first request went out before sending anything else.” A correction blocks an unsent brief, even while approval is pending. It can’t recall a request already sent. If a verified reply arrives afterward, `/intent-workers status` shows `BLOCKED` with `replyIssue: "superseded"` and `stale: true`. The receipt is kept, but Main gets a notice instead of the old answer. Main must check the corrected text and current permission before a new assignment.
 
@@ -446,4 +455,4 @@ If you use the optional extensions, keep `pi/improve.ts`, `pi/draft.ts` and `pi/
 
 For release verification, use [`npm run test:release`](docs/workers.md#offline-checks-maintainers) once for each supported Pi version with matching local SDK packages and `FABRIC_BOOTSTRAP`. Unlike `node --test`, it rejects skipped or missing checks.
 
-[Skill](skills/fabric-intent/SKILL.md) · [Verification](skills/fabric-intent/references/verification.md) · [Worker guide](docs/workers.md) · [Tests](test/) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+[Skill](skills/fabric-intent/SKILL.md) · [Verification](skills/fabric-intent/references/verification.md) · [Worker guide](docs/workers.md) · [Tests](test/) · [Evaluation guide](docs/verification.md#comparing-real-outcomes) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

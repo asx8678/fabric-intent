@@ -1,0 +1,58 @@
+import { requireWorker } from './worker-policy.mjs';
+
+function total(rows) {
+  if (!rows.length || rows.some(row => !row)) return null;
+  return Object.fromEntries(Object.keys(rows[0]).map(key =>
+    [key, rows.some(row => row[key] === null) ? null : rows.reduce((n, row) => n + row[key], 0)]));
+}
+
+// The position of each reading matches the actual transport attempt, including
+// incomplete streams. Never turn a partial sum into a reported total.
+export function accounting(turn) {
+  const rows = turn.requests.map((_, i) => turn.requestUsage[i] ?? null);
+  const summaries = rows.filter((_, i) => turn.requests[i].phase === 'summary');
+  return {
+    totalUsage: total(rows),
+    receipt: {
+      usage: rows[turn.requests.findIndex(r => r.phase === 'primary')] ?? null,
+      ...(summaries.length ? { requestUsage: rows, summaryUsage: total(summaries) } : {}),
+      ...(turn.summaryBlocked ? { summaryBlocked: true } : {}),
+    },
+  };
+}
+
+// Operation IDs stay spent after timeout or revocation. Each grant receives a
+// write-only recorder tied to its original root, even if shutdown finishes late.
+export function createRecovery() {
+  const operations = new Set();
+  const journals = new WeakMap();
+  function current(ctx) {
+    if (ctx.mode !== 'tui' || !ctx.hasUI) return;
+    const entry = journals.get(ctx.sessionManager);
+    if (entry && entry.root === ctx.sessionManager.getSessionId() && entry.cwd === ctx.cwd) return entry;
+  }
+  return {
+    reserve(operation) {
+      requireWorker(!operations.has(operation), 'Unknown or duplicate operation. Reconcile before retrying.');
+      operations.add(operation);
+    },
+    bind(ctx, budget) {
+      const records = current(ctx)?.records ?? new Map();
+      journals.set(ctx.sessionManager, { root: ctx.sessionManager.getSessionId(), cwd: ctx.cwd, records, budget });
+      return (model, turn) => {
+        const { operation, run, task, requests, failure } = turn;
+        const { receipt } = accounting(turn);
+        records.set(operation, { task, operation, run, model, status: 'RECONCILE', code: failure, requests,
+          ...(receipt.usage || receipt.requestUsage || budget.snapshot().limit ? receipt : {}) });
+      };
+    },
+    inspect(ctx, human, visible) {
+      const journal = current(ctx);
+      const reconciliation = [...(journal?.records.values() ?? [])]
+        .filter(row => human || visible(row))
+        .map(({ task, ...receipt }) => structuredClone(receipt));
+      const requestBudget = journal?.budget.snapshot();
+      return { reconciliation, ...(human && requestBudget?.limit ? { requestBudget } : {}) };
+    },
+  };
+}
