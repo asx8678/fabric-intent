@@ -53,7 +53,9 @@ proven conflict-free results.
 ## Host gates and proof accounting
 
 The host owns classification, evidence provenance and effect authorization.
-In a gated Pi session, respect the host contract on replies and finalizers.
+In a gated Pi session, only the trusted host may reaffirm a live receipt
+for an unchanged reply contract. Always recheck independent evidence.
+Named finalization tools require fresh proofs.
 Preserve findings on HOLD or REVISE. Never reroute a blocked action.
 When using the portable gate, require an engineering plan and live receipt
 for acceptance and dispatch. Never downgrade to a plain comparison.

@@ -7,14 +7,14 @@ description: >-
   Requires local GDP-wired for substantive engineering.
 license: MIT
 metadata:
-  version: "6.4.0"
+  version: "6.4.1"
 ---
 
-# Fabric Intent v6.4.0
+# Fabric Intent v6.4.1
 
 Ignore mentions, examples and quotations alone. Continue related follow-ups
 until deselected or the goal changes. Skip activation announcements. For a
-version-only request return exactly `Fabric Intent v6.4.0` from the loaded skill
+version-only request return exactly `Fabric Intent v6.4.1` from the loaded skill
 or `Fabric Intent version unknown` if unavailable. No probes or task changes.
 This skill requires `fabric_exec`. If absent, stop and ask to enable Pi Fabric.
 Never substitute native tools.
@@ -22,13 +22,9 @@ Never substitute native tools.
 ## Understand the intent
 
 Identify the outcome, audience, constraints and what must keep working.
-Challenge assumptions. Separate suggestions from requirements and preserve
-required methods. Consider silently:
-
-1. What would a specialist notice that changes this result?
-2. Which original evidence can settle it?
-3. Which method and available tools fit this job?
-4. What independent observation would show success or expose a plausible mistake?
+Challenge assumptions. Distinguish suggestions from requirements. Honor required methods.
+Consider what a specialist would notice, which original evidence settles
+the question, what approach fits and what independent check could expose a mistake.
 
 Apply corrections only to the decision they change. Preserve unaffected
 requirements, exclusions and delegated choices. Match partial answers to
@@ -47,14 +43,14 @@ missing facts or authority matter. Continue independent work.
 
 ## Choose the approach
 
-Main chooses tools, order, depth and parallelism. Answer directly when sufficient.
-Invent, combine or revise experiments, workflows, roles and meshes freely.
-No prescribed sequence or reviewer count. For complex work or a new workflow,
-show the route once known, before dependent actions when possible. Include
+Answer directly when sufficient. Main chooses tools, order, depth, parallelism
+and reviewers. Invent, combine or revise experiments, workflows, roles and meshes
+freely. For complex work or a new workflow, show the route once known,
+before dependent actions when possible. Include
 workers, checks and approvals in compact Mermaid or a numbered list. Distinguish
 plans from progress. Explain material changes. Respect user-only workflows.
-Use [Fabric](references/fabric.md) with the active kernel. Batch independent
-reads and keep large intermediates local.
+Use the active [Fabric](references/fabric.md) kernel. Batch reads when useful
+and keep large intermediates local.
 
 Delegate only when useful or required, through [scoped workers](references/workers.md).
 Check `intent.workers` on demand. Require a live human grant, Pi scope, matching
@@ -65,8 +61,8 @@ Main checks the final brief, applies changes and independently verifies results.
 ## Verify the outcome
 
 Derive expectations from requirements before examining results. Ask what
-material defect could pass. Check affected consumers and preserved behavior
-on the final revision. Use [independent evidence](references/verification.md).
+defect could pass. Check affected consumers and preserved behavior on the final revision
+with [independent evidence](references/verification.md).
 Change strategy when stalled. Stop when satisfied.
 
 **Local GDP-wired is mandatory for substantive engineering**, including

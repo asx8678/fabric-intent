@@ -6,24 +6,16 @@ function isThenable(x) {
   return x !== null && (typeof x === "object" || typeof x === "function") && typeof x.then === "function";
 }
 
-function denseTexts(xs) {
-  if (!Array.isArray(xs) || !xs.length) return false;
-  for (let i = 0; i < xs.length; i++) {
-    if (!(i in xs) || !hasText(xs[i])) return false;
-  }
-  return true;
-}
-
 function indexChecks(c) {
   if (!c || ![c.operation, c.contract, c.revision].every(hasText) ||
-      !["local", "shared"].includes(c.mode) || !denseTexts(c.requirements) ||
+      !["local", "shared"].includes(c.mode) || !Array.isArray(c.requirements) || !c.requirements.length ||
       !Array.isArray(c.checks)) return null;
   if (c.engineering !== undefined && typeof c.engineering !== "boolean") return null;
   if (c.engineering ? !validProofs(c.proofs) : c.proofs !== undefined) return null;
   const required = new Set(c.requirements), covered = new Set(), checks = new Map();
   if (required.size !== c.requirements.length) return null;
+  // Full coverage by nonblank IDs also rules out blank and sparse requirements.
   for (let i = 0; i < c.checks.length; i++) {
-    if (!(i in c.checks)) return null;
     const check = c.checks[i];
     if (!hasText(check?.rid) || !required.has(check.rid) ||
         ![check.id, check.source, check.expected].every(hasText) ||
@@ -41,7 +33,6 @@ function compareRows(c, checks, rows) {
   const seen = new Set(), refs = new Set();
   let verdict = "ACCEPT";
   for (let i = 0; i < rows.length; i++) {
-    if (!(i in rows)) return "HOLD";
     const r = rows[i], id = r?.id;
     const check = checks.get(id);
     if (!check || seen.has(id) || r.operation !== c.operation ||
@@ -78,13 +69,13 @@ function ownsClaim(row, key, c, attempt) {
 }
 
 async function guarded(pin, io) {
-  const out = (status, reason, effect = "not_started", reconcileRequired = false, result = undefined) =>
-    result === undefined
-      ? {action: "dispatch", status, reason, effect, reconcileRequired}
-      : {action: "dispatch", status, reason, effect, reconcileRequired, result};
-  const hold = (reason, effect = "not_started", reconcileRequired = false) =>
-    out("HOLD", reason, effect, reconcileRequired);
-  let c, claim, putStarted = false, dispatchStarted = false;
+  const out = (status, reason, effect = "not_started", result) => ({
+    action: "dispatch", status, reason, effect, reconcileRequired: effect === "unknown",
+    ...(result === undefined ? {} : { result }),
+  });
+  const hold = reason => out("HOLD", reason);
+  const reconcile = reason => out("HOLD", reason, "unknown");
+  let c, claim, uncertain;
   if (typeof pin !== "string") return hold("invalid pin");
   try { c = JSON.parse(pin); } catch { return hold("invalid pin"); }
   const checks = indexChecks(c);
@@ -110,7 +101,7 @@ async function guarded(pin, io) {
     const first = io.inspect === undefined ? "ACCEPT" : decide(await io.inspect());
     const current = first === "HOLD" ? "HOLD" : decide(io.current());
     if (first === "ACCEPT" && current === "ACCEPT") return {value: await start()};
-    if (claim) return {blocked: hold("claim written; reconcile", "unknown", true)};
+    if (claim) return {blocked: reconcile(uncertain)};
     // A stale mismatch neither authorizes dispatch nor proves a current defect.
     return {blocked: current === "REVISE"
       ? out("REVISE", "evidence mismatch")
@@ -119,8 +110,7 @@ async function guarded(pin, io) {
   try {
     if (shared) {
       const {store, attempt} = io;
-      if (!store || typeof store.get !== "function" || typeof store.put !== "function" ||
-          !hasText(attempt))
+      if (typeof store?.get !== "function" || typeof store.put !== "function" || !hasText(attempt))
         return hold("coordination");
       const key = "fi/operations/" + c.operation;
       const opened = await checked(() => store.get({key}));
@@ -131,34 +121,32 @@ async function guarded(pin, io) {
         return hold("not claimable");
       const ifVersion = entry.version, value = {...entry.value, state: "claimed", owner: attempt};
       const saved = await checked(() => {
-        putStarted = true;
+        uncertain = "claim uncertain; reconcile";
         return store.put({key, ifVersion, value});
       });
       if (saved.blocked) return saved.blocked;
       if (!ownsClaim(saved.value, key, c, attempt) || saved.value.version <= ifVersion)
-        return hold("claim uncertain; reconcile", "unknown", true);
+        return reconcile(uncertain);
+      uncertain = "claim written; reconcile";
       claim = {key, owner: attempt, version: saved.value.version, operation: c.operation,
         contract: c.contract, revision: c.revision};
       const owner = await checked(() => store.get({key}));
       if (owner.blocked) return owner.blocked;
       if (!ownsClaim(owner.value, key, c, attempt) || owner.value.version !== claim.version)
-        return hold("check owner; reconcile", "unknown", true);
+        return reconcile("check owner; reconcile");
     }
     const sent = await checked(() => {
-      dispatchStarted = true;
+      uncertain = "dispatch uncertain; reconcile";
       return shared ? io.dispatchIfCurrent(claim) : io.dispatch(c.operation, c.revision);
     });
     if (sent.blocked) return sent.blocked;
     if (shared && sent.value?.admitted !== true)
-      return hold("shared dispatch not confirmed; reconcile", "unknown", true);
+      return reconcile("shared dispatch not confirmed; reconcile");
     const result = shared ? sent.value.result : sent.value;
     const committed = result?.committed === true;
-    return out("ACCEPT", null, committed ? "committed" : "unknown", !committed, result);
+    return out("ACCEPT", null, committed ? "committed" : "unknown", result);
   } catch {
-    if (dispatchStarted) return hold("dispatch uncertain; reconcile", "unknown", true);
-    if (claim) return hold("claim written; reconcile", "unknown", true);
-    if (putStarted) return hold("claim uncertain; reconcile", "unknown", true);
-    return hold("inspection or store read failed");
+    return uncertain ? reconcile(uncertain) : hold("inspection or store read failed");
   }
 }
 

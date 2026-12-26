@@ -26,7 +26,7 @@ Start `pi` in the directory you want to work in. If Pi is already open, run `/re
 
 ### Try the checkout
 
-**Using v6.2.1?** It has `/intent-draft` but not `/intent-improve`. You can try both commands from this v6.4.0 checkout without replacing your installed skill.
+**Using v6.2.1?** It has `/intent-draft` but not `/intent-improve`. You can try both commands from this v6.4.1 checkout without replacing your installed skill.
 
 **In your terminal**, from the `fabric-intent/` repository root, run:
 
@@ -69,7 +69,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.4.0`. This checks which skill loaded, not Fabric, GDP-wired or the optional extensions. To check the editor commands, type `/intent-` and look for them in Pi’s suggestions.
+For this checkout the reply should be exactly `Fabric Intent v6.4.1`. This checks which skill loaded, not Fabric, GDP-wired or the optional extensions. To check the editor commands, type `/intent-` and look for them in Pi’s suggestions.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -124,7 +124,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.4.0 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.4.1 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -174,7 +174,7 @@ Pi copies only the current completed reply above your existing draft. It makes n
 
 For engineering work, including reviews and debugging, you need [GDP-wired](https://github.com/monotykamary/gdp-wired) locally. Intent won’t install it. Simple lookups and wording changes don’t need a solver. A handoff passes the checks to the recipient.
 
-**For automatic enforcement**, load a [trusted Pi project contract](docs/verification.md#pi-engineering-sessions). Pi then runs the proofs and checks fresh consumer evidence even when Main skips verification. The host can also block named finalization tools. A skill-only installation gives Main the mandatory instructions but cannot install host hooks.
+**For automatic enforcement**, load a [trusted Pi project contract](docs/verification.md#pi-engineering-sessions). Pi requires a valid local proof and fresh consumer evidence even when Main skips verification. Named finalization tools always run fresh proofs. For unchanged work the host can [reuse a local proof](docs/verification.md#reuse-a-local-proof) on the reply. A skill-only installation gives Main the mandatory instructions but cannot install host hooks.
 
 <details>
 <summary>Check the local GDP-wired setup</summary>

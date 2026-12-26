@@ -2,6 +2,13 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.4.1] - 2026-12-26
+
+- Keep Main free to choose the workflow and reviewers within the user's scope. Local GDP-wired remains mandatory for substantive engineering.
+- Let trusted hosts [reuse an eligible local proof](docs/verification.md#reuse-a-local-proof) for an unchanged answer. Recheck independent evidence every time and always prove again before a named finalization tool.
+- Check only scoped providers during worker discovery. Keep separate live checks before and after approval, share route validation and use Pi's native tool restrictions and compaction defaults.
+- Simplify cancellation and dispatch state. Check the final saved rewrite before copying it into the editor.
+
 ## [6.4.0] - 2026-12-26
 
 - Shorten activation and move setup and integration contracts to [docs](docs/workers.md). Main chooses how to investigate, test and delegate. Local GDP-wired remains mandatory for substantive engineering.

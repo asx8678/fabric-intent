@@ -17,12 +17,13 @@ test('Pi enforces fresh local proof and independent observations without model c
   const plan = { operation: 'counter', contract: 'add-two', revision: '1', mode: 'local',
     requirements: ['step'], checks: [{ rid: 'step', id: 'first', source: 'implementation', expected: '2' }] };
   let delta = 2, revision = '1', actual = 2, observations = 0, missing = false;
-  let changeTarget = false;
+  let changeTarget = false, receipt;
   const extension = engineering((_, tool) => {
     const counter = rule('counter').state({ n: 0 }).step(x => ({ n: x.n.plus(delta) }));
     const exact = counter.stepLaw('increment', (x, y) => y.n.eq(x.n.plus(2)));
-    return { plan, jobs: missing ? [] : [{ id: 'step', method: 'proveSteps', args: [counter, [], [exact]] }],
-      current() {
+    return { plan, receipt, jobs: missing ? [] : [{ id: 'step', method: 'proveSteps', args: [counter, [], [exact]] }],
+      current(proof) {
+        receipt = proof;
         observations++;
         if (changeTarget && tool) tool.input.target = 'other';
         return { revision, rows: [{ ...this.plan.checks[0], operation: plan.operation, revision: '1', contract: plan.contract,
@@ -59,12 +60,21 @@ test('Pi enforces fresh local proof and independent observations without model c
     parentToolCallId: 'main', toolName, input: {} });
   assert.equal(await ask(), claim);
   assert.equal(observations, 1);
+  const first = receipt;
   assert.equal((await call())?.block, undefined);
+  assert.notEqual(receipt, first, 'a finalizer always runs GDP again');
+  const finalizer = receipt;
+  assert.equal(await ask(), claim);
+  assert.equal(receipt, finalizer, 'same proof, new observations for the answer');
+  actual = 1;
+  assert.match(await ask(), /Intent REVISE/);
+  assert.equal(receipt, finalizer);
+  actual = 2;
   delta = 1;
   assert.match(await ask(), /Intent HOLD/);
   assert((await call()).block);
   assert.equal((await call('read'))?.block, undefined);
-  assert.equal(observations, 2);
+  assert.equal(observations, 4);
   delta = 2; changeTarget = true;
   assert((await call()).block);
   changeTarget = false; actual = 1;

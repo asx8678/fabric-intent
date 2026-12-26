@@ -83,8 +83,7 @@ export function validProofs(proofs) {
   } catch { return false; }
 }
 
-/** @param {{id: string, method: string, args: unknown[], witness?: unknown}} job */
-export function proofSpec({ id, method, args, witness }) {
+function describe({ id, method, args, witness }) {
   if (!Array.isArray(args)) throw Error('Expected GDP arguments');
   const [rule] = args;
   const decision = method === 'proveDecision';
@@ -99,6 +98,12 @@ export function proofSpec({ id, method, args, witness }) {
     });
   const spec = { id, method, subject, statement };
   if (witness !== undefined) spec.witness = witness;
+  return spec;
+}
+
+/** @param {{id: string, method: string, args: unknown[], witness?: unknown}} job */
+export function proofSpec(job) {
+  const spec = describe(job);
   if (!validProofs([spec])) throw Error('Invalid GDP obligation');
   return spec;
 }
@@ -110,6 +115,8 @@ async function reachesTrigger(sdk, load, { method, args: [rule, laws, goal] }, w
   const pending = progress ? [] : goal.filter(l => l.when !== undefined && list(l.when).length);
   if (!progress && !pending.length) return true;
   const r = (progress ? sdk.keyed(rule, goal) : rule).withSumsOf(laws, goal);
+  if (!progress && witness === undefined) return pending.every(({ name, when, steps }) =>
+    sdk.refuteModelByRuns(r, [], [{ name, when, steps, then: { op: 'or', xs: [] } }], rule)?.run?.trace.length);
   const machine = r.machine;
   const api = await load('gdp-wired/machine');
   const test = machine.bigint ? api.evalCBig : api.evalC;
@@ -118,8 +125,6 @@ async function reachesTrigger(sdk, load, { method, args: [rule, laws, goal] }, w
   const fns = r.parts?.fns;
   const runner = r.interpreter({ compileHelpers: !!fns?.length &&
     fns.every(([, f]) => typeof f.js === 'function' && !f.uses) });
-  if (!progress && witness === undefined) return pending.every(({ name, when, steps }) =>
-    sdk.refuteModelByRuns(r, [], [{ name, when, steps, then: { op: 'or', xs: [] } }], rule)?.run?.trace.length);
 
   const { params = {}, trace = [], key = 0 } = witness ?? {};
   const values = progress && goal.forall ? { ...params, [goal.forall]: key } : params;
@@ -145,10 +150,18 @@ async function reachesTrigger(sdk, load, { method, args: [rule, laws, goal] }, w
 }
 
 export function proofMatches(receipt, pin) {
-  return typeof pin === 'string' && verified.get(receipt) === pin;
+  return typeof pin === 'string' && verified.get(receipt)?.pin === pin;
 }
 
-export async function runProofs(pin, jobs) {
+// Helper closures and native source journals are not captured by JSON.
+// Restrict reuse to unmarked, entirely declarative rule and step proofs.
+function plainJob({ method, args: [rule, laws, steps] }) {
+  return (method === 'proveRule' || method === 'proveSteps') && rule.parts?.fns?.length === 0 &&
+    [rule, ...laws, ...(method === 'proveSteps' ? steps : [])].every(x => !Object.getOwnPropertySymbols(x).length);
+}
+
+/** @param {unknown} [prior] Original local receipt explicitly reaffirmed by the host. */
+export async function runProofs(pin, jobs, prior) {
   const executions = [];
   const hold = reason => ({ status: 'HOLD', reason, telemetry: { runs: executions.length, executions } });
   try {
@@ -167,9 +180,13 @@ export async function runProofs(pin, jobs) {
     const load = name => import(pathToFileURL(project.resolve(name)).href);
     const sdk = await load('gdp-wired');
     if (typeof sdk.auditRule !== 'function') return hold('GDP audit unavailable');
+    const matches = () => JSON.stringify(jobs.map(describe)) === JSON.stringify(plan.proofs);
+    const last = verified.get(prior);
+    if (last?.pin === pin && last.cwd === cwd && last.sdk === sdk && last.version === pkg.version &&
+        jobs.every(plainJob) && matches()) return last.receipt;
     for (const [i, job] of jobs.entries()) {
       const { id, method, args } = job;
-      const spec = proofSpec(job);
+      const spec = describe(job);
       if (typeof sdk[method] !== 'function' || JSON.stringify(spec) !== JSON.stringify(plan.proofs[i]))
         return hold('GDP subject, method or laws changed');
       const [rule, laws, steps] = args;
@@ -198,13 +215,12 @@ export async function runProofs(pin, jobs) {
       run.outcome = 'proved';
     }
     // Rule definitions can close over changing values. Reject drift across the run.
-    if (executions.length !== plan.proofs.length ||
-        JSON.stringify(jobs.map(proofSpec)) !== JSON.stringify(plan.proofs))
+    if (executions.length !== plan.proofs.length || !matches())
       return hold('Incomplete or changed GDP obligations');
     const receipt = Object.freeze({ status: 'PROVEN', telemetry: Object.freeze({
       runs: executions.length, executions: Object.freeze(executions.map(Object.freeze)),
     }) });
-    verified.set(receipt, pin);
+    verified.set(receipt, { pin, receipt, cwd, sdk: jobs.every(plainJob) ? sdk : undefined, version: pkg.version });
     return receipt;
   } catch {
     return hold('GDP binding, obligation or execution failed');

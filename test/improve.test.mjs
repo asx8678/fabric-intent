@@ -47,6 +47,16 @@ test('current-request mode uses the active branch including corrections, not unr
   assert.deepEqual(f.editor, ['Audit March. No edits.']);
 });
 
+test('current-request mode checks the actual settled reply before copying', async () => {
+  const f = fixture();
+  f.state.messages.push({ role: 'user', content: 'Thanks.' });
+  const running = f.start('');
+  f.answer('Draft');
+  f.state.leaf.message.content = [text('  No current request to improve.\n')];
+  f.settle(); await running;
+  assert.deepEqual(f.editor, []);
+});
+
 test('no model turn from a busy, noninteractive, queued or model-free request', async () => {
   for (const change of [{ mode: 'rpc' }, { mode: 'print' }, { mode: 'json' }, { hasUI: false }, { model: undefined },
     { isIdle: () => false }, { hasPendingMessages: () => true }]) {

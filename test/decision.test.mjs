@@ -427,6 +427,35 @@ test('real GDP receipts bind all law bodies to the exact revision and every disp
   }
 });
 
+test('GDP: reuse needs an original receipt for the same plain jobs, plan and revision', {
+  tags: ['gdp-reuse'], skip: gdp ? false : 'HOLD: local GDP-wired required',
+}, async () => {
+  const rule = gdp.rule('export').state({ n: 0 }).step(x => ({ n: x.n.plus(2) }));
+  const step = n => rule.stepLaw('increment', (x, y) => y.n.eq(x.n.plus(n)));
+  const jobs = [{ id: 'increment', method: 'proveSteps', args: [rule, [], [step(2)]] },
+    { id: 'domain', method: 'proveRule', args: [rule, [rule.law('nonnegative', x => x.n.atLeast(0))]] }];
+  const target = { ...plan, engineering: true, proofs: jobs.map(proofSpec) };
+  const pin = JSON.stringify(target);
+  const receipt = await runProofs(pin, jobs);
+  assert.equal(receipt.status, 'PROVEN');
+  assert.equal(await runProofs(pin, jobs, receipt), receipt);
+  for (const prior of [undefined, structuredClone(receipt), { status: 'PROVEN' }]) {
+    const fresh = await runProofs(pin, jobs, prior);
+    assert.equal(fresh.status, 'PROVEN');
+    assert.notEqual(fresh.telemetry.executions[0].id, receipt.telemetry.executions[0].id);
+  }
+  const revised = await runProofs(JSON.stringify({ ...target, revision: '2' }), jobs, receipt);
+  assert.equal(revised.status, 'PROVEN');
+  assert.notEqual(revised, receipt);
+  jobs[0].args[2] = [step(1)];
+  assert.equal((await runProofs(pin, jobs, receipt)).status, 'HOLD');
+  jobs[0].args[2] = [step(2)];
+  // The SDK can track native source correspondence outside the serialized statement.
+  Object.defineProperty(rule, Symbol.for('gdp-wired.source-proof.v1'), { value: true });
+  assert.equal(JSON.stringify(jobs.map(proofSpec)), JSON.stringify(target.proofs));
+  assert.equal((await runProofs(pin, jobs, receipt)).status, 'HOLD');
+});
+
 test('GDP: legal step triggers and compatible progress interpreters', {
   tags: ['gdp-progress'], skip: gdp ? false : 'HOLD: local GDP-wired required',
 }, async () => {
