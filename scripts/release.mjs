@@ -33,6 +33,10 @@ const home = mkdtempSync(join(realpathSync(tmpdir()), 'intent-host-'));
 try {
   const agent = join(home, 'agent'), skill = join(home, 'skill');
   mkdirSync(agent);
+  // Fabric can write project-local state while executing a captured tool.
+  // Give that fixture a disposable project with only its verified local SDK.
+  cpSync(resolve(findPackageJSON('gdp-wired', import.meta.url), '..'),
+    join(home, 'project/node_modules/gdp-wired'), { recursive: true });
   cpSync(join(root, 'skills/fabric-intent'), skill, { recursive: true });
   const child = spawnSync(process.execPath, [
     '--permission', '--allow-fs-read=*', `--allow-fs-write=${home}`,

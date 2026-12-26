@@ -22,5 +22,8 @@ conditionally and identify what would settle it. Omit secrets.
 For example, if order is irrelevant and IDs repeat, ask to compare the
 frequency of each ID. Equal row counts can hide missing entries.
 
+Before returning, compare the finished text to the original and each correction.
+If only the month changes in a read-only audit, preserve both the audit
+and the ban on edits. Remove invented constraints and expanded permissions.
 Return the complete prompt, unchanged if sufficient. Leave out commentary,
 progress and solutions unless explicitly requested.

@@ -6,7 +6,7 @@ type Contract = {
   plan: { revision: string; [key: string]: unknown };
   jobs: Parameters<typeof proofSpec>[0][];
   receipt?: unknown;
-  current(receipt: unknown): { revision: string; rows: unknown[] };
+  current(receipt: unknown, proof: 'fresh' | 'reused'): { revision: string; rows: unknown[] };
 };
 
 // The trusted Pi host selects the engineering session, contract and finalizers.
@@ -16,30 +16,41 @@ export function engineering(
   finalizers: readonly string[] = [],
 ): ExtensionFactory {
   return pi => {
+    const hold = (reason: string) => ({ verdict: 'HOLD', reason });
+    const stale = hold('The project, request or target is no longer current.');
     async function verify(ctx: ExtensionContext, tool?: ToolCallEvent) {
       const current = () => ctx.isProjectTrusted() && process.cwd() === ctx.cwd &&
         pi.getActiveTools().includes('fabric_exec') && !ctx.signal?.aborted && !ctx.hasPendingMessages();
       try {
-        if (!current()) return 'HOLD';
+        if (!current()) return stale;
         const input = tool && structuredClone(tool.input);
         const contract = await prepare(ctx, tool);
         const { plan, jobs } = contract;
-        if (!current()) return 'HOLD';
-        const target = { ...plan, engineering: true, proofs: jobs.map(proofSpec) };
+        if (!current()) return stale;
+        let proofs;
+        try { proofs = jobs.map(proofSpec); }
+        catch { return hold('Invalid GDP proof specification. Check the laws and inputs.'); }
+        const target = { ...plan, engineering: true, proofs };
         // Only the trusted host can offer a prior receipt. Finalizers always reprove.
-        const receipt = await runProofs(JSON.stringify(target), jobs, tool ? undefined : contract.receipt);
-        if (receipt.status !== 'PROVEN' || !current()) return 'HOLD';
-        const live = contract.current(receipt);
-        return live.revision === target.revision && current() && (!tool || isDeepStrictEqual(input, tool.input))
-          ? evaluate(target, live.rows, receipt) : 'HOLD';
-      } catch { return 'HOLD'; }
+        const prior = tool ? undefined : contract.receipt;
+        const receipt = await runProofs(JSON.stringify(target), jobs, prior);
+        if (receipt.status !== 'PROVEN') return hold(receipt.reason);
+        if (!current()) return stale;
+        const live = contract.current(receipt, receipt === prior ? 'reused' : 'fresh');
+        if (live.revision !== target.revision || !current() || (tool && !isDeepStrictEqual(input, tool.input)))
+          return stale;
+        const verdict = evaluate(target, live.rows, receipt);
+        if (verdict === 'HOLD') return hold('Missing or stale independent evidence for this plan.');
+        if (verdict === 'REVISE') return { verdict, reason: 'Independent evidence disagrees.' };
+        if (verdict === 'ACCEPT') return;
+      } catch { /* Never include private contract or exception text in a reply. */ }
+      return hold('The project verification contract could not be checked.');
     }
 
     pi.on('tool_call', async (tool, ctx) => {
       if (!finalizers.includes(tool.toolName)) return;
-      const verdict = await verify(ctx, tool);
-      if (verdict !== 'ACCEPT')
-        return { block: true, reason: `Intent ${verdict} — local GDP-wired and current independent evidence required.` };
+      const blocked = await verify(ctx, tool);
+      if (blocked) return { block: true, reason: `Intent ${blocked.verdict} — ${blocked.reason}` };
     });
 
     let editor = false;
@@ -48,14 +59,14 @@ export function engineering(
     });
     pi.on('message_start', ({ message }) => { if (message.role === 'user') editor = false; });
     pi.on('message_end', async ({ message }, ctx) => {
-      if (editor || message.role !== 'assistant' || message.stopReason !== 'stop' ||
-          message.content.some(part => part.type === 'toolCall')) return;
-      const verdict = await verify(ctx);
-      if (verdict === 'ACCEPT') return;
-      const reason = verdict === 'REVISE' ? 'Independent evidence disagrees.' :
-        'Required local GDP-wired proof or current independent evidence unavailable.';
+      if (editor || message.role !== 'assistant') return;
+      const complete = message.stopReason === 'stop';
+      if ((complete || message.stopReason === 'toolUse') && message.content.some(p => p.type === 'toolCall')) return;
+      if (!complete && !message.content.some(p => p.type === 'text' && p.text.trim())) return;
+      const blocked = complete ? await verify(ctx) : hold('The reply is incomplete.');
+      if (!blocked) return;
       // Preserve findings while making the host verdict authoritative in the finalized transcript.
-      const text = `**Intent ${verdict}** — ${reason} Main’s response below is unverified.\n\n`;
+      const text = `**Intent ${blocked.verdict}** — ${blocked.reason} Main’s response below is unverified.\n\n`;
       return { message: { ...message, content: [{ type: 'text', text }, ...message.content] } };
     });
   };

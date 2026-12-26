@@ -1,3 +1,4 @@
+import { version } from './version.mjs';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { createWorkerHost, fabricProfile } from './worker-host.mjs';
 
@@ -6,7 +7,7 @@ import { createWorkerHost, fabricProfile } from './worker-host.mjs';
 export default function workers(pi: ExtensionAPI) {
   const host = createWorkerHost({ profile: fabricProfile(pi) });
   pi.registerCommand('intent-workers', {
-    description: 'Session reviewers: enable [task [provider/id [effort]]] | status | refresh | disable',
+    description: `Intent ${version} · Session reviewers: enable [task [provider/id [effort]]] [--max-requests N] | status | refresh | disable`,
     handler: host.command,
   });
   pi.events.on('pi-fabric:provider:discover:v1', event => {

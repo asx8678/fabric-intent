@@ -7,6 +7,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { sdk, deep, neon, root, response, fixture } from './worker-fixture.mjs';
 
 const integration = (name, fn) => test(name, { tags: ['pi-sdk'], skip: sdk ? false : 'HOLD: local Pi SDK required' }, fn);
+const release = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+function checkVersion(extensions, command) {
+  const entry = extensions.find(e => e.commands.has(command))?.commands.get(command);
+  assert(entry?.description?.startsWith(`Intent ${release} · `), command);
+}
 const disabledStatus = { enabled: false, availability: 'disabled' };
 
 integration('off, refused consent, regrant, fork, detached calls and stale owner fail closed', async t => {
@@ -454,6 +459,118 @@ integration('scope and generation are rechecked after credential resolution, not
   }
 });
 
+test('worker request limit is human confirmed, shared across pending sends and preserved across refresh', {
+  tags: ['worker-budget'], skip: sdk ? false : 'HOLD: local Pi SDK required',
+}, async t => {
+  const f = await fixture(t);
+  const menus = [];
+  f.ctx.ui.confirm = async (_, menu) => { menus.push(menu); return true; };
+  for (const invalid of ['0', '-1', '1.5', 'NaN', '9007199254740992', '', '2 --max-requests 3']) {
+    await f.control('enable --max-requests ' + invalid);
+    assert.deepEqual(await f.status(), disabledStatus);
+  }
+  await f.control('enable --max-requests=2');
+  assert.deepEqual(await f.status(), disabledStatus);
+  assert.equal(menus.length, 0);
+  await f.control(`enable job ${deep} max --max-requests 1`);
+  assert.match(menus[0], /summaries and failures: 1 total, 0 used/);
+  const original = await f.status();
+  assert.deepEqual(original.requestBudget, { limit: 1, used: 0, remaining: 1 });
+  original.requestBudget.remaining = 99;
+  await f.control('refresh --max-requests 2');
+  assert.equal(menus.length, 1);
+  assert.equal((await f.status()).grant, original.grant);
+  const entered = Promise.withResolvers(), resume = Promise.withResolvers();
+  const reg = f.ctx.modelRegistry, auth = reg.getApiKeyAndHeaders.bind(reg);
+  reg.getApiKeyAndHeaders = async m => { entered.resolve(); await resume.promise; return auth(m); };
+  const last = assert.rejects(f.ask(), /request_limit.*No request sent/);
+  await entered.promise;
+  reg.getApiKeyAndHeaders = auth;
+  try { assert.equal((await f.ask({ worker: 'beta' })).status, 'READY_FOR_REVIEW'); }
+  finally { resume.resolve(); }
+  await last;
+  await f.control('refresh');
+  const info = await f.status();
+  assert.notEqual(info.grant, original.grant);
+  assert.equal(info.task, 'job');
+  assert.equal(info.availability, 'exhausted');
+  assert.deepEqual(info.requestBudget, { limit: 1, used: 1, remaining: 0 });
+  assert.deepEqual(info.routes, []);
+  assert.deepEqual(info.reconciliation, []);
+  await assert.rejects(f.ask(), /limit exhausted/);
+  assert.equal(f.sent.length, 1);
+  await f.control('disable');
+  await f.control('status');
+  assert.deepEqual(JSON.parse(f.notices.at(-1)).requestBudget, info.requestBudget);
+  assert.deepEqual(await f.status(), disabledStatus);
+});
+
+test('worker request limit counts failed sends and excludes credential refusals', {
+  tags: ['worker-budget'], skip: sdk ? false : 'HOLD: local Pi SDK required',
+}, async t => {
+  const f = await fixture(t);
+  await f.control('enable --max-requests 2');
+  const reg = f.ctx.modelRegistry, auth = reg.getApiKeyAndHeaders.bind(reg);
+  reg.getApiKeyAndHeaders = async () => ({ ok: false });
+  await assert.rejects(f.ask(), /No request sent/);
+  reg.getApiKeyAndHeaders = auth;
+  assert.equal((await f.status()).requestBudget.used, 0);
+  f.state.respond = () => response(f.sent.at(-1).body, 'truncated', 100, 'length');
+  await assert.rejects(f.ask(), /output_limit.*reconcile/);
+  delete f.state.respond;
+  const ok = await f.ask({ worker: 'beta', model: neon, thinking: 'xhigh' });
+  assert.equal(ok.usage, null); // no usage in the synthetic Google response
+  assert.equal((await f.status()).requestBudget.used, 2);
+  await assert.rejects(f.ask({ worker: 'gamma' }), /limit exhausted/);
+  assert.equal(f.sent.length, 2);
+  await f.control('disable');
+  await f.control('status');
+  const row = JSON.parse(f.notices.at(-1)).reconciliation[0];
+  assert.equal(row.code, 'output_limit');
+  assert.equal(row.usage.input, 100);
+});
+
+test('split-turn compaction accounts for both summaries and cannot exceed the grant', {
+  tags: ['summary-usage'], skip: sdk ? false : 'HOLD: local Pi SDK required',
+}, async t => {
+  // Three recent pairs are just below Pi's 20,000-token cutoff. The previous
+  // assistant crosses it, leaving both history and a user prefix to summarize.
+  for (const [remaining, incomplete] of [[3, false], [2, false], [1, false], [3, true]]) {
+    const f = await fixture(t);
+    await f.control(`enable --max-requests ${4 + remaining}`);
+    const prompt = 'p'.repeat(24200);
+    f.state.answer = 'READY_FOR_REVIEW: ok'.padEnd(2400, 'x');
+    let reply;
+    for (let i = 0; i < 4; i++) reply = await f.ask({ prompt, replyTo: reply?.run });
+    const tokens = [f.model(deep).contextWindow - 100, 137, 211];
+    f.state.respond = async () => {
+      const result = response(f.sent.at(-1).body, f.state.answer, tokens[f.sent.length - 5]);
+      if (!incomplete || f.sent.length !== 7) return result;
+      const text = (await result.text()).replace(/,"usage":\{[^}]+\}/, '');
+      return new Response(text, { headers: result.headers });
+    };
+    const completed = await f.ask({ prompt, replyTo: reply.run });
+    assert.equal(completed.status, 'READY_FOR_REVIEW');
+    assert.equal(completed.usage.input, tokens[0]);
+    assert.equal(f.sent.length, 4 + remaining);
+    assert.deepEqual(completed.requests.map(r => r.phase), ['primary', 'summary', 'summary'].slice(0, remaining));
+    assert.equal(Boolean(completed.summaryBlocked), remaining < 3);
+    if (incomplete) {
+      assert.equal(completed.summaryUsage, null);
+      assert.deepEqual(completed.requestUsage.map(u => u?.input ?? null), [tokens[0], 137, null]);
+    } else if (remaining > 1) {
+      assert.deepEqual(completed.requestUsage.map(u => u.input), tokens.slice(0, remaining));
+      assert.equal(completed.summaryUsage.input, remaining === 3 ? 348 : 137);
+      assert.equal(completed.summaryUsage.output, 8 * (remaining - 1));
+    }
+    const status = await f.status();
+    assert.equal(status.requestBudget.used, f.sent.length);
+    assert.equal(status.availability, 'exhausted');
+    assert.deepEqual(status.workers[0].summaryUsage, completed.summaryUsage);
+    assert.deepEqual(status.reconciliation, []);
+  }
+});
+
 test('native summaries require live authorization and matching response identity before reuse', {
   tags: ['summary-model'], skip: sdk ? false : 'HOLD: local Pi SDK required',
 }, async t => {
@@ -499,6 +616,7 @@ test('native summaries require live authorization and matching response identity
       assert.deepEqual(completed.requests.map(r => r.phase), ['primary', 'summary']);
       // usage is the primary reply only. The synthetic 137 + 8 summary is a separate call.
       assert.equal(completed.usage.input + completed.usage.output, f.state.tokens + 8);
+      assert.equal(completed.summaryUsage.input + completed.summaryUsage.output, 137 + 8);
       delete f.state.respond;
       f.state.tokens = 100;
       const next = await f.ask({ task: 'next', replyTo: completed.run, revision: 'march-r2', prompt: 'Recheck.' });
@@ -641,7 +759,10 @@ integration('post-send failures retain distinct, nonsecret receipts on both exac
       });
       const state = await f.status();
       const entry = state.reconciliation.find(row => row.operation === operation);
+      const reported = model === deep && status === 200;
+      if (reported) assert(Number.isFinite(entry.usage.cost) && entry.usage.cost >= 0);
       assert.deepEqual(entry, { operation, run: state.workers.find(w => w.operation === operation).run, model,
+        ...(reported ? { usage: { input: 250, output: 8, cacheRead: 0, cacheWrite: 0, cost: entry.usage.cost } } : {}),
         code, status: 'RECONCILE', requests: [{ phase: 'primary', ...(status ? { httpStatus: status, requestId: 'req-123' } : {}) }] });
       assert.doesNotMatch(JSON.stringify(state), /PRIVATE|synthetic/);
       await assert.rejects(f.ask({ ...options, worker: code }), /quarantined/);
@@ -893,8 +1014,8 @@ integration('the checkout loads prompt instructions and the draft command withou
   const { skills } = loader.getSkills();
   assert.deepEqual(skills.map(s => s.name), ['fabric-intent']);
   const source = readFileSync(skills[0].filePath, 'utf8');
-  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert(source.includes(`# Fabric Intent v${version}\n`));
+  checkVersion(extensions, 'intent-draft');
+  assert(source.includes(`# Fabric Intent v${release}\n`));
   assert(source.includes('](references/prompts.md)'));
   const guide = readFileSync(resolve(skills[0].baseDir, 'references/prompts.md'), 'utf8');
   assert.match(guide, /^## Improve a prompt$/m);
@@ -915,7 +1036,7 @@ integration('Pi loads the explicit extension through its public CLI loader', asy
   await loader.reload();
   const result = loader.getExtensions();
   assert.deepEqual(result.errors, []);
-  assert(result.extensions.some(e => e.commands.has('intent-workers')));
+  checkVersion(result.extensions, 'intent-workers');
   assert(!result.extensions.some(e => e.commands.has('intent-draft')));
   let provider;
   eventBus.emit('pi-fabric:provider:discover:v1', { version: 1, register: p => { provider = p; } });
@@ -938,6 +1059,7 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
     noSkills: true, additionalSkillPaths: [skill], noContextFiles: true, noThemes: true, noPromptTemplates: true,
     additionalExtensionPaths: [process.env.INTENT_TEST_FABRIC, resolve(skill, 'pi/improve.ts')] });
   await loader.reload();
+  checkVersion(loader.getExtensions().extensions, 'intent-improve');
   assert.deepEqual(loader.getExtensions().errors, []);
   const { session } = await sdk.createAgentSession({ cwd, agentDir, resourceLoader: loader, settingsManager,
     sessionManager: sdk.SessionManager.inMemory(cwd), model: model(deep), modelRuntime: runtime, tools: ['fabric_exec'] });
@@ -1045,7 +1167,7 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
 });
 
 test('installed Fabric guards worker scope and stale reviews during Main compaction', {
-  tags: ['pi-fabric', 'main-compaction'],
+  tags: ['pi-fabric', 'main-compaction', 'pi-session-revocation'],
   skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: set INTENT_TEST_FABRIC in a disposable offline host', timeout: 30000,
 }, async t => {
   assert(process.permission && !process.permission.has('net'));
@@ -1074,9 +1196,12 @@ test('installed Fabric guards worker scope and stale reviews during Main compact
   const skill = resolve(process.env.INTENT_TEST_SKILL ?? 'skills/fabric-intent');
   const loader = new sdk.DefaultResourceLoader({ cwd, agentDir, settingsManager, noExtensions: true,
     noSkills: true, additionalSkillPaths: [skill], noContextFiles: true, noThemes: true, noPromptTemplates: true,
-    extensionFactories: [pi => { pi.on('session_before_compact', async () => {
-      if (pauseCompaction) { await pauseCompaction(); return { cancel: true }; }
-    }); }],
+    extensionFactories: [pi => {
+      pi.on('session_before_tree', () => ({ cancel: true }));
+      pi.on('session_before_compact', async () => {
+        if (pauseCompaction) { await pauseCompaction(); return { cancel: true }; }
+      });
+    }],
     additionalExtensionPaths: [process.env.INTENT_TEST_FABRIC, resolve(skill, 'pi/workers.ts'), resolve(skill, 'pi/draft.ts')] });
   await loader.reload();
   assert.deepEqual(loader.getExtensions().errors, []);
@@ -1246,8 +1371,32 @@ test('installed Fabric guards worker scope and stale reviews during Main compact
     else await runner.emit({ type: 'message_start', message: { role: 'assistant', content: [] } });
     assert.match(await execute(deep), /fixture result/);
   }
-  await runner.emit({ type: 'session_before_fork', entryId: 'synthetic' });
+  // Keep the old session alive. Neither a changed session ID nor a later
+  // shutdown may mask a missing revocation while credentials are pending.
+  const before = sent.length, waiting = Promise.withResolvers(), resume = Promise.withResolvers();
+  registry.getApiKeyAndHeaders = async m => { waiting.resolve(); await resume.promise; return auth(m); };
+  const held = execute(deep).catch(e => e.message);
+  await waiting.promise;
+  const switching = runner.emit({ type: 'session_before_switch', reason: 'new' });
+  resume.resolve();
+  await switching;
+  assert.match(await held, /No request sent/);
+  registry.getApiKeyAndHeaders = auth;
+  const disabledAfter = async () => {
+    await session.prompt('/intent-workers status');
+    assert.equal(JSON.parse(notices.at(-1)).enabled, false);
+    assert.doesNotMatch(await execute(deep).catch(e => e.message), /fixture result/);
+    assert.equal(sent.length, before);
+    await session.prompt('/intent-workers enable');
+    assert.match(notices.at(-1), /workers enabled/);
+  };
+  await disabledAfter();
+  await runner.emit({ type: 'session_before_fork', entryId: leaf, position: 'before' });
+  await disabledAfter();
+  assert((await session.navigateTree(leaf, { summarize: false })).cancelled);
+  await disabledAfter();
+  await runner.emit({ type: 'session_shutdown', reason: 'reload' });
   await session.prompt('/intent-workers status');
-  assert.match(notices.at(-1), /"enabled": false/);
+  assert.equal(JSON.parse(notices.at(-1)).enabled, false);
   assert.deepEqual(errors, []);
 });

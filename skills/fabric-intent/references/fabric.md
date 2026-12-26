@@ -1,18 +1,15 @@
 # Working with Pi Fabric
 
-Use known capabilities in the active `fabric_exec` kernel. For unfamiliar
-operations search by purpose, describe the exact ref and call it when authorized.
-Use `fabric.tools.search({query})`, `.describe({ref})` and `.call({ref,args})`
-in both TypeScript profiles. Bare `tools` can refer to native Pi tools.
-In Python use `tools.search(query=q)`, `tools.describe(ref=r)` and
-`tools.call(ref=r, args=data)`. Await each call.
-Check errors, exit status, coverage, truncation
-and terminal outcomes. Narrow noisy searches by source, symbol or time.
-Return compact evidence with provenance.
+Use the active `fabric_exec` kernel. For unfamiliar capabilities, search by
+purpose, describe the exact ref and check permission before calling. In both
+TypeScript profiles use `fabric.tools` (bare `tools` can mean native Pi tools).
+Python uses `tools.search(query=q)`, `tools.describe(ref=r)` and
+`tools.call(ref=r, args=data)`. Await calls, check terminal results, coverage
+and truncation, and return compact evidence with provenance.
 
 ## Compose safely
 
-Batch independent operations. A local function can be a complete tool.
+Batch independent reads and keep large intermediate results local.
 Test invented helpers against a healthy case and a revealing failure.
 Use structured arguments for untrusted data. Never evaluate generated
 source in privileged extensions. Interpreters can invoke real actions

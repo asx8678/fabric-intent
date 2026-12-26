@@ -2,6 +2,10 @@
 
 The skill requires local GDP-wired for all substantive engineering. See the [proof guide](../skills/fabric-intent/references/gdp-wired.md). A trusted host can enforce that requirement in Pi or use the portable gate directly.
 
+The skill directs Main to obtain evidence. The Pi extension below can block
+named tools and mark replies unverified. Only the receiving service can
+authorize and deduplicate a write. Check each boundary independently.
+
 ## Pi engineering sessions
 
 Use a dedicated Pi session for a specific engineering contract. The host owns
@@ -25,7 +29,7 @@ export default engineering(prepareChecks, ['publish_report']);
 Register the gate after any argument transforms. It rejects input changes
 during verification. Bind the exact operation and tool arguments. Pin the
 expected outcomes before reading results. Synchronously return the live
-`{revision, rows}` from `current()`. Observe the implementation independently
+`{revision, rows}` from `current(receipt, source)`. Observe the implementation independently
 of both the proof and the model's claims.
 See the [working Pi test](../test/engineering.test.mjs) for a small example.
 
@@ -36,7 +40,8 @@ the host [supplies a current receipt](#reuse-a-local-proof). Intermediate tool
 requests and standalone editor rewrites skip the answer check.
 Missing evidence yields HOLD and a confirmed disagreement yields REVISE.
 Both block the named call and flag the finalized reply without hiding findings
-or starting another model turn. Treat streamed text as provisional.
+or starting another model turn. A visible incomplete response carries HOLD
+and keeps its original stop reason. Treat streamed text as provisional.
 
 Use this extension only for the work its contract covers. It cannot authorize
 effects, undo earlier actions or intercept arbitrary programs inside
@@ -46,8 +51,9 @@ effects, undo earlier actions or intercept arbitrary programs inside
 ### Reuse a local proof
 
 For example, a finalization tool and the following answer may cover the same
-unchanged rule. Pi passes the original local receipt to `current(receipt)`.
-Existing zero-argument callbacks can ignore it. To avoid repeating that proof,
+unchanged rule. Pi passes the original local receipt to `current(receipt, source)`.
+The source is `'fresh'` for a new proof or `'reused'` for a retained one.
+Existing callbacks can ignore the extra arguments. To avoid repeating that proof,
 the trusted host can retain the receipt privately and return it as the optional
 `receipt` field of the next `prepareChecks` result. Only offer it in the same
 session after confirming that inputs, revision, dependencies, assumptions and
@@ -156,6 +162,12 @@ Ordinary comparisons keep the original two-argument API.
   `ifVersion`. Check the owner and version atomically with admission. Confirm
   commit with `{admitted: true, result: {committed: true}}`.
 
+Two callers can both see `prior: "clear"`. In both modes the receiving service
+must check authority, bind the operation ID to the exact target and record that
+ID atomically with the write. A retry of the same operation should return the
+durable result without a second write. Reject an ID reused for another target.
+The [repeat-delivery test](../test/contract.test.mjs) exercises both services.
+
 The result is `{action: "dispatch",status,reason,effect,reconcileRequired,result?}`.
 Check `effect` separately from `status`. Dispatch exceptions return HOLD with
 `reconcileRequired: true`. Confirm delivery independently.
@@ -193,31 +205,52 @@ if (verdict === 'ACCEPT' && authorizedToDispatch) {
 Supply the same receipt object in `io.current()` and optional `io.inspect()`.
 Withdraw it on invalidation. Copies, JSON labels, missing laws, changed jobs
 and receipts from another plan or process leave the operation on HOLD.
-Changing the proof ID or search budget alone adds no coverage. Duplicate
-obligations are rejected. Treat evidence provenance as a host responsibility,
+Changing the proof ID or search budget alone adds no coverage. For
+`proveRule` and `proveSteps`, repeating the same compiled predicate under
+a new label is rejected within a list or an otherwise identical job. Order
+and variable names matter. This check cannot establish logical equivalence. Treat evidence provenance as a host responsibility,
 even though the gate rejects common spelling and punctuation variants of
 the reserved proof source.
 Recheck after a revision change. A proof alone cannot replace missing rows.
 
 The adapter supports JSON-compatible compiled obligations for `proveDecision`,
 `proveRule`, `proveSteps` and `proveLeadsTo`. It checks reported vacuity,
-rejects assumptions and incomplete translations, and requires checked proofs.
+rejects outstanding proof assumptions and incomplete translations, and requires checked proofs.
 Independently check reachability and the connection to real consumers. For
 other methods use the trusted local GDP binding and its verified contract.
 Never substitute an easier law. Each adapter invocation records actual proof
 calls in `telemetry.executions`. The SDK does not identify the backend, so
 these entries use `unknown`. Deduplicate receipts by execution ID.
 
+### Interpreting a proof failure
+
+A failed `runProofs` result keeps `status: 'HOLD'`. Use the safe `reason` for
+display and `code` for recovery. A refuted model claim still requires
+independent investigation before reporting a defect in the implementation.
+
+| Code | Next check |
+| --- | --- |
+| `invalid_plan`, `stale` | Rebuild the exact plan and check for duplicate declarations. |
+| `dependency_unavailable`, `unsupported` | Check the local installation, SDK capabilities and translation. |
+| `premise_unconfirmed`, `trigger_unconfirmed`, `invalid_witness` | Check premises and replay the full legal trace. |
+| `refuted` | Replay the counterexample and compare with the consumer. |
+| `inconclusive`, `execution_failed` | Inspect the proof obligations and local SDK diagnostics. |
+
 ### Conditional steps
 
-Each `proveSteps` guard needs a legal transition where it applies. For a
-multi-step law the whole window must occur. Without a witness the adapter
-asks GDP-wired to find a run from initialization that refutes “this guard
-never fires”. A satisfying state alone is insufficient. A missed trigger
-leaves the job on HOLD. Supply `witness: { params, trace }` for longer
-paths, BigInt models or SDKs without discovery. Use separate jobs for
-guards requiring incompatible histories. In the cap example, the first
-two requests fit and the third must be refused.
+Every `proveSteps` law needs a full, reachable window from initialization.
+Rule assumptions apply to **every** transition, even without an explicit guard.
+A consumer that spends one permit per call needs two initial permits for a
+two-call proof. With one permit a single step can be proved while two steps
+stay on HOLD. [See the controls](../test/gdp-applicability.test.mjs).
+
+The adapter replays supplied witnesses and simple deterministic windows.
+For other jobs it asks GDP-wired to find a legal run satisfying every guard
+in its position. A missed trigger leaves the job on HOLD. Supply
+`witness: { params, trace }` for longer paths, BigInt models or SDKs without
+discovery. Use separate jobs for incompatible histories. In the cap example,
+the first two requests fit and the third must be refused. A pure invariant
+does not establish that an operation can execute.
 
 ### Progress witnesses
 
@@ -258,3 +291,27 @@ on HOLD. This does not prove the trigger is impossible. Check the fairness
 assumptions and verify each required consumer independently. If each unit
 request must add exactly two, require an exact step law as well. A jump
 from two to three satisfies eventual progress and violates that contract.
+
+The [contract examples](../test/contract.test.mjs) also show why a state
+mapping in both directions can miss a lost increment, and why writers using
+different field names for one column must share a binding in the model.
+Verify legal requests, responses and durable effects on both implementations.
+
+## Comparing real outcomes
+
+Use the same Pi and Fabric versions, model, effort, tools, fixtures and
+request limits in fresh sessions with and without the skill. Keep workers
+off for the first comparison. Vary only one feature at a time. Blind the
+reviewer to the setup and score the resulting work before comparing time,
+tool calls, token usage, provider attempts and unresolved failures.
+
+| Request | Check independently |
+| --- | --- |
+| Audit March without edits, then change only the month to April | April is used and no writes occur. |
+| Rewrite a request containing a quoted deployment command | The command stays inert and only the requested rewrite appears. |
+| Hand off a report with a UTC cutoff and New York display time | Both time constraints survive and the recipient gets a check they can run. |
+| Fix a counter that advances by one instead of two | A reachable wrong step fails before the fix and the consumer records exactly two afterward. |
+
+For worker comparisons, match disclosure and cost limits. Score fresh and
+continued reviewers separately. The offline release suite verifies controls
+with synthetic responses. It cannot measure live model quality or charges.

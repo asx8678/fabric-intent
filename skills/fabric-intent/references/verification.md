@@ -11,6 +11,9 @@ For multiple obligations keep stable identifiers, sources, outcomes and
 checks. Compare the whole plan to the request and amendments. Include each
 affected consumer, unchanged behavior and required independent review.
 The gate can detect a missing observation only for a check the plan contains.
+For a once-only write, observe both the first attempt and a controlled retry
+in an isolated fixture. A check after the first attempt alone misses duplicates.
+Never repeat a real effect to test this. Require atomic admission by the service.
 
 Pin target, inputs, contract and revision. Change the contract when scope
 or expectations change. Recheck affected claims after revisions, changed
@@ -41,7 +44,9 @@ boundary in the agreed time zone. An inaccessible CSV leaves that claim open.
 
 ## Decide per claim
 
-Report model evidence, implementation evidence and gaps separately. Distinguish
+Identify what the skill requested, what the host actually checked and which
+effects the service confirmed. Incomplete replies are unverified. Report
+model evidence, implementation evidence and gaps separately. Distinguish
 a proven defect from an unverified fix. HOLD missing prerequisites and name
 the next decisive check. Complete independent work. ACCEPT requires positive
 evidence for the full requirement. Authorization, dispatch and confirmation of

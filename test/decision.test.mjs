@@ -107,9 +107,11 @@ test('malformed plans fail before binding selection, inspection or live authoriz
   assert.deepEqual(calls, []);
 });
 
+const identityFields = ['operation', 'contract', 'revision', 'rid', 'source', 'id', 'status'];
+
 test('observations must be dense, complete, distinct and bound to the plan', () => {
   for (const rows of [null, [], Array(1), [null]]) assert.equal(evaluate(plan, rows), 'HOLD');
-  for (const field of ['operation', 'contract', 'revision', 'rid', 'source', 'id', 'status']) {
+  for (const field of identityFields) {
     assert.equal(evaluate(plan, [{ ...row, [field]: 'other' }]), 'HOLD', field);
   }
   for (const field of ['ref', 'actual']) {
@@ -549,5 +551,28 @@ test('GDP: reach a pending trigger and distinguish eventual progress from an exa
     const result = await prove({ id: 'key', method: 'proveLeadsTo', args: [keyed, [], step],
       witness: { params: { base }, key: by, trace: [{ by }] } });
     assert.equal(result.status, ok ? 'PROVEN' : 'HOLD');
+  }
+});
+
+test('every observation must match, even with an authentic proof and a clear service snapshot', {
+  tags: ['observation-identity'], skip: gdp ? false : 'HOLD: local GDP-wired required',
+}, async () => {
+  const r = gdp.rule('rows').state({ count: 41 }).step(x => ({ count: x.count.plus(1) }));
+  const step = r.stepLaw('one_row', (x, y) => y.count.eq(x.count.plus(1)));
+  const jobs = [{ id: 'count', method: 'proveSteps', args: [r, [], [step]] }];
+  for (const mode of ['local', 'shared']) {
+    const contract = { ...plan, mode, engineering: true, proofs: jobs.map(proofSpec) };
+    const pin = JSON.stringify(contract);
+    const receipt = await runProofs(pin, jobs);
+    assert.equal(receipt.status, 'PROVEN');
+    for (const field of [...identityFields, null]) {
+      const { io, calls, live } = fixture(mode);
+      io.engineering = true;
+      Object.assign(live, { pin, receipt, rows: [field ? { ...row, [field]: 'different' } : row] });
+      const expected = field ? 'HOLD' : 'ACCEPT';
+      assert.equal(evaluate(contract, live.rows, receipt), expected, field);
+      assert.equal((await guarded(pin, io)).status, expected, field);
+      assert.deepEqual(calls, field ? [] : mode === 'local' ? ['dispatch'] : ['get', 'put', 'get', 'shared']);
+    }
   }
 });

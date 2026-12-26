@@ -1,3 +1,4 @@
+import { version } from './version.mjs';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
@@ -98,7 +99,7 @@ export default function improve(pi: ExtensionAPI) {
   }
 
   pi.registerCommand(name, {
-    description: 'Improve a prompt or the current request on Main and put it in the editor without sending it',
+    description: `Intent ${version} · Improve a prompt or the current request on Main and put it in the editor without sending it`,
     async handler(args, ctx) {
       const refuse = (why: string) => ctx.ui.notify(why, 'warning');
       if (ctx.mode !== 'tui' || !ctx.hasUI) return refuse('/intent-improve requires the interactive terminal.');
@@ -129,7 +130,7 @@ export default function improve(pi: ExtensionAPI) {
     },
   });
   pi.registerCommand('intent-improve-cancel', {
-    description: 'Cancel the active prompt rewrite without copying its result',
+    description: `Intent ${version} · Cancel the active prompt rewrite without copying its result`,
     async handler(_args, ctx) {
       if (!active || !sameSession(active, ctx) || active.blocked === 'cancelling' || ctx.isIdle()) {
         return ctx.ui.notify('No current rewrite to cancel.', 'info');
