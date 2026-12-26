@@ -65,7 +65,7 @@ const proof = await import('gdp-wired').catch(e => { if (e.code !== 'ERR_MODULE_
 
 test('GDP: only a fresh completed reply can enter an idle editor; stale fallback is refuted', {
   tags: ['gdp-draft'], skip: proof ? false : 'HOLD: local GDP-wired required',
-}, () => {
+}, async () => {
   const { rule, bool, all, any, no, proveSteps, auditRule, replayRefutation } = proof;
   // Presence and editor eligibility are observations, not a proof of Pi or the text parser.
   const good = { tui: 1, explicit: 1, idle: 1, queued: 0, assistant: 1, stop: 1, safe: 1, visible: 1 };
@@ -92,6 +92,17 @@ test('GDP: only a fresh completed reply can enter an idle editor; stale fallback
     if (defect === 'none') {
       assert(verdict.checked === true && verdict.proven === true && !verdict.assumes && !refuted);
       assert(auditRule(r, [], { stepLaws: laws }).clean);
+      // Replay a good copy, each guard failing in isolation, and recovery on the real command.
+      const f = fixture(), model = r.interpreter();
+      let state = model.init({});
+      for (const x of [good, ...Object.keys(good).map(k => ({ ...good, [k]: 1 - good[k] })), good]) {
+        state = model.step({}, state, x);
+        const before = f.writes.length;
+        const leaf = x.assistant ? reply(!x.safe ? '/reload' : x.visible ? 'Draft' : '', x.stop ? 'stop' : 'length') : null;
+        await f.run(leaf, { mode: x.tui ? 'tui' : 'rpc', isIdle: () => !!x.idle, hasPendingMessages: () => !!x.queued },
+          x.explicit ? '' : 'argument');
+        assert.equal(f.writes.length - before, Number(r.decode(state).copied), JSON.stringify(x));
+      }
     } else assert(!verdict.proven && refuted, defect);
   }
 });

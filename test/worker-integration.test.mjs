@@ -507,9 +507,10 @@ test('native summaries require live authorization and matching response identity
     // The synthetic summary retains the old zone but loses the order and the two outputs.
     f.state.answer = 'READY_FOR_REVIEW: Earlier cutoff: America/New_York.';
     f.state.tokens = f.model(deep).contextWindow - 100;
-    if (mode === 'mismatch') f.state.respond = () => n === 1
+    f.state.respond = () => n === 1
       ? response(f.sent.at(-1).body, f.state.answer, f.state.tokens)
-      : response({ model: 'unexpected-model' }, 'PRIVATE summary');
+      : response(mode === 'mismatch' ? { model: 'unexpected-model' } : f.sent.at(-1).body,
+        mode === 'mismatch' ? 'PRIVATE summary' : f.state.answer, 137);
     const second = f.ask({ replyTo: first.run, prompt: 'latest '.repeat(4000) });
     if (mode === 'mismatch') {
       await assert.rejects(second, /model_mismatch.*reconcile/);
@@ -527,6 +528,9 @@ test('native summaries require live authorization and matching response identity
     if (completed) {
       assert.match(JSON.stringify(f.sent.at(-1).body), /conversation to summarize/);
       assert.deepEqual(completed.requests.map(r => r.phase), ['primary', 'summary']);
+      // usage is the primary reply only. The synthetic 137 + 8 summary is a separate call.
+      assert.equal(completed.usage.input + completed.usage.output, f.state.tokens + 8);
+      delete f.state.respond;
       f.state.tokens = 100;
       const next = await f.ask({ task: 'next', replyTo: completed.run, revision: 'march-r2', prompt: 'Recheck.' });
       assert.equal(next.status, 'READY_FOR_REVIEW');
@@ -925,7 +929,11 @@ integration('the checkout loads prompt instructions and the draft command withou
   assert(source.includes('](references/prompts.md)'));
   const guide = readFileSync(resolve(skills[0].baseDir, 'references/prompts.md'), 'utf8');
   assert.match(guide, /^## Improve a prompt$/m);
-  assert.match(guide, /^## Handoff /m);
+  assert.doesNotMatch(guide, /Handoff to another/);
+  for (const name of ['handoff', 'workers', 'verification', 'gdp-wired', 'fabric']) {
+    assert(source.includes(`](references/${name}.md)`));
+    assert.match(readFileSync(resolve(skills[0].baseDir, 'references', name + '.md'), 'utf8'), /^# /);
+  }
 });
 
 integration('Pi loads the explicit extension through its public CLI loader', async () => {
@@ -947,7 +955,7 @@ integration('Pi loads the explicit extension through its public CLI loader', asy
 });
 
 // Opt in explicitly. Run with isolated HOME/cwd, a disposable agent directory, and
-// node --permission without network access. See references/workers.md.
+// node --permission without network access. See docs/workers.md.
 test('installed Pi runs /intent-improve on Main, reads through Fabric, and returns one editable prompt', {
   tags: ['pi-improve'], skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: needs isolated offline Pi', timeout: 30000,
 }, async t => {
@@ -994,7 +1002,14 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
     stream.push({ type: 'done', reason: message.stopReason, message });
     return stream;
   };
-  await session.prompt('/intent-improve Audit March. No edits.');
+  // A non-space separator falls through Pi's command parser. Keep that input out of chat.
+  for (const separator of ['\n', '\t']) {
+    await session.prompt(`/intent-improve${separator}Audit March. No edits.`);
+    assert.match(notices.at(-1), /space after the command/);
+    assert.equal(requests.length, 0);
+    assert.equal(writes.length, 0);
+  }
+  await session.prompt('/intent-improve \nAudit March. No edits.');
   assert.deepEqual(errors, []);
   assert.equal(requests.length, 3, notices.join('; '));
   assert(requests.every(r => r.selected === 'deepseek-flash'));
@@ -1002,7 +1017,7 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
   assert.match(first, /Audit March\. No edits\./);
   const results = session.messages.filter(m => m.role === 'toolResult');
   assert.equal(results.length, 2);
-  assert.match(JSON.stringify(results[0].content), /Deepen the work/);
+  assert.match(JSON.stringify(results[0].content), /name: fabric-intent/);
   assert.match(JSON.stringify(results[1].content), /SKILL\.md/);
   assert(results.every(m => !m.isError));
   assert.deepEqual(writes, [`${prompt}\n\n  my draft\n`], notices.join('; '));
@@ -1108,12 +1123,16 @@ test('installed Fabric guards worker scope and stale reviews during Main compact
     getEditorText: () => editor, setEditorText: text => { editor = text; } };
   await session.bindExtensions({ mode: 'tui', uiContext, onError: e => errors.push(e.error) });
   assert.deepEqual(errors, []);
-  const preamble = async () => (await runner.emitBeforeAgentStart(
-    { messageType: 'user', prompt: 'fixture' }, { cwd, forceSystemPrompt: 'base' }
-  )).systemPromptOptions.forceSystemPrompt;
-  assert.doesNotMatch(await preamble(), /intent\.workers/);
+  const preamble = async () => {
+    const { systemPromptOptions } = await runner.emitBeforeAgentStart(
+      { messageType: 'user', prompt: 'fixture' }, { cwd, selectedTools: ['fabric_exec'] });
+    assert.equal(systemPromptOptions.forceSystemPrompt, undefined);
+    return systemPromptOptions.sections;
+  };
+  const original = await preamble();
   await session.prompt('/intent-workers enable');
   assert.match(notices.at(-1) ?? '', /workers enabled/);
+  assert.deepEqual(await preamble(), original);
   await session.prompt('/intent-workers status');
   const beforeDraft = JSON.parse(notices.at(-1));
   assert.deepEqual(beforeDraft.limits, { promptUtf16: 32000, maxGenerationTokens: 4096, replyBodyUtf16: 4000 });
@@ -1168,7 +1187,7 @@ test('installed Fabric guards worker scope and stale reviews during Main compact
   assert.match(await active, /reconcile/i);
   await session.prompt('/intent-workers status');
   assert.equal(JSON.parse(notices.at(-1)).availability, 'reapproval_required');
-  assert.match(await preamble(), /grant exists but may have no eligible routes.*intent\.workers.*intent\.assign/);
+  assert.deepEqual(await preamble(), original);
   const rejected = await execute(deep).catch(e => e.message);
   assert.match(rejected, /no longer authorized/i);
   assert.equal(sent.length, 3);
@@ -1191,7 +1210,7 @@ test('installed Fabric guards worker scope and stale reviews during Main compact
   const disabled = JSON.parse(notices.at(-1));
   assert.equal(disabled.enabled, false);
   assert.equal(disabled.availability, 'disabled');
-  assert.doesNotMatch(await preamble(), /intent\.workers/);
+  assert.deepEqual(await preamble(), original);
   assert.deepEqual(disabled.reconciliation.map(row => row.code), ['cancelled', 'scope_lost', 'rate_limit']);
   assert.equal(disabled.reconciliation.at(-1).requests[0].requestId, 'pi-trace-4');
   assert.doesNotMatch(JSON.stringify(disabled), /PRIVATE|synthetic/);

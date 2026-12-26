@@ -69,9 +69,10 @@ test('a sufficient prompt round-trips verbatim; the guide asks for evidence, not
     assert.equal(display, false);
     assert(content.endsWith(JSON.stringify(original)));
     assert.match(content, /language, voice, scope/);
-    assert.match(content, /independent success checks/);
-    assert.match(content, /don't invent filenames/);
-    assert.match(content, /30-second ceiling/);
+    assert.match(content, /independent check/);
+    assert.match(content, /Never invent files/);
+    assert.match(content, /30 seconds per lookup/);
+    assert.doesNotMatch(content, /## Handoff|outer fence/);
     assert.match(content, /No other tools or programs/);
     f.answer(original); f.settle(); await running;
     assert.deepEqual(f.editor, [original]);
@@ -89,13 +90,40 @@ test('current-request mode uses the active branch including corrections, not unr
   assert.deepEqual(f.editor, ['Audit March. No edits.']);
 });
 
-test('no model turn from a busy, noninteractive, queued or missing-Fabric request', async () => {
+test('no model turn from a busy, noninteractive, queued or model-free request', async () => {
   for (const change of [{ mode: 'rpc' }, { mode: 'print' }, { mode: 'json' }, { hasUI: false }, { model: undefined },
-    { isIdle: () => false }, { hasPendingMessages: () => true }, {}]) {
+    { isIdle: () => false }, { hasPendingMessages: () => true }]) {
     const f = fixture(); Object.assign(f.ctx, change);
-    if (!Object.keys(change).length) f.state.active = ['bash'];
     await f.start(); assert.deepEqual(f.requests, []); assert.deepEqual(f.status, []);
   }
+});
+
+test('only malformed command prefixes are intercepted on the ordinary input path', () => {
+  const f = fixture();
+  for (const text of ['/intent-improve\nAudit', '/intent-improve\r\nAudit', '/intent-improve\tAudit',
+    '/intent-improve\u00a0Audit', '/intent-improve-cancel\nAudit']) {
+    assert.deepEqual(f.emit('input', { text }), { action: 'handled' });
+    assert.match(f.notices.at(-1), /space after the command/);
+  }
+  for (const text of ['Explain /intent-improve\nAudit', '/intent-improvement\nAudit', 'April instead.'])
+    assert.equal(f.emit('input', { text }), undefined);
+  f.ctx.ui.notify = () => { throw Error('UI unavailable'); };
+  assert.equal(f.emit('input', { text: '/intent-improve\nAudit' }).action, 'handled');
+  assert.deepEqual(f.requests, []);
+});
+
+test('without Fabric the editor rewrites wording with all tools blocked for that turn only', async () => {
+  const f = fixture();
+  f.state.active = ['read', 'bash'];
+  const running = f.start('Audit March. No edits.');
+  assert.match(f.notices[0], /Wording only/);
+  assert.match(f.requests[0].content, /Do not call any tools/);
+  const input = { code: 'return await pi.ls(π.path)', payloads: { path: '.' } };
+  for (const toolName of ['read', 'bash', 'fabric_exec'])
+    assert.equal(f.emit('tool_call', { toolName, input, toolCallId: 't' }).block, true);
+  f.answer('Audit March. No edits.'); f.settle(); await running;
+  assert.deepEqual(f.editor, ['Audit March. No edits.']);
+  assert.equal(f.emit('tool_call', { toolName: 'read', input, toolCallId: 'r' }), undefined);
 });
 
 test('only the owning session can still cancel a discarded rewrite, once', { tags: ['improve-cancel'] }, async () => {
@@ -206,6 +234,8 @@ test('progress uses actual bounded reads and streaming events, rejects shell, wo
     assert.equal(call('fabric_exec', input).block, true);
   }
   assert.equal(call('bash', {}).block, true);
+  for (const timeout_ms of [NaN, Infinity, -1, 0, null, 'bad', 1.5])
+    assert(call('fabric_exec', { code: read, payloads, timeout_ms }).block);
   const x = { code: read, payloads }, y = { ...x, timeout_ms: 123 };
   assert.equal(call('fabric_exec', x), undefined); assert.equal(x.timeout_ms, 30000);
   assert.equal(call('fabric_exec', y, 'b'), undefined); assert.equal(y.timeout_ms, 123);

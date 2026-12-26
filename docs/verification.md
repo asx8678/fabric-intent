@@ -1,0 +1,178 @@
+# Local GDP-wired and the JavaScript gate
+
+Use this optional host integration in a trusted Node process. The shipped Pi extensions do not intercept general Main actions. The skill requires local GDP-wired for all substantive engineering regardless of whether you use this API. See the [proof guide](../skills/fabric-intent/references/gdp-wired.md).
+
+## Monthly cap example
+
+For a monthly cap, staying within the limit and never decreasing usage also
+allow rejecting everything, refusing an exact fit or clamping an oversized
+addition. Require valid additions to succeed in full and oversized additions
+to fail without changing usage. If callers see a success flag, check it too.
+
+Verified example (`gdp-wired` 0.75.0, runnable with Bun or Node via ESM):
+
+```js
+import { all, bool, nat, proveSteps, replayRefutation, rule, when } from 'gdp-wired';
+
+function checkCap(name, fits) {
+  const cap = rule(name)
+    .params({ limit: nat }).inputs({ delta: nat })
+    .state({ used: 0, accepted: bool.from(false) })
+    .step(({ limit, delta, used }) => {
+      const total = used.plus(delta);
+      const accepted = fits(total, limit);
+      return { used: when(accepted, total, used), accepted };
+    });
+
+  // State the contract in terms of remaining capacity, not the candidate's decision.
+  const laws = [cap.law('within_limit', x => x.used.atMost(x.limit))];
+  const steps = [
+    cap.stepLaw('never_decrease', (x, y) => y.used.atLeast(x.used)),
+    cap.stepLaw('apply_in_full', (x, y) => all(y.accepted, y.used.eq(x.used.plus(x.delta))),
+      x => x.delta.atMost(x.limit.minus(x.used))),
+    cap.stepLaw('refuse_unchanged', (x, y) => all(y.accepted.not(), y.used.eq(x.used)),
+      x => x.delta.gt(x.limit.minus(x.used))),
+  ];
+  return { cap, laws, steps, verdict: proveSteps(cap, laws, steps, { from: 'any' }) };
+}
+
+const { verdict: ok, cap, laws, steps } = checkCap('monthly_cap', (total, limit) => total.atMost(limit));
+if (ok.checked !== true || ok.proven !== true || ok.assumes) throw Error('Unproved cap');
+
+// A failed induction step alone is not a reachable defect. Replay 0 → 8 → exact fit.
+const bad = checkCap('strict_cap', (total, limit) => total.lt(limit));
+const trace = [{ delta: 8 }, { delta: 2 }];
+if (bad.verdict.proven || !replayRefutation(bad.cap, bad.laws, bad.steps, { limit: 10 }, trace, 10)) {
+  throw Error('Expected a reachable exact-fit failure');
+}
+```
+
+Independently start the real consumer at 8 of 10 for each check: +1 succeeds
+at 9, +2 succeeds at 10, +3 fails and leaves 8. The first case catches a rule
+that accepts **only** exact fits. Check the returned status and stored usage
+separately; a correct total can hide an incorrect failure response.
+
+## Portable JavaScript
+
+Import `evaluate` and `guarded` from the trusted [decision module](../skills/fabric-intent/pi/decision.mjs).
+The host must establish observation provenance and authorize effects separately.
+Use the [engineering contract](#engineering-receipts) for all substantive engineering.
+Ordinary comparisons keep the original two-argument API.
+
+- Before checking, set `pin = JSON.stringify(plan)` for a plan containing
+  `{operation,contract,revision,mode,requirements,checks}`. Use a stable operation
+  ID, `local` or `shared` mode, distinct non-sparse requirement IDs and checks
+  `{rid,id,source,expected}` with unique IDs covering every requirement.
+- Call `evaluate(plan, rows)` on reconciled evidence. Each row needs
+  `{operation,contract,revision,rid,id,source,ref,status,actual}`. Use unique
+  references, canonical nonempty strings and `status: "observed"` only after
+  verifying provenance and terminal results. Reserve `gdp-wired` for the
+  proof channel. It cannot supply a consumer observation. Gaps or conflicts
+  mean HOLD. With complete evidence any mismatch yields REVISE; otherwise
+  ACCEPT applies to the comparison alone.
+- `await guarded(pin, io)` rejects malformed JSON or a structurally invalid plan with
+  `HOLD` (`"invalid pin"`) before consulting the host. For valid plans it requires
+  trusted synchronous `io.current()` returning a fresh
+  `{pin,rows,authorized,prior,coordinate}` before each resource call.
+  Require `authorized: true` and service-confirmed `prior: "clear"`. Optional
+  `io.inspect()` returns the same shape and is awaited **before** `current()`.
+  Resource callbacks must start the operation immediately, not queue it for later.
+- Local: `dispatch(operation,revision)` returns `{committed: true}` on commit.
+- Shared: require `coordinate: true`, a unique `attempt` and an operation ID
+  matching `^[a-zA-Z0-9_-]+$`. An unsafe operation ID yields `HOLD`
+  (`"coordination"`). Initially `store.get({key})` must return
+  `{key,version,value: {contract,revision,state: "open"}}` without an owner,
+  for `key = "fi/operations/" + operation`. The open version must be a positive
+  integer below `Number.MAX_SAFE_INTEGER` so a higher safe version is possible.
+  Conditional `store.put({key,ifVersion,value})` must return the claimed row
+  with a higher safe integer version.
+- `ownsClaim(row, key, plan, attempt)` checks the key, contract, revision,
+  claimed state, owner and positive safe integer version. Missing or blank
+  identities never match. The caller checks version advancement separately.
+- After reading back the same claim, `guarded` passes
+  `{key, owner, version, operation, contract, revision}` to `io.dispatchIfCurrent(claim)`.
+  `owner` is the attempt ID; `version` is the confirmed write version, not
+  `ifVersion`. Check the owner and version atomically with admission. Confirm
+  commit with `{admitted: true, result: {committed: true}}`.
+
+The result is `{action: "dispatch",status,reason,effect,reconcileRequired,result?}`.
+Check `effect` separately from `status`. Dispatch exceptions return HOLD with
+`reconcileRequired: true`. Confirm delivery independently.
+
+### Engineering receipts
+
+The trusted caller sets `engineering: true` on the plan and on `io` before
+dispatch. Keep that policy outside model-supplied data. Pin the complete plan
+before observing results. Use pure, deterministic rules from a trusted project.
+The [adapter](../skills/fabric-intent/pi/gdp.mjs) loads the local npm package from the working
+directory only when `runProofs` is called. It never installs dependencies.
+
+For example, given an independently defined `cap`, `laws` and `steps` as in the
+monthly cap example, and a plan covering the actual consumer, run this in
+the same Node process as the host. Import paths below start at the skill root.
+
+```js
+import { proofSpec, runProofs, evaluate, guarded } from './pi/decision.mjs';
+
+const jobs = [{ id: 'cap', method: 'proveSteps', args: [cap, laws, steps, { from: 'any' }] }];
+const plan = { ...consumerPlan, engineering: true, proofs: jobs.map(proofSpec) };
+const pin = JSON.stringify(plan);
+const receipt = await runProofs(pin, jobs);
+const verdict = evaluate(plan, observedRows, receipt);
+// Only for separately authorized execution. Each live snapshot must include
+// the original receipt while its revision, scope and assumptions still hold.
+if (verdict === 'ACCEPT' && authorizedToDispatch) {
+  io.engineering = true;
+  const result = await guarded(pin, io);
+  // Inspect result.effect and result.reconcileRequired before any retry.
+}
+```
+
+Supply the same receipt object in `io.current()` and optional `io.inspect()`.
+Withdraw it on invalidation. Copies, JSON labels, missing laws, changed jobs
+and receipts from another plan or process leave the operation on HOLD.
+Recheck after a revision change. A proof alone cannot replace missing rows.
+
+The adapter supports JSON-compatible compiled obligations for `proveDecision`,
+`proveRule`, `proveSteps` and `proveLeadsTo`. It checks reported vacuity,
+rejects assumptions and incomplete translations, and requires checked proofs.
+Independently check reachability and the connection to real consumers. For
+other methods use the trusted local GDP binding and its verified contract.
+Never substitute an easier law. Each adapter invocation records actual proof
+calls in `telemetry.executions`. The SDK does not identify the backend, so
+these entries use `unknown`. Deduplicate receipts by execution ID.
+
+### Progress witnesses
+
+As of 6.4.0 use a trusted project with local GDP-wired 0.75.x for this
+adapter. Confirm dependency provenance before running project code. Version
+checks alone cannot establish trust. Use the original compact
+`JSON.stringify(plan)` bytes, including key order, for the receipt and all
+authority snapshots. An engineering pin with added whitespace is invalid.
+Recreate the pin and rerun proofs after any change.
+
+A `proveLeadsTo` job must demonstrate a reachable state where the trigger
+holds and the goal is still pending. By default the adapter tries the initial
+state with empty parameters and key zero. For another state, supply
+`witness: { params, trace, key }` alongside `args`. The trace is a list of
+raw requests starting from initialization. Omit fields you do not need.
+
+For instance, this counter must eventually exceed two once it reaches two.
+
+```js
+const counter = rule('counter').inputs({ by: nat }).state({ n: 0 })
+  .step(x => ({ n: x.n.plus(x.by).plus(x.by) }));
+const progress = counter.leadsTo('leave_two', {
+  from: x => x.n.eq(2), to: x => x.n.gt(2),
+  rank: x => x.n.plus(1), helpful: () => ({ by: 1 }),
+});
+const job = { id: 'advance', method: 'proveLeadsTo', args: [counter, [], progress],
+  witness: { trace: [{ by: 1 }] } };
+```
+
+Supply this job in the engineering example above and rebuild the plan with
+`proofSpec`. An absent or invalid witness leaves an unestablished trigger
+on HOLD. This does not prove the trigger is impossible. Check the fairness
+assumptions and verify each required consumer independently. If each unit
+request must add exactly two, require an exact step law as well. A jump
+from two to three satisfies eventual progress and violates that contract.

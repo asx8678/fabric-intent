@@ -16,10 +16,8 @@ export default function workers(pi: ExtensionAPI) {
   pi.events.on('pi-fabric:provider:withdraw:v1', event => {
     if ((event as { name?: string })?.name === 'intent') void host.revoke();
   });
-  pi.on('before_agent_start', event => {
-    if (!host.enabled()) return;
-    return { systemPrompt: event.systemPrompt + '\nFor authorized Fabric Intent work only: a worker grant exists but may have no eligible routes. When useful, check intent.workers for the task, model and effort before intent.assign via fabric_exec (see references/workers.md). Do not substitute another worker path. This does not activate Intent or authorize sharing data.' };
-  });
+  // Main discovers the live grant through intent.workers. Toggling access
+  // never replaces the session's leading system prompt.
   // While Main compacts, the TUI holds submissions outside hasPendingMessages().
   // Even an unchanged brief must wait for a new Main message and a fresh root.
   // The terminal hooks also cover an earlier extension cancelling compaction.

@@ -198,6 +198,22 @@ test('GDP: uncertain sends take precedence over reply diagnostics and clipping',
     if (defect === 'none') {
       assert(v.checked === true && v.proven === true && !v.assumes && !refuted);
       assert(auditRule(r, [], { stepLaws: steps }).clean);
+      // Replay completed replies through the proved model and the shipped parser.
+      const vm = r.interpreter();
+      for (const [prefix, body, split = 0] of [
+        ['READY_FOR_REVIEW', 'x'.repeat(4000)], ['READY_FOR_REVIEW', 'x'.repeat(4001)],
+        ['READY_FOR_REVIEW', 'x'.repeat(3999) + '😀', 1], ['QUESTION', 'why?'],
+        ['BLOCKED', 'waiting'], ['DONE', 'private'], ['READY_FOR_REVIEW', '\u200b'],
+      ]) {
+        const expected = r.decode(vm.step({}, vm.init({}), { stop: 1, nonempty: 1,
+          proposal: Number(prefix === 'READY_FOR_REVIEW'), parsed: Number(prefix !== 'DONE'),
+          content: Number(body !== '\u200b'), units: body.length, split }));
+        const actual = outcome(`${prefix}: ${body}`);
+        assert.equal(actual.status === 'READY_FOR_REVIEW', expected.ready);
+        assert.equal(actual.replyIssue === 'truncated', expected.clipped);
+        assert.equal(actual.replyIssue === 'invalid_format', expected.malformed);
+        if (!expected.malformed) assert.equal(actual.text, body.slice(0, expected.kept));
+      }
     } else assert(!v.proven && refuted, defect);
   }
 });
@@ -237,6 +253,21 @@ test('GDP: route diagnostics distinguish temporary loss, lost approval and disab
       assert(v.checked === true && v.proven === true && !v.assumes);
       assert(auditRule(r, [], { stepLaws: steps }).clean);
       assert.equal(first, -1);
+      // Feed the same outage, deselection, re-selection and fresh grant to liveChoices.
+      const { ctx, catalog } = setup(), original = ctx.scopedModels;
+      const vm = r.interpreter();
+      let state = vm.init({}), grant;
+      for (const step of trace) {
+        state = vm.step({}, state, step);
+        const expected = r.decode(state);
+        ctx.scopedModels = step.selected ? original : [{ model: ctx.modelRegistry.getAvailable()[1] }];
+        const routes = step.live ? catalog : () => [];
+        if (step.confirm) grant = capture(ctx, routes);
+        if (step.off) grant = undefined;
+        const choices = grant ? liveChoices(grant, ctx, routes) : [];
+        assert.equal(Boolean(grant?.choices.length), expected.retained);
+        assert.equal(Boolean(choices.length), expected.available);
+      }
     } else {
       assert(!v.proven, defect);
       assert.equal(first, defect === 'reselect' ? 4 : 1, defect);

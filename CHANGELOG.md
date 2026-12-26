@@ -2,6 +2,15 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.4.0] - 2026-12-26
+
+- Shorten activation and move setup and integration contracts to [docs](docs/workers.md). Main chooses how to investigate, test and delegate. Local GDP-wired remains mandatory for substantive engineering.
+- Separate prompt improvement from handoffs. Reject malformed multiline rewrite commands when the extension is loaded. Allow a tool-free editor rewrite without Fabric and preserve cancellation and draft checks.
+- Discover authorized reviewers on demand without replacing Main’s system prompt. Preserve approvals, exact routes, continuations, compaction and uncertain-send recovery.
+- Validate engineering pins and proof declarations before host inspection. For progress claims, exercise a reachable pending state. See the [adapter migration notes](docs/verification.md#progress-witnesses).
+- Check model predictions against production handlers and exercise temporary pauses, permanent stalls and incorrect increments.
+- Retire the unlinked 6.0.4 walkthrough and older trace graphics. The five current animations and console are unchanged. [Earlier visualizations](https://github.com/asx8678/fabric-intent/tree/7339878c24f132eb4c0d95c6a8297f2489a19468/assets) remain available.
+
 ## [6.3.2] - 2026-12-25
 
 - Support Intent workers on Pi 1.12.0 as well as 1.11.0 with stock Pi Fabric 0.154.3. Report unsupported versions separately from missing UI, subagent and project trust errors.

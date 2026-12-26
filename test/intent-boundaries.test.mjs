@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { evaluate, proofSpec, runProofs } from '../pi/decision.mjs';
 
 const sdk = await import('gdp-wired').catch(error => {
   if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
@@ -22,7 +23,7 @@ function check(rule, laws, trace, control) {
 
 // One engineering plan. Count distinct matched proof obligations separately from raw rows.
 // Trust and consumer independence are inputs requiring separate binding tests.
-test('GDP: engineering acceptance needs complete current proofs and independent evidence', { tags: ['gdp-acceptance'], skip }, () => {
+test('GDP: engineering acceptance needs complete current proofs and independent evidence', { tags: ['gdp-acceptance'], skip }, async () => {
   const { rule, nat, bool, all, any, yes, no } = sdk;
   const good = { required: 2, matched: 2, rows: 2, plan: 1, proofPlan: 1, revision: 1, proofRev: 1,
     trusted: 1, checked: 1, proven: 1, independent: 1, observedPlan: 1, observedRev: 1, agrees: 1 };
@@ -54,6 +55,25 @@ test('GDP: engineering acceptance needs complete current proofs and independent 
       r.stepLaw('accept_only_agreement', (x, y) => y.accept.iff(all(y.hold.not(), x.agrees))),
     ];
     check(r, laws, [{ ...good, ...delta }], bug === 'valid');
+    if (bug !== 'valid') continue;
+    // Compare the proven policy to actual evaluator decisions, including stale
+    // evidence and an invalidated proof. A successful model proof alone is insufficient.
+    const jobs = [laws.slice(0, 2), laws.slice(2)].map((steps, i) =>
+      ({ id: String(i), method: 'proveSteps', args: [r, [], steps, { from: 'any' }] }));
+    const target = { operation: 'gate', contract: '1', revision: '1' };
+    const checkId = { rid: 'coverage', id: 'dispatch', source: 'fixture' };
+    const plan = { ...target, mode: 'local', engineering: true, proofs: jobs.map(proofSpec),
+      requirements: ['coverage'], checks: [{ ...checkId, expected: 'allowed' }] };
+    const receipt = await runProofs(JSON.stringify(plan), jobs);
+    const runner = r.interpreter();
+    for (const change of [cases.valid, cases.label, cases.proofOnly, cases.otherResult, cases.oldResult, cases.mismatch]) {
+      const x = { ...good, ...change };
+      const verdict = r.decode(runner.step({}, runner.init({}), x));
+      const row = { ...target, ...checkId, ref: 'observed', status: 'observed', contract: String(x.observedPlan),
+        revision: String(x.observedRev), actual: x.agrees ? 'allowed' : 'denied' };
+      assert.equal(evaluate(plan, x.independent ? [row] : [], x.trusted ? receipt : structuredClone(receipt)),
+        verdict.hold ? 'HOLD' : verdict.accept ? 'ACCEPT' : 'REVISE', JSON.stringify(change));
+    }
   }
 });
 

@@ -1,4 +1,4 @@
-import { hasText } from './decision.mjs';
+import { hasText } from './text.mjs';
 
 // Session-private capability state. Never round-trip a grant through Main, a worker or a transcript.
 export class Refusal extends Error {}
