@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluate, guarded, proofSpec, runProofs } from '../pi/decision.mjs';
-import { requestBudget } from '../skills/fabric-intent/pi/worker-policy.mjs';
 
 const sdk = await import('gdp-wired').catch(e => { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; });
 const skip = sdk ? false : 'HOLD: local GDP-wired required';
@@ -87,42 +86,5 @@ test('binding both writers to the same storage field exposes interference', {
     assert.equal(result.interferenceConflicts.length, Number(shared));
     assert.equal(result.provenConflictFree, !shared);
     if (!shared) assert(result.checked);
-  }
-});
-
-// Model one serial decision at the transport boundary. The Pi integration
-// separately exercises contention, real compaction and post-credential checks.
-test('GDP: a summary spends the same grant as a primary and refresh never replenishes it', {
-  tags: ['gdp-budget'], skip,
-}, () => {
-  const { rule, nat, bool, when, all, proveSteps, replayRefutation } = sdk;
-  const params = { limit: 2 };
-  const trace = [{ summary: 0 }, { summary: 1 }, { summary: 0 }];
-  for (const omit of [false, true]) {
-    const r = rule(omit ? 'free_summary' : 'all_sends').params({ limit: nat }).inputs({ summary: bool })
-      .state({ used: 0, sent: bool.from(false) }).step(x => {
-        const sent = x.used.lt(x.limit);
-        return { sent, used: when(omit ? all(sent, x.summary.not()) : sent, x.used.plus(1), x.used) };
-      });
-    const laws = [
-      r.stepLaw('spend', (x, y) => all(y.sent, y.used.eq(x.used.plus(1))), x => x.used.lt(x.limit)),
-      r.stepLaw('hold', (x, y) => all(y.sent.not(), y.used.eq(x.used)), x => x.used.atLeast(x.limit)),
-    ];
-    const v = proveSteps(r, [], laws, { from: 'any' });
-    if (omit) {
-      assert(!v.proven && replayRefutation(r, [], laws, params, trace.slice(0, 2), 2));
-      continue;
-    }
-    assert(v.proven && v.checked && !v.assumes && sdk.auditRule(r, [], { stepLaws: laws }).clean);
-    const vm = r.interpreter();
-    let state = vm.init(params), grant = requestBudget(['--max-requests', '2']);
-    for (const step of trace) {
-      state = vm.step(params, state, step);
-      const expected = r.decode(state);
-      assert.equal(grant.consume(), !!expected.sent);
-      grant = requestBudget([], grant);
-      assert.equal(grant.snapshot().used, expected.used);
-    }
-    assert.equal(grant.snapshot().remaining, 0);
   }
 });

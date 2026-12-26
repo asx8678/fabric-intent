@@ -441,6 +441,11 @@ test('GDP: reuse needs an original receipt for the same plain jobs, plan and rev
   const receipt = await runProofs(pin, jobs);
   assert.equal(receipt.status, 'PROVEN');
   assert.equal(await runProofs(pin, jobs, receipt), receipt);
+  // A stale second job prevents reuse. The fresh attempt records only its verified prefix.
+  const changed = [jobs[0], { ...jobs[1], id: 'another-obligation' }];
+  const stale = await runProofs(pin, changed, receipt);
+  assert.equal(stale.code, 'stale');
+  assert.deepEqual(stale.telemetry.executions.map(run => run.proof), ['increment']);
   for (const prior of [undefined, structuredClone(receipt), { status: 'PROVEN' }]) {
     const fresh = await runProofs(pin, jobs, prior);
     assert.equal(fresh.status, 'PROVEN');

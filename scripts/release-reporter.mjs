@@ -5,7 +5,7 @@ export const requiredGroups = Object.freeze([
   'brief', 'gdp-brief', 'post-send', 'gdp-post-send', 'main-compaction', 'gdp-compaction', 'summary-model', 'receipt-scope',
   'pi-sdk', 'pi-fabric', 'pi-profile', 'gdp-profile', 'gdp-scope', 'gdp-send', 'gdp-slot', 'gdp-recovery', 'gdp-reply', 'gdp-availability',
   'gdp-applicability', 'gdp-diagnostics', 'observation-identity', 'admission', 'migration', 'aliases',
-  'pi-finalizers', 'pi-session-revocation', 'worker-budget', 'gdp-budget', 'summary-usage', 'review-isolation',
+  'pi-finalizers', 'pi-session-revocation', 'worker-budget', 'gdp-budget', 'summary-usage', 'review-isolation', 'worker-isolation',
 ]);
 
 export async function releaseFailure(events) {

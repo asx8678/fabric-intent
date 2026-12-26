@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-Fabric Intent is a [Pi skill](skills/fabric-intent/SKILL.md) for improving prompts, investigating problems, writing handoffs and verifying fixes. Tell it **what you want, what must stay the same, and where to stop**. Your current Pi model (**Main**) does the work using [Pi Fabric](skills/fabric-intent/references/fabric.md). Extra reviewers are optional.
+Fabric Intent is a [Pi skill](skills/fabric-intent/SKILL.md) for improving prompts, investigating problems, writing handoffs and verifying fixes. Tell it **what you want, what must stay the same, and where to stop**. Your current Pi model (**Main**) does the work using [Pi Fabric](skills/fabric-intent/references/fabric.md). Main chooses how to investigate and verify the result within your constraints. Extra reviewers are optional.
 
 [Get started](#get-started) · [Try it in Pi](#try-it-in-pi) · [Improve a prompt](#improve-a-prompt) · [Review and fix code](#review-and-fix-code) · [Understand the verdict](#what-counts-as-verified) · [Use workers](#adaptive-workers) · [Troubleshoot](#troubleshooting)
 
@@ -44,7 +44,7 @@ pi --no-skills --skill ./skills/fabric-intent \
   -e ./skills/fabric-intent/pi/draft.ts
 ```
 
-`--no-skills` skips skill auto-discovery; `--skill` loads just this skill. Each `-e` loads one optional extension for this session. To try the skill alone, run `pi --no-skills --skill ./skills/fabric-intent`. Neither setup enables workers.
+`--no-skills` skips skill auto-discovery; `--skill` loads just this skill. Each `-e` loads one optional extension for this session. To try the skill alone, run `pi --no-skills --skill ./skills/fabric-intent`. Neither setup enables workers. The skill, editor commands and [engineering checks](docs/verification.md#pi-engineering-sessions) work without the `pi/worker*` modules.
 
 **In Pi**, try this first:
 
@@ -77,7 +77,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.4.2`. This identifies the skill alone. If an extension shows another version or no version, reload every intended extension from the same folder.
+For this checkout the reply should be exactly `Fabric Intent v6.4.3`. This identifies the skill alone. If an extension shows another version or no version, reload every intended extension from the same folder.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -132,7 +132,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.4.2 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.4.3 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -452,6 +452,8 @@ npx skills update fabric-intent -g
 You can use `bunx` instead of `npx` for the `skills` commands. For a manual install, copy the **entire** [fabric-intent folder](skills/fabric-intent/) to `~/.agents/skills/fabric-intent/`, not just `SKILL.md`. Back up any local changes first.
 
 If you use the optional extensions, keep `pi/improve.ts`, `pi/draft.ts` and `pi/workers.ts` from the same release. Updating the skill won’t replace an extension installed from a separate copy. Save any [recovery IDs](#change-or-stop-workers), run `/reload` in Pi and repeat the [skill and Fabric checks](#try-it-in-pi). Confirm worker access again only if needed.
+
+For a quick check with local GDP-wired and no Pi SDK or workers, run `npm run test:core` on Node 26.x.
 
 For release verification, use [`npm run test:release`](docs/workers.md#offline-checks-maintainers) once for each supported Pi version with matching local SDK packages and `FABRIC_BOOTSTRAP`. Unlike `node --test`, it rejects skipped or missing checks.
 

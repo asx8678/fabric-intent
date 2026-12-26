@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { engineering } from '../skills/fabric-intent/pi/engineering.ts';
+import { pathToFileURL } from 'node:url';
 import { sdk, deep, root } from './worker-fixture.mjs';
 
 // Run through Pi's actual final-message persistence and tool-call chain.
@@ -12,6 +12,7 @@ test('Pi enforces fresh local proof and independent observations without model c
   tags: ['pi-engineering', 'pi-finalizers'], skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: isolated Pi + Fabric needed',
 }, async t => {
   assert(process.permission && !process.permission.has('net'));
+  const { engineering } = await import(pathToFileURL(join(process.env.INTENT_TEST_CORE, 'pi/engineering.ts')));
   const { rule } = await import('gdp-wired');
   const { createAssistantMessageEventStream } = await import('@earendil-works/pi-ai');
   const { runtime, model } = await root(t);

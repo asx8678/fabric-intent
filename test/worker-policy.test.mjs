@@ -1,7 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { authorized, capture, checkAssignment, checkPiHost, liveChoices, outcome, REPLY_BODY_LIMIT } from '../skills/fabric-intent/pi/worker-policy.mjs';
+import { authorized, capture, checkAssignment, checkPiHost, liveChoices, outcome, REPLY_BODY_LIMIT, requestBudget } from '../skills/fabric-intent/pi/worker-policy.mjs';
+import { workerStatus } from '../skills/fabric-intent/pi/worker-recovery.mjs';
 import { fixture, response, sdk as pi } from './worker-fixture.mjs';
+
+test('an interrupted send needs reconciliation even while its session is closing', () => {
+  const active = { run: 'new', operation: 'op', task: 'report', revision: 'r2', prompt: 'private' };
+  const slot = { active, last: { run: 'old', usage: { input: 20 } }, model: 'route', thinking: 'low', boundary: 'test' };
+  assert.equal(workerStatus('alpha', slot, true).status, 'RUNNING');
+  slot.uncertain = true;
+  assert.deepEqual(workerStatus('alpha', slot, true), {
+    worker: 'alpha', model: 'route', thinking: 'low', boundary: 'test',
+    run: 'new', operation: 'op', task: 'report', revision: 'r2', status: 'RECONCILE',
+  });
+});
 
 test('workers require an exact supported Pi version and a trusted main TUI', { tags: ['pi-profile'] }, () => {
   const root = { mode: 'tui', hasUI: true, isProjectTrusted: () => true };
@@ -537,5 +549,42 @@ test('GDP: single-writer conversation, task isolation, questions and superseded 
     } else {
       assert(!result.proven && result.run?.trace.length, `Expected a reachable slot counterexample for ${defect}`);
     }
+  }
+});
+
+// Model one serial decision at the transport boundary. The Pi integration
+// separately exercises contention, real compaction and post-credential checks.
+test('GDP: a summary spends the same grant as a primary and refresh never replenishes it', {
+  tags: ['gdp-budget'], skip: proof ? false : 'HOLD: local GDP-wired required',
+}, () => {
+  const { rule, nat, bool, when, all, proveSteps, replayRefutation } = proof;
+  const params = { limit: 2 };
+  const trace = [{ summary: 0 }, { summary: 1 }, { summary: 0 }];
+  for (const omit of [false, true]) {
+    const r = rule(omit ? 'free_summary' : 'all_sends').params({ limit: nat }).inputs({ summary: bool })
+      .state({ used: 0, sent: bool.from(false) }).step(x => {
+        const sent = x.used.lt(x.limit);
+        return { sent, used: when(omit ? all(sent, x.summary.not()) : sent, x.used.plus(1), x.used) };
+      });
+    const laws = [
+      r.stepLaw('spend', (x, y) => all(y.sent, y.used.eq(x.used.plus(1))), x => x.used.lt(x.limit)),
+      r.stepLaw('hold', (x, y) => all(y.sent.not(), y.used.eq(x.used)), x => x.used.atLeast(x.limit)),
+    ];
+    const v = proveSteps(r, [], laws, { from: 'any' });
+    if (omit) {
+      assert(!v.proven && replayRefutation(r, [], laws, params, trace.slice(0, 2), 2));
+      continue;
+    }
+    assert(v.proven && v.checked && !v.assumes && proof.auditRule(r, [], { stepLaws: laws }).clean);
+    const vm = r.interpreter();
+    let state = vm.init(params), grant = requestBudget(['--max-requests', '2']);
+    for (const step of trace) {
+      state = vm.step(params, state, step);
+      const expected = r.decode(state);
+      assert.equal(grant.consume(), !!expected.sent);
+      grant = requestBudget([], grant);
+      assert.equal(grant.snapshot().used, expected.used);
+    }
+    assert.equal(grant.snapshot().remaining, 0);
   }
 });

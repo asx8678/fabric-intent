@@ -1,5 +1,7 @@
 # Adaptive workers
 
+The skill, editor commands and engineering gate run independently of the worker extension. Loading the extension registers discovery and status. Enable or refresh loads the provider transport. The first assignment to a new conversation loads the private session code after reserving the worker. Intent rechecks the grant and brief before opening the session and before sending.
+
 ## Opt in (human only)
 
 Use stock Pi 1.11.0 or 1.12.0 with Pi Fabric 0.154.3 in the main interactive Pi session in a trusted project. For a checkout-only trial use `pi --no-skills --skill ./skills/fabric-intent -e ./skills/fabric-intent/pi/workers.ts` (other skills are not loaded for this trial). With a manual whole-folder install use `pi -e "$HOME/.agents/skills/fabric-intent/pi/workers.ts"`. Copying a skill does not load an extension. Omit `-e` on the next start to remove it. Do not edit global settings, auto-install dependencies or load this code on the user's behalf.
@@ -76,6 +78,8 @@ The returned `usage` covers the primary call. Failed attempts can also include r
 
 ## Offline checks (maintainers)
 
+For the portable checks, run `npm run test:core` from the checkout with Node 26.x supporting `--test-forbid-only` and local `gdp-wired` 0.75.0. This checks verification, dispatch and editor behavior without Pi SDK packages or worker code. The command requires GDP-wired at startup. Use the full suite below to test Pi integration and workers.
+
 `node --test` is a development check. It can skip missing prerequisites, including the full host fixture. A skip means HOLD, not acceptance.
 
 Run the release suite twice with matching `@earendil-works/pi-coding-agent`, `@earendil-works/pi-ai` and `@earendil-works/pi-tui` packages. Use **1.11.0** for all three, then **1.12.0** for all three. The runner checks the packages resolved from the checkout. Mixed versions are rejected. Use Node 26.x with test tags and `--test-forbid-only` (tested with 26.15.1) and local `gdp-wired` 0.75.0. Point `FABRIC_BOOTSTRAP` at the absolute path of your trusted, stock Pi Fabric 0.154.3 installation. Run this command from the repository root.
@@ -84,4 +88,4 @@ Run the release suite twice with matching `@earendil-works/pi-coding-agent`, `@e
 FABRIC_BOOTSTRAP=/absolute/path/to/pi-fabric/dist/extension-bootstrap.js npm run test:release
 ```
 
-The command requires editor, exact-brief, post-send correction, session-switch, independent review, request accounting and GDP checks. It exercises finalizers directly and through Fabric. It checks the versions, copies the skill into a disposable profile and runs the suite with network access denied and writes confined to that profile. It uses synthetic credentials, simulated TUI approval, real Pi sessions and an in-memory receiver. It installs nothing and never needs a live model. A failed, skipped, cancelled or TODO test, missing required test group or incomplete summary blocks release. Revalidate the profile, wire encodings, lifecycle and transport on version changes.
+The command requires editor, exact-brief, post-send correction, session-switch, independent review, request accounting and GDP checks. It runs the editor commands and exercises finalizers directly and through Fabric with every worker module removed from the test installation. A separate check verifies disabled status and refused activation when transport and session modules are missing. It checks the versions, copies the skill into a disposable profile and runs the suite with network access denied and writes confined to that profile. It uses synthetic credentials, simulated TUI approval, real Pi sessions and an in-memory receiver. It installs nothing and never needs a live model. A failed, skipped, cancelled or TODO test, missing required test group or incomplete summary blocks release. Revalidate the profile, wire encodings, lifecycle and transport on version changes.

@@ -21,6 +21,18 @@ export function accounting(turn) {
   };
 }
 
+const approved = (grant, model) => grant.choices.some(c => c.key === model);
+
+// Main retains stop and retirement handles after deselection, never provider receipts.
+export function workerStatus(worker, slot, human, grant) {
+  const { model, boundary, thinking, active, last } = slot;
+  const { run, operation, task, revision, status } = active ?? last;
+  const receipt = active ? { task, revision, status: 'RUNNING' }
+    : human || approved(grant, model) ? structuredClone(last) : { status };
+  return { worker, boundary, model, thinking, run, operation, ...receipt,
+    ...(slot.uncertain ? { status: 'RECONCILE' } : {}) };
+}
+
 // Operation IDs stay spent after timeout or revocation. Each grant receives a
 // write-only recorder tied to its original root, even if shutdown finishes late.
 export function createRecovery() {
@@ -46,10 +58,10 @@ export function createRecovery() {
           ...(receipt.usage || receipt.requestUsage || budget.snapshot().limit ? receipt : {}) });
       };
     },
-    inspect(ctx, human, visible) {
+    inspect(ctx, human, grant) {
       const journal = current(ctx);
       const reconciliation = [...(journal?.records.values() ?? [])]
-        .filter(row => human || visible(row))
+        .filter(row => human || ((!grant.task || grant.task === row.task) && approved(grant, row.model)))
         .map(({ task, ...receipt }) => structuredClone(receipt));
       const requestBudget = journal?.budget.snapshot();
       return { reconciliation, ...(human && requestBudget?.limit ? { requestBudget } : {}) };

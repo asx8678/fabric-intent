@@ -6,6 +6,7 @@ const verified = new WeakMap();
 const record = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const list = x => Array.isArray(x) ? x : [x];
 const guards = law => law.when === undefined ? [] : list(law.when);
+const ruleOrSteps = method => method === 'proveRule' || method === 'proveSteps';
 
 function validWitness(method, w) {
   return w === undefined || (['proveSteps', 'proveLeadsTo'].includes(method) && record(w) &&
@@ -77,8 +78,8 @@ export function validProofs(proofs) {
       // Compare coverage separately from the exact execution pin. Ignore only law labels
       // and search budgets. Machine, variable names, premises and domains still matter.
       const n = method === 'proveDecision' ? 5 : method === 'proveRule' ? 2 : 3;
-      const anyState = (method === 'proveRule' || method === 'proveSteps') && parts[n]?.from === 'any';
-      if (method === 'proveRule' || method === 'proveSteps') {
+      const anyState = ruleOrSteps(method) && parts[n]?.from === 'any';
+      if (ruleOrSteps(method)) {
         for (let i = 1; i < n; i++) {
           parts[i] = parts[i].map(({ name, ...predicate }) => JSON.stringify(predicate));
           if (new Set(parts[i]).size !== parts[i].length) return false;
@@ -173,7 +174,7 @@ export function proofMatches(receipt, pin) {
 // Helper closures and native source journals are not captured by JSON.
 // Restrict reuse to unmarked, entirely declarative rule and step proofs.
 function plainJob({ method, args: [rule, laws, steps] }) {
-  return (method === 'proveRule' || method === 'proveSteps') && rule.parts?.fns?.length === 0 &&
+  return ruleOrSteps(method) && rule.parts?.fns?.length === 0 &&
     [rule, ...laws, ...(method === 'proveSteps' ? steps : [])].every(x => !Object.getOwnPropertySymbols(x).length);
 }
 
@@ -214,15 +215,16 @@ export async function runProofs(pin, jobs, prior) {
     const sdk = await load('gdp-wired');
     if (typeof sdk.auditRule !== 'function') return hold('unsupported');
     failure = 'execution_failed';
-    const matches = () => JSON.stringify(jobs.map(describe)) === JSON.stringify(plan.proofs);
+    // Pin each declaration once. Compare freshly compiled jobs before and after execution.
+    const expected = plan.proofs.map(spec => JSON.stringify(spec));
+    const matches = (job, i) => JSON.stringify(describe(job)) === expected[i];
     const last = verified.get(prior);
     if (last?.pin === pin && last.cwd === cwd && last.sdk === sdk && last.version === pkg.version &&
-        jobs.every(plainJob) && matches()) return last.receipt;
+        jobs.every(plainJob) && jobs.every(matches)) return last.receipt;
     for (const [i, job] of jobs.entries()) {
       const { id, method, args } = job;
-      const spec = describe(job);
       if (typeof sdk[method] !== 'function') return hold('unsupported');
-      if (JSON.stringify(spec) !== JSON.stringify(plan.proofs[i])) return hold('stale');
+      if (!matches(job, i)) return hold('stale');
       const [rule, laws, steps] = args;
       const audit = method === 'proveDecision'
         ? sdk.auditRule(rule.steps?.rule ?? rule.rule, [], {
@@ -249,8 +251,7 @@ export async function runProofs(pin, jobs, prior) {
       }
       run.outcome = 'proved';
     }
-    // Rule definitions can close over changing values. Reject drift across the run.
-    if (executions.length !== plan.proofs.length || !matches()) return hold('stale');
+    if (executions.length !== expected.length || !jobs.every(matches)) return hold('stale');
     const receipt = Object.freeze({ status: 'PROVEN', telemetry: Object.freeze({
       runs: executions.length, executions: Object.freeze(executions.map(Object.freeze)),
     }) });

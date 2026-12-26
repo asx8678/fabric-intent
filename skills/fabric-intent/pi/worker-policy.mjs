@@ -86,10 +86,10 @@ export function capture(ctx, catalog, limits = []) {
   requireWorker(choices.length, 'No supported exact model and effort in live Pi scope.');
   const root = ctx.sessionManager.getSessionId();
   requireWorker(valid(root) && ctx.cwd && ctx.modelRegistry, 'Missing root session identity.');
-  return { scope, choices, task, model, thinking, owner: ctx.sessionManager, root, registry: ctx.modelRegistry, cwd: ctx.cwd };
+  return { scope, choices, catalog, task, model, thinking, owner: ctx.sessionManager, root, registry: ctx.modelRegistry, cwd: ctx.cwd };
 }
 
-export function liveChoices(grant, ctx, catalog) {
+export function liveChoices(grant, ctx, catalog = grant?.catalog) {
   requireWorker(grant && grant.owner === ctx.sessionManager && grant.registry === ctx.modelRegistry &&
     grant.root === ctx.sessionManager.getSessionId() && grant.cwd === ctx.cwd, 'Worker grant is not for this root.');
   const { entries, available } = snapshot(ctx);

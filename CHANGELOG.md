@@ -2,6 +2,13 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.4.3] - 2026-12-26
+
+- Shorten the main instructions and editor prompt. Main chooses the tools, experiments, order, parallelism and reviewers within the user's constraints.
+- Keep local GDP-wired and independent evidence mandatory for substantive engineering. Check each proof declaration consistently before execution, after execution and on reuse. Load the Pi engineering gate independently of service dispatch.
+- Load worker transport on enable or refresh and private session code on assignment. Tie conversations and scope monitoring to their grant. Keep request counts across refresh and protect stored receipts from changes to returned results.
+- Add a worker-free core check and require installed editor and engineering checks without worker modules in the offline release suite. Cover interrupted startup, receipt isolation and reconciliation during shutdown.
+
 ## [6.4.2] - 2026-12-26
 
 - Require legal, complete transition windows for GDP-wired step proofs, including unguarded laws. Reject repeated predicates under new law names and report specific proof failures. Distinguish fresh and reused receipts.
