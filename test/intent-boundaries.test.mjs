@@ -1,11 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluate, proofSpec, runProofs } from '../pi/decision.mjs';
+import { checkPiHost } from '../skills/fabric-intent/pi/worker-policy.mjs';
+import { fixture as editor } from './improve-fixture.mjs';
+import { fixture, response, sdk as pi } from './worker-fixture.mjs';
 
 const sdk = await import('gdp-wired').catch(error => {
   if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
 });
 const skip = sdk ? false : 'HOLD: local GDP-wired required';
+const hostSkip = skip || (!pi && 'HOLD: local Pi SDK required');
+
+function predict(rule, inputs) {
+  const vm = rule.interpreter();
+  return rule.decode(inputs.reduce((state, input) => vm.step({}, state, input), vm.init({})));
+}
 
 // Model one operation. A text ID means exact equality, not a task label or a hash.
 // Input identity, approval, serialized text and Pi event ordering need separate host checks.
@@ -59,7 +68,8 @@ test('GDP: engineering acceptance needs complete current proofs and independent 
     // Compare the proven policy to actual evaluator decisions, including stale
     // evidence and an invalidated proof. A successful model proof alone is insufficient.
     const jobs = [laws.slice(0, 2), laws.slice(2)].map((steps, i) =>
-      ({ id: String(i), method: 'proveSteps', args: [r, [], steps, { from: 'any' }] }));
+      ({ id: String(i), method: 'proveSteps', args: [r, [], steps, { from: 'any' }],
+        witness: { trace: [good, { ...good, required: 0 }, { ...good, trusted: 0 }] } }));
     const target = { operation: 'gate', contract: '1', revision: '1' };
     const checkId = { rid: 'coverage', id: 'dispatch', source: 'fixture' };
     const plan = { ...target, mode: 'local', engineering: true, proofs: jobs.map(proofSpec),
@@ -78,7 +88,7 @@ test('GDP: engineering acceptance needs complete current proofs and independent 
 });
 
 // One otherwise authorized root. Main compaction can hide queued input even after it ends.
-test('GDP: compaction invalidates a worker root without discarding sent receipts', { tags: ['gdp-compaction'], skip }, () => {
+test('GDP: compaction invalidates a worker root without discarding sent receipts', { tags: ['gdp-compaction'], skip: hostSkip }, async t => {
   const { rule, bool, all, any, yes, no } = sdk;
   const idle = { compact: 0, request: 0, reply: 0 }, compact = { ...idle, compact: 1 };
   const send = { ...idle, request: 1 }, reply = { ...idle, reply: 1 };
@@ -102,6 +112,23 @@ test('GDP: compaction invalidates a worker root without discarding sent receipts
       r.stepLaw('account_for_send', (x, y) => all(y.sent.iff(any(x.sent, y.dispatch)), y.receipt.iff(all(x.sent, x.reply)))),
     ];
     check(r, laws, trace, bug === 'valid');
+    if (bug !== 'valid') continue;
+    // The installed Pi test covers hook delivery. Replay the host invalidation before and after send.
+    for (const steps of [cases.valid, cases.forget, cases.leak]) {
+      const expected = predict(r, steps);
+      const f = await fixture(t); await f.control('enable');
+      const call = f.call(), request = await f.args();
+      if (steps[0].compact) f.host.invalidateBriefs();
+      if (steps[1].compact) f.state.respond = () => {
+        f.host.invalidateBriefs();
+        return response(f.sent[0].body, f.state.answer);
+      };
+      const pending = f.invoke('assign', request, call);
+      const result = expected.sent ? await pending : await assert.rejects(pending, /compacted/);
+      assert.equal(f.sent.length, Number(expected.sent));
+      assert.equal(Boolean(result?.requests.length), expected.receipt);
+      assert.equal(result?.text === 'OK', expected.expose);
+    }
   }
 });
 
@@ -128,10 +155,19 @@ test('GDP: only the new trusted Pi host gains access; release SDK versions must 
       r.stepLaw('matched_pair', (x, y) => y.release.iff(any(all(x.pi.eq(1), x.ai.eq(1)), all(x.pi.eq(2), x.ai.eq(2))))),
     ];
     check(r, laws, [sample], bug === 'valid');
+    if (bug !== 'valid') continue;
+    for (const x of [root, { ...root, pi: 1 }, cases.unlisted, cases.untrusted,
+      { ...root, child: 1 }, { ...root, tui: 0 }, { ...root, ui: 0 }]) {
+      const ctx = { mode: x.tui ? 'tui' : 'rpc', hasUI: !!x.ui, isProjectTrusted: () => !!x.trusted };
+      const version = ['1.10.0', '1.11.0', '1.12.0'][x.pi];
+      const verify = () => checkPiHost(version, ctx, x.child ? 'child' : undefined);
+      if (predict(r, [x]).profile) assert.doesNotThrow(verify);
+      else assert.throws(verify);
+    }
   }
 });
 
-test('GDP: a prepared brief can only be dispatched once, unchanged and current', { tags: ['gdp-brief'], skip }, () => {
+test('GDP: a prepared brief can only be dispatched once, unchanged and current', { tags: ['gdp-brief'], skip: hostSkip }, async t => {
   const { rule, all, any, bool, nat, when, yes, no } = sdk;
   const prepare = { prepare: 1, invoke: 0, accepted: 1, stale: 0, text: 1, metadata: 1, wire: 1 };
   const send = { ...prepare, prepare: 0, invoke: 1 };
@@ -168,11 +204,29 @@ test('GDP: a prepared brief can only be dispatched once, unchanged and current',
         x.invoke, x.prepare.not(), x.wire.eq(x.body), x.text.eq(x.body), x.binding.eq(x.metadata))),
     ];
     check(r, laws, trace, bug === 'valid');
+    if (bug !== 'valid') continue;
+    const f = await fixture(t); await f.control('enable');
+    for (const steps of [cases.revisionOnly, cases.textOnly, cases.reuse, cases.late]) {
+      const call = f.call(), { provider } = f.host;
+      const args = await f.args({ worker: call.parentToolCallId, prompt: String(prepare.text), revision: String(prepare.metadata) });
+      const pin = provider.prepareArguments('assign', args, call);
+      for (const [i, x] of steps.slice(1).entries()) {
+        const expected = predict(r, steps.slice(0, i + 2)), before = f.sent.length;
+        if (x.stale) f.host.invalidateBriefs();
+        const attempt = provider.invoke('assign', { ...pin, prompt: String(x.text), revision: String(x.metadata) }, call);
+        if (expected.sent) {
+          await attempt;
+          assert.equal(f.sent.at(-1).body.messages.at(-1).content[0].text, String(x.wire));
+        } else await assert.rejects(attempt, /brief/);
+        assert.equal(f.sent.length - before, Number(expected.sent));
+      }
+      await provider.invocationEnded(call.parentToolCallId);
+    }
   }
 });
 
 // One already-sent request, at settlement. A valid receipt is not necessarily usable evidence.
-test('GDP: post-send corrections withhold stale evidence without losing receipts', { tags: ['gdp-post-send'], skip }, () => {
+test('GDP: post-send corrections withhold stale evidence without losing receipts', { tags: ['gdp-post-send'], skip: hostSkip }, async t => {
   const { rule, bool, all, any, no, yes } = sdk;
   const good = { verified: 1, corrected: 0, queued: 0 };
   const stale = { ...good, corrected: 1 };
@@ -197,10 +251,27 @@ test('GDP: post-send corrections withhold stale evidence without losing receipts
         x => all(x.verified, x.corrected.not(), x.queued.not())),
     ];
     check(r, laws, [sample], bug === 'valid');
+    if (bug !== 'valid') continue;
+    for (const x of [good, stale, cases.ignoreQueue, cases.maskFailure]) {
+      const f = await fixture(t); await f.control('enable');
+      f.state.respond = () => {
+        if (x.corrected) f.host.invalidateBriefs();
+        f.ctx.hasPendingMessages = () => !!x.queued;
+        if (!x.verified) throw Error('lost reply');
+        return response(f.sent[0].body, f.state.answer);
+      };
+      const expected = predict(r, [x]), pending = f.ask();
+      const reply = expected.reconcile ? await assert.rejects(pending, /reconcile/) : await pending;
+      const [record] = (await f.status()).reconciliation;
+      assert.equal(Boolean(record), expected.reconcile);
+      assert.equal(Boolean((reply ?? record)?.requests.length), expected.receipt);
+      assert.equal(reply?.replyIssue === 'superseded', expected.superseded);
+      assert.equal(reply?.text === 'OK', expected.expose);
+    }
   }
 });
 
-test('GDP: only the matching, uninterrupted rewrite can fill the editor on settlement', { tags: ['gdp-improve'], skip }, () => {
+test('GDP: only the matching, uninterrupted rewrite can fill the editor on settlement', { tags: ['gdp-improve'], skip }, async () => {
   const { rule, all, any, bool, nat, when, yes, no } = sdk;
   const start = { begin: 1, settle: 0, interrupt: 0, eligible: 1, safeReply: 0, request: 1, leaf: 1, answer: 1 };
   const end = { ...start, begin: 0, settle: 1, safeReply: 1 };
@@ -231,5 +302,21 @@ test('GDP: only the matching, uninterrupted rewrite can fill the editor on settl
         x.safeReply, x.answer.eq(x.leaf), x.owner.eq(x.request))),
     ];
     check(r, laws, trace, bug === 'valid');
+    if (bug !== 'valid') continue;
+    for (const steps of Object.values(cases)) {
+      const f = editor(), pending = f.start();
+      const x = steps[1];
+      if (x.interrupt) f.emit('input', { text: 'Correction' });
+      if (x.request !== start.request) f.ctx.sessionManager.getSessionId = () => 'other';
+      f.ctx.hasPendingMessages = () => !x.eligible;
+      f.answer('Draft', x.safeReply ? 'stop' : 'length');
+      if (x.leaf !== x.answer) f.state.leaf.id = 'other';
+      for (let i = 1; i < steps.length; i++) {
+        const before = f.editor.length;
+        f.settle();
+        assert.equal(f.editor.length - before, Number(predict(r, steps.slice(0, i + 1)).copied));
+      }
+      await pending;
+    }
   }
 });

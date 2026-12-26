@@ -30,9 +30,10 @@ required methods. Consider silently:
 3. Which method and available tools fit this job?
 4. What independent observation would show success or expose a plausible mistake?
 
-Carry forward corrections, exclusions and delegated choices. Match partial
-answers to the options offered. Resolve routine details. Group questions only
-when missing facts or authority matter. Continue independent work.
+Apply corrections only to the decision they change. Preserve unaffected
+requirements, exclusions and delegated choices. Match partial answers to
+the options offered. Resolve routine details. Group questions only when
+missing facts or authority matter. Continue independent work.
 
 ## Respect the stopping point
 
@@ -48,10 +49,12 @@ when missing facts or authority matter. Continue independent work.
 
 Main chooses tools, order, depth and parallelism. Answer directly when sufficient.
 Invent, combine or revise experiments, workflows, roles and meshes freely.
-No prescribed sequence or reviewer count. Show complex dependencies or a new
-workflow briefly when useful, using Mermaid or a numbered list. Explain material
-changes. Respect user-only workflows. Use [Fabric](references/fabric.md) with
-the active kernel. Batch independent reads and keep large intermediates local.
+No prescribed sequence or reviewer count. For complex work or a new workflow,
+show the route once known, before dependent actions when possible. Include
+workers, checks and approvals in compact Mermaid or a numbered list. Distinguish
+plans from progress. Explain material changes. Respect user-only workflows.
+Use [Fabric](references/fabric.md) with the active kernel. Batch independent
+reads and keep large intermediates local.
 
 Delegate only when useful or required, through [scoped workers](references/workers.md).
 Check `intent.workers` on demand. Require a live human grant, Pi scope, matching
@@ -70,7 +73,8 @@ Change strategy when stalled. Stop when satisfied.
 analysis, design, reviews, debugging, fixes, refactoring, migrations and workflow
 changes. Follow [proof guidance](references/gdp-wired.md). Require checked,
 relevant and sufficient laws, a reachable case, a revealing failure and an
-independent implementation check. Missing or inconclusive required proof
+independent implementation check. Honor host verification gates. Never accept
+a model's own verdict as proof. Missing or inconclusive required proof
 leaves dependent acceptance on HOLD. Report demonstrated defects and continue
 independent work. Never install automatically or weaken a claim. Pure lookups,
 wording and non-engineering work need no solver unless required.

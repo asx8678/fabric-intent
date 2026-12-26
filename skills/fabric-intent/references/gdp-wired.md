@@ -21,8 +21,9 @@ transitions and `proveLeadsTo` for eventual progress.
   duplicate, omitted or conflicting evidence. Sampling or an unsuccessful
   bounded search cannot prove a universal claim.
 - **Relevance.** Exhibit a legal path to the trigger under the claimed
-  conditions. A counter starting at zero that increases only by two can
-  never reach one. For progress, reach a state where the goal is still
+  conditions, including guards on conditional steps. A counter starting
+  at zero that increases only by two can never reach one.
+  For progress, reach a state where the goal is still
   pending. Check fairness and the requested domain independently.
 - **Sufficiency.** Try a plausible defect and a healthy control. Eventual
   progress beyond two allows a pause or a step from two to three. Neither
@@ -52,6 +53,8 @@ proven conflict-free results.
 ## Host gates and proof accounting
 
 The host owns classification, evidence provenance and effect authorization.
+In a gated Pi session, respect the host contract on replies and finalizers.
+Preserve findings on HOLD or REVISE. Never reroute a blocked action.
 When using the portable gate, require an engineering plan and live receipt
 for acceptance and dispatch. Never downgrade to a plain comparison.
 

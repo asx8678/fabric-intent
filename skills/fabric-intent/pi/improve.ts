@@ -147,10 +147,10 @@ export default function improve(pi: ExtensionAPI) {
       active.phase = 'request';
     } else clear();
   });
-  pi.on('input', ({ text }, ctx) => {
+  pi.on('input', ({ text, source }, ctx) => {
     invalidate();
     // Pi parses command arguments at a literal space. Other separators fall through to chat.
-    if (/^\/intent-improve(?:-cancel)?[^\S ]/u.test(text)) {
+    if (source === 'interactive' && ctx.mode === 'tui' && /^\/intent-improve(?:-cancel)?[^\S ]/u.test(text)) {
       try { ctx.ui.notify('Nothing sent. Put a space after the command, even before a newline.', 'warning'); }
       catch { /* Pi treats a throwing input hook as ordinary model input. */ }
       return { action: 'handled' };

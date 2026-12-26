@@ -7,7 +7,8 @@ All notable changes to Fabric Intent are documented here.
 - Shorten activation and move setup and integration contracts to [docs](docs/workers.md). Main chooses how to investigate, test and delegate. Local GDP-wired remains mandatory for substantive engineering.
 - Separate prompt improvement from handoffs. Reject malformed multiline rewrite commands when the extension is loaded. Allow a tool-free editor rewrite without Fabric and preserve cancellation and draft checks.
 - Discover authorized reviewers on demand without replacing Main’s system prompt. Preserve approvals, exact routes, continuations, compaction and uncertain-send recovery.
-- Validate engineering pins and proof declarations before host inspection. For progress claims, exercise a reachable pending state. See the [adapter migration notes](docs/verification.md#progress-witnesses).
+- Run mandatory local proofs and independent consumer checks automatically in [host-bound Pi engineering sessions](docs/verification.md#pi-engineering-sessions). Block configured finalization tools if either check fails.
+- Validate engineering pins and proof declarations before host inspection. Reject duplicate obligations and reserved evidence labels. Exercise reachable conditional steps and pending progress, including BigInt, decimal and trusted helper rules. [Adapter compatibility](docs/verification.md#progress-witnesses) depends on SDK capabilities.
 - Check model predictions against production handlers and exercise temporary pauses, permanent stalls and incorrect increments.
 - Retire the unlinked 6.0.4 walkthrough and older trace graphics. The five current animations and console are unchanged. [Earlier visualizations](https://github.com/asx8678/fabric-intent/tree/7339878c24f132eb4c0d95c6a8297f2489a19468/assets) remain available.
 

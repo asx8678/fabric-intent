@@ -17,7 +17,7 @@ Use stock Pi 1.11.0 or 1.12.0 with Pi Fabric 0.154.3 in the main interactive Pi 
 | `available` | At least one route is eligible. Still match the task, model and effort before sending. |
 | `unavailable` | An approved selection remains but no route is eligible now. Check Pi’s model availability and provider setup. This does not establish the cause. |
 | `reapproval_required` | No approved selection remains. Reselect an explicit subset and confirm `/intent-workers refresh` if appropriate. Reselection alone never restores approval. |
-| `disabled` | Only the human status command can show this state. `intent.workers` still requires an active grant. |
+| `disabled` | `intent.workers` returns only `enabled: false` and `availability: "disabled"`. Only the human status command can inspect retained recovery records while disabled. |
 
 Neither supported Pi version emits `model_select` for `/scoped-models` edits. While work is active, one local timer samples scope every 100 ms and aborts affected requests on the first observed loss. A busy event loop can delay this check. Each send (including summaries) and reply still checks live scope synchronously. No timer runs while idle.
 
@@ -41,17 +41,21 @@ Pi can queue terminal input privately during Main’s compaction. Intent invalid
 
 Worker history compaction is separate. If the provider reports a different model on a summary or primary response, the host quarantines the conversation for reconciliation. Missing model metadata gives no independent confirmation of model identity.
 
-Use `fabric_exec` with `tools.call`. Example only, not a grant or an operation to replay:
+Use `fabric.tools.call` in both TypeScript profiles. In Python use
+`await tools.call(ref="intent.workers", args={})` and
+`await tools.call(ref="intent.assign", args=brief)`.
+This example uses the default TypeScript profile and synthetic data.
 
 ```ts
-const state = await tools.call({ref: 'intent.workers', args: {}}) as {
-  grant: string, task?: string, hint?: string, routes: {model: string, efforts: string[]}[]
+const state = await fabric.tools.call({ref: 'intent.workers', args: {}}) as {
+  enabled: boolean, grant?: string, task?: string, hint?: string, routes?: {model: string, efforts: string[]}[]
 };
 const model = 'deepseek/deepseek-flash', thinking = 'max';
-if ((state.task && state.task !== 'parser') || !state.routes.some(r => r.model === model && r.efforts.includes(thinking))) {
+if (!state.enabled || !state.grant || (state.task && state.task !== 'parser') ||
+    !state.routes?.some(r => r.model === model && r.efforts.includes(thinking))) {
   throw Error(state.hint ?? 'Requested task, model or effort unavailable.');
 }
-return await tools.call({ref: 'intent.assign', args: {
+return await fabric.tools.call({ref: 'intent.assign', args: {
   grant: state.grant, worker: 'parser-review', boundary: 'public-examples', task: 'parser', revision: 'r1',
   operation: 'parser-review-r1-1', model, thinking,
   prompt: 'Synthetic CSV row: 7,"red,blue". Commas in double quotes are literal. Which fields should the parser return?'

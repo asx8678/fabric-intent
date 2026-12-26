@@ -308,7 +308,7 @@ test('failures require reconciliation only once a write or dispatch has started'
 });
 
 test('engineering cannot use an ordinary row, copied verdict or downgraded plan as proof', { tags: ['proof-gate'] }, async () => {
-  for (const source of ['gdp-wired', 'GDP-Wired\u200b', 'gdp_wired', 'GDP wired']) {
+  for (const source of ['gdp-wired', 'GDP-Wired\u200b', 'gdp_wired', 'GDP wired', 'GDP‑wired', 'GDP‐wired', 'GDP–wired']) {
     const labelled = { ...plan, checks: [{ ...plan.checks[0], source }] };
     assert.equal(evaluate(labelled, [{ ...row, source }]), 'HOLD');
   }
@@ -387,6 +387,22 @@ test('real GDP receipts bind all law bodies to the exact revision and every disp
     changing.stepLaw('nondecreasing', (x, y) => y.n.atLeast(x.n))], { from: 'any' }] };
   assert.equal((await runProofs(JSON.stringify({ ...engineering, proofs: [proofSpec(drift)] }), [drift])).status, 'HOLD');
   const laws = [rule.law('nonnegative', x => x.n.atLeast(0))];
+  const duplicate = [1000, 2000].map(ms =>
+    ({ id: String(ms), method: 'proveRule', args: [rule, laws, { ms }] }));
+  const repeated = JSON.stringify({ ...engineering, proofs: duplicate.map(proofSpec) });
+  const rejectedDuplicate = await runProofs(repeated, duplicate);
+  assert.equal(rejectedDuplicate.status, 'HOLD');
+  assert.equal(rejectedDuplicate.telemetry.runs, 0);
+  const calls = [];
+  const io = { dispatch: () => calls.push('dispatch'), current: () => calls.push('current'),
+    inspect: () => calls.push('inspect') };
+  assertOutcome(await guarded(repeated, io), 'HOLD', 'not_started', 'invalid pin');
+  for (const holds of [{}, { op: 'nonsense' }, { op: '=', a: {}, b: {} }, { op: 'and', xs: [{}] }]) {
+    const spec = proofSpec(duplicate[0]);
+    spec.statement = JSON.stringify([rule.machine, [{ name: 'empty', holds }]]);
+    assertOutcome(await guarded(JSON.stringify({ ...engineering, proofs: [spec] }), io), 'HOLD', 'not_started', 'invalid pin');
+  }
+  assert.deepEqual(calls, []);
   const progress = rule.leadsTo('leave_zero', { from: x => x.n.eq(0), to: x => x.n.gt(0),
     rank: x => x.n.plus(1), helpful: () => ({ delta: 1 }) });
   const other = [{ id: 'state', method: 'proveRule', args: [rule, laws] },
@@ -409,6 +425,37 @@ test('real GDP receipts bind all law bodies to the exact revision and every disp
     assert.equal(result.reconcileRequired, mode === 'shared');
     assert.deepEqual(calls, mode === 'shared' ? ['get', 'put'] : []);
   }
+});
+
+test('GDP: legal step triggers and compatible progress interpreters', {
+  tags: ['gdp-progress'], skip: gdp ? false : 'HOLD: local GDP-wired required',
+}, async () => {
+  const prove = job => runProofs(JSON.stringify({ ...plan, engineering: true, proofs: [proofSpec(job)] }), [job]);
+  for (const [name, start] of [['big', 9007199254740993n], ['decimal', 0], ['helper', 0]]) {
+    let r = gdp.rule(name);
+    if (name === 'helper') r = r.fns({ twice: gdp.fn(1, x => 2 * x) });
+    if (name === 'decimal') r = r.params({ cost: gdp.decimal(9) });
+    r = r.state({ n: start }).step(x => ({ n: (name === 'helper' ? x.twice(x.n) : x.n).plus(1) }));
+    const from = x => x.n.eq(start);
+    const goal = r.leadsTo('advance', { from, to: x => x.n.gt(start), rank: x => x.n.plus(1), helpful: () => ({}) });
+    const witness = name === 'decimal' ? { params: { cost: '0.000001' } } : {};
+    assert.equal((await prove({ id: name, method: 'proveLeadsTo', args: [r, [], goal], witness })).status, 'PROVEN');
+    const legal = r.stepLaw('move', (x, y) => y.n.gt(x.n), from);
+    assert.equal((await prove({ id: name, method: 'proveSteps', args: [r, [], [legal]],
+      witness: { ...witness, trace: [{}] } })).status, 'PROVEN');
+  }
+  const r = gdp.rule('even').state({ n: 0 }).step(x => ({ n: x.n.plus(2) }));
+  const at = n => r.stepLaw('at_' + n, (_, y) => y.n.eq(n + 2), x => x.n.eq(n));
+  const steps = (...laws) => ({ id: 'even', method: 'proveSteps', args: [r, [], laws] });
+  for (const witness of [undefined, { trace: [{}, {}] }]) {
+    const absent = await prove({ ...steps(at(0), at(1)), witness });
+    assert.equal(absent.status, 'HOLD');
+    assert.equal(absent.telemetry.runs, 0);
+    assert.equal((await prove({ ...steps(at(0), at(2)), witness })).status, 'PROVEN');
+  }
+  const far = steps(at(20));
+  for (const count of [10, 11])
+    assert.equal((await prove({ ...far, witness: { trace: Array(count).fill({}) } })).status, count === 11 ? 'PROVEN' : 'HOLD');
 });
 
 test('GDP: reach a pending trigger and distinguish eventual progress from an exact step', {
@@ -438,11 +485,14 @@ test('GDP: reach a pending trigger and distinguish eventual progress from an exa
     // Replay each prefix: a later valid step can hide a single pause or incorrect increment.
     const runner = counter.interpreter();
     let state = runner.init({});
+    // Independent fixture observations for the evaluator. Never derive a consumer row from the model.
+    const observed = { normal: [2, 4], stuck: [2, 2], pause: [2, 2], wrong: [2, 3] }[mode];
     const rows = checks.map(({ rid, id, source }, i) => {
       const before = state.scalars.n;
       state = runner.step({}, state, {});
+      assert.equal(state.scalars.n, observed[i]);
       assert.equal(replayRefutation(counter, [], exact, {}, Array(i + 1).fill({}), 8), state.scalars.n !== before + 2);
-      return { ...target, rid, id, source, ref: id, status: 'observed', actual: String(state.scalars.n) };
+      return { ...target, rid, id, source, ref: id, status: 'observed', actual: String(observed[i]) };
     });
     if (mode === 'normal') {
       const fulfilled = { ...progress(x => x.n.eq(4)), witness: { trace: [{}, {}] } };

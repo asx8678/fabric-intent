@@ -1,6 +1,46 @@
 # Local GDP-wired and the JavaScript gate
 
-Use this optional host integration in a trusted Node process. The shipped Pi extensions do not intercept general Main actions. The skill requires local GDP-wired for all substantive engineering regardless of whether you use this API. See the [proof guide](../skills/fabric-intent/references/gdp-wired.md).
+The skill requires local GDP-wired for all substantive engineering. See the [proof guide](../skills/fabric-intent/references/gdp-wired.md). A trusted host can enforce that requirement in Pi or use the portable gate directly.
+
+## Pi engineering sessions
+
+Use a dedicated Pi session for a specific engineering contract. The host owns
+the requirements, laws, current revision and independent evidence. Main chooses
+the work, tools and order. Load a trusted extension with
+`pi -e /absolute/path/to/project-check.ts` from the project root with Fabric
+enabled. Keep the extension, checks and SDK outside the changes under review.
+
+For example, a project extension can export this factory result. Adjust the
+imports and name the actual Pi tools that finalize your operation.
+
+```ts
+import { engineering } from './skills/fabric-intent/pi/engineering.ts';
+import { prepareChecks } from './trusted-checks.ts';
+
+export default engineering(prepareChecks, ['publish_report']);
+```
+
+`prepareChecks(ctx, tool?)` returns `{plan, jobs, current}` using the
+[engineering contract](#engineering-receipts) below. It may be asynchronous.
+Register the gate after any argument transforms. It rejects input changes
+during verification. Bind the exact operation and tool arguments. Pin the
+expected outcomes before reading results. The synchronous `current()`
+must return `{revision, rows}`
+for the live target. Never accept assertions from the model as observations.
+See the [working Pi test](../test/engineering.test.mjs) for a small example.
+
+The [extension factory](../skills/fabric-intent/pi/engineering.ts) requires a
+trusted project and the same process and Pi working directory. It runs fresh
+local proofs before each named Pi tool and on completed answers, including
+follow-ups. It skips intermediate tool requests and standalone editor rewrites.
+Missing evidence yields HOLD and a confirmed disagreement yields REVISE.
+Both block the named call and flag the finalized reply without hiding findings
+or starting another model turn. Treat streamed text as provisional.
+
+Use this extension only for the work its contract covers. It cannot authorize
+effects, undo earlier actions or intercept arbitrary programs inside
+`fabric_exec`. Bind consequential actions at the service boundary with
+[`guarded`](#portable-javascript) and the service's own authorization checks.
 
 ## Monthly cap example
 
@@ -114,7 +154,8 @@ the same Node process as the host. Import paths below start at the skill root.
 ```js
 import { proofSpec, runProofs, evaluate, guarded } from './pi/decision.mjs';
 
-const jobs = [{ id: 'cap', method: 'proveSteps', args: [cap, laws, steps, { from: 'any' }] }];
+const jobs = [{ id: 'cap', method: 'proveSteps', args: [cap, laws, steps, { from: 'any' }],
+  witness: { params: { limit: 10 }, trace: [{ delta: 8 }, { delta: 2 }, { delta: 1 }] } }];
 const plan = { ...consumerPlan, engineering: true, proofs: jobs.map(proofSpec) };
 const pin = JSON.stringify(plan);
 const receipt = await runProofs(pin, jobs);
@@ -131,6 +172,10 @@ if (verdict === 'ACCEPT' && authorizedToDispatch) {
 Supply the same receipt object in `io.current()` and optional `io.inspect()`.
 Withdraw it on invalidation. Copies, JSON labels, missing laws, changed jobs
 and receipts from another plan or process leave the operation on HOLD.
+Changing the proof ID or search budget alone adds no coverage. Duplicate
+obligations are rejected. Treat evidence provenance as a host responsibility,
+even though the gate rejects common spelling and punctuation variants of
+the reserved proof source.
 Recheck after a revision change. A proof alone cannot replace missing rows.
 
 The adapter supports JSON-compatible compiled obligations for `proveDecision`,
@@ -142,11 +187,27 @@ Never substitute an easier law. Each adapter invocation records actual proof
 calls in `telemetry.executions`. The SDK does not identify the backend, so
 these entries use `unknown`. Deduplicate receipts by execution ID.
 
+### Conditional steps
+
+Each `proveSteps` guard needs a legal transition where it applies. For a
+multi-step law the whole window must occur. Without a witness the adapter
+asks GDP-wired to find a run from initialization that refutes “this guard
+never fires”. A satisfying state alone is insufficient. A missed trigger
+leaves the job on HOLD. Supply `witness: { params, trace }` for longer
+paths, BigInt models or SDKs without discovery. Use separate jobs for
+guards requiring incompatible histories. In the cap example, the first
+two requests fit and the third must be refused.
+
 ### Progress witnesses
 
-As of 6.4.0 use a trusted project with local GDP-wired 0.75.x for this
-adapter. Confirm dependency provenance before running project code. Version
-checks alone cannot establish trust. Use the original compact
+Release tests use local GDP-wired 0.75.0. The adapter checks the required
+SDK capabilities at runtime and records the installed version. Missing
+capabilities leave the proof on HOLD. Confirm project and dependency
+provenance before loading rules. Replay uses the SDK's numeric mode and
+permits helper compilation for live functions provided by a trusted host.
+Never construct rules from untrusted source or a serialized plan.
+
+Use the original compact
 `JSON.stringify(plan)` bytes, including key order, for the receipt and all
 authority snapshots. An engineering pin with added whitespace is invalid.
 Recreate the pin and rerun proofs after any change.

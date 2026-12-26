@@ -130,7 +130,7 @@ If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
 ```
 
-**Check the command first.** Type `/intent-` and verify that Pi offers `/intent-improve`. Without the extension, Pi may send an unrecognized command to the model as ordinary chat. Put a literal space between the command and its text, including before a newline. The installed extension stops a newline or tab immediately after the command and shows a warning.
+**Check the command first.** Type `/intent-` and verify that Pi offers `/intent-improve`. Without the extension, Pi may send an unrecognized command to the model as ordinary chat. Put a literal space between the command and its text, including before a newline. In the interactive terminal the extension stops a newline or tab immediately after the command and warns you. It leaves literal RPC and extension messages alone.
 
 **1. Choose the input.** Wait until Pi is idle and the message queue is empty. For a new request, put the text after the command:
 
@@ -173,6 +173,8 @@ Pi copies only the current completed reply above your existing draft. It makes n
 ## Review and fix code
 
 For engineering work, including reviews and debugging, you need [GDP-wired](https://github.com/monotykamary/gdp-wired) locally. Intent won’t install it. Simple lookups and wording changes don’t need a solver. A handoff passes the checks to the recipient.
+
+**For automatic enforcement**, load a [trusted Pi project contract](docs/verification.md#pi-engineering-sessions). Pi then runs the proofs and checks fresh consumer evidence even when Main skips verification. The host can also block named finalization tools. A skill-only installation gives Main the mandatory instructions but cannot install host hooks.
 
 <details>
 <summary>Check the local GDP-wired setup</summary>
@@ -303,7 +305,7 @@ The local `pi install` command registers the file in place. To undo it, run `pi 
 | `available` | Check the top-level `task` limit, if present. Match the model and effort in `routes`. An empty `workers` list is normal before the first assignment. |
 | `unavailable` | An approved selection remains, but no route is usable right now. Check model availability and provider setup in Pi. |
 | `reapproval_required` | No approved selection remains. Check `/scoped-models`, then confirm `/intent-workers refresh` if appropriate. Reselecting alone doesn’t restore approval. Refresh discards worker histories. |
-| `disabled` | No grant exists. Stay on Main or use `/intent-workers enable` if you want reviewers. |
+| `disabled` | No grant exists. Main sees only `enabled: false` and `availability: disabled`. Human recovery records remain available through `/intent-workers status` in the same session. |
 
 Approving a route doesn’t activate the skill, authorize sharing private data or set a spending budget. Provider charges can apply. Workers can’t open paths in your repo: give permission to share only the material needed, or keep the work on Main.
 

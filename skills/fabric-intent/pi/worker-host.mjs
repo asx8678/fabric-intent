@@ -85,7 +85,7 @@ async function closeSession(session) {
 
 export function createWorkerHost({ send = globalThis.fetch, profile = stockProfile } = {}) {
   let grant, generation = 0, closing = Promise.resolve(true);
-  const calls = new Map(); // Only top-level fabric_exec calls that started under this grant.
+  const calls = new Map(); // Top-level fabric_exec calls. A null root can only discover disabled status.
   const operations = new Set(); // A timeout or uncertain delivery never frees an operation ID.
   const pool = new Map();
   // Recovery metadata belongs to the originating root, not the grant or conversation.
@@ -170,6 +170,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
   }
 
   function status(ctx, human = false) {
+    if (!human && !grant) return { enabled: false, availability: 'disabled' };
     const routes = grant && routesForMain(verify(ctx, grant));
     const approved = model => grant?.choices.some(c => c.key === model);
     const reconciliation = [...(journal(ctx)?.values() ?? [])]
@@ -239,15 +240,17 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
   }
 
   function begin(event, ctx, awaitingMain = false) {
-    if (event.toolName !== 'fabric_exec' || event.parentToolCallId || !event.toolCallId || !grant) return;
-    if (ctx.sessionManager !== grant.owner || ctx.sessionManager.getSessionId() !== grant.root) void revoke();
+    if (event.toolName !== 'fabric_exec' || event.parentToolCallId || !event.toolCallId) return;
+    if (!grant) calls.set(event.toolCallId, null);
+    else if (ctx.sessionManager !== grant.owner || ctx.sessionManager.getSessionId() !== grant.root) void revoke();
     else calls.set(event.toolCallId, { grant, briefs: new Map(), stale: awaitingMain || Boolean(ctx.hasPendingMessages?.()) });
   }
 
   // A correction can be queued while an approval or credential lookup is pending.
   // Invalidate unsent work, not the human grant or a provider receipt already owed.
   function invalidateBriefs() {
-    for (const root of calls.values()) {
+    for (const [id, root] of calls) {
+      if (!root) { calls.delete(id); continue; }
       root.stale = true;
       root.briefs.clear();
     }
@@ -264,9 +267,10 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
 
   function preflight(name, args, call) {
     const root = calls.get(call.parentToolCallId);
+    call.signal?.throwIfAborted();
+    if (!grant && root === null && name === 'workers' && call.participants) return;
     const expected = root?.grant;
     requireWorker(call.participants && expected && grant === expected, 'Use a new root fabric_exec call after enabling workers.');
-    call.signal?.throwIfAborted();
     const ctx = call.extensionContext;
     const choices = verify(ctx, expected);
     if (name === 'workers') return;

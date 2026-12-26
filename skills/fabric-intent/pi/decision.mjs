@@ -27,7 +27,7 @@ function indexChecks(c) {
     const check = c.checks[i];
     if (!hasText(check?.rid) || !required.has(check.rid) ||
         ![check.id, check.source, check.expected].every(hasText) ||
-        check.source.normalize('NFKC').toLowerCase().replace(/[\s\p{Cc}\p{Cf}_-]/gu, '') === 'gdpwired' ||
+        check.source.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') === 'gdpwired' ||
         checks.has(check.id)) return null;
     covered.add(check.rid);
     checks.set(check.id, check);
