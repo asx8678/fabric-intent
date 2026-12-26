@@ -13,6 +13,7 @@ test('Pi enforces fresh local proof and independent observations without model c
 }, async t => {
   assert(process.permission && !process.permission.has('net'));
   const { engineering } = await import(pathToFileURL(join(process.env.INTENT_TEST_CORE, 'pi/engineering.ts')));
+  const { freezeBaseline, withBaseline } = await import(pathToFileURL(join(process.env.INTENT_TEST_CORE, 'pi/baseline.mjs')));
   const { rule } = await import('gdp-wired');
   const { createAssistantMessageEventStream } = await import('@earendil-works/pi-ai');
   const { runtime, model } = await root(t);
@@ -32,7 +33,12 @@ test('Pi enforces fresh local proof and independent observations without model c
   let delta = 2, revision = '1', actual = 2, observations = 0, missing = false;
   let invalid = false, changeTarget = false, receipt, substitution = {}, effects = 0;
   const proofs = [], paths = [];
-  const extension = engineering((_, tool) => {
+  let weakenDuringObservation = false;
+  const cases = join(cwd, 'test-input.txt');
+  writeFileSync(cases, 'positive,negative', { flag: 'wx' });
+  t.after(() => unlinkSync(cases));
+  const baseline = freezeBaseline(cwd, { fixtures: ['test-input.txt'] });
+  const extension = engineering(withBaseline(baseline, (_, tool) => {
     if (tool) paths.push(tool.parentToolCallId ? 'nested' : 'root');
     const counter = rule('counter').state({ n: 0 }).step(x => ({ n: x.n.plus(delta) }));
     const exact = counter.stepLaw('increment', (x, y) => y.n.eq(x.n.plus(2)));
@@ -41,11 +47,12 @@ test('Pi enforces fresh local proof and independent observations without model c
         proofs.push(source);
         receipt = proof;
         observations++;
+        if (weakenDuringObservation) writeFileSync(cases, 'positive');
         if (changeTarget && tool) tool.input.target = 'other';
         return { revision, rows: [{ ...this.plan.checks[0], operation: plan.operation, revision: '1', contract: plan.contract,
           ref: 'real-counter', status: 'observed', actual: String(actual), ...substitution }] };
       } };
-  }, ['finalize']);
+  }), ['finalize']);
   const fixture = pi => pi.registerTool({
     name: 'finalize', label: 'Finalize', description: 'Count a synthetic effect.',
     parameters: { type: 'object', properties: { scenario: { type: 'string' } }, required: ['scenario'] },
@@ -103,7 +110,17 @@ test('Pi enforces fresh local proof and independent observations without model c
   assert((await call()).block);
   assert.equal((await call('read'))?.block, undefined);
   assert.equal(observations, 4);
-  delta = 2; changeTarget = true;
+  delta = 2;
+  weakenDuringObservation = true;
+  assert.match(await ask(), /Intent HOLD.*independent evidence/);
+  assert.equal(proofs.at(-1), 'reused');
+  writeFileSync(cases, 'positive,negative');
+  assert((await call()).block);
+  assert.equal(proofs.at(-1), 'fresh');
+  weakenDuringObservation = false;
+  writeFileSync(cases, 'positive,negative');
+  assert.equal(await ask(), claim);
+  changeTarget = true;
   assert((await call()).block);
   changeTarget = false; actual = 1;
   assert.match(await ask(), /Intent REVISE/);
@@ -115,10 +132,11 @@ test('Pi enforces fresh local proof and independent observations without model c
   invalid = false; missing = true;
   assert.match(await ask(), /Intent HOLD/);
   for (const path of ['root', 'nested']) {
-    for (const check of ['missing', 'operation', 'contract', 'revision', 'rid', 'source', 'id', 'status', 'valid']) {
+    for (const check of ['missing', 'operation', 'contract', 'revision', 'rid', 'source', 'id', 'status', 'baseline', 'valid']) {
       const valid = check === 'valid';
       missing = check === 'missing';
-      substitution = valid || missing ? {} : { [check]: 'other' };
+      writeFileSync(cases, check === 'baseline' ? 'positive' : 'positive,negative');
+      substitution = valid || missing || check === 'baseline' ? {} : { [check]: 'other' };
       const before = effects;
       paths.length = 0;
       const args = { scenario: check };

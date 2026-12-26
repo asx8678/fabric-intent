@@ -48,6 +48,53 @@ effects, undo earlier actions or intercept arbitrary programs inside
 `fabric_exec`. Bind consequential actions at the service boundary with
 [`guarded`](#portable-javascript) and the service's own authorization checks.
 
+### Protect the original tests
+
+When a refactor must pass the **original** suite, freeze the files that define
+it before edits start. Keep the [helper](../skills/fabric-intent/pi/baseline.mjs),
+selection and live handle in the trusted host, outside the work under review.
+This is opt-in; `engineering` alone does not inspect the filesystem.
+
+```ts
+import { engineering } from './skills/fabric-intent/pi/engineering.ts';
+import { freezeBaseline, withBaseline } from './skills/fabric-intent/pi/baseline.mjs';
+import { prepareChecks } from './trusted-checks.ts';
+
+// Once at trusted session startup, not inside prepareChecks.
+const baseline = freezeBaseline(process.cwd(), {
+  tests: ['test/auth.test.mjs'], fixtures: ['test/expired.json'],
+  configs: ['package.json'], deps: ['package-lock.json'],
+  absent: ['test/__mocks__', 'jest.setup.js'],
+});
+export default engineering(withBaseline(baseline, prepareChecks), ['publish_report']);
+```
+
+Use an absolute, normalized project directory without symlinks. List exact
+root-relative paths with `/`, not globs. `tests`, `fixtures`, `configs`, `deps`
+and `inputs` select existing regular files (at least one in total). `absent`
+selects files or directories that must not appear. Invalid selections or
+unreadable originals throw: stop setup, never fall back to an unguarded gate.
+
+The wrapper adds `oracle-integrity` to the host plan and rechecks file bytes
+(SHA-256), mode, path components and required absences before and after the
+host's synchronous `current()`. It skips that callback if the inputs already
+differ. Keep `prepareChecks` independent of the files being checked.
+Changed, missing, redirected or unreadable inputs yield **HOLD**, even with
+a passing suite or reused proof. An intact baseline leaves a genuine failing
+result as **REVISE**. After a restart, re-establish the original from a trusted
+source. Never bless the edited checkout by capturing it again.
+
+For a [portable host](#engineering-receipts), append `baseline.rid` to
+`requirements` and the returned check to `checks` before pinning. Append a
+fresh `checkOracle(root, baseline, plan)` row to each live observation set.
+A serialized check cannot restore the in-memory snapshot.
+
+This compares selected paths at check time. It does not discover new hooks
+elsewhere, ensure the runner used those files, or detect edits restored before
+the check. Run the suite independently on a stable workspace. Isolate concurrent
+or untrusted writers; these checks are not a filesystem sandbox or an atomic
+lock. For an intentional test change, review the new expectation separately.
+
 ### Reuse a local proof
 
 For example, a finalization tool and the following answer may cover the same

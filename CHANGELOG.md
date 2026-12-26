@@ -2,6 +2,11 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.4.4] - 2026-12-26
+
+- Add optional [baseline integrity checks](docs/verification.md#protect-the-original-tests) for trusted hosts. Pin selected tests, fixtures, configuration, dependency files and paths that must stay absent. Changed, missing or redirected inputs put verification on HOLD, even with a reused proof.
+- Check inputs before and after collecting evidence. Test weakened suites, symlink redirects and blocked finalization both directly in Pi and through Fabric.
+
 ## [6.4.3] - 2026-12-26
 
 - Shorten the main instructions and editor prompt. Main chooses the tools, experiments, order, parallelism and reviewers within the user's constraints.

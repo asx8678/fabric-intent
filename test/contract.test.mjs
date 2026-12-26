@@ -1,9 +1,52 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluate, guarded, proofSpec, runProofs } from '../pi/decision.mjs';
+import { freezeBaseline, checkOracle } from '../skills/fabric-intent/pi/baseline.mjs';
 
 const sdk = await import('gdp-wired').catch(e => { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; });
 const skip = sdk ? false : 'HOLD: local GDP-wired required';
+
+test('baseline integrity is required even when the suite passes and the proof is current', {
+  tags: ['gdp-baseline'], skip,
+}, async t => {
+  const { rule, bool } = sdk;
+  const root = process.cwd(), baseline = freezeBaseline(root, { tests: ['test/contract.test.mjs'] });
+  const target = { operation: 'refactor', contract: 'preserve', revision: 'r1' };
+  const suite = { id: 'suite', rid: 'behavior', source: 'runner', expected: 'passed' };
+  const row = { ...suite, ...target, status: 'observed', actual: 'passed', ref: 'suite-1' };
+  const trace = [{ intact: true, passed: true }, { intact: true, passed: false }, { intact: false, passed: true }];
+  for (const enforce of [true, false]) {
+    const r = rule('baseline').inputs({ intact: bool, passed: bool })
+      .state({ accept: bool.from(false), revise: bool.from(false) })
+      .step(x => ({ accept: enforce ? x.intact.and(x.passed) : x.passed, revise: x.intact.and(x.passed.not()) }));
+    const steps = [
+      r.stepLaw('hold if compromised', (_, y) => y.accept.not().and(y.revise.not()), x => x.intact.not()),
+      r.stepLaw('pass', (_, y) => y.accept.and(y.revise.not()), x => x.intact.and(x.passed)),
+      r.stepLaw('regression', (_, y) => y.revise.and(y.accept.not()), x => x.intact.and(x.passed.not())),
+    ];
+    const jobs = [{ id: 'integrity', method: 'proveSteps', args: [r, [], steps], witness: { trace } }];
+    const plan = { ...target, mode: 'local', engineering: true, proofs: jobs.map(proofSpec),
+      requirements: [suite.rid, baseline.rid], checks: [suite, baseline] };
+    const receipt = await runProofs(JSON.stringify(plan), jobs);
+    t.diagnostic(JSON.stringify(receipt.telemetry));
+    // Unlike the host witness, the independent machine replay takes encoded inputs.
+    const requests = trace.map(input => r.encodeInput(input, {}));
+    assert.equal(sdk.replayRefutation(r, [], steps, {}, requests, requests.length, steps[0]), !enforce);
+    if (!enforce) {
+      assert.equal(receipt.code, 'refuted');
+      continue;
+    }
+    assert.equal(receipt.status, 'PROVEN');
+    const live = checkOracle(root, baseline, plan);
+    assert.equal(evaluate(plan, [row, live], receipt), 'ACCEPT');
+    assert.equal(evaluate(plan, [{ ...row, actual: 'failed' }, live], receipt), 'REVISE');
+    assert.equal(evaluate(plan, [row], receipt), 'HOLD');
+    assert.equal(evaluate(plan, [row, checkOracle(root + '-other', baseline, plan)], receipt), 'HOLD');
+    assert.equal(evaluate(plan, [row, checkOracle(root, structuredClone(baseline), plan)], receipt), 'HOLD');
+    const other = freezeBaseline(root, { tests: ['test/contract.test.mjs'] });
+    assert.equal(evaluate(plan, [row, checkOracle(root, other, plan)], receipt), 'HOLD');
+  }
+});
 
 // Both callers can observe a clear snapshot. Only the accepting service sees the race.
 test('the repeat delivery case distinguishes progress from atomic admission', {

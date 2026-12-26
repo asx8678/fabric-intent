@@ -25,6 +25,13 @@ with 42 rows could duplicate order 12 and omit order 31. Compare ID
 frequencies in both the original report and CSV. Exercise the exact month
 boundary in the agreed time zone. An inaccessible CSV leaves that claim open.
 
+When original tests must stay fixed, a trusted host can use the optional
+[baseline helper](../pi/baseline.mjs). Before edits, call `freezeBaseline(root,
+{ tests, fixtures, configs, absent })` with selected relative paths. Wrap the
+host's check provider with `withBaseline(baseline, prepareChecks)`. Keep the
+original handle; never recapture edited files to clear a HOLD. This checks
+only named paths at observation time, not which tests actually ran.
+
 ## Test the connection
 
 - For engineering, require [local GDP-wired](gdp-wired.md) and evidence

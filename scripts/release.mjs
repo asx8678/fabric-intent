@@ -1,6 +1,6 @@
 // Opt-in release checks only. Never load the host fixture into the caller's Pi session.
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { findPackageJSON } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
@@ -33,6 +33,10 @@ const home = mkdtempSync(join(realpathSync(tmpdir()), 'intent-host-'));
 try {
   const agent = join(home, 'agent'), skill = join(home, 'skill');
   mkdirSync(agent);
+  // The sandbox may move these fixture links within its temp tree but cannot
+  // create symlinks without granting it write access to the entire machine.
+  for (const name of ['project', 'test', 'cases'])
+    symlinkSync(name + '-original', join(home, 'redirect-' + name), name === 'cases' ? 'file' : 'dir');
   // Fabric can write project-local state while executing a captured tool.
   // Give that fixture a disposable project with only its verified local SDK.
   cpSync(resolve(findPackageJSON('gdp-wired', import.meta.url), '..'),
