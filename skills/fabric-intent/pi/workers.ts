@@ -1,11 +1,13 @@
 import { version } from './version.mjs';
-import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { getAgentDir, type ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { roleReader } from './worker-roles.mjs';
 import { createWorkerHost, fabricProfile } from './worker-host.mjs';
 
 // Public pi-fabric/protocol v1 event names. A skill-folder installation does not
 // necessarily have pi-fabric on its own Node module resolution path.
 export default function workers(pi: ExtensionAPI) {
-  const host = createWorkerHost({ profile: fabricProfile(pi) });
+  const host = createWorkerHost({ profile: fabricProfile(pi), readPolicy: roleReader(pi, getAgentDir()) });
+  pi.events.on('pi-model-roles:changed:v1', event => { void host.policyChanged(event); });
   pi.registerCommand('intent-workers', {
     description: `Intent ${version} · Session reviewers: enable [task [provider/id [effort]]] [--max-requests N] | status | refresh | disable`,
     handler: host.command,
@@ -30,7 +32,7 @@ export default function workers(pi: ExtensionAPI) {
   pi.on('session_before_compact', compacting);
   pi.on('session_compact', compacting);
   pi.on('session_compact_failed', compacting);
-  pi.on('input', host.invalidateBriefs);
+  pi.on('input', host.input);
   pi.on('message_start', ({ message }) => {
     if (message.role === 'user') host.invalidateBriefs();
     if (message.role === 'user' || message.role === 'assistant') awaitingMain = false;

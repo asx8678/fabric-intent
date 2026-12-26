@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { sdk, deep, neon, root, response, fixture } from './worker-fixture.mjs';
+import { sdk, deep, neon, root, response, fixture, manualProfile } from './worker-fixture.mjs';
 
 const integration = (name, fn) => test(name, { tags: ['pi-sdk'], skip: sdk ? false : 'HOLD: local Pi SDK required' }, fn);
 const release = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -13,6 +13,8 @@ function checkVersion(extensions, command) {
   assert(entry?.description?.startsWith(`Intent ${release} · `), command);
 }
 const disabledStatus = { enabled: false, availability: 'disabled' };
+const manualRoute = (model, efforts) => ({ model, efforts, roles: ['worker'], activation: 'auto', tier: 'standard',
+  maxRequests: null, maxTokens: 4096, used: 0, remaining: null });
 
 integration('off, refused consent, regrant, fork, detached calls and stale owner fail closed', async t => {
   const f = await fixture(t);
@@ -253,7 +255,7 @@ integration('only a confirmed task, model and effort survives refresh; disclosur
     await f.control(action);
     const info = await f.status();
     assert.equal(info.task, 'job');
-    assert.deepEqual(info.routes, [{ model: deep, efforts: ['max'] }]);
+    assert.deepEqual(info.routes, [manualRoute(deep, ['max'])]);
     await assert.rejects(f.ask({ task: 'other' }), /Task outside/);
     await assert.rejects(f.ask({ thinking: 'low' }));
     await assert.rejects(f.ask({ model: neon, thinking: 'xhigh' }));
@@ -347,8 +349,8 @@ integration('every offered thinking level serializes without clamping on a real 
   const assign = await f.host.provider.describe('assign');
   assert.equal(assign.inputSchema.properties.prompt.maxLength, limits.promptUtf16);
   assert.deepEqual(routes, [
-    { model: deep, efforts: ['off', 'low', 'high', 'max'] },
-    { model: neon, efforts: ['low', 'medium', 'high', 'xhigh'] },
+    manualRoute(deep, ['off', 'low', 'high', 'max']),
+    manualRoute(neon, ['low', 'medium', 'high', 'xhigh']),
   ]);
   for (const { model, efforts } of routes) for (const thinking of efforts) {
     const reply = await f.ask({ model, thinking, worker: randomUUID() });
@@ -802,7 +804,7 @@ integration('post-send failures retain distinct, nonsecret receipts on both exac
       const entry = state.reconciliation.find(row => row.operation === operation);
       const reported = model === deep && status === 200;
       if (reported) assert(Number.isFinite(entry.usage.cost) && entry.usage.cost >= 0);
-      assert.deepEqual(entry, { operation, run: state.workers.find(w => w.operation === operation).run, model,
+      assert.deepEqual(entry, { operation, run: state.workers.find(w => w.operation === operation).run, model, role: 'worker',
         ...(reported ? { usage: { input: 250, output: 8, cacheRead: 0, cacheWrite: 0, cost: entry.usage.cost } } : {}),
         code, status: 'RECONCILE', requests: [{ phase: 'primary', ...(status ? { httpStatus: status, requestId: 'req-123' } : {}) }] });
       assert.doesNotMatch(JSON.stringify(state), /PRIVATE|synthetic/);
@@ -970,7 +972,7 @@ integration('reconciliation survives loss of authority in the same root only', a
     const info = JSON.parse(f.notices.at(-1));
     assert.equal(info.enabled, loss === 'refresh');
     assert.equal(info.reconciliation.length, 1);
-    assert.deepEqual(info.reconciliation[0], { operation, run: live.workers[0].run, model: deep, status: 'RECONCILE',
+    assert.deepEqual(info.reconciliation[0], { operation, run: live.workers[0].run, model: deep, role: 'worker', status: 'RECONCILE',
       code: 'revoked', requests: [{ phase: 'primary' }] });
     assert(!JSON.stringify(info).includes(live.grant)); assert(!JSON.stringify(info).includes('PRIVATE'));
     f.ctx.scopedModels = scope;
@@ -1266,6 +1268,10 @@ test('installed Fabric guards worker scope and stale reviews during Main compact
   assert(cwd.includes('intent-host-') && agentDir === `${cwd}/agent`);
   const { runtime, model } = await root(t);
   const sent = [], notices = [], errors = [];
+  const saved = manualProfile(), policyPath = resolve(agentDir, 'model-roles.json');
+  writeFileSync(policyPath, JSON.stringify({ version: 1, active: saved.profile, revision: saved.revision,
+    profiles: [{ name: saved.profile, models: saved.models, reviewAuthorization: null }] }), { flag: 'wx' });
+  t.after(() => rmSync(policyPath));
   const entered = Promise.withResolvers(), scopeEdit = Promise.withResolvers();
   let pauseCompaction, pauseResponse;
   // Load the exact distributed entry points and intercept only the final network boundary.
@@ -1288,6 +1294,7 @@ test('installed Fabric guards worker scope and stale reviews during Main compact
   const loader = new sdk.DefaultResourceLoader({ cwd, agentDir, settingsManager, noExtensions: true,
     noSkills: true, additionalSkillPaths: [skill], noContextFiles: true, noThemes: true, noPromptTemplates: true,
     extensionFactories: [pi => {
+      pi.events.on('pi-model-roles:query:v1', e => e.reply(saved));
       pi.on('session_before_tree', () => ({ cancel: true }));
       pi.on('session_before_compact', async () => {
         if (pauseCompaction) { await pauseCompaction(); return { cancel: true }; }

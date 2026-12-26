@@ -24,11 +24,12 @@ const valid = s => typeof s === 'string' && s.length > 0 && s.trim() === s && !/
 const validModel = m => valid(m?.provider) && !m.provider.includes('/') && valid(m.id);
 const levels = new Set(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
 
-// Only the human enable command creates a counter. All workers and refreshes
-// share it. A transport failure cannot refund an attempt.
-export function requestBudget(limits, previous) {
+// Manual grants share a lifetime counter. A saved automatic grant also has
+// a human-input window. A worker's task label never starts a new window.
+export function requestBudget(limits, previous, automatic) {
   const flag = limits.findIndex(arg => arg.startsWith('--'));
-  let limit = null, used = 0;
+  let limit = automatic?.maxRequestsPerTask ?? null, used = 0, rounds = 0, wave;
+  const byModel = new Map();
   if (flag !== -1) {
     requireWorker(!previous && limits[flag] === '--max-requests' && flag === limits.length - 2 && /^[1-9]\d*$/.test(limits.at(-1)) &&
       Number.isSafeInteger(Number(limits.at(-1))), 'Append --max-requests N to enable only. Use a positive integer.');
@@ -36,10 +37,38 @@ export function requestBudget(limits, previous) {
     limits.pop();
   }
   return previous ?? {
+    automatic,
     get exhausted() { return limit !== null && used >= limit; },
+    get rounds() { return rounds; },
+    newTask() {
+      if (!automatic) return;
+      used = rounds = 0;
+      wave = undefined; // Per-model counters still apply across this grant.
+    },
+    check(role, pool) {
+      if (!automatic) return;
+      const active = pool.values().filter(slot => slot.active).toArray().length;
+      requireWorker(active < automatic.maxParallel, 'Automatic review parallel limit reached.');
+      if (role === 'council') requireWorker(wave || rounds < automatic.maxCouncilRounds,
+        'Council round limit reached for this task.');
+    },
+    // Parallel seats claimed before the first result share a round. A later
+    // result-dependent seat starts another. Charge only at the network boundary.
+    claim(role) {
+      if (automatic && role === 'council') return wave ??= { charged: false };
+    },
+    finish(seat) { if (seat && wave === seat) wave = undefined; },
     snapshot() { return { limit, used, remaining: limit === null ? null : limit - used }; },
-    consume() {
-      if (this.exhausted) return false;
+    usedFor(model) { return byModel.get(model) ?? 0; },
+    consume(model, cap = null, seat) {
+      const count = this.usedFor(model);
+      if (this.exhausted || (cap !== null && count >= cap)) return false;
+      if (seat && !seat.charged) {
+        requireWorker(rounds < automatic.maxCouncilRounds, 'Council round limit reached for this task.');
+        seat.charged = true;
+        rounds++;
+      }
+      if (model) byModel.set(model, count + 1);
       used++;
       return true;
     },
@@ -116,6 +145,8 @@ export function authorized(choices, request, task) {
   requireWorker(task === undefined || task === request.task, 'Task outside the current grant.');
   const route = choices.find(c => c.key === request.model);
   requireWorker(route?.efforts.includes(request.thinking), 'Model or effort no longer authorized. Check /intent-workers status.');
+  const role = request.role === undefined ? 'worker' : request.role;
+  requireWorker(route.access?.roles?.includes(role), 'Model not authorized for this role. Check /model-roles.');
   return route;
 }
 
@@ -136,6 +167,8 @@ export function checkAssignment(args, worker) {
     requireWorker(args.replyTo === undefined, 'Conversation no longer exists.');
     return;
   }
+  requireWorker((worker.role ?? 'worker') === 'worker' && (args.role ?? 'worker') === 'worker',
+    'Independent reviews cannot be resumed or converted to workers.');
   requireWorker(worker.boundary === args.boundary, 'Use a fresh conversation for a different disclosure boundary.');
   requireWorker(worker.model === args.model && worker.thinking === args.thinking, 'Start fresh for a different model or effort.');
   requireWorker(worker.last && args.replyTo === worker.last.run, 'A continuation must name the latest run.');

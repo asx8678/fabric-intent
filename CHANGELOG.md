@@ -2,6 +2,13 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.5.0] - 2026-12-26
+
+- Discover reviewers from the active [pi-model-roles profile](docs/workers.md#model-roles) and Pi’s live scope instead of a fixed model list. **Worker setup change:** save a profile even for manual approval. Existing profiles need one confirmed Save to authorize automatic reviews.
+- Enforce separate Worker, Opinion and Council roles, per-model limits and task budgets. Validate supported provider requests and replies without substituting a different model or effort.
+- Stop reviews on a disallowed Main. Returning to an allowed Main can restore automatic reviews with a fresh grant, no conversation history and the same remaining limits. Manual grants and explicitly disabled reviews do not resume.
+- Bind the offline release checks to the tested Pi SDK. Cover profile changes, model switching, council limits and cancellation on both supported Pi versions.
+
 ## [6.4.4] - 2026-12-26
 
 - Add optional [baseline integrity checks](docs/verification.md#protect-the-original-tests) for trusted hosts. Pin selected tests, fixtures, configuration, dependency files and paths that must stay absent. Changed, missing or redirected inputs put verification on HOLD, even with a reused proof.

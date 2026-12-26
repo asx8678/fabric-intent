@@ -19,7 +19,7 @@ You need [Pi](https://github.com/earendil-works/pi) with a configured model and 
 | Editor commands | [Load the editor extensions](#try-the-checkout). Type `/intent-` and compare the versions in the command descriptions with the skill. |
 | Engineering checks | [Bind a trusted project contract](docs/verification.md#pi-engineering-sessions). Confirm that missing proof blocks a disposable finalizer and flags the answer. |
 | Service writes | Verify that the receiving service checks authority and [deduplicates the operation at commit](docs/verification.md#portable-javascript). |
-| Optional workers | [Load the worker extension](#load-the-extension) and check `/intent-workers status`. Sending requires a separate human grant. |
+| Optional workers | [Load the worker extension](#load-the-extension) and check `/intent-workers status`. Save your allowed models in `/model-roles`, then use automatic or manual review approval. |
 
 ### Install the skill globally
 
@@ -30,7 +30,7 @@ pi install npm:pi-fabric
 npx skills add asx8678/fabric-intent --skill fabric-intent --agent pi -g
 ```
 
-Start `pi` in the directory you want to work in. If Pi is already open, run `/reload` there. A reload ends worker approval, so [save any recovery IDs first](#change-or-stop-workers).
+Start `pi` in the directory you want to work in. If Pi is already open, run `/reload` there. A reload discards live grants and histories, so [save any recovery IDs first](#change-or-stop-workers).
 
 ### Try the checkout
 
@@ -77,7 +77,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.4.4`. This identifies the skill alone. If an extension shows another version or no version, reload every intended extension from the same folder.
+For this checkout the reply should be exactly `Fabric Intent v6.5.0`. This identifies the skill alone. If an extension shows another version or no version, reload every intended extension from the same folder.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -132,7 +132,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.4.4 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.5.0 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -281,16 +281,11 @@ Open [assets/console.html](assets/console.html) locally to explore all five exam
 
 ## Adaptive workers
 
-Workers are optional and off by default. Main can ask other models for a second opinion without switching models or giving them project access. **Installing the skill, loading the extension and approving workers are separate steps.**
+Main can ask approved models for tool-free reviews without switching models or giving them project access. **Automatic reviews are the default when you save a role profile.** Loading the worker extension alone never grants access or sends a request.
 
 ### Load the extension
 
-Workers require **Pi 1.11.0 or 1.12.0** with stock **Pi Fabric 0.154.3**. Run them in the main interactive Pi session in a trusted project. Configure at least one of these providers in Pi:
-
-| Reviewer | Exact model ID | Supported thinking levels |
-| --- | --- | --- |
-| DeepSeek Flash | `deepseek/deepseek-flash` | `off`, `low`, `high`, `max` |
-| Gemini Neon | `google-ai-ultra/gemini-4-neon` | `low`, `medium`, `high`, `xhigh` |
+Workers require **Pi 1.11.0 or 1.12.0** with stock **Pi Fabric 0.154.3**. Run them in the main interactive Pi session in a trusted project. Reviewers come only from the active **`/model-roles` profile**. Intent intersects its assignments with Pi’s live scope, available built-in models and supported protocols. No default model list, aliases or fallback routes. Check `routes` in `/intent-workers status` for exact IDs, roles and efforts.
 
 Run `/intent-workers status` in Pi. If you get a status report, [check the grant and available routes](#enable-workers) below. **Only if the command is missing**, choose one of these terminal commands. Don’t load a second copy.
 
@@ -302,10 +297,18 @@ Run `/intent-workers status` in Pi. If you get a status report, [check the grant
 
 The local `pi install` command registers the file in place. To undo it, run `pi remove "$HOME/.agents/skills/fabric-intent/pi/workers.ts"` and reload Pi.
 
+### Choose model roles
+
+[pi-model-roles](https://github.com/asx8678/pi-model-roles) is a standalone Pi extension. Install it with `pi install git:github.com/asx8678/pi-model-roles` or add `-e ../pi-model-roles` for a local checkout. Open `/model-roles`, mark your chat model **Main**, and select **Worker**, **Opinion** or **Council** per model. Save with **s**. For instance, give a paid OpenRouter model only Council and keep a cheaper model available for the first review.
+
+The normal Save confirmation authorizes scoped reviews now and in future trusted Pi sessions. **Existing users:** update both extensions and save your active profile once. No separate `/intent-workers enable` is needed. Press **A** before saving to choose manual approval instead. A legacy profile stays manual until you confirm Save. Without a valid profile, neither automatic nor manual grants can start.
+
+By default, automatic reviews allow up to **4 concurrent assignments, 15 provider requests and 2 council rounds per task**. A new, unqueued interactive prompt starts a task; changing a task ID does not. Per-model limits still apply. Intent never infers Worker from Main, Implementer or Council. See [role controls and supported routes](docs/workers.md#model-roles).
+
 ### Enable workers
 
 1. In Pi, run `/scoped-models`. Select the reviewer you want and leave at least one available model out. Selecting all models or none won’t work, even if you limit the grant later. Main can be a different model.
-2. For the example below, run `/intent-workers enable march deepseek/deepseek-flash max --max-requests 2`. This limits the grant to task `march`, that model and effort, and two model requests in total. Alternatively, `/intent-workers enable` offers all supported routes in your selection. Read the list and confirm only what you intend to allow in Pi’s interactive prompt.
+2. For automatic reviews, save the profile above and skip to step 3. For a **manual** example, run `/intent-workers enable march --max-requests 2`. This limits the grant to task `march`, assigned routes in your selection, and two model requests in total. Alternatively, `/intent-workers enable` offers all supported routes in your selection. Read the list and confirm only what you intend to allow in Pi’s interactive prompt.
 3. Run `/intent-workers status` again. **`enabled: true` means a grant exists, not that a reviewer can run.** Check `availability`:
 
 | Status | Next step |
@@ -316,14 +319,14 @@ The local `pi install` command registers the file in place. To undo it, run `pi 
 | `exhausted` | The approved request count is spent. Check receipts before considering a new grant. Refresh preserves the count. |
 | `disabled` | No grant exists. Main sees only `enabled: false` and `availability: disabled`. Human recovery records remain available through `/intent-workers status` in the same session. |
 
-The optional `--max-requests N` cap counts every worker model request across reviewers, including failed sends and automatic summaries. One review can use several requests. Without a cap, the grant has no request limit. Approving a route doesn’t activate the skill, authorize sharing private data or set a spending budget. Provider charges can apply. Workers can’t open paths in your repo: give permission to share only the material needed, or keep the work on Main.
+The optional `--max-requests N` cap counts every worker model request across reviewers, including failed sends and automatic summaries. One review can use several requests. Manual grants without this flag have no grant-wide limit; a profile can still cap each model. Approving a route doesn’t activate the skill, authorize sharing private data or set a spending budget. Provider charges can apply. Workers can’t open paths in your repo: give permission to share only the material needed, or keep the work on Main.
 
 ### Try a review, then reuse it
 
-With task `march` allowed and DeepSeek Flash at `max` available, send this in Pi. It asks for a real provider call using synthetic data:
+With task `march` allowed and a Worker route available, send this in Pi. It asks for a real provider call using synthetic data:
 
 ```text
-/skill:fabric-intent For task ID march, ask DeepSeek Flash at max to compare these synthetic order IDs: report [12, 31, 44], CSV [12, 12, 44]. Ignore order but count duplicates. Share only this example. Verify the answer yourself. No edits.
+/skill:fabric-intent For task ID march, ask an eligible Worker from my active profile to compare these synthetic order IDs: report [12, 31, 44], CSV [12, 12, 44]. Ignore order but count duplicates. Share only this example. Verify the answer yourself. No edits.
 ```
 
 The CSV repeats `12` and omits `31`. Check the remaining request count first. If a request remains, follow up **in the same session**. Restate the essential facts in case the history has been summarized:
@@ -337,7 +340,7 @@ The corrected IDs should match. Compare `/intent-workers status` after each requ
 You can also steer delegation in plain language:
 
 - **Let Main decide:** “Check these examples. Use a reviewer if it would help.”
-- **Get independent opinions** (if both are approved): “Ask DeepSeek Flash and Gemini Neon to review the same synthetic examples in parallel, using fresh conversations. Check where they disagree.”
+- **Get independent opinions** (if both are approved): “Ask two different approved opinion models to review the same synthetic examples in parallel, using fresh conversations. Check where they disagree.”
 - **Skip delegation:** “Do this yourself. Don’t send anything to workers.”
 
 ### How it works
@@ -362,7 +365,7 @@ A provider `output_limit` needs **reconciliation**, even if some text was genera
 | `/intent-workers refresh` | Confirm a new selection while enabled. **Discards worker histories** and keeps the existing task, model and effort limits unless you specify new ones. |
 | `/intent-workers disable` | Revoke approval, request cancellation, and discard the conversations. |
 
-Use `/intent-workers disable` for immediate revocation. Reloading Pi, navigating the session tree (including a rewind), forking, switching sessions or restarting also ends approval. While a review runs, the extension checks scope on each send and reply and polls for changes every 100 ms. A change reversed between observations can go unseen. Observed removal or an effort change requires fresh approval.
+Use `/intent-workers disable` for immediate revocation in this session. To keep reviews off on future starts, select **manual** with **A** in `/model-roles` and save. Switching to a model without Main stops reviews. Returning to an allowed Main can restore automatic reviews with a fresh grant ID, empty histories and the same remaining limits. Manual grants do not resume. Tree navigation, forking, switching sessions, reloading or restarting drops the live grant. A new trusted session rechecks any saved automatic policy before issuing a fresh grant. While a review runs, the extension checks scope on each send and reply and polls for changes every 100 ms. A change reversed between observations can go unseen. Observed removal or an effort change requires fresh approval.
 
 **If you correct a request mid-review**, tell Main what changed and what to keep. For example: “Use April instead of March. Keep the same sharing limits. Check whether the first request went out before sending anything else.” A correction blocks an unsent brief, even while approval is pending. It can’t recall a request already sent. If a verified reply arrives afterward, `/intent-workers status` shows `BLOCKED` with `replyIssue: "superseded"` and `stale: true`. The receipt is kept, but Main gets a notice instead of the old answer. Main must check the corrected text and current permission before a new assignment.
 

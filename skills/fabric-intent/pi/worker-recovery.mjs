@@ -29,7 +29,7 @@ export function workerStatus(worker, slot, human, grant) {
   const { run, operation, task, revision, status } = active ?? last;
   const receipt = active ? { task, revision, status: 'RUNNING' }
     : human || approved(grant, model) ? structuredClone(last) : { status };
-  return { worker, boundary, model, thinking, run, operation, ...receipt,
+  return { worker, boundary, model, thinking, ...(slot.role && { role: slot.role }), run, operation, ...receipt,
     ...(slot.uncertain ? { status: 'RECONCILE' } : {}) };
 }
 
@@ -54,7 +54,7 @@ export function createRecovery() {
       return (model, turn) => {
         const { operation, run, task, requests, failure } = turn;
         const { receipt } = accounting(turn);
-        records.set(operation, { task, operation, run, model, status: 'RECONCILE', code: failure, requests,
+        records.set(operation, { task, operation, run, model, ...(turn.role && { role: turn.role }), status: 'RECONCILE', code: failure, requests,
           ...(receipt.usage || receipt.requestUsage || budget.snapshot().limit ? receipt : {}) });
       };
     },

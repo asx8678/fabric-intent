@@ -5,11 +5,17 @@ export const sdk = await import('@earendil-works/pi-coding-agent').catch(e => {
 });
 export const deep = 'deepseek/deepseek-flash', neon = 'google-ai-ultra/gemini-4-neon';
 
-export async function root(t) {
+export const manualProfile = () => ({ version: 1, state: 'ready', revision: 'fixture-v1', profile: 'Manual', reviewAuthorization: null,
+  models: [deep, neon].map(model => ({ model, roles: ['main', 'worker'], thinking: 'auto', tier: 'standard',
+    activation: 'auto', maxTokens: 4096, maxRequests: null })) });
+
+export async function root(t, { router = false, providers = [] } = {}) {
   const { InMemoryCredentialStore } = await import('@earendil-works/pi-ai/compat');
   const credentials = new InMemoryCredentialStore();
   await credentials.modify('deepseek', async () => ({ type: 'api_key', key: 'synthetic' }));
   await credentials.modify('google-ai-ultra', async () => ({ type: 'oauth', access: 'synthetic', refresh: 'unused', expires: Date.now() + 86_400_000 }));
+  if (router) await credentials.modify('openrouter', async () => ({ type: 'api_key', key: 'synthetic' }));
+  for (const [provider, credential] of providers) await credentials.modify(provider, async () => credential);
   const runtime = await sdk.ModelRuntime.create({ credentials, modelsPath: null, allowModelNetwork: false });
   t.after(() => runtime.dispose());
   const registry = new sdk.ModelRegistry(runtime);
@@ -18,8 +24,16 @@ export async function root(t) {
 }
 
 export function response(body, answer, tokens = 250, finishReason = 'stop') {
-  const google = body.model === 'gemini-4-neon';
-  const events = google ? [
+  const google = body.generation_config !== undefined;
+  const events = body.max_output_tokens ? [
+    { type: 'response.created', response: { id: 'fixture', model: body.model } },
+    { type: 'response.output_item.added', output_index: 0, item: { id: 'text', type: 'message', role: 'assistant', content: [] } },
+    { type: 'response.output_text.delta', output_index: 0, delta: answer },
+    { type: 'response.output_item.done', output_index: 0, item: { id: 'text', type: 'message', role: 'assistant',
+      content: [{ type: 'output_text', text: answer }] } },
+    { type: 'response.completed', response: { id: 'fixture', model: body.model, status: 'completed', output: [],
+      usage: { input_tokens: tokens, output_tokens: 8, total_tokens: tokens + 8 } } },
+  ] : google ? [
     { event_type: 'step.start', index: 0, step: { type: 'model_output' } },
     { event_type: 'step.delta', index: 0, delta: { type: 'text', text: answer } },
     { event_type: 'step.stop', index: 0 },
@@ -31,17 +45,17 @@ export function response(body, answer, tokens = 250, finishReason = 'stop') {
     { status: 200, headers: { 'content-type': 'text/event-stream' } });
 }
 
-export async function fixture(t) {
+export async function fixture(t, options = {}) {
   const { createWorkerHost } = await import('../skills/fabric-intent/pi/worker-host.mjs');
-  const { runtime, registry, model } = await root(t);
+  const { runtime, registry, model } = await root(t, options);
   const sent = [], notices = [], participants = new Map(), settled = [];
   const ctx = {
-    mode: 'tui', hasUI: true, cwd: '/fixture', sessionManager: { getSessionId: () => 'session' },
+    mode: 'tui', hasUI: true, isProjectTrusted: () => true, cwd: '/fixture', sessionManager: { getSessionId: () => 'session' },
     model: model(neon), modelRegistry: registry, scopedModels: [{ model: model(deep) }, { model: model(neon), thinkingLevel: 'xhigh' }],
     ui: { confirm: async () => true, notify: text => notices.push(text) },
   };
   const state = { answer: 'READY_FOR_REVIEW: OK', tokens: 200, profile: 'trusted' };
-  const host = createWorkerHost({ profile: () => state.profile, send: async request => {
+  const host = createWorkerHost({ readPolicy: options.readPolicy ?? manualProfile, profile: () => state.profile, send: async request => {
     sent.push({ request, body: await request.json() });
     if (state.respond) return state.respond(request);
     return response(sent.at(-1).body, state.answer, state.tokens);

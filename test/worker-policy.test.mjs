@@ -36,7 +36,7 @@ function setup() {
   const key = `${model.provider}/${model.id}`;
   const modelRegistry = { getAvailable: () => [model, { ...model, provider: 'blue' }] };
   const ctx = { sessionManager: { getSessionId: () => 'root' }, cwd: '/one', modelRegistry, scopedModels: [{ model }] };
-  const registry = [{ model, key, efforts: ['low', 'high'] }];
+  const registry = [{ model, key, efforts: ['low', 'high'], access: { roles: ['worker'] } }];
   return { ctx, model, key, registry, catalog: () => registry };
 }
 

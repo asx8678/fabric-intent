@@ -22,7 +22,8 @@ function requireVersion(name, versions, file = findPackageJSON(name, import.meta
   return pkg.version;
 }
 requireVersion('pi-fabric', ['0.154.3'], join(fabric, 'package.json'));
-const piVersion = requireVersion('@earendil-works/pi-coding-agent', SUPPORTED_PI_VERSIONS);
+const piPackage = findPackageJSON('@earendil-works/pi-coding-agent', import.meta.url);
+const piVersion = requireVersion('@earendil-works/pi-coding-agent', SUPPORTED_PI_VERSIONS, piPackage);
 requireVersion('@earendil-works/pi-ai', [piVersion]);
 requireVersion('@earendil-works/pi-tui', [piVersion]);
 requireVersion('gdp-wired', ['0.75.0']);
@@ -54,7 +55,8 @@ try {
   ], {
     cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: 120_000,
     env: { PATH: process.env.PATH, HOME: home, TMPDIR: home, PI_CODING_AGENT_DIR: agent,
-      PI_OFFLINE: '1', INTENT_TEST_FABRIC: bootstrap, INTENT_TEST_SKILL: skill, INTENT_TEST_CORE: core },
+      // Node's in-process test runner has no Pi CLI entry. Bind capture to the checked host SDK.
+      PI_PACKAGE_DIR: dirname(piPackage), PI_OFFLINE: '1', INTENT_TEST_FABRIC: bootstrap, INTENT_TEST_SKILL: skill, INTENT_TEST_CORE: core },
   });
   if (child.error) throw child.error;
   // An early process.exit(0) can prevent the reporter from seeing the terminal summary.
