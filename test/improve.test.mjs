@@ -69,7 +69,7 @@ test('the typo guard applies only to interactive TUI commands', () => {
   const f = fixture();
   const input = text => f.emit('input', { text, source: 'interactive' });
   for (const text of ['/intent-improve\nAudit', '/intent-improve\r\nAudit', '/intent-improve\tAudit',
-    '/intent-improve\u00a0Audit', '/intent-improve-cancel\nAudit']) {
+    '/intent-improve\u00a0Audit']) {
     assert.deepEqual(input(text), { action: 'handled' });
     assert.match(f.notices.at(-1), /space after the command/);
     for (const source of ['extension', 'rpc']) assert.equal(f.emit('input', { source, text }), undefined);
@@ -97,27 +97,30 @@ test('without Fabric the editor rewrites wording with all tools blocked for that
   assert.equal(f.emit('tool_call', { toolName: 'read', input, toolCallId: 'r' }), undefined);
 });
 
-test('only the owning session can still cancel a discarded rewrite, once', { tags: ['improve-cancel'] }, async () => {
+test('discarded rewrites block further lookups until Pi settles', async () => {
   for (const cause of ['input', 'session_before_tree', 'session_before_fork', 'session_before_switch']) {
     const f = fixture(), running = f.start();
     const lookup = { toolCallId: 'r', toolName: 'fabric_exec', input: { code: 'return await pi.ls(π.path)', payloads: { path: '.' } } };
     assert.equal(f.emit('tool_call', lookup), undefined);
     f.emit(cause);
-    assert.match(f.status.at(-1), /intent-improve-cancel/);
+    assert.match(f.status.at(-1), /Result discarded/);
     assert(f.emit('tool_call', { ...lookup, toolCallId: 'later' }).block);
     assert(f.emit('tool_call', { parentToolCallId: 'r', toolName: 'ls' }).block);
-    const owner = f.ctx.sessionManager;
-    f.ctx.sessionManager = { ...owner };
-    await f.cancel(); assert.equal(f.state.aborts, 0);
-    f.ctx.sessionManager = owner;
-    await f.cancel(); await f.cancel(); assert.equal(f.state.aborts, 1);
     f.answer('Stale'); f.settle(); await running;
     assert.deepEqual(f.editor, []); assert.equal(f.status.at(-1), undefined);
+    assert.equal(f.emit('tool_call', { toolName: 'write' }), undefined);
   }
+});
+
+test('Pi interrupt discards even a completed answer and permits a fresh rewrite', { tags: ['improve-interrupt'] }, async () => {
   const f = fixture(), running = f.start();
-  f.emit('before_agent_start', { messageType: 'user' });
-  await f.cancel(); assert.equal(f.state.aborts, 0);
-  f.settle(); await running;
+  f.state.draft = 'Keep this.';
+  f.answer('Interrupted'); f.settle(true); await running;
+  assert.deepEqual(f.editor, []);
+  assert.equal(f.status.at(-1), undefined);
+  const next = f.start('Try again');
+  f.answer('Fresh'); f.settle(); await next;
+  assert.deepEqual(f.editor, ['Fresh\n\nKeep this.']);
 });
 
 test('only the initial hidden Fabric proxy reminder preserves a rewrite', { tags: ['improve-context'] }, async () => {
@@ -172,14 +175,13 @@ test('only exact bounded programs for the active Fabric kernel are available', {
 });
 
 test('later input, navigation, cancellation, partial and unsafe replies never touch the editor', async () => {
-  for (const cause of ['input', 'user', 'custom', 'aborted', 'cancel', 'queued', 'session_before_tree', 'session_before_fork',
+  for (const cause of ['input', 'user', 'custom', 'aborted', 'queued', 'session_before_tree', 'session_before_fork',
     'session_before_switch', 'session_shutdown', 'session', 'leaf', 'length', 'blank', 'missing', 'shell', 'command', 'control']) {
     const f = fixture();
     f.state.messages.push({ role: 'user', content: 'Thanks.' });
     const running = f.start(cause === 'missing' ? '' : 'Test');
     f.answer(({ shell: ' !ls', command: '/reload', control: 'a\x1b[0m', blank: '\u200b', missing: 'No current request to improve.' })[cause] ?? 'Prompt',
       cause === 'length' ? 'length' : 'stop');
-    if (cause === 'cancel') await f.cancel();
     if (cause === 'queued') f.ctx.hasPendingMessages = () => true;
     if (cause === 'input' || cause.startsWith('session_')) f.emit(cause);
     if (cause.startsWith('session_before_')) {
@@ -189,8 +191,7 @@ test('later input, navigation, cancellation, partial and unsafe replies never to
     if (cause === 'session') f.ctx.sessionManager = { ...f.ctx.sessionManager };
     if (cause === 'leaf') f.state.leaf.id = 'other';
     if (cause === 'user' || cause === 'custom') f.emit('message_start', { message: { role: cause } });
-    f.settle(cause === 'aborted'); await running; await f.cancel();
-    assert.equal(f.state.aborts, Number(cause === 'cancel'));
+    f.settle(cause === 'aborted'); await running;
     assert.deepEqual(f.editor, [], cause); assert.equal(f.status.at(-1), undefined);
   }
 });
@@ -213,7 +214,7 @@ test('progress uses actual bounded reads and streaming events, rejects shell, wo
   f.emit('tool_execution_end', { toolCallId: 't' }); assert.match(f.status.at(-1), /Reading sources/);
   f.emit('tool_execution_end', { toolCallId: 'b' }); assert.match(f.status.at(-1), /Checking constraints/);
   f.emit('message_update', { assistantMessageEvent: { type: 'text_delta', delta: '(4) private' } });
-  assert.match(f.status.at(-1), /Drafting.*\ds.*cancel/); assert.doesNotMatch(f.status.join(' '), /private/);
+  assert.match(f.status.at(-1), /Drafting.*\ds$/); assert.doesNotMatch(f.status.join(' '), /private/);
   f.settle(); await running;
   assert.equal(call('bash', {}), undefined);
 });

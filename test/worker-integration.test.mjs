@@ -1044,21 +1044,21 @@ integration('stock profile: RPC does not confer TUI authority; unsafe policy nev
   assert.equal(approvals, 1); assert.equal(f.sent.length, 0);
 });
 
-integration('the checkout loads prompt instructions and the draft command without workers', async () => {
+integration('the checkout loads prompt instructions and only /intent-improve without workers', async () => {
   const skill = resolve(process.env.INTENT_TEST_CORE ?? 'skills/fabric-intent');
   if (process.env.INTENT_TEST_CORE) assert(!readdirSync(resolve(skill, 'pi')).some(file => file.startsWith('worker')));
   const loader = new sdk.DefaultResourceLoader({ cwd: process.cwd(), agentDir: '/__intent_no_agent_dir__',
     settingsManager: sdk.SettingsManager.inMemory(), noExtensions: true, noSkills: true, noThemes: true,
     noContextFiles: true, noPromptTemplates: true, additionalSkillPaths: [skill],
-    additionalExtensionPaths: [resolve(skill, 'pi/draft.ts')] });
+    additionalExtensionPaths: [resolve(skill, 'pi/improve.ts')] });
   await loader.reload();
   const { extensions, errors } = loader.getExtensions();
   assert.deepEqual(errors, []);
-  assert.deepEqual(extensions.flatMap(e => [...e.commands.keys()]), ['intent-draft']);
+  assert.deepEqual(extensions.flatMap(e => [...e.commands.keys()]), ['intent-improve']);
   const { skills } = loader.getSkills();
   assert.deepEqual(skills.map(s => s.name), ['fabric-intent']);
   const source = readFileSync(skills[0].filePath, 'utf8');
-  checkVersion(extensions, 'intent-draft');
+  checkVersion(extensions, 'intent-improve');
   assert(source.includes(`# Fabric Intent v${release}\n`));
   assert(source.includes('](references/prompts.md)'));
   const guide = readFileSync(resolve(skills[0].baseDir, 'references/prompts.md'), 'utf8');
@@ -1081,7 +1081,7 @@ integration('Pi loads the explicit extension through its public CLI loader', asy
   const result = loader.getExtensions();
   assert.deepEqual(result.errors, []);
   checkVersion(result.extensions, 'intent-workers');
-  assert(!result.extensions.some(e => e.commands.has('intent-draft')));
+  assert.deepEqual(result.extensions.flatMap(e => [...e.commands.keys()]), ['intent-workers']);
   let provider;
   eventBus.emit('pi-fabric:provider:discover:v1', { version: 1, register: p => { provider = p; } });
   assert.deepEqual((await provider.list()).map(d => d.name), ['workers', 'assign', 'retire']);
@@ -1145,7 +1145,7 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
   const settingsManager = sdk.SettingsManager.inMemory({ cacheWarming: 'off', retry: { enabled: false } });
   const loader = new sdk.DefaultResourceLoader({ cwd, agentDir, settingsManager, noExtensions: true,
     noSkills: true, additionalSkillPaths: [skill], noContextFiles: true, noThemes: true, noPromptTemplates: true,
-    additionalExtensionPaths: [process.env.INTENT_TEST_FABRIC, resolve(skill, 'pi/improve.ts'), resolve(skill, 'pi/draft.ts')] });
+    additionalExtensionPaths: [process.env.INTENT_TEST_FABRIC, resolve(skill, 'pi/improve.ts')] });
   await loader.reload();
   checkVersion(loader.getExtensions().extensions, 'intent-improve');
   assert.deepEqual(loader.getExtensions().errors, []);
@@ -1209,7 +1209,7 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
   for (const width of [36, 80, 120]) {
     const row = footer.render(width).at(-1);
     assert(visibleWidth(row) <= width); assert.match(row, /Intent:/);
-    if (width >= 80) assert.match(row, /intent-improve-cancel/);
+    assert.doesNotMatch(row, /\/intent-/);
   }
   await session.prompt('/intent-improve');
   assert.equal(requests.length, 4); assert.equal(writes.length, 2);
@@ -1224,9 +1224,14 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
   assert(!read.isError); assert.match(JSON.stringify(read.content), /SKILL\.md/);
   assert.equal(writes.length, 3);
 
-  // Hold the model response while real Pi queues a correction or cancels the run.
+  // Exercise Pi's own Escape handler while the model response is held open.
+  const tui = Object.assign(Object.create(sdk.InteractiveMode.prototype), {
+    defaultEditor: { onAction() {} }, ui: {}, compactionQueuedMessages: [], updatePendingMessagesDisplay() {},
+  });
+  Object.defineProperty(tui, 'session', { value: session });
+  tui.setupKeyHandlers();
   const respond = session.agent.streamFunction;
-  for (const interrupt of ['steer', 'cancel']) {
+  for (const interrupt of ['steer', 'escape']) {
     const started = Promise.withResolvers(), resume = Promise.withResolvers();
     session.agent.streamFunction = async (...args) => {
       started.resolve(args[2].signal);
@@ -1236,7 +1241,7 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
     const pending = session.prompt('/intent-improve Audit March.');
     const signal = await started.promise;
     if (interrupt === 'steer') await session.prompt('Use April instead.', { streamingBehavior: 'steer' });
-    else await session.prompt('/intent-improve-cancel');
+    else tui.defaultEditor.onEscape();
     resume.resolve();
     await pending;
     if (interrupt === 'steer') assert.match(JSON.stringify(requests.at(-1).messages.at(-1)), /Use April instead/);
@@ -1251,10 +1256,6 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
   await session.sendUserMessage(literal, { expandPromptTemplates: false });
   assert.match(JSON.stringify(requests.at(-1).messages), /A literal string\./);
   assert.equal(writes.length, 4);
-  const before = requests.length;
-  await session.prompt('/intent-draft');
-  assert.equal(requests.length, before);
-  assert.equal(writes.length, 5);
   assert.equal(writes.at(-1), prompt + '\n\n  my draft\n');
   assert.deepEqual(errors, []);
 });
@@ -1300,9 +1301,11 @@ test('installed Fabric guards worker scope and stale reviews during Main compact
         if (pauseCompaction) { await pauseCompaction(); return { cancel: true }; }
       });
     }],
-    additionalExtensionPaths: [process.env.INTENT_TEST_FABRIC, resolve(skill, 'pi/workers.ts'), resolve(skill, 'pi/draft.ts')] });
+    additionalExtensionPaths: [process.env.INTENT_TEST_FABRIC, resolve(skill, 'pi/workers.ts'), resolve(skill, 'pi/improve.ts')] });
   await loader.reload();
   assert.deepEqual(loader.getExtensions().errors, []);
+  const commands = loader.getExtensions().extensions.flatMap(e => [...e.commands.keys()]);
+  assert.deepEqual(commands.filter(name => name.startsWith('intent-')).sort(), ['intent-improve', 'intent-workers']);
   assert.deepEqual(loader.getSkills().skills.map(s => s.name), ['fabric-intent']);
   const { session } = await sdk.createAgentSession({
     cwd, agentDir, resourceLoader: loader, settingsManager, sessionManager: sdk.SessionManager.inMemory(cwd),
@@ -1314,9 +1317,7 @@ test('installed Fabric guards worker scope and stale reviews during Main compact
     await runner.emit({ type: 'session_shutdown', reason: 'quit' });
     session.dispose();
   });
-  let editor = '  keep this draft\n';
-  const uiContext = { ...runner.getUIContext(), notify: text => notices.push(text), confirm: async () => true,
-    getEditorText: () => editor, setEditorText: text => { editor = text; } };
+  const uiContext = { ...runner.getUIContext(), notify: text => notices.push(text), confirm: async () => true };
   await session.bindExtensions({ mode: 'tui', uiContext, onError: e => errors.push(e.error) });
   assert.deepEqual(errors, []);
   const preamble = async () => {
@@ -1330,20 +1331,10 @@ test('installed Fabric guards worker scope and stale reviews during Main compact
   assert.match(notices.at(-1) ?? '', /workers enabled/);
   assert.deepEqual(await preamble(), original);
   await session.prompt('/intent-workers status');
-  const beforeDraft = JSON.parse(notices.at(-1));
-  assert.deepEqual(beforeDraft.limits, { promptUtf16: 32000, maxGenerationTokens: 4096, replyBodyUtf16: 4000 });
+  assert.deepEqual(JSON.parse(notices.at(-1)).limits, { promptUtf16: 32000, maxGenerationTokens: 4096, replyBodyUtf16: 4000 });
   const appendReply = (text, stopReason) => session.sessionManager.appendMessage({ role: 'assistant',
     content: [{ type: 'text', text }], timestamp: Date.now(), stopReason });
   const leaf = appendReply('Compare IDs, not only counts.', 'stop');
-  await session.prompt('/intent-draft');
-  assert.equal(editor, 'Compare IDs, not only counts.\n\n  keep this draft\n');
-  assert.equal(session.sessionManager.getLeafId(), leaf);
-  const empty = appendReply('', 'stop');
-  await session.prompt('/intent-draft');
-  assert.equal(editor, 'Compare IDs, not only counts.\n\n  keep this draft\n');
-  assert.equal(session.sessionManager.getLeafId(), empty);
-  await session.prompt('/intent-workers status');
-  assert.deepEqual(JSON.parse(notices.at(-1)), beforeDraft);
   assert.equal(sent.length, 0);
   const fabric = session.agent.state.tools.find(tool => tool.name === 'fabric_exec');
   assert(fabric, `Found ${session.getActiveToolNames()}`);

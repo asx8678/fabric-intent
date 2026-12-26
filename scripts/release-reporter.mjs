@@ -1,7 +1,7 @@
 // Only actual passes in every group qualify. Node emits test:pass even on a skip.
 export const requiredGroups = Object.freeze([
   'decision', 'dispatch-local', 'dispatch-shared', 'shared-claim', 'reconcile', 'proof-gate', 'gdp-binding', 'gdp-reuse', 'pi-engineering', 'gdp-progress', 'gdp-acceptance',
-  'draft', 'gdp-draft', 'improve', 'pi-improve', 'gdp-improve', 'improve-cancel', 'improve-context', 'improve-lookups',
+  'editor', 'gdp-editor', 'improve', 'pi-improve', 'gdp-improve', 'improve-interrupt', 'improve-context', 'improve-lookups',
   'brief', 'gdp-brief', 'post-send', 'gdp-post-send', 'main-compaction', 'gdp-compaction', 'summary-model', 'receipt-scope',
   'profile-routing', 'main-switch', 'gdp-main-switch',
   'role-policy', 'gdp-roles', 'automatic-reviews', 'gdp-automatic-reviews', 'pi-sdk', 'pi-fabric', 'pi-profile', 'gdp-profile', 'gdp-scope', 'gdp-send', 'gdp-slot', 'gdp-recovery', 'gdp-reply', 'gdp-availability',

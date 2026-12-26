@@ -1,2 +1,2 @@
 // Shared by the optional Pi commands, including skill-folder installations.
-export const version = '6.5.1';
+export const version = '6.5.2';

@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { hasText } from './text.mjs';
-import { copyReply } from './draft.ts';
 
 const name = 'intent-improve';
 const missing = 'No current request to improve.';
@@ -61,11 +60,34 @@ function reader(input: Record<string, unknown>, lookups: Record<string, string>)
   return tool;
 }
 
+function copyRewrite(ctx: ExtensionContext, expectedId: string, skipText?: string) {
+  const refuse = (why: string) => ctx.ui.notify(why, 'warning');
+  if (ctx.mode !== 'tui' || !ctx.hasUI) return refuse('Copying a reply requires the interactive terminal.');
+  if (!ctx.isIdle() || ctx.hasPendingMessages()) return refuse('Wait until the conversation is idle.');
+  const entry = ctx.sessionManager.getLeafEntry();
+  if (entry?.id !== expectedId) return refuse('The conversation changed. Nothing copied.');
+  const reply = entry.type === 'message' ? entry.message : undefined;
+  if (reply?.role !== 'assistant' || reply.stopReason !== 'stop' ||
+      reply.content.some(part => part.type !== 'text' && part.type !== 'thinking')) {
+    return refuse('The current entry is not a completed text reply.');
+  }
+  const text = reply.content.filter(part => part.type === 'text').map(part => part.text).join('\n');
+  if (skipText !== undefined && text.trim() === skipText) return ctx.ui.notify('No current, completed rewrite. Editor unchanged.', 'info');
+  if (!hasText(text)) return refuse('The current reply has no visible text.');
+  // Pi interprets these prefixes as commands on Enter, not as literal prompts.
+  if (/^\s*[!/]/u.test(text) || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/u.test(text)) {
+    return refuse('The reply starts with a command or contains terminal controls. Copy it manually after review.');
+  }
+  const existing = ctx.ui.getEditorText();
+  ctx.ui.setEditorText(existing ? `${text}\n\n${existing}` : text);
+  ctx.ui.notify(`Reply copied${existing ? ' above your draft' : ''}. Review before sending.`, 'info');
+}
+
 function progress(ctx: ExtensionContext) {
   const start = performance.now();
   let stage = 'Checking request';
   const render = () => ctx.ui.setStatus(name,
-    `Intent: ${stage} · ${Math.floor((performance.now() - start) / 1000)}s · /intent-improve-cancel`);
+    `Intent: ${stage} · ${Math.floor((performance.now() - start) / 1000)}s`);
   render();
   const timer = setInterval(render, 1000);
   timer.unref();
@@ -79,7 +101,7 @@ export default function improve(pi: ExtensionAPI) {
   type Run = {
     id: string; session: string; owner: ExtensionContext['sessionManager']; status: ReturnType<typeof progress>;
     implicit: boolean; phase: 'pending' | 'request' | 'startup' | 'running';
-    blocked?: 'discarded' | 'cancelling'; answer?: string; reads: Map<string, string>; lookups: Record<string, string>;
+    discarded?: boolean; answer?: string; reads: Map<string, string>; lookups: Record<string, string>;
   };
   let active: Run | undefined;
   const sameSession = (run: Run, ctx: ExtensionContext) =>
@@ -93,8 +115,8 @@ export default function improve(pi: ExtensionAPI) {
   // Navigation can be cancelled by another extension. Invalidate the handoff
   // immediately, but keep the read-only guard until the run actually ends.
   function invalidate() {
-    if (!active || active.blocked) return;
-    active.blocked = 'discarded';
+    if (!active || active.discarded) return;
+    active.discarded = true;
     active.status.show('Result discarded');
   }
 
@@ -129,17 +151,6 @@ export default function improve(pi: ExtensionAPI) {
       }
     },
   });
-  pi.registerCommand('intent-improve-cancel', {
-    description: `Intent ${version} · Cancel the active prompt rewrite without copying its result`,
-    async handler(_args, ctx) {
-      if (!active || !sameSession(active, ctx) || active.blocked === 'cancelling' || ctx.isIdle()) {
-        return ctx.ui.notify('No current rewrite to cancel.', 'info');
-      }
-      active.blocked = 'cancelling';
-      active.status.show('Cancelling');
-      ctx.abort();
-    },
-  });
 
   pi.on('before_agent_start', event => {
     if (!active) return;
@@ -150,7 +161,7 @@ export default function improve(pi: ExtensionAPI) {
   pi.on('input', ({ text, source }, ctx) => {
     invalidate();
     // Pi parses command arguments at a literal space. Other separators fall through to chat.
-    if (source === 'interactive' && ctx.mode === 'tui' && /^\/intent-improve(?:-cancel)?[^\S ]/u.test(text)) {
+    if (source === 'interactive' && ctx.mode === 'tui' && /^\/intent-improve[^\S ]/u.test(text)) {
       try { ctx.ui.notify('Nothing sent. Put a space after the command, even before a newline.', 'warning'); }
       catch { /* Pi treats a throwing input hook as ordinary model input. */ }
       return { action: 'handled' };
@@ -176,7 +187,7 @@ export default function improve(pi: ExtensionAPI) {
   });
   pi.on('tool_call', event => {
     if (!active) return;
-    if (active.blocked) return { block: true, reason: 'The rewrite is no longer current. Stop without further lookups.' };
+    if (active.discarded) return { block: true, reason: 'The rewrite is no longer current. Stop without further lookups.' };
     if (event.parentToolCallId && active.reads.get(event.parentToolCallId) === event.toolName) return;
     const input = event.input as Record<string, unknown>;
     const tool = !event.parentToolCallId && event.toolName === 'fabric_exec' && reader(input, active.lookups);
@@ -189,10 +200,10 @@ export default function improve(pi: ExtensionAPI) {
     active.status.show('Reading sources');
   });
   pi.on('tool_execution_end', event => {
-    if (active?.reads.delete(event.toolCallId) && !active.blocked && !active.reads.size) active.status.show('Checking constraints');
+    if (active?.reads.delete(event.toolCallId) && !active.discarded && !active.reads.size) active.status.show('Checking constraints');
   });
   pi.on('message_update', event => {
-    if (active && !active.blocked && event.assistantMessageEvent.type === 'text_delta') active.status.show('Drafting');
+    if (active && !active.discarded && event.assistantMessageEvent.type === 'text_delta') active.status.show('Drafting');
   });
   pi.on('turn_end', ({ outcome, message, messageEntryId }) => {
     if (active) active.answer = outcome === 'completed' && message.role === 'assistant' && message.stopReason === 'stop'
@@ -203,10 +214,10 @@ export default function improve(pi: ExtensionAPI) {
     if (!run) return;
     clear();
     if (!sameSession(run, ctx)) return;
-    if (run.phase !== 'running' || run.blocked || event.aborted || !run.answer) {
+    if (run.phase !== 'running' || run.discarded || event.aborted || !run.answer) {
       return ctx.ui.notify('No current, completed rewrite. Editor unchanged.', 'info');
     }
-    copyReply(ctx, run.answer, run.implicit ? missing : undefined);
+    copyRewrite(ctx, run.answer, run.implicit ? missing : undefined);
   });
   pi.on('session_before_tree', invalidate);
   pi.on('session_before_fork', invalidate);

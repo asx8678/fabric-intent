@@ -3,20 +3,25 @@ import improve from '../skills/fabric-intent/pi/improve.ts';
 
 export const text = text => ({ type: 'text', text });
 export function fixture() {
-  const events = {}, commands = {}, requests = [], status = [], editor = [], notices = [];
-  const state = { active: ['fabric_exec'], messages: [], draft: '', aborts: 0, busy: false,
+  const events = {}, requests = [], status = [], editor = [], notices = [];
+  let handler;
+  const state = { active: ['fabric_exec'], messages: [], draft: '', busy: false,
     description: 'TypeScript function body. Top-level await and return are supported.',
     placement: { version: 1, mode: 'full-code', tools: {} } };
   const ctx = {
     isIdle: () => !state.busy, hasPendingMessages: () => false, mode: 'tui', hasUI: true, model: { id: 'main' },
-    waitForIdle: () => state.done.promise, abort() { state.aborts++; },
+    waitForIdle: () => state.done.promise,
     sessionManager: { getSessionId: () => 'root', getLeafEntry: () => state.leaf,
       buildSessionProjection: () => ({ messages: state.messages }) },
     ui: { notify: message => notices.push(message), setStatus: (key, value) => { assert.equal(key, 'intent-improve'); status.push(value); },
       getEditorText: () => state.draft, setEditorText: value => editor.push(value) },
   };
   const emit = (name, event = {}) => events[name]?.(event, ctx);
-  improve({ registerCommand: (name, command) => { commands[name] = command.handler; },
+  improve({ registerCommand(name, command) {
+      assert.equal(name, 'intent-improve');
+      assert.equal(handler, undefined);
+      handler = command.handler;
+    },
     on: (name, handler) => { events[name] = handler; }, getActiveTools: () => state.active,
     getAllTools: () => [{ name: 'fabric_exec', parameters: { properties: { code: { description: state.description } } } }],
     events: { emit(channel, { tools, reply }) {
@@ -30,8 +35,7 @@ export function fixture() {
       emit('before_agent_start', { messageType: 'custom', message });
       emit('message_start', { message: { role: 'custom', ...message } });
     } });
-  const start = (args = 'Test') => commands['intent-improve'](args, ctx);
-  const cancel = () => commands['intent-improve-cancel']('', ctx);
+  const start = (args = 'Test') => handler(args, ctx);
   function answer(value, stopReason = 'stop') {
     const message = { role: 'assistant', content: [text(value)], stopReason };
     emit('message_start', { message });
@@ -41,5 +45,5 @@ export function fixture() {
   function settle(aborted = false) {
     state.busy = false; emit('agent_settled', { aborted }); state.done.resolve();
   }
-  return { start, cancel, answer, settle, emit, ctx, state, requests, status, editor, notices };
+  return { start, answer, settle, emit, ctx, state, requests, status, editor, notices };
 }

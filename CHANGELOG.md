@@ -2,6 +2,10 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.5.2] - 2026-12-26
+
+- Keep only `/intent-improve` and `/intent-workers`. Use Pi’s interrupt key (Esc by default) instead of `/intent-improve-cancel`. The editor still receives completed rewrites automatically. For other replies, copy text manually instead of using `/intent-draft`. Remove `pi/draft.ts` from any startup flags or extension settings.
+
 ## [6.5.1] - 2026-12-26
 
 - Clarify how to verify that a test suite was preserved: compare case IDs and outcomes, not just pass counts. If either report is missing or incomplete, keep the claim on HOLD.
