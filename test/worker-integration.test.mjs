@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { sdk, deep, neon, root, response, fixture } from './worker-fixture.mjs';
@@ -47,6 +47,47 @@ integration('off, refused consent, regrant, fork, detached calls and stale owner
   await f.control('refresh');
   assert.deepEqual(await f.status(), disabledStatus);
   assert.equal(f.sent.length, 0);
+});
+
+integration('revocation and corrections during worker startup prevent consent and dispatch', async t => {
+  const f = await fixture(t);
+  const confirm = t.mock.method(f.ctx.ui, 'confirm');
+  const opening = f.control('enable');
+  await f.control('disable');
+  await opening;
+  assert.equal(confirm.mock.callCount(), 0);
+  assert.deepEqual(await f.status(), disabledStatus);
+
+  await f.control('enable --max-requests 1');
+  const pending = f.invoke('assign', await f.args());
+  assert.equal(f.participants.size, 1);
+  f.host.invalidateBriefs();
+  await assert.rejects(pending, /No request sent.*Input changed/);
+  const info = await f.status();
+  assert.equal(info.requestBudget.used, 0);
+  assert.deepEqual(info.workers, []);
+  assert.equal(f.participants.size, 0);
+  assert.equal(f.sent.length, 0);
+});
+
+integration('returned worker receipts and status cannot mutate stored accounting', async t => {
+  const f = await fixture(t);
+  await f.control('enable --max-requests 2');
+  const reply = await f.ask();
+  reply.usage.input = 0;
+  reply.requests[0].httpStatus = 500;
+  const [view] = (await f.status()).workers;
+  assert.equal(view.usage.input, f.state.tokens);
+  assert.equal(view.requests[0].httpStatus, 200);
+  view.usage.input = 0;
+  view.requests.length = 0;
+  const [again] = (await f.status()).workers;
+  assert.equal(again.usage.input, f.state.tokens);
+  assert.equal(again.requests[0].httpStatus, 200);
+  await f.control('refresh');
+  const after = await f.status();
+  assert.deepEqual(after.workers, []);
+  assert.equal(after.requestBudget.remaining, 1);
 });
 
 integration('Pi startup patterns selecting every available model cannot prompt for a grant', async t => {
@@ -1002,7 +1043,8 @@ integration('stock profile: RPC does not confer TUI authority; unsafe policy nev
 });
 
 integration('the checkout loads prompt instructions and the draft command without workers', async () => {
-  const skill = resolve(process.env.INTENT_TEST_SKILL ?? 'skills/fabric-intent');
+  const skill = resolve(process.env.INTENT_TEST_CORE ?? 'skills/fabric-intent');
+  if (process.env.INTENT_TEST_CORE) assert(!readdirSync(resolve(skill, 'pi')).some(file => file.startsWith('worker')));
   const loader = new sdk.DefaultResourceLoader({ cwd: process.cwd(), agentDir: '/__intent_no_agent_dir__',
     settingsManager: sdk.SettingsManager.inMemory(), noExtensions: true, noSkills: true, noThemes: true,
     noContextFiles: true, noPromptTemplates: true, additionalSkillPaths: [skill],
@@ -1044,6 +1086,50 @@ integration('Pi loads the explicit extension through its public CLI loader', asy
   await assert.rejects(provider.invoke('assign', {}, {}));
 });
 
+test('Pi discovers disabled workers without transport or session code and refuses activation', {
+  tags: ['worker-isolation'], skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: isolated Pi + Fabric needed',
+}, async t => {
+  assert(process.permission && !process.permission.has('net'));
+  const cwd = process.env.HOME, agentDir = process.env.PI_CODING_AGENT_DIR;
+  assert(cwd.includes('intent-host-') && agentDir === resolve(cwd, 'agent'));
+  const send = t.mock.method(globalThis, 'fetch', async () => { throw Error('Unexpected request'); });
+  const partial = mkdtempSync(resolve(cwd, 'partial-'));
+  t.after(() => rmSync(partial, { recursive: true, force: true }));
+  cpSync(resolve(process.env.INTENT_TEST_SKILL, 'pi'), partial, {
+    recursive: true, filter: path => !['worker-transport.mjs', 'worker-session.mjs'].includes(basename(path)),
+  });
+  const { runtime, model } = await root(t);
+  const eventBus = sdk.createEventBus();
+  const settingsManager = sdk.SettingsManager.inMemory({ cacheWarming: 'off' });
+  const loader = new sdk.DefaultResourceLoader({ cwd, agentDir, eventBus, settingsManager, noExtensions: true,
+    noSkills: true, noContextFiles: true, noThemes: true, noPromptTemplates: true,
+    additionalExtensionPaths: [process.env.INTENT_TEST_FABRIC, resolve(partial, 'workers.ts')] });
+  await loader.reload();
+  assert.deepEqual(loader.getExtensions().errors, []);
+  checkVersion(loader.getExtensions().extensions, 'intent-workers');
+  let provider;
+  eventBus.emit('pi-fabric:provider:discover:v1', { version: 1, register: p => { provider = p; } });
+  assert.deepEqual((await provider.list()).map(d => d.name), ['workers', 'assign', 'retire']);
+  const { session } = await sdk.createAgentSession({ cwd, agentDir, resourceLoader: loader, settingsManager,
+    sessionManager: sdk.SessionManager.inMemory(cwd), modelRuntime: runtime, model: model(neon),
+    scopedModels: [{ model: model(deep) }], tools: ['fabric_exec'] });
+  const runner = session.extensionRunner;
+  t.after(async () => { await runner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); });
+  const notices = [], errors = [];
+  const confirm = t.mock.fn(async () => true);
+  const uiContext = { ...runner.getUIContext(), notify: text => notices.push(text), confirm };
+  await session.bindExtensions({ mode: 'tui', uiContext, onError: e => errors.push(e.error) });
+  for (const action of ['status', 'enable', 'status']) {
+    notices.length = 0;
+    await session.prompt('/intent-workers ' + action);
+    if (action === 'status') assert.equal(JSON.parse(notices.at(-1)).availability, 'disabled');
+    else assert.match(notices.at(-1), /unavailable/i);
+  }
+  assert.equal(confirm.mock.callCount(), 0);
+  assert.equal(send.mock.callCount(), 0);
+  assert.deepEqual(errors, []);
+});
+
 // Opt in explicitly. Run with isolated HOME/cwd, a disposable agent directory, and
 // node --permission without network access. See docs/workers.md.
 test('installed Pi runs /intent-improve on Main, reads through Fabric, and returns one editable prompt', {
@@ -1053,11 +1139,11 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
   const { createAssistantMessageEventStream } = await import('@earendil-works/pi-ai');
   const { visibleWidth } = await import('@earendil-works/pi-tui');
   const { runtime, model } = await root(t);
-  const cwd = process.env.HOME, agentDir = process.env.PI_CODING_AGENT_DIR, skill = process.env.INTENT_TEST_SKILL;
+  const cwd = process.env.HOME, agentDir = process.env.PI_CODING_AGENT_DIR, skill = process.env.INTENT_TEST_CORE;
   const settingsManager = sdk.SettingsManager.inMemory({ cacheWarming: 'off', retry: { enabled: false } });
   const loader = new sdk.DefaultResourceLoader({ cwd, agentDir, settingsManager, noExtensions: true,
     noSkills: true, additionalSkillPaths: [skill], noContextFiles: true, noThemes: true, noPromptTemplates: true,
-    additionalExtensionPaths: [process.env.INTENT_TEST_FABRIC, resolve(skill, 'pi/improve.ts')] });
+    additionalExtensionPaths: [process.env.INTENT_TEST_FABRIC, resolve(skill, 'pi/improve.ts'), resolve(skill, 'pi/draft.ts')] });
   await loader.reload();
   checkVersion(loader.getExtensions().extensions, 'intent-improve');
   assert.deepEqual(loader.getExtensions().errors, []);
@@ -1163,6 +1249,11 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
   await session.sendUserMessage(literal, { expandPromptTemplates: false });
   assert.match(JSON.stringify(requests.at(-1).messages), /A literal string\./);
   assert.equal(writes.length, 4);
+  const before = requests.length;
+  await session.prompt('/intent-draft');
+  assert.equal(requests.length, before);
+  assert.equal(writes.length, 5);
+  assert.equal(writes.at(-1), prompt + '\n\n  my draft\n');
   assert.deepEqual(errors, []);
 });
 

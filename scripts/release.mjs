@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { findPackageJSON } from 'node:module';
 import { tmpdir } from 'node:os';
-import { isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { SUPPORTED_PI_VERSIONS } from '../skills/fabric-intent/pi/worker-policy.mjs';
 
 const [major, minor] = process.versions.node.split('.').map(Number);
@@ -38,6 +38,9 @@ try {
   cpSync(resolve(findPackageJSON('gdp-wired', import.meta.url), '..'),
     join(home, 'project/node_modules/gdp-wired'), { recursive: true });
   cpSync(join(root, 'skills/fabric-intent'), skill, { recursive: true });
+  const core = join(home, 'core');
+  cpSync(skill, core, { recursive: true,
+    filter: path => dirname(path) !== join(skill, 'pi') || !basename(path).startsWith('worker') });
   const child = spawnSync(process.execPath, [
     '--permission', '--allow-fs-read=*', `--allow-fs-write=${home}`,
     '--test', '--test-isolation=none', '--test-forbid-only',
@@ -47,7 +50,7 @@ try {
   ], {
     cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: 120_000,
     env: { PATH: process.env.PATH, HOME: home, TMPDIR: home, PI_CODING_AGENT_DIR: agent,
-      PI_OFFLINE: '1', INTENT_TEST_FABRIC: bootstrap, INTENT_TEST_SKILL: skill },
+      PI_OFFLINE: '1', INTENT_TEST_FABRIC: bootstrap, INTENT_TEST_SKILL: skill, INTENT_TEST_CORE: core },
   });
   if (child.error) throw child.error;
   // An early process.exit(0) can prevent the reporter from seeing the terminal summary.

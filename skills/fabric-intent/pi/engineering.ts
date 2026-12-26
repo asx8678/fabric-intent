@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { ExtensionContext, ExtensionFactory, ToolCallEvent } from '@earendil-works/pi-coding-agent';
-import { evaluate, proofSpec, runProofs } from './decision.mjs';
+import { evaluate } from './evidence.mjs';
+import { proofSpec, runProofs } from './gdp.mjs';
 
 type Contract = {
   plan: { revision: string; [key: string]: unknown };
