@@ -1,6 +1,6 @@
 {
   "name": "fabric-intent",
-  "version": "6.5.0",
+  "version": "6.5.1",
   "type": "module",
   "description": "A coding agent skill for grounded prompts, answers, handoffs and verified changes. Requires Pi Fabric.",
   "license": "MIT",

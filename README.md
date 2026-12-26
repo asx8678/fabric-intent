@@ -77,7 +77,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.5.0`. This identifies the skill alone. If an extension shows another version or no version, reload every intended extension from the same folder.
+For this checkout the reply should be exactly `Fabric Intent v6.5.1`. This identifies the skill alone. If an extension shows another version or no version, reload every intended extension from the same folder.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -132,7 +132,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.5.0 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.5.1 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"

@@ -32,6 +32,10 @@ host's check provider with `withBaseline(baseline, prepareChecks)`. Keep the
 original handle; never recapture edited files to clear a HOLD. This checks
 only named paths at observation time, not which tests actually ran.
 
+When preserving a test suite, compare the IDs and outcomes of the cases run
+before and after the change, not just pass counts. If either report is missing
+or incomplete, put the preservation claim on HOLD.
+
 ## Test the connection
 
 - For engineering, require [local GDP-wired](gdp-wired.md) and evidence

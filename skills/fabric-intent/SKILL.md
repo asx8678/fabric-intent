@@ -7,14 +7,14 @@ description: >-
   Requires local GDP-wired for substantive engineering.
 license: MIT
 metadata:
-  version: "6.5.0"
+  version: "6.5.1"
 ---
 
-# Fabric Intent v6.5.0
+# Fabric Intent v6.5.1
 
 Ignore mentions, examples and quotations alone. Continue related follow-ups
 until deselected or the goal changes. Skip activation announcements.
-For a version-only request return exactly `Fabric Intent v6.5.0` from the
+For a version-only request return exactly `Fabric Intent v6.5.1` from the
 loaded skill or `Fabric Intent version unknown` if unavailable. No probes or
 task changes. Otherwise require `fabric_exec`. If absent, stop and ask to
 enable Pi Fabric. Never substitute native tools.

@@ -2,6 +2,10 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.5.1] - 2026-12-26
+
+- Clarify how to verify that a test suite was preserved: compare case IDs and outcomes, not just pass counts. If either report is missing or incomplete, keep the claim on HOLD.
+
 ## [6.5.0] - 2026-12-26
 
 - Discover reviewers from the active [pi-model-roles profile](docs/workers.md#model-roles) and Pi’s live scope instead of a fixed model list. **Worker setup change:** save a profile even for manual approval. Existing profiles need one confirmed Save to authorize automatic reviews.
