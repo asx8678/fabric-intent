@@ -1,105 +1,52 @@
 # Working with Pi Fabric
 
-## Discover and compose
+Use known capabilities in the active `fabric_exec` kernel. For unfamiliar
+operations search by purpose, describe the exact ref and call it when authorized.
+Use `fabric.tools.search({query})`, `.describe({ref})` and `.call({ref,args})`
+in both TypeScript profiles. Bare `tools` can refer to native Pi tools.
+In Python use `tools.search(query=q)`, `tools.describe(ref=r)` and
+`tools.call(ref=r, args=data)`. Await each call.
+Check errors, exit status, coverage, truncation
+and terminal outcomes. Narrow noisy searches by source, symbol or time.
+Return compact evidence with provenance.
 
-Use `fabric_exec` with the active kernel and authorized tools. In TypeScript,
-known calls include `pi.read`, `pi.find`, `mcp.*` and `extensions.*`. For an
-unknown operation search by purpose with `fabric.tools.search({query})`.
-Inspect the exact `ref` with `fabric.tools.describe({ref})`, then invoke
-`fabric.tools.call({ref,args})` when appropriate. `fabric.tools.providers()`
-gives a broader inventory. Check coverage and truncation before declaring
-something unavailable. Native Pi discovery is separate. Use
-`nativeDiscovery.searchTools` and `nativeDiscovery.describeTool` when exposed.
+## Compose safely
 
-Inspect arguments, actual side effects, access, data disclosure and cost.
-Even a read can acknowledge a message or persist an index. Native and Fabric
-results differ. Check errors, exit status, truncation and terminal outcomes.
-Batch independent operations when useful. Keep large intermediate results
-local and return compact observations with enough provenance to reproduce them.
-Avoid broad scans of home, session or cache directories. If a search times out,
-restrict it by path, symbol or revision rather than repeating it unchanged.
-For necessary long checks, bound execution separately from the wait for results.
+Batch independent operations. A local function can be a complete tool.
+Test invented helpers against a healthy case and a revealing failure.
+Use structured arguments for untrusted data. Never evaluate generated
+source in privileged extensions. Interpreters can invoke real actions
+and worktrees provide no sandbox. Even reads can acknowledge delivery or
+persist an index. Check access, cost, writes, cleanup and logged payloads.
 
-## Invent what is missing
+For authorized reuse check program history, versions, kernel and effects.
+Save only with write authority. Run an approved version using its exact ref
+and `requirePromoted:true`. Only the user promotes or retires it. Check save
+and execution separately. Session storage persists in history. Never switch
+profiles to evade policy or reproduce a user-only workflow.
 
-A local function can be a complete tool. For a migration, try comparing
-both versions on identical inputs, finding the first divergent event and
-reducing it to a reproducer. Check which behavior the contract requires.
+## Transactions and delegation
 
-Pass untrusted inputs as data through structured arguments or payloads.
-Generated code has only the caller's authority. An isolated interpreter can
-still invoke real host actions. Never evaluate generated source in a privileged
-extension or treat a worktree as a sandbox. Check environment, writes and
-cleanup before experiments. A helper's local variables are temporary, but
-the host can log calls. Keep sensitive material out of traces.
+Inspect `schema.status` where applicable. In enforce mode keep hypothesize,
+verify and commit in one call with explicit evidence, a fresh certificate,
+authority and postconditions. Abort abandoned hypotheses. Confirm effects,
+rollback or quarantine. `state.verify` replays commands and enforce mode blocks
+model-originated calls. HOLD when required checks cannot run.
 
-If reuse justifies persistence and the project write is authorized, inspect
-`programs.list` and `programs.get` first. Where supported, `programs.save` takes
-a name, code and optional description and input schema. It creates a versioned
-candidate under `.pi/fabric/programs/`. Run an approved version with
-`programs.run({ref,input,requirePromoted:true})`. Use the versioned ref from
-`programs.save` for repeatability. A bare name selects the latest promoted
-version, or, if none exists and promotion isn't required, the latest candidate.
-Recheck source, effects, kernel and caller authority. Only the user promotes
-or retires versions. Managed hosts may omit this provider and Schema enforcement
-can block save and run. Branch-local `store` and `load` persist
-JSON in session history and do not share functions with workers.
-
-Check save and execution separately. On some native JavaScript profiles a saved
-candidate can fail to parse during execution; prefer an inline helper when that
-occurs. Inspect existing effects before any retry.
-Never silently switch profiles to get around a failure or a denial.
-
-## Schema transactions
-
-When transaction rules matter, inspect `schema.status()`. Under enforcement,
-keep `schema.hypothesize`, `schema.verify` and `schema.commit` in one
-`fabric_exec` call. Require explicit evidence, successful verification and a
-fresh certificate bound to that call. Commit only with authority and explicit
-postconditions. Check the outcome, rollback or quarantine and external effects.
-Use `schema.abort` for an abandoned hypothesis. Enforce mode blocks
-model-originated `state.verify` calls. Elsewhere, check permissions before
-using it because it replays commands. If a required proof provider or gate
-is blocked, keep dependent work on HOLD.
-
-## Coordinate only when useful
-
-Choose any permitted combination of direct work, agents, workflows or mesh.
-A user-only workflow needs its own explicit invocation. You may suggest it.
-Never load or reproduce it to bypass that boundary. Respect resource budgets.
-
-For model delegation use [Adaptive workers](workers.md). `agents.models` is
-availability, **not** Main's explicit Pi scope. `modelMatch:"exact"` constrains
-selection, not actual dispatch. Neither a launch label nor post-run attribution
-protects a prompt. Never fall back to `agents.run`, `spawn`, actors, delegated
-workflows, nested models or external CLIs when the guarded path is unavailable.
-
-Share only authorized, relevant text. Reviewers cannot read files or perform
-edits. Main can supply a permitted excerpt, inspect a proposed patch, apply it
-through the ordinary authorized path and verify the resulting checkout. Use
-fresh conversations for independent views. Keep one owner for each effect and
-private data out of shared state. A shared claim needs an authorized conditional
-store and service admission. Never downgrade a shared operation to an
-uncoordinated local retry.
+Use only [scoped workers](workers.md) for model delegation. Availability and
+exact model selection alone cannot enforce the outgoing route. Never substitute
+agents, actors, nested models, delegated workflows or external CLIs.
+Give each effect one owner. Shared claims require conditional coordination and
+service admission. Never retry a shared operation locally.
 
 ## Long jobs and recovery
 
-Keep the owning session and handles for jobs, children and monitors. For
-passive inspection use `agents.list`, or call `tasks.list` and `tasks.read`
-through `fabric.tools.call`. Page by `next` and flag `omittedBytes`. Use
-`tasks.get`, completed `tasks.wait` and terminal `agents.status` or `agents.wait`
-only when ready to acknowledge delivery. A wait timeout leaves the job live.
-Check the exit status and actual result, including after a task spills.
+Keep owning sessions and handles. Inspect tasks passively with `tasks.list`
+or `tasks.read` through Fabric. Follow pagination and omitted output. Getting
+or waiting on a completed result may acknowledge delivery. A wait timeout
+leaves work live. Stop owned jobs, children and detached tasks individually
+by ID. Stopping observers leaves their targets running.
 
-On cancellation, target each owned job by ID using the applicable
-`agents.stop`, `sessions.stop`, `jev.stop` or `tasks.stop` action. Stop detached
-tasks separately. Stopping an observer leaves its target running. Confirm stops,
-reconcile effects by stable operation ID and exclude pending retries or in-flight
-work before repeating any action. Preserve independent results still current.
-
-For missing context, recover the original request and amendments from the
-originating session with `branches:"active"` and `role:"user"`. Use
-`memory.expand` for known entries, following `next.args` to completion, or
-scoped `memory.walk` where available. To locate entries, check `memory.outline`
-coverage and truncation and bind expansion to its source hash and lineage.
-Verify attachments separately. Avoid persistent indexing in a read-only review.
+Recover original user messages from the active branch with scoped memory
+expansion. Verify source identity, lineage, attachments and continuation
+pages. Avoid persistent indexing during read-only work.

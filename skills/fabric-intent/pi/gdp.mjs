@@ -1,18 +1,94 @@
+import { hasText } from './text.mjs';
+
 // Only a local execution can mint a receipt. The host keeps the object, not a
 // serialized copy, and owns the original plan and rule definitions.
 const verified = new WeakMap();
-const text = x => typeof x === 'string' && /[^\s\p{Cc}\p{Cf}]/u.test(x);
+const record = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+const list = x => Array.isArray(x) ? x : [x];
 
-export function proofSpec({ id, method, args }) {
+function validWitness(method, w) {
+  return w === undefined || (['proveSteps', 'proveLeadsTo'].includes(method) && record(w) &&
+    Object.keys(w).every(k => k === 'params' || k === 'trace' || (method === 'proveLeadsTo' && k === 'key')) &&
+    (w.params === undefined || record(w.params)) &&
+    (w.key === undefined || (Number.isSafeInteger(w.key) && w.key >= 0)) &&
+    (w.trace === undefined || (Array.isArray(w.trace) && [...w.trace].every(record))));
+}
+
+// Structural checks only. Never evaluate predicates or compile helpers from a pin.
+function term(e) {
+  switch (e?.op) {
+    case 'var': return hasText(e.name);
+    case 'const': return Number.isSafeInteger(e.value);
+    case 'add': case 'sub': case 'min': case 'max': case 'prod': case 'tup':
+      return term(e.a) && term(e.b);
+    case 'mul': case 'proj': return Number.isSafeInteger(e.k) && term(e.a);
+    case 'get': return hasText(e.map) && term(e.key);
+    case 'if': return condition(e.c) && term(e.then) && term(e.else);
+    default: return false;
+  }
+}
+
+function condition(c) {
+  switch (c?.op) {
+    case '<': case '<=': case '=': return term(c.a) && term(c.b);
+    case 'flag': return hasText(c.name);
+    case 'and': case 'or': return Array.isArray(c.xs) && c.xs.every(condition);
+    case 'not': return condition(c.x);
+    case 'all': return hasText(c.key) && condition(c.c);
+    default: return false;
+  }
+}
+
+function validStatement(method, subject, [machine, laws, step, then]) {
+  if (machine?.name !== subject || !record(machine.step) || !record(machine.state) ||
+      ![machine.params, machine.inputs].every(xs => Array.isArray(xs) && xs.every(hasText)) ||
+      !Object.values(machine.state).every(term) || !Object.values(machine.step.state ?? {}).every(term) ||
+      !Object.values(machine.step.flags ?? {}).every(condition) ||
+      ![machine.pre, machine.assume].every(c => c === undefined || condition(c))) return false;
+  if (method === 'proveDecision')
+    return hasText(laws?.name) && Array.isArray(laws.hyps) && laws.hyps.length && laws.hyps.every(condition) &&
+      Array.isArray(step) && step.every(condition) && condition(then);
+  if (!Array.isArray(laws) || !laws.every(l => condition(l?.holds))) return false;
+  let goals;
+  if (method === 'proveRule') goals = laws;
+  else if (method === 'proveSteps' && Array.isArray(step) && step.length &&
+    step.every(l => condition(l?.then) && (l.when === undefined || list(l.when).every(condition))))
+    goals = [...laws, ...step];
+  else if (method === 'proveLeadsTo' && condition(step?.from) && condition(step.to) &&
+    list(step.rank).every(term) && (record(step.request) || Array.isArray(step.helpful)))
+    goals = [...laws, step];
+  else return false;
+  return goals.length > 0 && goals.every(g => hasText(g.name)) && new Set(goals.map(g => g.name)).size === goals.length;
+}
+
+// Validate the public plan before any host callbacks. Matching against compiled
+// rules still happens separately, when the host requests an actual proof.
+export function validProofs(proofs) {
+  if (!Array.isArray(proofs) || !proofs.length) return false;
+  const ids = new Set(), statements = new Set();
+  try {
+    for (const { id, subject, method, statement, witness } of proofs) {
+      if (![id, subject, statement].every(hasText) || ids.has(id) || !validWitness(method, witness)) return false;
+      const parts = JSON.parse(statement);
+      if (!Array.isArray(parts) || !validStatement(method, subject, parts)) return false;
+      // Pin execution options exactly, but changing the search budget adds no coverage.
+      const n = method === 'proveDecision' ? 5 : method === 'proveRule' ? 2 : 3;
+      const anyState = (method === 'proveRule' || method === 'proveSteps') && parts[n]?.from === 'any';
+      const key = JSON.stringify([method, ...parts.slice(0, n), anyState]);
+      if (statements.has(key)) return false;
+      ids.add(id);
+      statements.add(key);
+    }
+    return true;
+  } catch { return false; }
+}
+
+/** @param {{id: string, method: string, args: unknown[], witness?: unknown}} job */
+export function proofSpec({ id, method, args, witness }) {
   if (!Array.isArray(args)) throw Error('Expected GDP arguments');
-  const [rule, laws, step] = args;
+  const [rule] = args;
   const decision = method === 'proveDecision';
   const subject = decision ? rule.rule.name : rule.name;
-  const goals = decision ? [rule] : method === 'proveSteps' ? [...laws, ...step]
-    : method === 'proveLeadsTo' ? [...laws, step] : method === 'proveRule' ? laws : [];
-  if (!text(id) || !text(subject) || !Array.isArray(goals) || !goals.length ||
-      (method === 'proveSteps' && !step.length) || goals.some(g => !text(g.name)) ||
-      new Set(goals.map(g => g.name)).size !== goals.length) throw Error('Invalid GDP obligation');
   // Include compiled predicates and premises, not merely a user-selected law name.
   const statement = JSON.stringify(decision ? [rule.rule.machine, rule.goal, rule.given, rule.then,
     rule.steps && [rule.steps.rule.machine, rule.steps.law], ...args.slice(1)]
@@ -21,7 +97,51 @@ export function proofSpec({ id, method, args }) {
         throw Error('GDP obligations must be serializable');
       return v;
     });
-  return { id, method, subject, statement };
+  const spec = { id, method, subject, statement };
+  if (witness !== undefined) spec.witness = witness;
+  if (!validProofs([spec])) throw Error('Invalid GDP obligation');
+  return spec;
+}
+
+// Discovery can refute "the guard never fires". Require a replayed run from init,
+// not merely a satisfying state. A search miss is inconclusive.
+async function reachesTrigger(sdk, load, { method, args: [rule, laws, goal] }, witness) {
+  const progress = method === 'proveLeadsTo';
+  const pending = progress ? [] : goal.filter(l => l.when !== undefined && list(l.when).length);
+  if (!progress && !pending.length) return true;
+  const r = (progress ? sdk.keyed(rule, goal) : rule).withSumsOf(laws, goal);
+  const machine = r.machine;
+  const api = await load('gdp-wired/machine');
+  const test = machine.bigint ? api.evalCBig : api.evalC;
+  // Only live functions supplied by the trusted host qualify for helper compilation.
+  // Let the SDK handle source-free helpers under its normal interpreter policy.
+  const fns = r.parts?.fns;
+  const runner = r.interpreter({ compileHelpers: !!fns?.length &&
+    fns.every(([, f]) => typeof f.js === 'function' && !f.uses) });
+  if (!progress && witness === undefined) return pending.every(({ name, when, steps }) =>
+    sdk.refuteModelByRuns(r, [], [{ name, when, steps, then: { op: 'or', xs: [] } }], rule)?.run?.trace.length);
+
+  const { params = {}, trace = [], key = 0 } = witness ?? {};
+  const values = progress && goal.forall ? { ...params, [goal.forall]: key } : params;
+  const ps = r.encodeParams(values);
+  let state = runner.init(ps);
+  if (machine.pre && !test(machine.pre, ps, state, machine)) return false;
+  const seen = [];
+  for (const raw of trace) {
+    const input = r.encodeInput(raw, values), before = state;
+    state = runner.step(ps, before, input); // Refuses disallowed requests.
+    if (progress) continue;
+    const env = { ...ps, ...input, ...runner.queries(ps, before, input) };
+    const view = api.carriedView(machine, before, input, undefined, ps);
+    const holds = c => test(c, env, view, machine) === true;
+    for (const [name, c] of Object.entries(machine.step.flags ?? {}))
+      env['?' + name] = machine.bigint ? BigInt(holds(c)) : Number(holds(c));
+    seen.push(holds);
+  }
+  if (progress) return test(goal.from, ps, state, machine) === true && test(goal.to, ps, state, machine) === false;
+  // A k-step condition applies at the pre-state of each step in a complete window.
+  return pending.every(l => seen.some((_, i) => i + (l.steps ?? 1) <= seen.length &&
+    list(l.when).every((c, j) => seen[i + j](c))));
 }
 
 export function proofMatches(receipt, pin) {
@@ -33,36 +153,40 @@ export async function runProofs(pin, jobs) {
   const hold = reason => ({ status: 'HOLD', reason, telemetry: { runs: executions.length, executions } });
   try {
     const plan = JSON.parse(pin);
-    if (typeof pin !== 'string' || !Array.isArray(jobs) || !Array.isArray(plan?.proofs) ||
-        ![plan.operation, plan.contract, plan.revision].every(text)) return hold('Missing GDP obligations');
-    jobs = Array.from(jobs, ({ id, method, args }) => ({ id, method, args: [...args] }));
-    if (plan.engineering !== true || !jobs.length ||
-        jobs.length !== plan.proofs?.length || new Set(jobs.map(j => j.id)).size !== jobs.length)
-      return hold('Missing or duplicate GDP obligations');
+    if (JSON.stringify(plan) !== pin || !Array.isArray(jobs) || plan?.engineering !== true ||
+        !validProofs(plan.proofs) || jobs.length !== plan.proofs.length ||
+        ![plan.operation, plan.contract, plan.revision].every(hasText)) return hold('Invalid GDP plan');
+    jobs = Array.from(jobs, ({ id, method, args, witness }) => ({ id, method, args: [...args], witness }));
     // Resolve only when the trusted host requests a run, from its project.
     const cwd = process.cwd();
     const { createRequire } = await import('node:module');
     const { pathToFileURL } = await import('node:url');
     const project = createRequire(cwd + '/package.json');
     const pkg = project('gdp-wired/package.json');
-    if (pkg.name !== 'gdp-wired' || !text(pkg.version)) return hold('Unexpected GDP package');
-    const sdk = await import(pathToFileURL(project.resolve('gdp-wired')).href);
-    const seen = new Set();
+    if (pkg.name !== 'gdp-wired' || !hasText(pkg.version)) return hold('Unexpected GDP package');
+    const load = name => import(pathToFileURL(project.resolve(name)).href);
+    const sdk = await load('gdp-wired');
+    if (typeof sdk.auditRule !== 'function') return hold('GDP audit unavailable');
     for (const [i, job] of jobs.entries()) {
       const { id, method, args } = job;
       const spec = proofSpec(job);
-      if (typeof sdk[method] !== 'function' || seen.has(spec.statement) ||
-          JSON.stringify(spec) !== JSON.stringify(plan.proofs[i]))
+      if (typeof sdk[method] !== 'function' || JSON.stringify(spec) !== JSON.stringify(plan.proofs[i]))
         return hold('GDP subject, method or laws changed');
-      seen.add(spec.statement);
       const [rule, laws, steps] = args;
       const audit = method === 'proveDecision'
         ? sdk.auditRule(rule.steps?.rule ?? rule.rule, [], {
             stepLaws: [rule.steps?.law ?? { name: rule.name, when: rule.given, then: rule.then }],
           })
         : sdk.auditRule(rule, laws, { stepLaws: method === 'proveSteps' ? steps : [] });
-      if (audit.preUnsatisfiable || audit.assumeUnsatisfiable || audit.vacuousStepLaws.length)
+      if (audit.preUnsatisfiable !== false || audit.assumeUnsatisfiable !== false ||
+          !Array.isArray(audit.vacuousStepLaws) || audit.vacuousStepLaws.length)
         return hold('Unreachable GDP premise');
+      if (method === 'proveLeadsTo' || method === 'proveSteps') {
+        try {
+          if (!await reachesTrigger(sdk, load, job, plan.proofs[i].witness))
+            return hold('GDP trigger unconfirmed. Supply a legal witness.');
+        } catch { return hold('Cannot replay GDP witness. Check inputs, helpers and local SDK capabilities.'); }
+      }
       const run = { id: crypto.randomUUID(), proof: id, method, version: pkg.version, backend: 'unknown', outcome: 'failed' };
       executions.push(run);
       const v = sdk[method](...args);

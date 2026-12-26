@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { authorized, capture, checkAssignment, checkPiHost, liveChoices, outcome, REPLY_BODY_LIMIT } from '../skills/fabric-intent/pi/worker-policy.mjs';
+import { fixture, response, sdk as pi } from './worker-fixture.mjs';
 
 test('workers require an exact supported Pi version and a trusted main TUI', { tags: ['pi-profile'] }, () => {
   const root = { mode: 'tui', hasUI: true, isProjectTrusted: () => true };
@@ -157,6 +158,16 @@ test('a genuine dependency cannot be confused with a format diagnostic', () => {
 // Each bit represents a trusted observation at the final send/reply boundary. Host tests
 // separately establish what the observations mean and that refusal causes no outbound call.
 const proof = await import('gdp-wired').catch(e => { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; });
+const hostSkip = !proof ? 'HOLD: local GDP-wired required' : !pi && 'HOLD: local Pi SDK required';
+
+function replay(rule, params = {}) {
+  const vm = rule.interpreter();
+  let state = vm.init(params);
+  return input => {
+    state = vm.step(params, state, input);
+    return rule.decode(state);
+  };
+}
 
 // Model the SDK stop and the parser result separately. kept counts original body
 // units, not diagnostic text. split means the cut would divide a surrogate pair.
@@ -198,6 +209,22 @@ test('GDP: uncertain sends take precedence over reply diagnostics and clipping',
     if (defect === 'none') {
       assert(v.checked === true && v.proven === true && !v.assumes && !refuted);
       assert(auditRule(r, [], { stepLaws: steps }).clean);
+      // Replay completed replies through the proved model and the shipped parser.
+      const vm = r.interpreter();
+      for (const [prefix, body, split = 0] of [
+        ['READY_FOR_REVIEW', 'x'.repeat(4000)], ['READY_FOR_REVIEW', 'x'.repeat(4001)],
+        ['READY_FOR_REVIEW', 'x'.repeat(3999) + '😀', 1], ['QUESTION', 'why?'],
+        ['BLOCKED', 'waiting'], ['DONE', 'private'], ['READY_FOR_REVIEW', '\u200b'],
+      ]) {
+        const expected = r.decode(vm.step({}, vm.init({}), { stop: 1, nonempty: 1,
+          proposal: Number(prefix === 'READY_FOR_REVIEW'), parsed: Number(prefix !== 'DONE'),
+          content: Number(body !== '\u200b'), units: body.length, split }));
+        const actual = outcome(`${prefix}: ${body}`);
+        assert.equal(actual.status === 'READY_FOR_REVIEW', expected.ready);
+        assert.equal(actual.replyIssue === 'truncated', expected.clipped);
+        assert.equal(actual.replyIssue === 'invalid_format', expected.malformed);
+        if (!expected.malformed) assert.equal(actual.text, body.slice(0, expected.kept));
+      }
     } else assert(!v.proven && refuted, defect);
   }
 });
@@ -237,6 +264,21 @@ test('GDP: route diagnostics distinguish temporary loss, lost approval and disab
       assert(v.checked === true && v.proven === true && !v.assumes);
       assert(auditRule(r, [], { stepLaws: steps }).clean);
       assert.equal(first, -1);
+      // Feed the same outage, deselection, re-selection and fresh grant to liveChoices.
+      const { ctx, catalog } = setup(), original = ctx.scopedModels;
+      const vm = r.interpreter();
+      let state = vm.init({}), grant;
+      for (const step of trace) {
+        state = vm.step({}, state, step);
+        const expected = r.decode(state);
+        ctx.scopedModels = step.selected ? original : [{ model: ctx.modelRegistry.getAvailable()[1] }];
+        const routes = step.live ? catalog : () => [];
+        if (step.confirm) grant = capture(ctx, routes);
+        if (step.off) grant = undefined;
+        const choices = grant ? liveChoices(grant, ctx, routes) : [];
+        assert.equal(Boolean(grant?.choices.length), expected.retained);
+        assert.equal(Boolean(choices.length), expected.available);
+      }
     } else {
       assert(!v.proven, defect);
       assert.equal(first, defect === 'reselect' ? 4 : 1, defect);
@@ -245,8 +287,8 @@ test('GDP: route diagnostics distinguish temporary loss, lost approval and disab
 });
 
 test('GDP: trusted refresh, root-private receipts and recoverable follow-ups', {
-  tags: ['gdp-recovery'], skip: proof ? false : 'HOLD: local GDP-wired required',
-}, () => {
+  tags: ['gdp-recovery'], skip: hostSkip,
+}, async t => {
   const { rule, nat, bool, all, any, when, yes, proveSteps, auditRule } = proof;
   // A single grant and operation. Pi/transport tests establish the input observations.
   for (const defect of ['none', 'revive', 'drop', 'leak', 'dirty', 'erase']) {
@@ -271,6 +313,21 @@ test('GDP: trusted refresh, root-private receipts and recoverable follow-ups', {
     if (defect === 'none') {
       assert(v.checked === true && v.proven === true && !v.assumes);
       assert(auditRule(r, [], { stepLaws: steps }).clean);
+      const f = await fixture(t); await f.control('enable');
+      f.state.respond = () => { throw Error('lost reply'); };
+      await assert.rejects(f.ask({ operation: '7' }), /reconcile/);
+      await f.control('disable');
+      const step = replay(r);
+      for (const sameRoot of [1, 0]) {
+        if (!sameRoot) f.ctx.sessionManager = { getSessionId: () => 'other' };
+        await f.control('status');
+        const [receipt] = JSON.parse(f.notices.at(-1)).reconciliation;
+        const expected = step({ sameRoot, exact: 1, original: 1, registered: 1, live: 0, sent: 1,
+          failed: 1, waiting: 0, clean: 0, op: 7, code: 1 });
+        assert.equal(!!receipt, expected.visible);
+        assert.equal(Number(receipt?.operation ?? 0), expected.operation);
+        assert.equal(Number(receipt?.code === 'transport'), expected.reason);
+      }
     } else {
       // Replay explicit legal traces: a failed induction step alone is not evidence of reachability.
       const clean = { sameRoot: 1, exact: 1, original: 0, registered: 1, live: 1, sent: 0,
@@ -287,8 +344,8 @@ test('GDP: trusted refresh, root-private receipts and recoverable follow-ups', {
 
 test('GDP: proper subset, cancellation on observation and operation identity', {
   tags: ['gdp-scope'],
-  skip: proof ? false : 'HOLD: local GDP-wired required',
-}, () => {
+  skip: hostSkip,
+}, async t => {
   const { rule, bool, nat, all, any, when, yes, proveSteps, auditRule } = proof;
   // One worker at a check boundary. Chosen and omitted partition the distinct live Pi keys.
   for (const defect of ['none', 'full', 'late', 'identity']) {
@@ -313,14 +370,32 @@ test('GDP: proper subset, cancellation on observation and operation identity', {
     if (defect === 'none') {
       assert(v.proven === true && v.checked === true && !v.assumes);
       assert.equal(auditRule(r, [], { stepLaws: steps }).clean, true);
+      const f = await fixture(t); await f.control('enable');
+      const step = replay(r), selected = f.ctx.scopedModels;
+      const start = { chosen: 2, omitted: f.ctx.modelRegistry.getAvailable().length - 2, member: 1,
+        approved: 1, start: 1, finish: 0, operation: 9 };
+      let running, aborted;
+      f.state.respond = async request => {
+        [running] = (await f.status()).workers;
+        f.ctx.scopedModels = selected.slice(1);
+        f.host.revalidate({}, f.ctx);
+        aborted = request.signal.aborted;
+        return response(f.sent[0].body, f.state.answer);
+      };
+      await assert.rejects(f.ask({ operation: String(start.operation) }), /scope_lost/);
+      assert.equal(running.status === 'RUNNING', step(start).running);
+      const lost = step({ ...start, start: 0, chosen: 1, omitted: start.omitted + 1, member: 0 });
+      assert.equal(aborted, lost.stopped);
+      await f.control('status');
+      assert.equal(Number(JSON.parse(f.notices.at(-1)).reconciliation[0].operation), lost.current);
     } else assert(!v.proven && v.run?.trace.length, `No reachable counterexample for ${defect}`);
   }
 });
 
 test('GDP: activation, cancellation, sticky revocation, exact wire identity and reply freshness', {
   tags: ['gdp-send'],
-  skip: proof ? false : 'HOLD: local GDP-wired required',
-}, () => {
+  skip: hostSkip,
+}, async t => {
   const { rule, bool, nat, all, any, proveSteps, auditRule } = proof;
   for (const defect of ['none', 'scope', 'generation', 'route', 'stop', 'withdraw']) {
     const r = rule(`worker_${defect}`).params({ root: nat, epoch: nat, revision: nat, provider: nat, id: nat, effort: nat })
@@ -359,6 +434,36 @@ test('GDP: activation, cancellation, sticky revocation, exact wire identity and 
     if (defect === 'none') {
       assert(result.proven === true && result.checked === true && !result.assumes);
       assert.equal(auditRule(r, laws, { stepLaws: steps }).clean, true);
+      const params = { root: 1, epoch: 1, revision: 1, provider: 1, id: 1, effort: 1 };
+      const start = { caller: 1, generation: 1, rev: 1, destination: 1, model: 1, level: 1, consent: 1,
+        member: 1, live: 1, available: 1, policy: 1, registered: 1, stop: 0, ack: 0, send: 1, reply: 0 };
+      for (const change of [{}, { generation: 0 }, { model: 2 }, { level: 2 }, { registered: 0 }]) {
+        const f = await fixture(t); await f.control('enable job deepseek/deepseek-flash max');
+        const x = { ...start, ...change }, step = replay(r, params);
+        // Withdraw only after dispatch so the reply races the end of the grant.
+        const dispatched = step({ ...x, registered: 1 });
+        const args = await f.args();
+        if (!x.generation) await f.control('refresh');
+        if (x.model !== params.id) args.model = 'deepseek/other';
+        if (x.level !== params.effort) args.thinking = 'low';
+        if (!x.registered) f.state.respond = () => {
+          void f.host.revoke();
+          return response(f.sent[0].body, f.state.answer);
+        };
+        const final = step({ ...x, send: 0, reply: 1 });
+        const turn = f.invoke('assign', args);
+        if (final.delivered) assert.equal((await turn).status, 'READY_FOR_REVIEW');
+        else await assert.rejects(turn, /Stale|authorized|reconcile/);
+        assert.equal(f.sent.length, Number(dispatched.sent));
+        if (dispatched.sent) {
+          const [{ request, body }] = f.sent;
+          assert.equal(request.url, 'https://api.deepseek.com/chat/completions');
+          assert.equal(body.model, 'deepseek-flash');
+          assert.equal(body.reasoning_effort, 'max');
+        }
+        await f.control('status');
+        assert.equal(Boolean(JSON.parse(f.notices.at(-1)).reconciliation.length), final.quarantine);
+      }
     } else {
       assert(!result.proven && result.run?.trace.length, `Expected a reachable counterexample for ${defect}`);
     }
@@ -413,6 +518,22 @@ test('GDP: single-writer conversation, task isolation, questions and superseded 
     if (defect === 'none') {
       assert(result.proven === true && result.checked === true && !result.assumes);
       assert.equal(auditRule(r, laws, { stepLaws: steps }).clean, true);
+      const step = replay(r, { boundary: 1 });
+      const first = { assign: 1, promptText: 1, answer: 0, blocked: 0, permitted: 1, cancel: 0,
+        job: 1, data: 1, previous: 0, nextRun: 1 };
+      step(first);
+      const follow = { ...first, previous: 1, nextRun: 2 };
+      const blocked = step({ ...follow, assign: 0, answer: 1, blocked: 1 });
+      const route = { model: 'red/a', thinking: 'high' };
+      const slot = { ...route, boundary: '1', last: { run: '1', task: '1', status: outcome('QUESTION: Why?').status } };
+      assert.equal(slot.last.status === 'QUESTION', blocked.waiting);
+      for (const change of [{ job: 2 }, { previous: 0 }, { data: 2 }, { promptText: 0 }, {}]) {
+        const x = { ...follow, ...change };
+        const assign = () => checkAssignment({ ...route, worker: 'a', boundary: String(x.data), operation: 'op',
+          revision: 'r', task: String(x.job), prompt: x.promptText ? 'reply' : ' ', replyTo: String(x.previous) }, slot);
+        if (step(x).running) assert.doesNotThrow(assign);
+        else assert.throws(assign);
+      }
     } else {
       assert(!result.proven && result.run?.trace.length, `Expected a reachable slot counterexample for ${defect}`);
     }

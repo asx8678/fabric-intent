@@ -1,49 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import improve from '../skills/fabric-intent/pi/improve.ts';
-
-const text = text => ({ type: 'text', text });
-function fixture() {
-  const events = {}, commands = {}, requests = [], status = [], editor = [], notices = [];
-  const state = { active: ['fabric_exec'], messages: [], draft: '', aborts: 0, busy: false,
-    description: 'TypeScript function body. Top-level await and return are supported.',
-    placement: { version: 1, mode: 'full-code', tools: {} } };
-  const ctx = {
-    isIdle: () => !state.busy, hasPendingMessages: () => false, mode: 'tui', hasUI: true, model: { id: 'main' },
-    waitForIdle: () => state.done.promise, abort() { state.aborts++; },
-    sessionManager: { getSessionId: () => 'root', getLeafEntry: () => state.leaf,
-      buildSessionProjection: () => ({ messages: state.messages }) },
-    ui: { notify: message => notices.push(message), setStatus: (key, value) => { assert.equal(key, 'intent-improve'); status.push(value); },
-      getEditorText: () => state.draft, setEditorText: value => editor.push(value) },
-  };
-  const emit = (name, event = {}) => events[name]?.(event, ctx);
-  improve({ registerCommand: (name, command) => { commands[name] = command.handler; },
-    on: (name, handler) => { events[name] = handler; }, getActiveTools: () => state.active,
-    getAllTools: () => [{ name: 'fabric_exec', parameters: { properties: { code: { description: state.description } } } }],
-    events: { emit(channel, { tools, reply }) {
-      assert.equal(channel, 'pi-fabric:tool-placement:v1');
-      assert.deepEqual(tools, []);
-      if (state.placement) reply(state.placement);
-    } },
-    sendMessage(message, options) {
-      assert.deepEqual(options, { triggerTurn: true });
-      requests.push(message); state.busy = true; state.done = Promise.withResolvers();
-      emit('before_agent_start', { messageType: 'custom', message });
-      emit('message_start', { message: { role: 'custom', ...message } });
-    } });
-  const start = (args = 'Test') => commands['intent-improve'](args, ctx);
-  const cancel = () => commands['intent-improve-cancel']('', ctx);
-  function answer(value, stopReason = 'stop') {
-    const message = { role: 'assistant', content: [text(value)], stopReason };
-    emit('message_start', { message });
-    state.leaf = { id: 'final', type: 'message', message };
-    emit('turn_end', { messageEntryId: 'final', outcome: 'completed', message });
-  }
-  function settle(aborted = false) {
-    state.busy = false; emit('agent_settled', { aborted }); state.done.resolve();
-  }
-  return { start, cancel, answer, settle, emit, ctx, state, requests, status, editor, notices };
-}
+import { text, fixture } from './improve-fixture.mjs';
 
 test('explicit prompt stays data; copy once after settlement above newly typed text', { tags: ['improve'] }, async () => {
   const f = fixture();
@@ -69,9 +26,10 @@ test('a sufficient prompt round-trips verbatim; the guide asks for evidence, not
     assert.equal(display, false);
     assert(content.endsWith(JSON.stringify(original)));
     assert.match(content, /language, voice, scope/);
-    assert.match(content, /independent success checks/);
-    assert.match(content, /don't invent filenames/);
-    assert.match(content, /30-second ceiling/);
+    assert.match(content, /independent check/);
+    assert.match(content, /Never invent files/);
+    assert.match(content, /30 seconds per lookup/);
+    assert.doesNotMatch(content, /## Handoff|outer fence/);
     assert.match(content, /No other tools or programs/);
     f.answer(original); f.settle(); await running;
     assert.deepEqual(f.editor, [original]);
@@ -89,13 +47,44 @@ test('current-request mode uses the active branch including corrections, not unr
   assert.deepEqual(f.editor, ['Audit March. No edits.']);
 });
 
-test('no model turn from a busy, noninteractive, queued or missing-Fabric request', async () => {
+test('no model turn from a busy, noninteractive, queued or model-free request', async () => {
   for (const change of [{ mode: 'rpc' }, { mode: 'print' }, { mode: 'json' }, { hasUI: false }, { model: undefined },
-    { isIdle: () => false }, { hasPendingMessages: () => true }, {}]) {
+    { isIdle: () => false }, { hasPendingMessages: () => true }]) {
     const f = fixture(); Object.assign(f.ctx, change);
-    if (!Object.keys(change).length) f.state.active = ['bash'];
     await f.start(); assert.deepEqual(f.requests, []); assert.deepEqual(f.status, []);
   }
+});
+
+test('the typo guard applies only to interactive TUI commands', () => {
+  const f = fixture();
+  const input = text => f.emit('input', { text, source: 'interactive' });
+  for (const text of ['/intent-improve\nAudit', '/intent-improve\r\nAudit', '/intent-improve\tAudit',
+    '/intent-improve\u00a0Audit', '/intent-improve-cancel\nAudit']) {
+    assert.deepEqual(input(text), { action: 'handled' });
+    assert.match(f.notices.at(-1), /space after the command/);
+    for (const source of ['extension', 'rpc']) assert.equal(f.emit('input', { source, text }), undefined);
+  }
+  for (const text of ['Explain /intent-improve\nAudit', '/intent-improvement\nAudit', 'April instead.'])
+    assert.equal(input(text), undefined);
+  f.ctx.ui.notify = () => { throw Error('UI unavailable'); };
+  assert.equal(input('/intent-improve\nAudit').action, 'handled');
+  f.ctx.mode = 'print';
+  assert.equal(input('/intent-improve\nAudit'), undefined);
+  assert.deepEqual(f.requests, []);
+});
+
+test('without Fabric the editor rewrites wording with all tools blocked for that turn only', async () => {
+  const f = fixture();
+  f.state.active = ['read', 'bash'];
+  const running = f.start('Audit March. No edits.');
+  assert.match(f.notices[0], /Wording only/);
+  assert.match(f.requests[0].content, /Do not call any tools/);
+  const input = { code: 'return await pi.ls(π.path)', payloads: { path: '.' } };
+  for (const toolName of ['read', 'bash', 'fabric_exec'])
+    assert.equal(f.emit('tool_call', { toolName, input, toolCallId: 't' }).block, true);
+  f.answer('Audit March. No edits.'); f.settle(); await running;
+  assert.deepEqual(f.editor, ['Audit March. No edits.']);
+  assert.equal(f.emit('tool_call', { toolName: 'read', input, toolCallId: 'r' }), undefined);
 });
 
 test('only the owning session can still cancel a discarded rewrite, once', { tags: ['improve-cancel'] }, async () => {
@@ -206,6 +195,8 @@ test('progress uses actual bounded reads and streaming events, rejects shell, wo
     assert.equal(call('fabric_exec', input).block, true);
   }
   assert.equal(call('bash', {}).block, true);
+  for (const timeout_ms of [NaN, Infinity, -1, 0, null, 'bad', 1.5])
+    assert(call('fabric_exec', { code: read, payloads, timeout_ms }).block);
   const x = { code: read, payloads }, y = { ...x, timeout_ms: 123 };
   assert.equal(call('fabric_exec', x), undefined); assert.equal(x.timeout_ms, 30000);
   assert.equal(call('fabric_exec', y, 'b'), undefined); assert.equal(y.timeout_ms, 123);

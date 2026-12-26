@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { createAgentSession, createExtensionRuntime, ModelRuntime, SessionManager, SettingsManager } from '@earendil-works/pi-coding-agent';
 import { InMemoryCredentialStore } from '@earendil-works/pi-ai/compat';
-import { hasText } from './decision.mjs';
+import { hasText } from './text.mjs';
 import { keyOf, outcome, REPLY_BODY_LIMIT, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
 import { sender } from './worker-transport.mjs';
 

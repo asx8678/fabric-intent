@@ -1,9 +1,6 @@
-import { proofMatches } from './gdp.mjs';
+import { hasText } from './text.mjs';
+import { proofMatches, validProofs } from './gdp.mjs';
 export { proofSpec, runProofs } from './gdp.mjs';
-
-function hasText(x) {
-  return typeof x === "string" && /[^\s\p{Cc}\p{Cf}]/u.test(x);
-}
 
 function isThenable(x) {
   return x !== null && (typeof x === "object" || typeof x === "function") && typeof x.then === "function";
@@ -22,7 +19,7 @@ function indexChecks(c) {
       !["local", "shared"].includes(c.mode) || !denseTexts(c.requirements) ||
       !Array.isArray(c.checks)) return null;
   if (c.engineering !== undefined && typeof c.engineering !== "boolean") return null;
-  if (c.engineering ? !Array.isArray(c.proofs) || !c.proofs.length : c.proofs !== undefined) return null;
+  if (c.engineering ? !validProofs(c.proofs) : c.proofs !== undefined) return null;
   const required = new Set(c.requirements), covered = new Set(), checks = new Map();
   if (required.size !== c.requirements.length) return null;
   for (let i = 0; i < c.checks.length; i++) {
@@ -30,7 +27,8 @@ function indexChecks(c) {
     const check = c.checks[i];
     if (!hasText(check?.rid) || !required.has(check.rid) ||
         ![check.id, check.source, check.expected].every(hasText) ||
-        check.source.trim().toLowerCase() === "gdp-wired" || checks.has(check.id)) return null;
+        check.source.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') === 'gdpwired' ||
+        checks.has(check.id)) return null;
     covered.add(check.rid);
     checks.set(check.id, check);
   }
@@ -90,7 +88,7 @@ async function guarded(pin, io) {
   if (typeof pin !== "string") return hold("invalid pin");
   try { c = JSON.parse(pin); } catch { return hold("invalid pin"); }
   const checks = indexChecks(c);
-  if (!checks) return hold("invalid pin");
+  if (!checks || (c.engineering && JSON.stringify(c) !== pin)) return hold("invalid pin");
   if (io?.engineering === true && !c.engineering) return hold("engineering proof required");
   const shared = c.mode === "shared";
   if (shared && !/^[a-zA-Z0-9_-]+$/.test(c.operation)) return hold("coordination");

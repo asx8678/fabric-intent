@@ -4,86 +4,31 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
+import { sdk, deep, neon, root, response, fixture } from './worker-fixture.mjs';
 
-const sdk = await import('@earendil-works/pi-coding-agent').catch(e => {
-  if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e;
-});
 const integration = (name, fn) => test(name, { tags: ['pi-sdk'], skip: sdk ? false : 'HOLD: local Pi SDK required' }, fn);
-const deep = 'deepseek/deepseek-flash', neon = 'google-ai-ultra/gemini-4-neon';
-
-async function root(t) {
-  const { InMemoryCredentialStore } = await import('@earendil-works/pi-ai/compat');
-  const credentials = new InMemoryCredentialStore();
-  await credentials.modify('deepseek', async () => ({ type: 'api_key', key: 'synthetic' }));
-  await credentials.modify('google-ai-ultra', async () => ({ type: 'oauth', access: 'synthetic', refresh: 'unused', expires: Date.now() + 86_400_000 }));
-  const runtime = await sdk.ModelRuntime.create({ credentials, modelsPath: null, allowModelNetwork: false });
-  t.after(() => runtime.dispose());
-  const registry = new sdk.ModelRegistry(runtime);
-  const model = key => registry.find(...key.split('/'));
-  return { runtime, registry, model };
-}
-
-function response(body, answer, tokens = 250, finishReason = 'stop') {
-  const google = body.model === 'gemini-4-neon';
-  const events = google ? [
-    { event_type: 'step.start', index: 0, step: { type: 'model_output' } },
-    { event_type: 'step.delta', index: 0, delta: { type: 'text', text: answer } },
-    { event_type: 'step.stop', index: 0 },
-    { event_type: 'interaction.completed', interaction: { status: 'completed', id: 'ok', model: body.responseModel } },
-  ] : [{ id: 'fixture', model: body.model, object: 'chat.completion.chunk', created: 1,
-    choices: [{ index: 0, delta: { role: 'assistant', content: answer }, finish_reason: finishReason }],
-    usage: { prompt_tokens: tokens, completion_tokens: 8, total_tokens: tokens + 8 } }, '[DONE]'];
-  return new Response(events.map(d => `data: ${typeof d === 'string' ? d : JSON.stringify(d)}\n\n`).join(''),
-    { status: 200, headers: { 'content-type': 'text/event-stream' } });
-}
-
-async function fixture(t) {
-  const { createWorkerHost } = await import('../skills/fabric-intent/pi/worker-host.mjs');
-  const { runtime, registry, model } = await root(t);
-  const sent = [], notices = [], participants = new Map(), settled = [];
-  const ctx = {
-    mode: 'tui', hasUI: true, cwd: '/fixture', sessionManager: { getSessionId: () => 'session' },
-    model: model(neon), modelRegistry: registry, scopedModels: [{ model: model(deep) }, { model: model(neon), thinkingLevel: 'xhigh' }],
-    ui: { confirm: async () => true, notify: text => notices.push(text) },
-  };
-  const state = { answer: 'READY_FOR_REVIEW: OK', tokens: 200, profile: 'trusted' };
-  const host = createWorkerHost({ profile: () => state.profile, send: async request => {
-    sent.push({ request, body: await request.json() });
-    if (state.respond) return state.respond(request);
-    return response(sent.at(-1).body, state.answer, state.tokens);
-  } });
-  t.after(() => host.revoke());
-  const control = command => host.command(command, ctx);
-  function call() {
-    const parentToolCallId = randomUUID();
-    host.begin({ toolName: 'fabric_exec', toolCallId: parentToolCallId }, ctx);
-    return { parentToolCallId, extensionContext: ctx, signal: new AbortController().signal, participants: {
-      register(spec) {
-        participants.set(spec.id, spec);
-        return { update() {}, settle(result) { settled.push(result); }, dispose() { participants.delete(spec.id); } };
-      },
-    } };
-  }
-  const invoke = async (name, args = {}, c = call()) => {
-    try { return await host.provider.invoke(name, host.provider.prepareArguments(name, args, c), c); }
-    finally { await host.provider.invocationEnded(c.parentToolCallId); }
-  };
-  const status = () => invoke('workers');
-  const args = async options => ({ worker: 'alpha', boundary: 'fixture', task: 'job', revision: 'r1', operation: randomUUID(),
-    grant: (await status()).grant, model: deep, thinking: 'max', prompt: 'first marker', ...options });
-  const ask = async options => invoke('assign', await args(options));
-  return { ctx, sent, notices, state, participants, settled, runtime, model, host, control, invoke, call, status, args, ask };
-}
+const disabledStatus = { enabled: false, availability: 'disabled' };
 
 integration('off, refused consent, regrant, fork, detached calls and stale owner fail closed', async t => {
   const f = await fixture(t);
-  const old = f.call();
-  await assert.rejects(f.status());
+  const ended = f.call(), aborted = f.call();
+  await f.host.provider.invocationEnded(ended.parentToolCallId);
+  await assert.rejects(f.invoke('workers', {}, ended));
+  aborted.signal = AbortSignal.abort();
+  await assert.rejects(f.invoke('workers', {}, aborted));
+  const cancelled = f.call();
+  f.host.invalidateBriefs();
+  await assert.rejects(f.invoke('workers', {}, cancelled));
+  assert.deepEqual(await f.status(), disabledStatus);
+  await assert.rejects(f.ask());
   f.ctx.ui.confirm = async () => false;
   await f.control('enable');
-  await assert.rejects(f.status());
+  assert.deepEqual(await f.status(), disabledStatus);
+  const old = f.call(), pending = f.call();
+  const prepared = f.host.provider.prepareArguments('workers', {}, pending);
   f.ctx.ui.confirm = async () => true;
   await f.control('enable');
+  await assert.rejects(f.host.provider.invoke('workers', prepared, pending));
   const queued = f.call(), request = await f.args();
   await assert.rejects(f.invoke('assign', request, old));
   await f.control('refresh');
@@ -95,7 +40,7 @@ integration('off, refused consent, regrant, fork, detached calls and stale owner
   f.ctx.sessionManager = { getSessionId: () => 'fork' };
   await assert.rejects(f.status());
   await f.control('refresh');
-  await assert.rejects(f.status());
+  assert.deepEqual(await f.status(), disabledStatus);
   assert.equal(f.sent.length, 0);
 });
 
@@ -127,7 +72,7 @@ integration('grant ∩ live scope ∩ availability; no expansion, pin drift, ali
   const f = await fixture(t);
   const [d, g] = f.ctx.scopedModels;
   f.ctx.scopedModels = [];
-  await f.control('enable'); await assert.rejects(f.status());
+  await f.control('enable'); assert.deepEqual(await f.status(), disabledStatus);
   f.ctx.scopedModels = [d]; await f.control('enable');
   f.ctx.scopedModels = [d, g];
   for (const model of [neon, 'deepseek-flash', 'deepseek/deepseek-v4-pro', 'other/deepseek-flash']) await assert.rejects(f.ask({ model }));
@@ -187,7 +132,7 @@ integration('availability tracks every route transition without granting or rest
   await f.control('disable');
   await f.control('status');
   assert.deepEqual(JSON.parse(f.notices.at(-1)), { enabled: false, availability: 'disabled', reconciliation: [] });
-  await assert.rejects(f.status());
+  assert.deepEqual(await f.status(), disabledStatus);
 });
 
 integration('real Pi histories: question, resumption, independent review, no silent model switches or duplicate sends', async t => {
@@ -231,7 +176,7 @@ integration('real Pi histories: question, resumption, independent review, no sil
 integration('only a confirmed task, model and effort survives refresh; disclosures cannot cross histories', async t => {
   const f = await fixture(t);
   f.ctx.ui.confirm = async () => 'yes';
-  await f.control('enable'); await assert.rejects(f.status());
+  await f.control('enable'); assert.deepEqual(await f.status(), disabledStatus);
   f.ctx.ui.confirm = async () => true;
   await f.control(`enable job ${deep} max`);
   for (const action of ['status', 'refresh']) {
@@ -507,9 +452,10 @@ test('native summaries require live authorization and matching response identity
     // The synthetic summary retains the old zone but loses the order and the two outputs.
     f.state.answer = 'READY_FOR_REVIEW: Earlier cutoff: America/New_York.';
     f.state.tokens = f.model(deep).contextWindow - 100;
-    if (mode === 'mismatch') f.state.respond = () => n === 1
+    f.state.respond = () => n === 1
       ? response(f.sent.at(-1).body, f.state.answer, f.state.tokens)
-      : response({ model: 'unexpected-model' }, 'PRIVATE summary');
+      : response(mode === 'mismatch' ? { model: 'unexpected-model' } : f.sent.at(-1).body,
+        mode === 'mismatch' ? 'PRIVATE summary' : f.state.answer, 137);
     const second = f.ask({ replyTo: first.run, prompt: 'latest '.repeat(4000) });
     if (mode === 'mismatch') {
       await assert.rejects(second, /model_mismatch.*reconcile/);
@@ -527,6 +473,9 @@ test('native summaries require live authorization and matching response identity
     if (completed) {
       assert.match(JSON.stringify(f.sent.at(-1).body), /conversation to summarize/);
       assert.deepEqual(completed.requests.map(r => r.phase), ['primary', 'summary']);
+      // usage is the primary reply only. The synthetic 137 + 8 summary is a separate call.
+      assert.equal(completed.usage.input + completed.usage.output, f.state.tokens + 8);
+      delete f.state.respond;
       f.state.tokens = 100;
       const next = await f.ask({ task: 'next', replyTo: completed.run, revision: 'march-r2', prompt: 'Recheck.' });
       assert.equal(next.status, 'READY_FOR_REVIEW');
@@ -839,7 +788,7 @@ integration('reconciliation survives loss of authority in the same root only', a
       code: 'revoked', requests: [{ phase: 'primary' }] });
     assert(!JSON.stringify(info).includes(live.grant)); assert(!JSON.stringify(info).includes('PRIVATE'));
     f.ctx.scopedModels = scope;
-    if (!info.enabled) { await assert.rejects(f.status()); await f.control('enable'); }
+    if (!info.enabled) { assert.deepEqual(await f.status(), disabledStatus); await f.control('enable'); }
     assert.deepEqual((await f.status()).reconciliation, info.reconciliation);
     await assert.rejects(f.ask({ operation }), /duplicate/);
     assert.equal(f.sent.length, 1);
@@ -925,7 +874,11 @@ integration('the checkout loads prompt instructions and the draft command withou
   assert(source.includes('](references/prompts.md)'));
   const guide = readFileSync(resolve(skills[0].baseDir, 'references/prompts.md'), 'utf8');
   assert.match(guide, /^## Improve a prompt$/m);
-  assert.match(guide, /^## Handoff /m);
+  assert.doesNotMatch(guide, /Handoff to another/);
+  for (const name of ['handoff', 'workers', 'verification', 'gdp-wired', 'fabric']) {
+    assert(source.includes(`](references/${name}.md)`));
+    assert.match(readFileSync(resolve(skills[0].baseDir, 'references', name + '.md'), 'utf8'), /^# /);
+  }
 });
 
 integration('Pi loads the explicit extension through its public CLI loader', async () => {
@@ -947,7 +900,7 @@ integration('Pi loads the explicit extension through its public CLI loader', asy
 });
 
 // Opt in explicitly. Run with isolated HOME/cwd, a disposable agent directory, and
-// node --permission without network access. See references/workers.md.
+// node --permission without network access. See docs/workers.md.
 test('installed Pi runs /intent-improve on Main, reads through Fabric, and returns one editable prompt', {
   tags: ['pi-improve'], skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: needs isolated offline Pi', timeout: 30000,
 }, async t => {
@@ -994,7 +947,14 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
     stream.push({ type: 'done', reason: message.stopReason, message });
     return stream;
   };
-  await session.prompt('/intent-improve Audit March. No edits.');
+  // A non-space separator falls through Pi's command parser. Keep that input out of chat.
+  for (const separator of ['\n', '\t']) {
+    await session.prompt(`/intent-improve${separator}Audit March. No edits.`);
+    assert.match(notices.at(-1), /space after the command/);
+    assert.equal(requests.length, 0);
+    assert.equal(writes.length, 0);
+  }
+  await session.prompt('/intent-improve \nAudit March. No edits.');
   assert.deepEqual(errors, []);
   assert.equal(requests.length, 3, notices.join('; '));
   assert(requests.every(r => r.selected === 'deepseek-flash'));
@@ -1002,7 +962,7 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
   assert.match(first, /Audit March\. No edits\./);
   const results = session.messages.filter(m => m.role === 'toolResult');
   assert.equal(results.length, 2);
-  assert.match(JSON.stringify(results[0].content), /Deepen the work/);
+  assert.match(JSON.stringify(results[0].content), /name: fabric-intent/);
   assert.match(JSON.stringify(results[1].content), /SKILL\.md/);
   assert(results.every(m => !m.isError));
   assert.deepEqual(writes, [`${prompt}\n\n  my draft\n`], notices.join('; '));
@@ -1052,6 +1012,10 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
   }
   session.agent.streamFunction = respond;
   await session.prompt('/intent-improve A fresh request.');
+  assert.equal(writes.length, 4);
+  const literal = '/intent-improve\nA literal string.';
+  await session.sendUserMessage(literal, { expandPromptTemplates: false });
+  assert.match(JSON.stringify(requests.at(-1).messages), /A literal string\./);
   assert.equal(writes.length, 4);
   assert.deepEqual(errors, []);
 });
@@ -1108,12 +1072,16 @@ test('installed Fabric guards worker scope and stale reviews during Main compact
     getEditorText: () => editor, setEditorText: text => { editor = text; } };
   await session.bindExtensions({ mode: 'tui', uiContext, onError: e => errors.push(e.error) });
   assert.deepEqual(errors, []);
-  const preamble = async () => (await runner.emitBeforeAgentStart(
-    { messageType: 'user', prompt: 'fixture' }, { cwd, forceSystemPrompt: 'base' }
-  )).systemPromptOptions.forceSystemPrompt;
-  assert.doesNotMatch(await preamble(), /intent\.workers/);
+  const preamble = async () => {
+    const { systemPromptOptions } = await runner.emitBeforeAgentStart(
+      { messageType: 'user', prompt: 'fixture' }, { cwd, selectedTools: ['fabric_exec'] });
+    assert.equal(systemPromptOptions.forceSystemPrompt, undefined);
+    return systemPromptOptions.sections;
+  };
+  const original = await preamble();
   await session.prompt('/intent-workers enable');
   assert.match(notices.at(-1) ?? '', /workers enabled/);
+  assert.deepEqual(await preamble(), original);
   await session.prompt('/intent-workers status');
   const beforeDraft = JSON.parse(notices.at(-1));
   assert.deepEqual(beforeDraft.limits, { promptUtf16: 32000, maxGenerationTokens: 4096, replyBodyUtf16: 4000 });
@@ -1134,8 +1102,8 @@ test('installed Fabric guards worker scope and stale reviews during Main compact
   assert(fabric, `Found ${session.getActiveToolNames()}`);
   async function execute(key, background = false, query, correct = false) {
     const id = randomUUID();
-    const input = { background, code: query ?? `const v = await tools.call({ ref: 'intent.workers', args: {} }) as any;
-      return await tools.call({ ref: 'intent.assign', args: { grant:v.grant, model:'${key}', thinking:'max',
+    const input = { background, code: query ?? `const v = await fabric.tools.call({ ref: 'intent.workers', args: {} }) as any;
+      return await fabric.tools.call({ ref: 'intent.assign', args: { grant:v.grant, model:'${key}', thinking:'max',
         worker:'${id}', boundary:'fixture', task:'t', operation:'${id}', revision:'r', prompt:'synthetic' } });` };
     const check = await runner.emitToolCall({ type: 'tool_call', toolName: 'fabric_exec', toolCallId: id, input });
     assert(!check?.block);
@@ -1168,7 +1136,7 @@ test('installed Fabric guards worker scope and stale reviews during Main compact
   assert.match(await active, /reconcile/i);
   await session.prompt('/intent-workers status');
   assert.equal(JSON.parse(notices.at(-1)).availability, 'reapproval_required');
-  assert.match(await preamble(), /grant exists but may have no eligible routes.*intent\.workers.*intent\.assign/);
+  assert.deepEqual(await preamble(), original);
   const rejected = await execute(deep).catch(e => e.message);
   assert.match(rejected, /no longer authorized/i);
   assert.equal(sent.length, 3);
@@ -1191,10 +1159,13 @@ test('installed Fabric guards worker scope and stale reviews during Main compact
   const disabled = JSON.parse(notices.at(-1));
   assert.equal(disabled.enabled, false);
   assert.equal(disabled.availability, 'disabled');
-  assert.doesNotMatch(await preamble(), /intent\.workers/);
+  assert.deepEqual(await preamble(), original);
   assert.deepEqual(disabled.reconciliation.map(row => row.code), ['cancelled', 'scope_lost', 'rate_limit']);
   assert.equal(disabled.reconciliation.at(-1).requests[0].requestId, 'pi-trace-4');
   assert.doesNotMatch(JSON.stringify(disabled), /PRIVATE|synthetic/);
+  const off = await execute(deep, false, "return await fabric.tools.call({ ref:'intent.workers', args:{} })");
+  assert.match(off, /disabled/);
+  assert.doesNotMatch(off, /pi-trace|reconciliation|grant|requests/);
   await session.prompt('/intent-workers enable');
   assert.match(notices.at(-1), /workers enabled/);
   // A real Pi compaction with a final hook holding it open. The TUI stores a

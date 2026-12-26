@@ -1,5 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { hasText } from './decision.mjs';
+import { hasText } from './text.mjs';
 
 // Both commands use the same final checks. Never search for an earlier answer.
 export function copyReply(ctx: ExtensionContext, expectedId?: string) {
