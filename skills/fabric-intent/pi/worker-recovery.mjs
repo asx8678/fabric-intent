@@ -23,6 +23,29 @@ export function accounting(turn) {
 
 const approved = (grant, model) => grant.choices.some(c => c.key === model);
 
+export const superseded = Object.freeze({ status: 'BLOCKED', stale: true, replyIssue: 'superseded',
+  text: 'Review no longer current. Recheck the input and worker scope before continuing.' });
+
+// Pi may await tool_result hooks after the provider returns. Keep the accounting
+// receipt, but never cache a successful check across that delivery boundary.
+export function assignmentResult(row, current) {
+  let withdrawn = false;
+  function read() {
+    if (!withdrawn && !current()) withdrawn = true;
+    return withdrawn ? superseded : row;
+  }
+  const result = {
+    ...row,
+    get status() { return read().status; },
+    get replyIssue() { return read().replyIssue; },
+    get stale() { return read().stale; },
+    get text() { return read().text; },
+  };
+  // One live check per JSON snapshot, not one per field. Never reuse that
+  // snapshot for a later read, even if a tool_result hook serialized it first.
+  return Object.defineProperty(result, 'toJSON', { value: () => ({ ...row, ...read() }) });
+}
+
 // Main retains stop and retirement handles after deselection, never provider receipts.
 export function workerStatus(worker, slot, human, grant) {
   const { model, boundary, thinking, active, last } = slot;
@@ -31,6 +54,20 @@ export function workerStatus(worker, slot, human, grant) {
     : human || approved(grant, model) ? structuredClone(last) : { status };
   return { worker, boundary, model, thinking, ...(slot.role && { role: slot.role }), run, operation, ...receipt,
     ...(slot.uncertain ? { status: 'RECONCILE' } : {}) };
+}
+
+// Focus is a projection, not retirement. Filter before cloning receipts. Keep
+// current or explicitly requested names, all running jobs and diagnostics.
+export function statusRows(grant, human, focus) {
+  const names = focus && new Set(focus);
+  const rows = [];
+  for (const [worker, slot] of grant.pool) {
+    const last = slot.last;
+    if (names && !names.has(worker) && !slot.active && !slot.uncertain && !slot.retiring &&
+        last?.inputId && last.inputId !== grant.inputId && last.status === 'READY_FOR_REVIEW') continue;
+    rows.push(workerStatus(worker, slot, human, grant));
+  }
+  return rows;
 }
 
 // Operation IDs stay spent after timeout or revocation. Each grant receives a

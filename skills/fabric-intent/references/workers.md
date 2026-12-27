@@ -29,7 +29,7 @@ Require `roleProfile` and match the exact `roles` and `efforts` on each live rou
 
 - `role: 'worker'` permits advisory work and continuation. An absent profile does not authorize a default route.
 - `role: 'secondOpinion'` or `role: 'council'` uses a fresh `worker` and no `replyTo`. Supply `question` (≤1,000 UTF-16 units) and only the authorized supporting material in `prompt`. Leave room for the host's review framing. One assignment per independent opinion or council seat; no reuse or summaries. Check the returned role and run, then verify independently.
-- For `activation: 'escalation'`, require an unresolved question and set `escalateFrom` to a different model's latest verified READY_FOR_REVIEW run in this grant, task, revision and boundary. Rediscover `intent.workers` after the join. Match the full run and evidence scope against live worker status, not array order or a marker on an earlier return value. Never cite a run marked `supersededForEscalation`, even after the newer worker retires. Omit `escalateFrom` for other activation modes. Respect explicit-only requests. No role grants spending, disclosure or implementation authority.
+- For `activation: 'escalation'`, require an unresolved question and set `escalateFrom` to a different model's latest verified READY_FOR_REVIEW run in this grant, task, revision and boundary. Rediscover `intent.workers` after the join. Match the full run and evidence scope against live worker status, not array order or a marker on an earlier return value. Check that the source model and effort are still in scope and that a reserved prior has the current `inputId`. Never cite a run marked `supersededForEscalation`, even after the newer worker retires. Omit `escalateFrom` for other activation modes. Respect explicit-only requests. No role grants spending, disclosure or implementation authority.
 
 ## Check the assembled brief
 
@@ -62,7 +62,15 @@ hyphens starting alphanumeric. One outstanding assignment per conversation.
 For independent work use separate roots or [bounded batches](workflows.md).
 Check live free slots and remaining task, model and user limits before each
 batch. For an all-required group of automatic second opinions on one route,
-use `intent.reserve` for the plan, then `intent.admit` for each batch.
+check every worker name, question and prompt before `intent.reserve`.
+Pass `workers` in `operations` order to reserve names and attempts together.
+Require well-formed Unicode and the live `opinionLimits`. For routine
+`intent.workers` discovery pass `focus` with all proposed worker names;
+omit it for full history. An `UNAVAILABLE` worker still occupies its name
+but supplies no evidence. For a dependent group on this scope, pass the
+original required list and parent report to `collect` so `intent.reserve`
+pins their exact runs and inherits their prerequisites. A retired ancestor
+blocks the whole dependent chain. Use `intent.admit` for each batch.
 Launch only the admitted prefix; leave unsubmitted seats for the next batch.
 Hold on missing host support or zero admission. Never retry a refused send.
 `Promise.allSettled` collects outcomes; it does not limit starts.
@@ -84,7 +92,8 @@ results and report what was not started. Reconcile failures before any retry.
   Main applies changes and declares completion.
 - After input changes or Main compaction, inspect outstanding sends, wait
   for current input and recheck the brief and permissions in a fresh root.
-  Superseded replies retain receipts. Never use obsolete text.
+  Superseded replies retain receipts. Even direct `intent.assign` delivery
+  can be withdrawn before it reaches Main. Never use obsolete text.
 - Stop an active participant via `agents.stop` with ID `provider:intent:<run>`
   using the full run ID. Stop owning background tasks separately. Discard
   history via `intent.retire` with `{grant,worker,replyTo:latestRun}`.

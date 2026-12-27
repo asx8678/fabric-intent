@@ -2,6 +2,20 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.5.5] - 2026-12-27
+
+- Reserve worker names with attempts so competing roots cannot take future seats. Operation-only reservations remain supported.
+- Carry exact prerequisite runs across dependent groups. Recheck ancestors at spend, delivery, recovery and escalation.
+- Reuse recovery sizes for unchanged receipts without caching authorization or ignoring escalation changes.
+
+- Keep occupied names visible during reviewer outages without exposing unavailable evidence. Treat direct reserved assignments as single-seat waves so later requests cannot skip a prerequisite.
+- Check assignment delivery once per JSON snapshot, with a fresh check after tool hooks.
+
+- Check every required reviewer and brief before reserving attempts, including split Unicode pairs. Reject stale reserved evidence and out-of-scope sources at escalation, including during credential lookup.
+- Recheck scope, input and exact worker runs when delivering workflow status and recovered answers. Preserve unrelated results after a retirement.
+- Bind admitted waves and declared dependent groups to exact prerequisite runs until transport. Withhold stale direct assignment bodies at delivery while retaining the receipt.
+- Add focused status discovery without removing history. Signal recovery after interrupted admissions and lost assignment acknowledgements with current checkpoints. Keep reply sizing, pagination and concurrency limits unchanged.
+
 ## [6.5.4] - 2026-12-26
 
 - Guide Main to bound independent reviews by free slots and remaining attempts, preserve partial results and start dependent work only after verifying all required receipts.

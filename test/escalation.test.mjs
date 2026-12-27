@@ -22,6 +22,53 @@ async function setup(t, { stranded = false, roles = ['council'], activation = 'e
   return f;
 }
 
+for (const change of ['correction', 'compaction', 'remove', 'credentials', 'none']) {
+  test(`reserved prior at escalation: ${change}`, { tags: ['workflow-escalation'], skip: sdk ? false : 'Pi SDK required' }, async t => {
+    const f = await setup(t), call = f.call(), p = f.host.provider;
+    const run = (name, args) => p.invoke(name, p.prepareArguments(name, args, call), call);
+    const scope = { grant: (await f.status()).grant, task: 'job', revision: 'r1', boundary: 'fixture', model: neon, thinking: 'xhigh' };
+    const plan = { ...scope, operations: ['review'] };
+    await run('reserve', plan);
+    assert.deepEqual((await run('admit', plan)).admitted, plan.operations);
+    const a = await run('assign', { ...scope, worker: 'A', operation: 'review', role: 'secondOpinion', question: 'Any issue?', prompt: 'fixture' });
+    await p.invocationEnded(call.parentToolCallId);
+    assert.equal(a.status, 'READY_FOR_REVIEW');
+    assert.equal(a.inputId, (await f.status()).inputId);
+    const remove = () => { f.ctx.scopedModels = f.ctx.scopedModels.filter(s => s.model.provider !== 'google-ai-ultra'); };
+    if (change === 'correction') f.host.input({ source: 'interactive', streamingBehavior: 'steer' }, f.ctx);
+    if (change === 'compaction') f.host.invalidateBriefs();
+    if (change === 'remove') remove();
+    if (change === 'credentials') {
+      const reg = f.ctx.modelRegistry, auth = reg.getApiKeyAndHeaders.bind(reg);
+      reg.getApiKeyAndHeaders = async m => { const result = await auth(m); remove(); return result; };
+    }
+    const escalation = f.ask(seat('council', a.run)); // fresh root, same revision and boundary
+    if (change === 'none') assert.equal((await escalation).status, 'READY_FOR_REVIEW');
+    else await assert.rejects(escalation, /Escalation|No request sent/);
+    const state = await f.status();
+    assert.equal(state.routes.find(r => r.model === reviewer).blocked?.council, change === 'none' ? undefined : 'prior_required');
+    assert.equal(state.reviewAuthorization.councilRoundsUsed, Number(change === 'none'));
+    assert.equal(state.requestBudget.used, 1 + Number(change === 'none'));
+    assert.equal(f.sent.length, state.requestBudget.used);
+  });
+}
+
+review('transitive escalation source loses eligibility when an earlier required wave retires', async t => {
+  const f = await setup(t), c = f.call(), p = f.host.provider;
+  const run = (name, args) => p.invoke(name, p.prepareArguments(name, args, c), c);
+  const scope = { grant: (await f.status()).grant, task: 'job', revision: 'r1', boundary: 'fixture', model: neon, thinking: 'xhigh' };
+  await run('reserve', { ...scope, operations: ['one', 'two'] });
+  const assign = operation => run('assign', { ...scope, worker: operation, operation, role:'secondOpinion', question:'Review?', prompt:'fixture' });
+  const a = await assign('one'), b = await assign('two');
+  await p.invocationEnded(c.parentToolCallId);
+  const route = async () => (await f.status()).routes.find(r => r.model === reviewer);
+  assert(!((await route()).blocked?.council));
+  await f.invoke('retire', { grant:scope.grant, worker:a.worker, replyTo:a.run });
+  assert.equal((await route()).blocked.council, 'prior_required');
+  await assert.rejects(f.ask(seat('escalate', b.run)), /Escalation/);
+  assert.equal(f.sent.length, 2);
+});
+
 review('only the latest verified completion per source model can escalate; retirement cannot revive a prior', async t => {
   const f = await setup(t);
   const a = await f.ask(source('A'));

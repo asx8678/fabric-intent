@@ -169,7 +169,8 @@ export function checkAssignment(args, worker) {
   for (const field of ['worker', 'boundary', 'operation', 'task', 'revision']) {
     requireWorker(typeof args[field] === 'string' && id.test(args[field]), `Invalid ${field}.`);
   }
-  requireWorker(hasText(args.prompt) && args.prompt.length <= WORKER_LIMITS.promptUtf16, 'Expected a bounded text assignment.');
+  requireWorker(hasText(args.prompt) && args.prompt.isWellFormed() && args.prompt.length <= WORKER_LIMITS.promptUtf16,
+    'Expected a bounded text assignment.');
   requireWorker(!worker?.active && !worker?.uncertain && !worker?.retiring, 'Worker busy or quarantined. Reconcile first.');
   if (!worker) {
     requireWorker(args.replyTo === undefined, 'Conversation no longer exists.');
