@@ -1,8 +1,8 @@
 import { version } from './version.mjs';
 import { getAgentDir, type ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { unchangedDelivery } from './worker-delivery.mjs';
 import { roleReader } from './worker-roles.mjs';
 import { createWorkerHost, fabricProfile } from './worker-host.mjs';
-import { checkPreview } from './worker-delivery.mjs';
 
 // Public pi-fabric/protocol v1 event names. A skill-folder installation does not
 // necessarily have pi-fabric on its own Node module resolution path.
@@ -20,11 +20,10 @@ export default function workers(pi: ExtensionAPI) {
     const part = content[0];
     if (!row || typeof row !== 'object' || content.length !== 1 || part?.type !== 'text') return;
     const original = part.text;
-    const unchanged = checkPreview(row, original);
-    if (!unchanged) return;
+    if (!unchangedDelivery(row, original)) return;
     forwarded.set(row, () => !event.isError && event.toolName === toolName && event.details === details && event.content === content &&
       (details as { result?: object }).result === row && content.length === 1 && content[0] === part &&
-      part.type === 'text' && part.text === original && unchanged());
+      part.type === 'text' && part.text === original && unchangedDelivery(row, original));
   });
   pi.events.on('pi-model-roles:changed:v1', event => { void host.policyChanged(event); });
   pi.registerCommand('intent-workers', {

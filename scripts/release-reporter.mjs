@@ -17,6 +17,8 @@ export const requiredGroups = Object.freeze([
   ...behaviorGroups,
   'guest-preflight', 'planner-overlap', 'planner-ready-order', 'delivery-order', 'delivery-accounting', 'gdp-review-lifecycle',
   'delivery-confirmation', 'mixed-recovery', 'witness-data', 'literal-editor', 'planner-stable', 'gdp-integrity',
+  'worker-continuation', 'program-input', 'program-delivery', 'batch-diagnostics', 'gdp-confirmation',
+  'confirmation-preflight', 'delivery-continuation', 'delivery-retention', 'gdp-confirmed-reviews',
   'route-wire-matrix', 'route-ceiling', 'spent-seats', 'editor-readback', 'packaged-workflow', 'packaged-native', 'candidate-contract',
   'decision', 'dispatch-local', 'dispatch-shared', 'shared-claim', 'reconcile', 'proof-gate', 'gdp-binding', 'gdp-reuse', 'pi-engineering', 'gdp-progress', 'gdp-acceptance',
   'editor', 'gdp-editor', 'improve', 'pi-improve', 'gdp-improve', 'improve-interrupt', 'improve-context', 'improve-lookups',

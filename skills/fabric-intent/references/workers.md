@@ -56,13 +56,15 @@ and cannot exceed 4,096. Parsed reply body ≤4,000 UTF-16 units.
 
 | Role | Rules |
 |---|---|
-| `worker` (default) | Advisory conversation. Continue only with latest `replyTo` run, fixed model, effort and boundary. Resolve a question or block on the same task. |
+| `worker` (default) | Continue with the latest `replyTo` run, fixed model, effort and boundary. A ready reply needs confirmed delivery even on the same task. Resolve questions and blocks only on their original task. |
 | `secondOpinion`, `council` | Independent, fresh name, no `replyTo`. Add `role`, `question` ≤1,000 UTF-16 units and supporting material only in `prompt`. Check combined `opinionLimits`. |
 | `activation:'escalation'` | Only for unresolved issues. Set `escalateFrom` to another model's latest eligible delivered run in this grant, task, revision and boundary. Rediscover; never infer from list position. No automatic forwarding. |
 
 ## Delivery and verification
 
-The packaged program confirms ready receipts. **Raw callers**: only after
+The packaged program checks `intent.confirm` before dispatch and confirms
+ready receipts. **Raw callers**: check that the live action requires exactly
+three strings (`grant`, `run`, `handoff`) before reserving or sending. Only after
 receiving the original body, call `intent.confirm` in that same root with
 `{grant,run,handoff}` from the receipt. Require `confirmed === run`. Never copy
 or replay the one-use handoff. No status read, serialization or middleware
@@ -70,6 +72,11 @@ preview confirms delivery. Pending, superseded, retired, clipped, unverified,
 question or blocked replies cannot authorize dependent work. For escalation
 also exclude `supersededForEscalation`. A newer withheld run does not displace
 a delivered one; late recovery cannot outrank a newer delivered completion.
+
+If the input or scope changes during confirmation, `confirmed` can be
+`null`. Discard the copied answer. The packaged direct actions recheck the
+exact live run after confirmation and return a supersession notice on
+withdrawal. Keep the local IDs and request phases for reconciliation.
 
 Compare the **whole** required set to distinct live `READY_FOR_REVIEW` runs:
 grant, worker, operation, task, revision, boundary, model, role and effort must

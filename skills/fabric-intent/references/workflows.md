@@ -30,6 +30,11 @@ Never paste, eval, switch profiles, bypass policy or dispatch twice. Otherwise
 use [direct calls](workers.md) only if authorized and sufficient, or HOLD.
 Every seat still needs approval.
 
+`propose` is read-only. After validating the request, other actions check the
+live `intent.confirm` contract before reserving, sending or recovering. A planner
+alone does not imply delivery support. If the check fails, stop. Check the loaded extension, not just
+files on disk. A changed saved program needs a new digest and user promotion.
+
 ## Request v1
 
 Include `version:1` and one `action`. A scope is `{grant,task,revision,boundary,
@@ -50,7 +55,7 @@ when setting the outer timeout. Keep original inputs.
 | `reviewWave` | unchanged `request`, reviewed `approved`, `seats` in `next` order | One automatic mixed wave. |
 | `collect` | `scope`, all `required` seats, `allowance`, optional `after:{required,stage}` | One exact route. Pass the original parent list and report for dependencies. Omission means independent. |
 | `recoverPage` | `scope`, original `required`, `start` (seat index) | Read and confirm only; see [recovery](recovery.md). For mixed work, group original seats by exact route. |
-| `assign` / `recover` | `args` per [workers](workers.md) | One direct call and receipt confirmation. |
+| `assign` / `recover` | `args` per [workers](workers.md) | One direct call, confirmation for a ready answer and a final live receipt check. |
 
 `collect` requires room for all attempts up front. Five seats with two slots
 start 2,2,1; four attempts cannot cover five. `intent.reserve` pins IDs, names
@@ -59,3 +64,8 @@ The host inherits prior waves and ancestors, not siblings. The program never
 retries. Recheck current evidence after waiting. `covered` describes the join,
 not independent verification, disclosure authority or permission for a new send.
 Read every page and reconcile unknowns before using any result.
+
+On an incomplete join, `collect` and `reviewWave` keep text only for rows
+that match live receipts. If a question replaces a recoverable answer, the
+program marks that row `UNVERIFIED`. Follow `next:0` to read the original
+without a new send.

@@ -4,11 +4,32 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { sdk, deep, neon, manualProfile, root, response } from './worker-fixture.mjs';
 
+// Use the saved program in a disposable additive project, or run the
+// generated top-level body directly in the native profile.
+export async function reviewProgram({ execute, programPath }) {
+  const native = programPath.endsWith('.native.js');
+  const status = () => execute("return await fabric.tools.call({ref:'intent.workers',args:{}});");
+  const state = await status();
+  const base = { grant: state.grant, task: 'test', revision: 'r1', boundary: 'fixture' };
+  const scope = { ...base, model: deep, thinking: 'high' };
+  const digest = native ? undefined : await execute(`
+    const code = await pi.read(π.path);
+    return (await programs.save({name:'intent-reviews-v1',kernel:'typescript',code})).digest;
+  `, { payloads: { path: programPath } });
+  const run = command => execute(native ? null :
+    'return await programs.run({ref:π.digest,input:JSON.parse(π.request)});', {
+    payloads: { ...(!native && { digest }), request: JSON.stringify({ version: 1, ...command }) },
+    resultFormat: 'json',
+  });
+  return { status, state, base, scope, run };
+}
+
 // The same shipped TypeScript is exercised both at its public saved-program
 // boundary and, for race injection, at its internal function boundaries.
 export function workflowCase(tag, name, check, {
   limit = 6, width = 2, modelLimit = limit, expectedPeak = width,
   answer = () => 'checked', reply, hookOrder, native = false, twoRoutes = false, askAssignments = false, escalation = false,
+  deliveryContract = 'current',
 } = {}) {
   test(name, { tags: [tag].flat(), timeout: 30000, skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: isolated Pi + Fabric needed' }, async t => {
     const home = process.env.HOME, agentDir = process.env.PI_CODING_AGENT_DIR;
@@ -67,7 +88,8 @@ export function workflowCase(tag, name, check, {
       return response(body, id === 'ask-1' ? 'QUESTION: Which report?' : 'READY_FOR_REVIEW: ' + answer(id), 250, clipped ? 'length' : 'stop');
     });
     const settingsManager = sdk.SettingsManager.inMemory({ cacheWarming: 'off' });
-    const loader = new sdk.DefaultResourceLoader({ cwd, agentDir, settingsManager, noExtensions: true, noSkills: true, additionalSkillPaths: [skill],
+    const eventBus = sdk.createEventBus();
+    const loader = new sdk.DefaultResourceLoader({ cwd, agentDir, eventBus, settingsManager, noExtensions: true, noSkills: true, additionalSkillPaths: [skill],
       noContextFiles: true, noThemes: true, noPromptTemplates: true,
       extensionFactories: [pi => {
         pi.events.on('pi-model-roles:query:v1', e => { policyReads++; e.reply(policy); });
@@ -77,6 +99,23 @@ export function workflowCase(tag, name, check, {
       additionalExtensionPaths: [process.env.INTENT_TEST_FABRIC, resolve(skill, 'pi/workers.ts')] });
     await loader.reload();
     assert.deepEqual(loader.getExtensions().errors, []);
+    if (deliveryContract !== 'current') {
+      // Keep the real planner and dispatcher. Simulate a missing action (6.6.2)
+      // or one with the same required keys but an incompatible handoff.
+      const adapt = action => {
+        if (action?.name !== 'confirm') return action;
+        if (deliveryContract === 'absent') return undefined;
+        const copy = structuredClone(action);
+        copy.inputSchema.properties.handoff = { type: 'number' };
+        return copy;
+      };
+      eventBus.emit('pi-fabric:provider:discover:v1', { version: 1, register(provider) {
+        if (provider.name !== 'intent') return;
+        const list = provider.list.bind(provider), describe = provider.describe.bind(provider);
+        t.mock.method(provider, 'list', async () => (await list()).map(adapt).filter(Boolean));
+        t.mock.method(provider, 'describe', async name => adapt(await describe(name)));
+      } });
+    }
     if (hookOrder) {
       // Install the test hook immediately on either side of Intent's real
       // handler. Do not depend on file or extension-factory discovery order.

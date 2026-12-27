@@ -262,6 +262,7 @@ integration('only a confirmed task, model and effort survives refresh; disclosur
   }
   assert.equal(f.sent.length, 0);
   const first = await f.ask();
+  assert.equal(first.text, 'OK');
   await assert.rejects(f.ask({ boundary: 'secret', replyTo: first.run }), /boundary/);
   f.state.answer = `READY_FOR_REVIEW: ${'a'.repeat(4001)}`;
   const next = await f.ask({ replyTo: first.run, revision: 'r2' });
@@ -585,7 +586,10 @@ test('split-turn compaction accounts for both summaries and cannot exceed the gr
     const prompt = 'p'.repeat(24200);
     f.state.answer = 'READY_FOR_REVIEW: ok'.padEnd(2400, 'x');
     let reply;
-    for (let i = 0; i < 4; i++) reply = await f.ask({ prompt, replyTo: reply?.run });
+    for (let i = 0; i < 4; i++) {
+      reply = await f.ask({ prompt, replyTo: reply?.run });
+      assert.equal(reply.text, f.state.answer.slice('READY_FOR_REVIEW: '.length));
+    }
     const tokens = [f.model(deep).contextWindow - 100, 137, 211];
     f.state.respond = async () => {
       const result = response(f.sent.at(-1).body, f.state.answer, tokens[f.sent.length - 5]);
@@ -625,7 +629,11 @@ test('native summaries require live authorization and matching response identity
     const prompt = 'prior history '.repeat(2200);
     const order = 'O17 at 2025-04-01T03:30:00Z';
     let first = await f.ask({ prompt: `${order}: March in America/New_York, report and CSV. ${prompt}` });
-    for (let i = 0; i < 3; i++) first = await f.ask({ replyTo: first.run, prompt });
+    assert.equal(first.text, 'OK');
+    for (let i = 0; i < 3; i++) {
+      first = await f.ask({ replyTo: first.run, prompt });
+      assert.equal(first.text, 'OK');
+    }
     const before = f.sent.length;
     const reg = f.ctx.modelRegistry, getAuth = reg.getApiKeyAndHeaders.bind(reg);
     let n = 0;
@@ -661,10 +669,12 @@ test('native summaries require live authorization and matching response identity
       // usage is the primary reply only. The synthetic 137 + 8 summary is a separate call.
       assert.equal(completed.usage.input + completed.usage.output, f.state.tokens + 8);
       assert.equal(completed.summaryUsage.input + completed.summaryUsage.output, 137 + 8);
+      assert.equal(completed.text, 'Earlier cutoff: America/New_York.');
       delete f.state.respond;
       f.state.tokens = 100;
       const next = await f.ask({ task: 'next', replyTo: completed.run, revision: 'march-r2', prompt: 'Recheck.' });
       assert.equal(next.status, 'READY_FOR_REVIEW');
+      assert.equal(next.text, 'Earlier cutoff: America/New_York.');
       const thin = JSON.stringify(f.sent.at(-1).body);
       assert.match(thin, /summary|summarized/i);
       assert.match(thin, /America\/New_York/);

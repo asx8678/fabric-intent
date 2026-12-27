@@ -7,7 +7,8 @@ safe action. Missing data is not proof of no send. Keep independent results.
 | Observation | Action |
 |---|---|
 | `next:0`, lost acknowledgement, timeout or oversized report | Before new input or compaction use [recoverPage](workflows.md) in a fresh root with original scope and seats. Start at index 0, follow `next` until **null**, not falsy. Check actual sizes and unresolved IDs. Inline siblings may remain; oversized reports omit bodies. Pages do not send or establish coverage. |
-| `deliveryPending:true` | No confirmed body. Status, restored availability and `recoveryChars` do not deliver. Recover a reserved run and confirm; unreserved replies cannot be recovered. No dependent work or escalation. |
+| `deliveryPending:true` | The run cannot authorize a continuation, dependent work or escalation. Only a reserved run can be recovered and confirmed in a fresh root. For an unreserved ready reply, reconcile and retire the worker if the original handoff is lost. |
+| `confirmed:null` | The reply was withdrawn during confirmation. Discard the copied text and recheck the scope and input. Keep the operation ID, run and request phases. |
 | `UNVERIFIED` or `next:null` without a checkpoint | Reconcile every missing operation. A refusal alone is not a page. No automatic retry. |
 | `stale`, `replyIssue:superseded`, changed input, scope, grant or compaction | Discard obsolete text, not receipts. Wait for current input and check the new scope and brief. Never restore old authority. |
 | `QUESTION` or `BLOCKED` | Resolve only with authorized information. Preserve other evidence. A fresh independent consultation needs its own authority and new IDs. |

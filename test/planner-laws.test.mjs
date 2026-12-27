@@ -79,6 +79,90 @@ test('GDP: release integrity checks with a reachable defect for every subject', 
   }
 });
 
+test('GDP: confirmation before spend, ready continuations and retained citations', {
+  tags: ['gdp-confirmed-reviews'], skip: gdp ? false : 'HOLD: local GDP-wired required',
+}, async t => {
+  const { rule, bool, nat, all, any, when, yes, no } = gdp;
+  const check = checker(t, 'confirmed-reviews', 'Preflight, continuation delivery and escalation on one live worker');
+  for (const broken of [false, true]) {
+    // One otherwise admissible seat. A direct call has no reservation to undo.
+    const host = rule('confirm-preflight-' + broken).inputs({ supported:bool, batch:bool })
+      .state({ booked:0, attempts:0 }).step(x => {
+        const start = broken ? yes : x.supported;
+        return { booked:x.booked.plus(when(all(start,x.batch),1,0)), attempts:x.attempts.plus(when(start,1,0)) };
+      });
+    await check(host, [
+      host.stepLaw('unsupported host never books or sends', (x,y) => all(y.booked.eq(x.booked), y.attempts.eq(x.attempts)), x => x.supported.not()),
+      host.stepLaw('supported host accepts one seat', (x,y) => all(y.attempts.eq(x.attempts.plus(1)),
+        y.booked.eq(x.booked.plus(when(x.batch,1,0)))), x => x.supported),
+    ], [false,true].flatMap(supported => [false,true].map(batch => ({supported,batch}))), broken);
+
+    // Exact reusable worker and run. Non-ready means a question or a block.
+    const follow = rule('confirmed-follow-' + broken).inputs({ ready:bool, confirmed:bool, sameTask:bool })
+      .state({ send:bool.from(false) }).step(x => ({ send:any(all(x.ready,broken ? yes : x.confirmed), all(x.ready.not(),x.sameTask)) }));
+    await check(follow, [
+      follow.stepLaw('a ready reply needs confirmation', (x,y) => y.send.iff(x.confirmed), x => x.ready),
+      follow.stepLaw('only clarify on the same task', (x,y) => y.send.iff(x.sameTask), x => x.ready.not()),
+    ], [false,true].flatMap(sameTask => [{ready:true,confirmed:false,sameTask}, {ready:true,confirmed:true,sameTask},
+      {ready:false,confirmed:false,sameTask}]), broken);
+
+    // One evidence domain, successive completions. Replacing the transcript
+    // head must not erase the last citation when confirmation is withheld.
+    const history = rule('confirmed-history-' + broken).inputs({ sequence:nat, confirmed:bool, sameWorker:bool })
+      .state({ citation:0 }).step(x => ({ citation:when(all(x.confirmed,x.sequence.gt(x.citation)),x.sequence,
+        when(all(broken ? yes : no,x.sameWorker,x.confirmed.not()),0,x.citation)) }));
+    await check(history, [
+      history.stepLaw('withholding and late recovery preserve the winner', (x,y) => y.citation.eq(x.citation),
+        x => any(x.confirmed.not(),x.sequence.atMost(x.citation))),
+      history.stepLaw('a newer confirmation wins', (x,y) => y.citation.eq(x.sequence),
+        x => all(x.confirmed,x.sequence.gt(x.citation))),
+    ], [{sequence:1,confirmed:true,sameWorker:true}, {sequence:2,confirmed:false,sameWorker:true},
+      {sequence:3,confirmed:true,sameWorker:false}, {sequence:2,confirmed:true,sameWorker:true}], broken);
+  }
+});
+
+test('GDP: confirmation races, partial batch text and whole-group validation', {
+  tags: ['gdp-confirmation'], skip: gdp ? false : 'HOLD: local GDP-wired required',
+}, async t => {
+  const { rule, bool, oneOf, all, any, yes } = gdp;
+  const check = checker(t, 'guest-delivery', 'Current confirmed receipts, independent sibling text and strict seat fields');
+  for (const broken of [false, true]) {
+    // One ready reply. A newer sibling can affect escalation without withdrawing this body.
+    const receipt = rule('confirmation-window-' + broken)
+      .inputs({ event: oneOf('confirm', 'newer', 'withdraw', 'return') })
+      .state({ live: bool.from(true), confirmed: bool.from(false), visible: bool.from(false) })
+      .step(x => ({
+        live: all(x.live, x.event.is('withdraw').not()),
+        confirmed: any(x.confirmed, all(x.live, x.event.is('confirm'))),
+        visible: all(x.event.is('return'), x.confirmed, broken ? yes : x.live),
+      }));
+    await check(receipt, [
+      receipt.stepLaw('withdrawal persists', (_, y) => y.live.not(), x => any(x.live.not(), x.event.is('withdraw'))),
+      receipt.stepLaw('withhold expired or pending answers', (_, y) => y.visible.not(), x => any(x.live.not(), x.confirmed.not())),
+      receipt.stepLaw('return a current answer', (_, y) => y.visible, x => all(x.event.is('return'), x.live, x.confirmed)),
+    ], ['return', 'confirm', 'newer', 'return', 'withdraw', 'return'].map(event => ({ event })), broken);
+
+    // One row of an incomplete batch. A sibling's failed join cannot hide
+    // this row, and matching run IDs alone cannot validate a replacement.
+    const row = rule('batch-text-' + broken).inputs({ sameRun: bool, sameStatus: bool, pending: bool })
+      .state({ keep: bool.from(false) }).step(x => ({
+        keep: all(x.sameRun, broken ? yes : all(x.sameStatus, x.pending.not())),
+      }));
+    await check(row, [
+      row.stepLaw('remove unverified text', (_, y) => y.keep.not(), x => any(x.sameRun.not(), x.sameStatus.not(), x.pending)),
+      row.stepLaw('keep verified text', (_, y) => y.keep, x => all(x.sameRun, x.sameStatus, x.pending.not())),
+    ], [[true, true, false], [true, false, true], [true, false, false], [true, true, true], [false, true, false]]
+      .map(([sameRun, sameStatus, pending]) => ({ sameRun, sameStatus, pending })), broken);
+
+    const group = rule('seat-fields-' + broken).inputs({ first: bool, last: bool })
+      .state({ reserve: bool.from(false) }).step(x => ({ reserve: all(x.first, broken ? yes : x.last) }));
+    await check(group, [
+      group.stepLaw('no partial reservation', (_, y) => y.reserve.not(), x => any(x.first.not(), x.last.not())),
+      group.stepLaw('both seats valid', (_, y) => y.reserve, x => all(x.first, x.last)),
+    ], [{ first: true, last: true }, { first: true, last: false }, { first: false, last: true }], broken);
+  }
+});
+
 test('GDP: in-flight corrections, delayed receipt visibility and execution counts', {
   tags: ['gdp-delivery-accounting'], skip: gdp ? false : 'HOLD: local GDP-wired required',
 }, async t => {

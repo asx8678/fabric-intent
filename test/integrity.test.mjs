@@ -62,6 +62,75 @@ for (const hookOrder of ['before', 'after']) {
     }, { width: 1, hookOrder });
 }
 
+// Leave the assignment pending so that recovery must complete its own handoff.
+async function pendingAssignment(execute) {
+  await execute(`const seat = seats('first',1)[0];
+    await fabric.tools.call({ref:'intent.reserve',args:{...scope,operations:[seat.operation]}});
+    return await fabric.tools.call({ref:'intent.assign',args:{...scope,...seat,role:'secondOpinion'}});`);
+  assert.equal((await execute('return await get();')).workers[0].deliveryPending, true);
+}
+
+for (const hookOrder of ['before', 'after']) {
+  for (const action of ['assign', 'recover']) workflowCase('delivery-order',
+    `a newer review during ${action} leaves the earlier answer usable with observer ${hookOrder} Intent`,
+    async ({ execute, observe, sent }) => {
+      if (action === 'recover') await pendingAssignment(execute);
+      let original;
+      observe(async event => {
+        if (event.toolName !== 'intent.' + action || event.input.worker !== 'first-0') return;
+        original = JSON.parse(event.content[0].text);
+        assert.equal(original.supersededForEscalation, undefined);
+        const next = await execute(`return await collect(scope,seats('next',1),1);`);
+        assert(next.covered);
+        assert.equal(JSON.parse(JSON.stringify(event.details.result)).supersededForEscalation, true);
+      });
+      const first = await execute(action === 'assign' ? `return await collect(scope,seats('first',1),1);`
+        : `return await recoverCompleted(scope,seats('first',1));`);
+      if (action === 'assign') assert(first.covered);
+      else assert.deepEqual(first.unresolved, []);
+      assert.equal(first.next, null);
+      delete original.handoff;
+      assert.deepEqual(first.rows, [{ ...original, supersededForEscalation: true }]);
+      const live = await execute('return await get();');
+      assert(live.workers.every(w => !w.deliveryPending));
+      assert.equal(live.workers[0].supersededForEscalation, true);
+      assert.equal(live.workers[1].supersededForEscalation, undefined);
+      const blocked = await execute(`try {
+        await fabric.tools.call({ref:'intent.assign',args:{...scope,...seats('council',1)[0],role:'council',
+          model:'google-ai-ultra/gemini-4-neon',thinking:'xhigh',escalateFrom:π.run}});
+        return false;
+      } catch (error) { return String(error); }`, { payloads: { run: original.run } });
+      assert.match(blocked, /Escalation/);
+      assert.deepEqual(sent, ['first-0', 'next-0']);
+    }, { width: 1, twoRoutes: true, escalation: true, hookOrder, answer: id => 'checked ' + id });
+
+  for (const change of ['content', 'identity', 'correction', 'recovery correction']) workflowCase('delivery-order',
+    `a newer review cannot mask edits or withdrawal ${hookOrder} Intent (${change})`, async ({ execute, observe, runner, sent }) => {
+      const recovering = change === 'recovery correction';
+      if (recovering) await pendingAssignment(execute);
+      observe(async event => {
+        if (event.toolName !== (recovering ? 'intent.recover' : 'intent.assign') || event.input.worker !== 'first-0') return;
+        assert((await execute(`return await collect(scope,seats('next',1),1);`)).covered);
+        if (recovering || change === 'correction') await runner.emitInput('Change the report.', undefined, 'interactive', 'steer');
+        // Replacing the preview with even the latest JSON is still a content edit.
+        if (change === 'content') return { content: [{ type: 'text', text: JSON.stringify(event.details.result) }] };
+        if (change === 'identity') event.details.result.run = 'replacement';
+      });
+      const first = await execute(recovering ? `return await recoverCompleted(scope,seats('first',1));`
+        : `return await collect(scope,seats('first',1),1);`);
+      assert(!first.covered);
+      assert(!JSON.stringify(first).includes('checked first-0'));
+      const [live] = (await execute('return await get();')).workers;
+      if (recovering) assert.deepEqual(first.unresolved, ['op-first-0']);
+      else if (change === 'correction') assert.equal(live.replyIssue, 'superseded');
+      else {
+        assert.equal(live.deliveryPending, true);
+        assert.equal(first.next, 0);
+      }
+      assert.deepEqual(sent, ['first-0', 'next-0']);
+    }, { width: 1, hookOrder, answer: id => 'checked ' + id });
+}
+
 for (const hookOrder of ['before','after']) for (const method of ['content', 'details', 'in-place']) workflowCase('delivery-confirmation',
   `withheld ${method} ${hookOrder} Intent cannot deliver assignment or recovery or displace an earlier review`,
   async ({ execute, observe, sent }) => {

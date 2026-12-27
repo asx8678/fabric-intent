@@ -181,7 +181,10 @@ export function checkAssignment(args, worker) {
   requireWorker(worker.boundary === args.boundary, 'Use a fresh conversation for a different disclosure boundary.');
   requireWorker(worker.model === args.model && worker.thinking === args.thinking, 'Start fresh for a different model or effort.');
   requireWorker(worker.last && args.replyTo === worker.last.run, 'A continuation must name the latest run.');
-  requireWorker(worker.last.status === 'READY_FOR_REVIEW' || worker.last.task === args.task, 'Resolve the outstanding question or retire the worker first.');
+  // The host verifies delivery of a ready reply against its private receipt.
+  if (worker.last.status !== 'READY_FOR_REVIEW')
+    requireWorker(['QUESTION', 'BLOCKED'].includes(worker.last.status) && worker.last.task === args.task,
+      'Resolve the outstanding question or retire the worker first.');
 }
 
 export const REPLY_BODY_LIMIT = WORKER_LIMITS.replyBodyUtf16;

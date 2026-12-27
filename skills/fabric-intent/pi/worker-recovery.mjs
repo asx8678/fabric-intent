@@ -73,13 +73,9 @@ export function reviewReceipt({ last, boundary, model, thinking }, worker, grant
   }
   const result = view(read, true);
   if (!access) return result;
-  const handoff = deliveryView(result, last, read);
   // One live check per JSON snapshot, including for the provider fields.
-  return Object.defineProperty(result, 'toJSON', { value() {
-    const snapshot = read();
-    const ticket = handoff();
-    return { ...view(() => snapshot), ...(ticket && { handoff: ticket }) };
-  } });
+  const toJSON = deliveryView(result, last, read, state => view(() => state));
+  return Object.defineProperty(result, 'toJSON', { value: toJSON });
 }
 
 // Main retains stop and retirement handles after deselection, never provider receipts.

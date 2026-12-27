@@ -176,7 +176,10 @@ hostTest('a reusable worker cannot spend a required seat on automatic summaries'
   const prompt = 'p'.repeat(24200);
   f.state.answer = 'READY_FOR_REVIEW: ok'.padEnd(2400, 'x');
   let reply;
-  for (let i = 0; i < 4; i++) reply = await f.ask({ prompt, replyTo: reply?.run });
+  for (let i = 0; i < 4; i++) {
+    reply = await f.ask({ prompt, replyTo: reply?.run });
+    assert.equal(reply.text, f.state.answer.slice('READY_FOR_REVIEW: '.length));
+  }
   await f.reserve(c, 'remaining');
   f.state.tokens = f.model(deep).contextWindow - 100;
   const last = await f.ask({ prompt, replyTo: reply.run });

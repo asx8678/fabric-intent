@@ -2,6 +2,14 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [Unreleased]
+
+- Check the loaded `intent.confirm` contract before reserving or sending in either packaged workflow. Read-only planning remains available on older hosts.
+- Require confirmed delivery before continuing from a ready reply. Keep same-task clarification available for questions and blocks.
+- Preserve the last confirmed escalation citation when a reusable worker’s next answer is withheld. Report current escalation eligibility in direct, batch and recovered results.
+- Recheck direct assignments and recoveries before returning text. Withhold withdrawn answers and retain local attempt counts.
+- Withhold mismatched diagnostics on incomplete joins while preserving verified siblings and the recovery cursor.
+
 ## [6.7.3] - 2026-12-27
 
 - Keep distinct review models across overlapping reservations and assignments. Reapply original job order once prerequisites are verified.

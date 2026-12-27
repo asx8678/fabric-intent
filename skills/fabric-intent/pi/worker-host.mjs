@@ -157,6 +157,18 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
   let grant, suspended, generation = 0, closing = Promise.resolve(true);
   const calls = new Map(); // Top-level fabric_exec calls. A null root can only discover disabled status.
   const recovery = createRecovery();
+  const priorReady = new WeakMap();
+
+  // The same frozen brief reaches preparation, approval and every transport
+  // attempt. A withdrawn ready reply must not turn into permission to correct
+  // a BLOCKED result while this continuation is waiting.
+  function checkContinuation(brief, slot) {
+    const prior = priorReady.get(brief);
+    if (!prior && slot?.last?.status !== 'READY_FOR_REVIEW') return;
+    requireWorker((!prior || slot.last === prior) && delivered(slot.last),
+      'Confirm the latest READY_FOR_REVIEW reply or retire the worker before continuing.');
+    if (!prior) priorReady.set(brief, slot.last);
+  }
 
   function enforceScope(ctx, expected) {
     verifyRoles(readPolicy, ctx, expected.policy);
@@ -253,8 +265,8 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       ...(grant.budget.automatic && { capacity, plannerVersion: 1, reviewAuthorization: { ...grant.budget.automatic, councilRoundsUsed: grant.budget.rounds } }),
       limits: { ...WORKER_LIMITS }, requestBudget: grant.budget.snapshot() };
     if (human) return { ...snapshot, ...history, workers: rows.map(row => workerStatus(row.worker, row, true)) };
-    const expected = grant;
-    const inputId = expected.budget.automatic && !inputChanged(root, ctx) ? expected.inputId : undefined;
+    const expected = grant, originalInput = grant.inputId;
+    const inputId = expected.budget.automatic && !inputChanged(root, ctx) ? originalInput : undefined;
     const live = () => visibleChoices(ctx, expected);
     return {
       ...snapshot, ...(inputId && { opinionLimits: { ...opinionLimits } }),
@@ -269,9 +281,17 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       get workers() {
         if (!rows.length) return [];
         const selected = live();
-        const current = inputId && sameInput(root, ctx, inputId);
+        const current = sameInput(root, ctx, originalInput);
         return rows.flatMap(row => {
           const { worker, last } = row;
+          // A focused status read is the final check for a direct reply.
+          // Manual grants and unreserved runs have no public input checkpoint.
+          if (last && !last.inputId && !last.stale && !row.uncertain && focus?.includes(worker)) {
+            const latest = expected.pool.get(worker);
+            if (!latest) return [];
+            if (!current || latest.last !== last || latest.active || latest.retiring || latest.uncertain)
+              return [{ worker, status: 'UNAVAILABLE' }];
+          }
           const view = workerStatus(worker, row, false, selected, root);
           if (!inputId || row.active || last?.stale || last?.inputId !== inputId) return [view];
           const slot = current && currentOpinion(root, selected, worker, last.run);
@@ -544,6 +564,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const own = seat?.admitted ? 1 : 0;
     expected.budget.check(args.role, expected.pool, heldSlots(calls, expected.budget) - own);
     checkAssignment(args, slot);
+    checkContinuation(args, slot);
     const route = authorized(choices, args, expected.task);
     requireWorker(routeInfo(route, expected.budget).remaining !== 0, 'Model request limit exhausted.');
     if (seat?.reserved) checkRequired(root, choices, args, seat.prior ?? seat.plan.prior);
@@ -593,6 +614,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         // Only the final transport check spends an attempt. No await until send.
         if (sending) {
           // Approval and credential resolution can outlive a required run.
+          checkContinuation(args, slot);
           if (reserved) checkRequired(root, choices, args, turn.prior);
           checkEscalation(route, args, root, choices);
           requireWorker(!oneShot || (!turn.compacting && !turn.requests.length), 'One-shot reviews cannot send extra requests.');

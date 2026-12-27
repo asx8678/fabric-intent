@@ -148,7 +148,7 @@ export function reviewBrief(args, pool) {
 }
 
 function eligiblePrior(slot, target, choices, root) {
-  const { grant } = root, prior = slot.last;
+  const { grant } = root, prior = slot.lastConfirmed;
   return slot.model !== target && !slot.active && !slot.retiring && !slot.uncertain &&
     prior?.status === 'READY_FOR_REVIEW' && delivered(prior, root) && !prior.supersededForEscalation && !prior.stale && !prior.replyIssue &&
     (prior.inputId === undefined || (prior.inputId === grant.inputId && slot.answer && prerequisitesLive(root, choices, slot))) &&
@@ -181,8 +181,10 @@ export function checkEscalation(route, args, root, choices) {
     requireWorker(args.escalateFrom === undefined, 'Unexpected escalation reference.');
     return;
   }
-  const current = hasText(args.escalateFrom) && root.grant.pool.values().some(slot =>
-    eligiblePrior(slot, args.model, choices, root) && slot.last.run === args.escalateFrom && slot.boundary === args.boundary &&
-    slot.last.task === args.task && slot.last.revision === args.revision);
+  const current = hasText(args.escalateFrom) && root.grant.pool.values().some(slot => {
+    const prior = slot.lastConfirmed;
+    return prior?.run === args.escalateFrom && slot.boundary === args.boundary && prior.task === args.task &&
+      prior.revision === args.revision && eligiblePrior(slot, args.model, choices, root);
+  });
   requireWorker(current, 'Escalation needs the latest verified and delivered READY_FOR_REVIEW run on another model for this task, revision and boundary.');
 }

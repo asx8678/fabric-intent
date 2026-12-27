@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { requireWorker } from './worker-policy.mjs';
 
 // Only private receipts have order. Status snapshots and guest objects cannot
@@ -23,36 +24,47 @@ function accept(last) {
   // winner must never revive them. An unconfirmed completion displaces nobody.
   const { pool, slot, order } = completion;
   for (const other of pool.values()) {
-    const prior = other.last;
-    if (other !== slot && other.model === slot.model && other.boundary === slot.boundary &&
-        prior?.task === last.task && prior.revision === last.revision && completions.get(prior)?.order < order)
-      prior.supersededForEscalation = true;
+    if (other.model !== slot.model || other.boundary !== slot.boundary) continue;
+    // A pending continuation can hide a previously delivered citation. Mark
+    // both so retiring a newer sibling cannot bring either one back.
+    for (const prior of [other.last, other.lastConfirmed]) {
+      if (prior?.task === last.task && prior.revision === last.revision && completions.get(prior)?.order < order)
+        prior.supersededForEscalation = true;
+    }
   }
+  // Keep one receipt, never a body. Only slot.last can be used for replyTo.
+  slot.lastConfirmed = last;
 }
 
-export function deliveryView(result, last, read) {
-  const view = { last, read, body: Object.getOwnPropertyDescriptor(result, 'text').get };
+export function deliveryView(result, last, read, project) {
+  const view = { last, read, snapshot(state) {
+    return { ...project(state), ...(view.handoff && { handoff: view.handoff }) };
+  } };
   views.set(result, view);
   return () => {
-    // Fabric serializes the preview before any result hook runs. Only the
-    // host can advance this flag while the unchanged answer is in transit.
-    view.previewSuperseded ??= last.supersededForEscalation === true;
-    return view.handoff;
+    const snapshot = view.snapshot(read());
+    // Fabric builds tool_result.content from the first serialization. Later
+    // reads must still reflect withdrawals and the latest escalation status.
+    if (view.handoff && !view.preview) {
+      view.preview = JSON.stringify(snapshot);
+      view.supersededForEscalation = snapshot.supersededForEscalation;
+    }
+    return snapshot;
   };
 }
 
-// Recheck access now, even if a later hook could restore a lost route.
-// A changed preview or body getter cannot supply a confirmation predicate.
-export function checkPreview(result, content) {
+export function unchangedDelivery(result, content) {
   const view = views.get(result);
-  if (!view || view.previewSuperseded === undefined) return;
-  const snapshot = result.toJSON();
-  if (!view.handoff || Object.getOwnPropertyDescriptor(result, 'text')?.get !== view.body) return;
-  if (!view.previewSuperseded && view.last.supersededForEscalation === true)
-    delete snapshot.supersededForEscalation;
-  if (JSON.stringify(snapshot) !== content) return;
-  const { text } = snapshot;
-  return () => Object.getOwnPropertyDescriptor(result, 'text')?.get === view.body && view.body.call(result) === text;
+  if (!view?.preview || view.preview !== content ||
+      !isDeepStrictEqual(view.fields, Object.getOwnPropertyDescriptors(result))) return false;
+  // A withdrawn recovery no longer permits even reading the body.
+  const state = view.read();
+  if (state.reply !== view.last || state.reply.stale || state.reply.replyIssue) return false;
+  // Compare the live body and receipt to the exact preview. Only the host's
+  // escalation flag may advance while another result handler is running.
+  const current = view.snapshot(state);
+  current.supersededForEscalation = view.supersededForEscalation;
+  return JSON.stringify(current) === content;
 }
 
 // Direct, trusted in-process consumers can read a body without a bridge. The
@@ -68,6 +80,7 @@ export function issueHandoff(root, result) {
   const handoff = randomUUID();
   view.handoff = handoff;
   Object.defineProperty(result, 'handoff', { value: handoff, enumerable: true });
+  view.fields = Object.getOwnPropertyDescriptors(result);
   root.handoffs.set(handoff, view);
   return result;
 }
@@ -81,5 +94,10 @@ export function confirmDelivery(root, { handoff, run }) {
   const { reply, accepted } = view.read();
   requireWorker(reply === view.last && !reply.stale && !reply.replyIssue && accepted(), 'Review not delivered unchanged.');
   accept(reply);
-  return { confirmed: run };
+  // The confirmation itself can pause in tool_result. Recheck the original
+  // view at transmission, including unreserved workers on a manual grant.
+  return { get confirmed() {
+    const current = view.read();
+    return current.reply === reply && delivered(reply) && current.accepted() ? run : null;
+  } };
 }
