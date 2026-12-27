@@ -4,7 +4,7 @@ import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { getAgentDir, VERSION } from '@earendil-works/pi-coding-agent';
 import { authorized, capture, checkAssignment, checkPiHost, identifier, liveChoices, Refusal, requestBudget, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
-import { accounting, assignmentResult, createRecovery, statusRows, superseded } from './worker-recovery.mjs';
+import { accounting, createRecovery, reviewReceipt, statusRows, superseded } from './worker-recovery.mjs';
 import { admitWave, checkBatch, checkRequired, currentOpinion, freeAttempts, heldSlots, prepareSeat, recoverAnswer, recoveryChars, reserveBatch } from './worker-batches.mjs';
 import { allowsMain, checkEscalation, delegationRoles, grantLine, readProfile, readRoles, recordResult,
   opinionLimits, reviewBrief, routeInfo, scopedCatalog, verifyRoles, workerRoutes } from './worker-roles.mjs';
@@ -242,7 +242,8 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         return workers.flatMap(w => {
           if (w.inputId !== inputId) return [w];
           const slot = currentOpinion(root.grant, live, w.worker, w.run);
-          if (slot) return [{ ...w, recoveryChars: recoveryChars(slot, w.worker, root.grant.id) }];
+          if (slot) return [{ ...w, supersededForEscalation: slot.last.supersededForEscalation,
+            recoveryChars: recoveryChars(slot, w.worker, root.grant.id) }];
           // An outage withdraws evidence, not the name. A plan must still
           // detect an occupied handle before spending on its other seats.
           return root.grant.pool.has(w.worker) ? [{ worker: w.worker, status: 'UNAVAILABLE' }] : [];
@@ -505,7 +506,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
 
   async function assign(args, call, route, root, submitted) {
     const expected = root.grant;
-    const { worker, boundary, model, thinking } = args;
+    const { worker, model, thinking } = args;
     const { slot, turn, finish } = claimTurn(args, call, root, submitted, route);
     const { run, task, revision, operation, signal } = turn;
     call.signal?.addEventListener('abort', turn.abort, { once: true });
@@ -544,11 +545,8 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       recordResult(expected.pool, slot, receipt);
       // Questions and diagnostics may need paging too. Preserve their original status.
       if (turn.reserved && !stale) slot.answer = { text, prior: turn.prior, escapedChars: JSON.stringify(text).length - 2 };
-      const row = { ...receipt, worker, boundary, model, thinking, grant: expected.id, text,
-        truncated: replyIssue === 'truncated' };
-      if (stale) return row;
       const { inputId } = expected;
-      return assignmentResult(row, () => {
+      return reviewReceipt(slot, worker, expected.id, () => text, () => {
         const live = deliveryChoices(root, call.extensionContext, inputId);
         if (turn.reserved) return currentOpinion(expected, live, worker, run) === slot;
         return expected.pool.get(worker) === slot && slot.last?.run === run &&

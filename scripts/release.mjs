@@ -1,6 +1,6 @@
 // Opt-in release checks only. Never load the host fixture into the caller's Pi session.
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { findPackageJSON } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
@@ -38,6 +38,13 @@ const home = mkdtempSync(join(realpathSync(tmpdir()), 'intent-host-'));
 try {
   const agent = join(home, 'agent'), skill = join(home, 'skill');
   mkdirSync(agent);
+  // Only the approval race uses this project. Worker policy requires the file
+  // to predate the Pi process; leave the shared test agent config untouched.
+  const approval = join(home, 'approval', '.pi');
+  mkdirSync(approval, { recursive: true });
+  writeFileSync(join(approval, 'fabric.json'), JSON.stringify({
+    configVersion: 4, approvals: { actions: { 'intent.assign': 'ask' } },
+  }));
   // The sandbox may move these fixture links within its temp tree but cannot
   // create symlinks without granting it write access to the entire machine.
   for (const name of ['project', 'test', 'cases'])

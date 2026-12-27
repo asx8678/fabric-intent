@@ -26,24 +26,35 @@ const approved = (grant, model) => grant.choices.some(c => c.key === model);
 export const superseded = Object.freeze({ status: 'BLOCKED', stale: true, replyIssue: 'superseded',
   text: 'Review no longer current. Recheck the input and worker scope before continuing.' });
 
-// Pi may await tool_result hooks after the provider returns. Keep the accounting
-// receipt, but never cache a successful check across that delivery boundary.
-export function assignmentResult(row, current) {
-  let withdrawn = false;
+// Assignment, recovery and page sizing use one receipt shape. Detach the
+// accounting, but follow the escalation flag on this exact run, not a later
+// slot.last. Recovery checks access lazily when readText is called.
+export function reviewReceipt({ last, boundary, model, thinking }, worker, grant, readText, current) {
+  const receipt = structuredClone(last);
+  let withdrawn = last.stale;
   function read() {
-    if (!withdrawn && !current()) withdrawn = true;
-    return withdrawn ? superseded : row;
+    if (!withdrawn && current && !current()) withdrawn = true;
+    return withdrawn ? superseded : last;
   }
-  const result = {
-    ...row,
-    get status() { return read().status; },
-    get replyIssue() { return read().replyIssue; },
-    get stale() { return read().stale; },
-    get text() { return read().text; },
-  };
-  // One live check per JSON snapshot, not one per field. Never reuse that
-  // snapshot for a later read, even if a tool_result hook serialized it first.
-  return Object.defineProperty(result, 'toJSON', { value: () => ({ ...row, ...read() }) });
+  function view(source) {
+    return {
+      ...receipt, worker, boundary, model, thinking, grant,
+      get status() { return source().status; },
+      get supersededForEscalation() { return source().supersededForEscalation; },
+      get replyIssue() { return source().replyIssue; },
+      get truncated() { return source().replyIssue === 'truncated'; },
+      get stale() { return source().stale; },
+      get text() { return source().stale ? superseded.text : readText(); },
+    };
+  }
+  const result = view(read);
+  if (!current) return result;
+  // Pi may await hooks before delivery. Check once per JSON snapshot, never
+  // reuse a successful check, and never revive a withdrawn assignment.
+  return Object.defineProperty(result, 'toJSON', { value() {
+    const reply = read();
+    return { ...view(() => reply) };
+  } });
 }
 
 // Main retains stop and retirement handles after deselection, never provider receipts.

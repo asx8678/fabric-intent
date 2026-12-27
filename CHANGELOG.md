@@ -2,6 +2,11 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.5.7] - 2026-12-27
+
+- Keep assignment, recovery and JSON receipts consistent when another review finishes during delivery. Recovery size estimates now use the same receipt format.
+- Clear clipping and escalation flags when a correction, retirement or temporary outage withdraws a reply. Keep the request accounting and withhold the original text.
+
 ## [6.5.6] - 2026-12-27
 
 - Add offline Pi behavior tests for skill expansion, budget corrections, parallel review waves, partial results and retired prerequisites. Require these checks in the release suite and run them separately with `npm run test:behavior`.

@@ -7,12 +7,13 @@ import { sdk, deep, neon, manualProfile, root, response } from './worker-fixture
 // Run the actual shipped TypeScript block through the stock guest, not a JS reimplementation.
 export function workflowCase(tag, name, check, {
   limit = 6, width = 2, modelLimit = limit, expectedPeak = width,
-  answer = () => 'checked', reply, twoRoutes = false,
+  answer = () => 'checked', reply, twoRoutes = false, askAssignments = false,
 } = {}) {
   test(name, { tags: [tag], timeout: 30000, skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: isolated Pi + Fabric needed' }, async t => {
-    const cwd = process.env.HOME, agentDir = process.env.PI_CODING_AGENT_DIR;
+    const home = process.env.HOME, agentDir = process.env.PI_CODING_AGENT_DIR;
     assert(process.permission && !process.permission.has('net'));
-    assert(cwd.includes('intent-host-') && agentDir === `${cwd}/agent`);
+    assert(home.includes('intent-host-') && agentDir === `${home}/agent`);
+    const cwd = askAssignments ? resolve(home, 'approval') : home;
     const skill = resolve(process.env.INTENT_TEST_SKILL ?? 'skills/fabric-intent');
     const doc = readFileSync(resolve(skill, 'references/workflows.md'), 'utf8');
     const example = doc.match(/```ts\n([\s\S]*?)\n```/)?.[1];
@@ -21,6 +22,7 @@ export function workflowCase(tag, name, check, {
     const policy = manualProfile();
     policy.reviewAuthorization = { maxParallel: width, maxRequestsPerTask: limit, maxCouncilRounds: 1 };
     Object.assign(policy.models[0], { roles: ['secondOpinion'], maxRequests: modelLimit, thinking: 'high' });
+    if (askAssignments) policy.models[0].roles.push('worker');
     if (twoRoutes) policy.models[1].roles.push('secondOpinion');
     const file = resolve(agentDir, 'model-roles.json');
     writeFileSync(file, JSON.stringify({ version: 1, revision: policy.revision, active: policy.profile,

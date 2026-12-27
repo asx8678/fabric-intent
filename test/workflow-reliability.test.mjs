@@ -236,6 +236,28 @@ hostTest('reject split pairs before preparing a seat; size the exact current rec
   assert.equal(f.sent.length, 2);
 });
 
+hostTest('a newer completion updates escalation metadata while a review is in flight', async t => {
+  const f = await setup(t, 3), c = f.call();
+  await f.reserve(c, 'first', 'second');
+  const first = await f.run(c, 'assign', f.seat('first'));
+  const recovered = await f.run(c, 'recover', { ...f.scope, worker: 'first', operation: 'first', replyTo: first.run });
+  const status = await f.run(c, 'workers', {});
+  const read = () => [first, recovered, status.workers.find(w => w.run === first.run)];
+  // A hook can inspect or serialize a result before pausing delivery.
+  for (const row of read()) assert.equal(JSON.parse(JSON.stringify(row)).supersededForEscalation, undefined);
+  const second = await f.run(c, 'assign', f.seat('second'));
+  assert.equal(second.supersededForEscalation, undefined);
+  for (const row of read()) {
+    assert.equal(row.run, first.run);
+    assert.equal(row.supersededForEscalation, true);
+    assert.equal(JSON.parse(JSON.stringify(row)).supersededForEscalation, true);
+  }
+  assert.equal(read()[2].recoveryChars, JSON.stringify(recovered).length);
+  assert.equal(recovered.text, 'OK');
+  assert.equal(f.sent.length, 2);
+  await f.end(c);
+});
+
 hostTest('parent references are scope-bound, pinned through approval and checked before every wave', async t => {
   const f = await setup(t, 8), a = f.call(), b = f.call();
   await f.reserve(a, 'parent', 'question');
@@ -454,6 +476,32 @@ test('GDP: outages preserve occupancy, direct claims bind later waves and JSON s
       r.stepLaw('prior required before next wave', (_, y) => y.advance.not(), x => x.ready.not()),
       r.stepLaw('complete prior permits next wave', (_, y) => y.advance, x => x.ready),
     ], claims, broken);
+  }
+  // A newer review marks the original receipt, then a correction or retirement
+  // withdraws it. Overlaying only status and text would retain the old flag.
+  const snapshots = [true, true, false, true].map((current, i) => ({ current, marked: i > 0 }));
+  for (const rawMerge of [false, true]) {
+    const r = rule('receipt-views-' + rawMerge).inputs({ current: bool, marked: bool })
+      .state({ withdrawn: bool.from(false), serialized: bool.from(false) }).step(x => {
+        const withdrawn = any(x.withdrawn, x.current.not());
+        return { withdrawn, serialized: rawMerge ? x.marked : all(x.marked, withdrawn.not()) };
+      });
+    await verify(t, r, [
+      r.stepLaw('JSON agrees with the live getter', (x, y) => y.serialized.iff(all(x.marked, x.current, x.withdrawn.not()))),
+    ], snapshots, rawMerge);
+  }
+  // The original answer was clipped. Withdrawal replaces it with a complete
+  // notice; restoring a route cannot restore that same delivery object.
+  const clip = [true, false, true].map(current => ({ current }));
+  for (const rawClip of [false, true]) {
+    const r = rule('receipt-clipping-' + rawClip).inputs({ current: bool })
+      .state({ withdrawn: bool.from(false), truncated: bool.from(false) }).step(x => {
+        const withdrawn = any(x.withdrawn, x.current.not());
+        return { withdrawn, truncated: rawClip ? gdp.yes : withdrawn.not() };
+      });
+    await verify(t, r, [
+      r.stepLaw('only the original answer is clipped', (x, y) => y.truncated.iff(all(x.current, x.withdrawn.not()))),
+    ], clip, rawClip);
   }
   // A hook reads the result, the input changes, then delivery serializes it.
   const reads = [true, true, false, true].map(current => ({ current }));

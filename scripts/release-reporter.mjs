@@ -18,6 +18,8 @@ export const requiredGroups = Object.freeze([
   'workflow-barrier', 'workflow-assignment', 'workflow-focus', 'workflow-ack', 'gdp-workflow-effects',
   'workflow-outage', 'workflow-direct', 'workflow-serialization', 'gdp-workflow-handoff',
   'workflow-names', 'workflow-ancestry', 'workflow-size-cache', 'gdp-workflow-lineage',
+  'workflow-late-recovery', 'workflow-receipt-views',
+  'workflow-pending-recovery', 'workflow-clip-withdrawal',
   'role-policy', 'gdp-roles', 'escalation-order', 'gdp-escalation', 'automatic-reviews', 'gdp-automatic-reviews', 'pi-sdk', 'pi-fabric', 'pi-profile', 'gdp-profile', 'gdp-scope', 'gdp-send', 'gdp-slot', 'gdp-recovery', 'gdp-reply', 'gdp-availability',
   'gdp-applicability', 'gdp-diagnostics', 'observation-identity', 'admission', 'migration', 'aliases',
   'baseline', 'baseline-links', 'gdp-baseline',

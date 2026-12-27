@@ -1,4 +1,5 @@
 import { authorized, identifier, requireWorker } from './worker-policy.mjs';
+import { reviewReceipt } from './worker-recovery.mjs';
 
 const validId = new RegExp(identifier);
 const fields = ['task', 'revision', 'boundary', 'model', 'thinking'];
@@ -174,11 +175,6 @@ function liveCheckpoint(grant, choices, worker, run) {
       choices.some(c => c.key === slot.model && c.efforts.includes(slot.thinking))) return slot;
 }
 
-function metadata(slot, worker, grant) {
-  return { ...slot.last, worker, boundary: slot.boundary, model: slot.model, thinking: slot.thinking,
-    grant, truncated: slot.last.replyIssue === 'truncated' };
-}
-
 // The private answer belongs to one exact run, worker and grant. Only the
 // escalation flag changes after completion. Cache its encoded size, never
 // the live eligibility check, receipt, or output of a delivery getter.
@@ -186,7 +182,7 @@ export function recoveryChars(slot, worker, grant) {
   const { answer, last } = slot;
   const superseded = last.supersededForEscalation;
   if (!answer.sizing || answer.sizing.superseded !== superseded) {
-    const chars = JSON.stringify({ ...metadata(slot, worker, grant), text: '' }).length + answer.escapedChars;
+    const chars = JSON.stringify(reviewReceipt(slot, worker, grant, () => '')).length + answer.escapedChars;
     answer.sizing = { superseded, chars };
   }
   return answer.sizing.chars;
@@ -198,12 +194,9 @@ export function recoverAnswer(args, choices, grant, liveChoices) {
     slot.last.revision === args.revision && slot.boundary === args.boundary &&
     slot.model === args.model && slot.thinking === args.thinking, 'No current answer for this review.');
   authorized(choices, { ...args, role: 'secondOpinion' }, grant.task);
-  return {
-    stale: undefined, replyIssue: undefined, ...structuredClone(metadata(slot, args.worker, grant.id)),
-    get text() {
-      requireWorker(currentOpinion(grant, liveChoices(), args.worker, args.replyTo) === slot,
-        'Review changed before delivery.');
-      return slot.answer.text;
-    },
-  };
+  return reviewReceipt(slot, args.worker, grant.id, () => {
+    requireWorker(currentOpinion(grant, liveChoices(), args.worker, args.replyTo) === slot,
+      'Review changed before delivery.');
+    return slot.answer.text;
+  });
 }
