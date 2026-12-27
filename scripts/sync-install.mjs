@@ -7,9 +7,9 @@ import { differences, sdkLinks } from './check-install.mjs';
 const source = resolve(import.meta.dirname, '../skills/fabric-intent');
 export function syncInstall(base) {
   const target = join(base, 'skills/fabric-intent');
-  if (![base, join(base, 'skills'), target].every(p=>lstatSync(p).isDirectory()) ||
-      !lstatSync(join(target,'SKILL.md')).isFile() ||
-      !/^name: fabric-intent$/m.test(readFileSync(join(target,'SKILL.md'),'utf8')))
+  if (![base, join(base, 'skills'), target].every(p => lstatSync(p, { throwIfNoEntry: false })?.isDirectory()) ||
+      !lstatSync(join(target, 'SKILL.md'), { throwIfNoEntry: false })?.isFile() ||
+      !/^name: fabric-intent\r?$/m.test(readFileSync(join(target, 'SKILL.md'), 'utf8')))
     throw Error('Expected an existing, non-symlink manual Fabric Intent installation.');
   const changes = differences(source, target);
   if (!changes.length) return;

@@ -86,9 +86,9 @@ export async function openConversation(route, thinking, send) {
         });
         // result() shares the SDK's terminal message, including each split-turn
         // summary. It does not start a second reader or create a provider call.
-        stream.result().then(message => {
+        (turn.usagePromises ??= []).push(stream.result().then(message => {
           if (turn.requests[index]) turn.requestUsage[index] = reported(message?.usage);
-        }).catch(() => {}); // an unreadable usage record stays unknown
+        }).catch(() => {})); // an unreadable usage record stays unknown
         return stream;
       },
     });
@@ -148,6 +148,7 @@ export async function openConversation(route, thinking, send) {
         turn.canResume = false;
         await session.prompt(turn.prompt, { expandPromptTemplates: false, source: 'extension' });
         await session.waitForIdle();
+        await Promise.all(turn.usagePromises ?? []);
         turn.check();
         const reply = session.messages.at(-1);
         requireWorker(turn.requests.length > 0 && reply?.role === 'assistant' && reply.stopReason === 'stop' &&

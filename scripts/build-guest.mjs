@@ -6,7 +6,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 export function nativeGuest(source) {
   const start = 'async function reviews() {\n';
   const end = '\n}';
-  const stripped = stripTypeScriptTypes(start + source + end, { mode: 'strip' });
+  const normalized = source.replace(/\r\n/g, '\n');
+  const stripped = stripTypeScriptTypes(start + normalized + end, { mode: 'strip' });
   if (!stripped.startsWith(start) || !stripped.endsWith(end)) throw Error('Unexpected TypeScript build output');
   // Stock 0.154.3 prepends `const input: any` to every saved TS program,
   // including native JS. This artifact is a trusted top-level body instead.

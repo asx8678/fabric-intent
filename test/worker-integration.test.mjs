@@ -1139,7 +1139,8 @@ integration('independent workers can run concurrently and cannot claim completio
 
 integration('stock profile: RPC does not confer TUI authority; unsafe policy never reaches approval', async t => {
   const { stockProfile, checkApprovals } = await import('../skills/fabric-intent/pi/worker-host.mjs');
-  for (const policy of [{ agent: 'auto' }, { default: 'auto' }, { policyHooks: true },
+  for (const policy of [{ agent: 'auto' }, { default: 'auto' }, { policyHooks: true }, { policyHooks: {} },
+    { actions: 123 }, { actions: [] }, { unknown: 'allow' },
     { actions: { 'intent.*': 'auto' } }, { agent: 'unknown' }]) assert.throws(() => checkApprovals(policy));
   for (const mode of ['allow', 'ask', 'deny']) assert.doesNotThrow(() => checkApprovals({ agent: mode }));
   assert.throws(() => stockProfile({ mode: 'rpc', hasUI: true }), /TUI/);

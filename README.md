@@ -289,7 +289,7 @@ The local `pi install` command registers the file in place. To undo it, run `pi 
 
 The normal Save confirmation authorizes scoped reviews now and in future trusted Pi sessions. **Existing users:** update both extensions and save your active profile once. No separate `/intent-workers enable` is needed. Press **A** before saving to choose manual approval instead. A legacy profile stays manual until you confirm Save. Without a valid profile, neither automatic nor manual grants can start.
 
-By default, automatic reviews allow up to **4 concurrent assignments, 15 provider requests and 2 council rounds per task**. A new, unqueued interactive prompt starts a task; changing a task ID does not. Per-model limits still apply. Intent never infers Worker from Main, Implementer or Council. See [role controls and supported routes](docs/workers.md#model-roles).
+By default (and as hard upper ceilings), automatic reviews allow up to **4 concurrent assignments, 15 provider requests and 2 council rounds per task**. A new, unqueued interactive prompt starts a task; changing a task ID does not. Per-model limits still apply. Intent never infers Worker from Main, Implementer or Council. See [role controls and supported routes](docs/workers.md#model-roles).
 
 ### Enable workers
 
@@ -370,7 +370,7 @@ Use `/intent-workers disable` for immediate revocation in this session. To keep 
 
 | Symptom | Check |
 | --- | --- |
-| Pi doesn’t recognize the skill or reports an older version | Use `/skill:fabric-intent version`, not `/intent` (which can refer to a different skill). Check Pi’s startup diagnostics for duplicate copies, then `/reload` or [try the checkout](#get-started). |
+| Pi doesn’t recognize the skill or reports an older version | Use `/skill:fabric-intent version`, not `/intent` (which can refer to a different skill). Check Pi’s startup diagnostics for duplicate copies, then `/reload` or [try the checkout](#try-the-checkout). |
 | The version works but `fabric_exec` is missing | Install or enable Pi Fabric, reload and repeat the [sample comparison](#try-it-in-pi). Intent requires Fabric and won’t fall back to other host tools. |
 | A review or fix is on `HOLD` | Ask “Which check is missing, and what would settle it?” If a proof is missing, check the local GDP-wired binding in the target project. A passing test alone doesn’t replace the proof. |
 | `/intent-improve` is missing | The skill alone doesn’t register the editor command. [Start interactive Pi with `-e` pointing to `pi/improve.ts`](#try-the-checkout). |
@@ -450,7 +450,7 @@ Updating the skill won’t replace extensions installed from a separate copy. Re
 
 Save any [recovery IDs](#change-or-stop-workers), run `/reload` in Pi and repeat the [skill and Fabric checks](#try-it-in-pi). Confirm worker access again only if needed.
 
-Run `npm test` (alias `npm run test:core`) for the **development** suite with local GDP-wired and Node 26.x. No Pi SDK or workers are required. `npm run proof:example` demonstrates a fresh proof, bad control and measured reuse. Neither is release acceptance. See the [staged release plan](docs/release-plan.md) for the pinned matrix, migration and rollback.
+Run `npm test` (alias `npm run test:core`) for the **development** suite with local GDP-wired and Node 26.2+ (26.x). No Pi SDK or workers are required. `npm run proof:example` demonstrates a fresh proof, bad control and measured reuse. Neither is release acceptance. See the [staged release plan](docs/release-plan.md) for the pinned matrix, migration and rollback.
 
 For [behavioral evaluation](docs/verification.md#behavioral-evaluation), run `npm run test:behavior` with the release prerequisites. Use `npm run --silent eval:main -- --prompts` to prepare a separate, human-run assessment of Main's decisions. Neither command calls a live model. To compare recorded Main-only, baseline and candidate trials, use the [matched benchmark](docs/verification.md#matched-workflow-benchmark).
 

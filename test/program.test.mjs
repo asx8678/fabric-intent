@@ -22,8 +22,14 @@ workflowCase('packaged-workflow', 'saved TypeScript program pins exact code and 
       return saved.digest;`,{payloads:{path:programPath}});
     assert.match(ref,/^[a-f0-9]{64}$/);
     const run=body=>execute(`const run=async (data:Record<string,unknown>)=>await programs.run({ref:'${ref}',input:{version:1,...data}}) as any; ${body}`);
-    assert(await run(`try { await run({action:'unknown'}); return false; } catch {return true;}`));
-    assert(await run(`try { await run({action:'collect',scope,required:seats('typo',1),allowance:1,requires:[]}); return false; } catch {return true;}`));
+    assert.match(await run(`try { await programs.run({ref:'${ref}',input:{version:2,action:'collect'}}); return ''; } catch (e) { return String(e); }`), /Expected Intent reviews v1/);
+    for (const bad of [
+      `{action:'unknown'}`, `{action:'toString'}`, `{action:'collect',scope,required:seats('typo',1),allowance:1,requires:[]}`,
+      `{action:'collect',scope:null,required:[],allowance:1}`, `{action:'collect',scope,required:'bad',allowance:1}`,
+      `{action:'collect',scope,required:seats('bad',1),allowance:1,after:{}}`, `{action:'recoverPage',scope:null,required:[],start:0}`,
+    ]) {
+      assert.match(await run(`try { await run(${bad}); return ''; } catch (e) { return String(e); }`), /Invalid Intent reviews/);
+    }
     assert(await run(`
       const {model,thinking,...pin}=scope;
       const request={...pin,inputId:(await get()).inputId,allowance:1,jobs:[{id:'child',thinking}]};
@@ -40,17 +46,25 @@ workflowCase('packaged-workflow', 'saved TypeScript program pins exact code and 
       }
       const held=await run({...collectChild,required:[child],after});
       return !held.covered && held.reason==='Incomplete prerequisite';`));
-    assert(await run(`try { await programs.run({ref:'${ref}',requirePromoted:true,input:{version:1,action:'collect',scope,required:seats('unapproved',1),allowance:1}}); return false; } catch {return true;}`));
+    assert.match(await run(`try { await programs.run({ref:'${ref}',requirePromoted:true,input:{version:1,action:'collect',scope,required:seats('unapproved',1),allowance:1}}); return ''; } catch (e) { return String(e); }`), /promot|approv|refus/i);
     assert.equal(reservations,0);assert.equal(approvals,0);assert.deepEqual(sent,[]);
     const group=await run(`return await run({action:'collect',scope,required:seats('saved',2),allowance:2});`);
     assert(group.covered);assert.equal(group.next,null);
     assert.equal(approvals,2);
+    // Paginated parent stages (next !== null) must not unlock a dependent collect.
+    const pagedParent=await run(`return await run({action:'collect',scope,required:seats('child',1),allowance:1,
+      after:{required:seats('saved',2),stage:{...${JSON.stringify(group)},next:0}}});`);
+    assert.equal(pagedParent.covered,false);assert.equal(pagedParent.reason,'Incomplete prerequisite');
     const page=await run(`return await run({action:'recoverPage',scope,required:seats('saved',2),start:0});`);
     assert.deepEqual(page.rows.map(r=>[r.run,r.text]),group.rows.map(r=>[r.run,r.text]));
+    const recovered=await run(`return await run({action:'recover',args:{...scope,worker:'saved-0',operation:'op-saved-0',replyTo:'${group.rows[0].run}'}});`);
+    assert.equal(recovered.run,group.rows[0].run);assert.equal(recovered.text,'checked');
+    const direct=await run(`return await run({action:'assign',args:{...scope,...seats('direct',1)[0],role:'secondOpinion'}});`);
+    assert.equal(direct.status,'READY_FOR_REVIEW');assert.equal(direct.text,'checked');
     const result=await run(`const request={...scope,inputId:(await get()).inputId,allowance:1,jobs:[{id:'next',thinking:'high'}]};
       delete (request as any).model; delete (request as any).thinking;
       const approved=await run({action:'propose',request});
       return await run({action:'reviewWave',request,approved,seats:[{worker:'next',operation:'next',question:'Check?',prompt:'fixture:next'}]});`);
-    assert(result.covered);assert.equal(reservations,2);assert.equal(approvals,3);
-    assert.deepEqual(sent,['saved-0','saved-1','next']);
-  }, {askAssignments:true,width:1,limit:3});
+    assert(result.covered);assert.equal(reservations,2);assert.equal(approvals,4);
+    assert.deepEqual(sent,['saved-0','saved-1','direct-0','next']);
+  }, {askAssignments:true,width:1,limit:4});

@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { getBuiltinModel } from '@earendil-works/pi-ai/providers/all';
 import { getSupportedThinkingLevels } from '@earendil-works/pi-ai/compat';
-import { keyOf, requireWorker, sameRoute } from './worker-policy.mjs';
+import { keyOf, requireWorker, sameRoute, WORKER_LIMITS } from './worker-policy.mjs';
 
 // The profile supplies identities. This layer only knows wire formats: it may
 // narrow the scoped, assigned rows, never add a model or substitute a route.
@@ -172,15 +172,15 @@ export function sender(turn, route, send) {
     const body = encoding ? JSON.parse((await import('node:zlib')).zstdDecompressSync(await request.bytes(),
       { maxOutputLength: 32 * 1024 * 1024 }).toString('utf8')) : await request.json();
     verifyBody(body, model, turn.thinking);
-    if (turn.maxTokens !== undefined) {
-      const limit = model.api === 'google-interactions' ? body.generation_config?.max_output_tokens
-        : model.api === 'openai-codex-responses' ? body.max_output_tokens
-        : model.api === 'mistral-conversations' ? body.max_tokens
-        : body[model.compat?.maxTokensField ?? 'max_completion_tokens'];
-      const limits = [body.max_tokens, body.max_completion_tokens, body.max_output_tokens, body.generation_config?.max_output_tokens];
-      requireWorker(limits.filter(n => n !== undefined).length === 1 && Number.isSafeInteger(limit) && limit > 0 && limit <= turn.maxTokens,
-        'Worker generation limit missing or exceeded.');
-    }
+    const ceiling = Math.min(turn.maxTokens, WORKER_LIMITS.maxGenerationTokens);
+    const limit = model.api === 'google-interactions' ? body.generation_config?.max_output_tokens
+      : model.api === 'openai-codex-responses' ? body.max_output_tokens
+      : model.api === 'mistral-conversations' ? body.max_tokens
+      : body[model.compat?.maxTokensField ?? 'max_completion_tokens'];
+    const limits = [body.max_tokens, body.max_completion_tokens, body.max_output_tokens, body.generation_config?.max_output_tokens];
+    requireWorker(Number.isSafeInteger(ceiling) && ceiling > 0 && limits.filter(n => n !== undefined).length === 1 &&
+      Number.isSafeInteger(limit) && limit > 0 && limit <= ceiling,
+      'Worker generation limit missing or exceeded.');
     if (!turn.compacting) verifyBrief(body, model, turn.prompt);
     turn.check();
     const { token, headers } = await credentials(turn, model);

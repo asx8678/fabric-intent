@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { planSchema, planWorkflow } from './workflow-planner.mjs';
 import { explainRoutes } from './route-diagnostics.mjs';
 import { isDeepStrictEqual } from 'node:util';
-import { readFileSync, realpathSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { getAgentDir, VERSION } from '@earendil-works/pi-coding-agent';
 import { authorized, capture, checkAssignment, checkPiHost, identifier, liveChoices, Refusal, requestBudget, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
 import { confirmDelivery, delivered, issueHandoff, recordResult } from './worker-delivery.mjs';
@@ -77,10 +77,15 @@ export function stockProfile(ctx) {
   return configIdentity(ctx, true);
 }
 
+const approvalKeys = new Set(['default', 'agent', 'actions', 'policyHooks']);
+const approvalModes = new Set(['allow', 'ask', 'deny', 'inherit']);
 export function checkApprovals(policy = {}) {
-  requireWorker(policy && typeof policy === 'object' && !Array.isArray(policy) && policy.policyHooks !== true &&
+  requireWorker(policy && typeof policy === 'object' && !Array.isArray(policy) &&
+    Object.keys(policy).every(k => approvalKeys.has(k)) &&
+    (policy.policyHooks === undefined || policy.policyHooks === false) &&
+    (policy.actions === undefined || (policy.actions && typeof policy.actions === 'object' && !Array.isArray(policy.actions))) &&
     [policy.default, policy.agent, ...Object.values(policy.actions ?? {})].every(
-      mode => mode === undefined || ['allow', 'ask', 'deny', 'inherit'].includes(mode)),
+      mode => mode === undefined || approvalModes.has(mode)),
     'Automatic classifiers and policy hooks are not supported for worker actions.');
 }
 
@@ -88,12 +93,13 @@ const processStarted = performance.timeOrigin;
 function configIdentity(ctx, inspect) {
   const agentDir = getAgentDir();
   const override = process.env.PI_CODING_AGENT_DIR;
-  requireWorker(!override || resolve(override) === resolve(agentDir), 'Use a standard absolute Pi agent directory.');
+  requireWorker(!override || (isAbsolute(override) && resolve(override) === resolve(agentDir)),
+    'Use a standard absolute Pi agent directory.');
   const files = [join(agentDir, 'fabric.json'), join(ctx.cwd, '.pi', 'fabric.json')];
   return files.map(path => {
-    const stat = statSync(path, { throwIfNoEntry: false });
+    const stat = lstatSync(path, { throwIfNoEntry: false });
     if (!stat) return 'absent';
-    requireWorker(stat.isFile() && stat.ctimeMs < processStarted,
+    requireWorker(stat.isFile() && stat.size <= 2_000_000 && stat.ctimeMs < processStarted,
       'Fabric configuration changed. Restart Pi before enabling workers.');
     if (inspect) checkApprovals(JSON.parse(readFileSync(path, 'utf8')).approvals);
     return `${stat.dev}:${stat.ino}:${stat.ctimeMs}`;
@@ -269,7 +275,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const inputId = expected.budget.automatic && !inputChanged(root, ctx) ? originalInput : undefined;
     const live = () => visibleChoices(ctx, expected);
     return {
-      ...snapshot, ...(inputId && { opinionLimits: { ...opinionLimits } }),
+      ...snapshot, opinionLimits: { ...opinionLimits },
       get inputId() {
         return inputId && sameInput(root, ctx, inputId) ? inputId : undefined;
       },
@@ -292,7 +298,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
             if (!current || latest.last !== last || latest.active || latest.retiring || latest.uncertain)
               return [{ worker, status: 'UNAVAILABLE' }];
           }
-          const view = workerStatus(worker, row, false, selected, root);
+          const view = workerStatus(worker, row, false, selected);
           if (!inputId || row.active || last?.stale || last?.inputId !== inputId) return [view];
           const slot = current && currentOpinion(root, selected, worker, last.run);
           if (slot) return [{ ...view, recoveryChars: recoveryChars(slot, worker, expected.id) }];
@@ -315,12 +321,17 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     // Recheck the exact plan, never swap in another route or revive a refusal.
     return { get plan() {
       if (!withdrawn) {
-        const current = deliveryChoices(root, ctx, request.inputId);
-        if (!sameInput(root, ctx, request.inputId)) withdrawn = 'input_changed';
-        else {
-          const checked = proposal(ctx, current, root, request);
-          if (isDeepStrictEqual(original, checked)) return checked;
-          withdrawn = 'plan_changed';
+        try {
+          const current = deliveryChoices(root, ctx, request.inputId);
+          if (!sameInput(root, ctx, request.inputId)) withdrawn = 'input_changed';
+          else {
+            const checked = proposal(ctx, current, root, request);
+            if (isDeepStrictEqual(original, checked)) return checked;
+            withdrawn = 'plan_changed';
+          }
+        } catch (error) {
+          if (!(error instanceof Refusal)) throw error;
+          withdrawn = sameInput(root, ctx, request.inputId) ? 'plan_changed' : 'input_changed';
         }
       }
       return { status: 'HOLD', reason: withdrawn, next: [], assignments: [] };
@@ -396,6 +407,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     requireWorker(unchanged(), 'The selection changed during shutdown. Enable again.');
     grant = { ...pending, policy, id: randomUUID(), inputId: randomUUID(), profile: stamp,
       pool: new Map(), usedSeats: new Map(), budget, record: recovery.bind(ctx, budget) };
+    savedRevision = policy.revision;
     if (!saved) ctx.ui.notify(`Intent workers enabled for this session.\n${menu}`, 'info');
   }
 
@@ -408,13 +420,20 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
   }
   async function restore(event) {
     const ctx = automaticContext;
+    if (event && (event.version !== 1 || typeof event.revision !== 'string' || !event.revision.trim())) return;
     // A duplicate notification must not replace a tighter grant or refill limits.
-    if (event && event.version === 1 && savedRevision && event.revision === savedRevision) return;
+    if (event && savedRevision && event.revision === savedRevision) return;
+    if (event && savedRevision) {
+      try {
+        const current = readProfile(readPolicy);
+        if (current && current.revision === savedRevision) return;
+      } catch { /* Fall through to fail-closed revocation if disk policy broke. */ }
+    }
     const stopped = revoke();
     if (!ctx || ctx.mode !== 'tui' || !ctx.hasUI || !ctx.isProjectTrusted?.()) return stopped;
     try {
       const policy = readProfile(readPolicy);
-      if (!policy || (event && (event.version !== 1 || event.revision !== policy.revision))) return stopped;
+      if (!policy || (event && event.revision !== policy.revision)) return stopped;
       savedRevision = policy.revision;
       if (policy.reviewAuthorization) {
         if (allowsMain(policy, ctx)) await authorize(ctx, [], policy);
@@ -542,11 +561,12 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     requireWorker(args.grant === expected.id, 'Stale worker request.');
     if (name === 'confirm') {
       currentInput(root, ctx);
+      requireWorker(root.handoffs.has(args.handoff), 'Unknown or expired handoff.');
       return root;
     }
     const slot = expected.pool.get(args.worker);
     if (name === 'retire') {
-      requireWorker(slot && (slot.active ?? slot.last)?.run === args.replyTo, 'Stale retirement request.');
+      requireWorker(slot && !slot.retiring && (slot.active ?? slot.last)?.run === args.replyTo, 'Stale retirement request.');
       return;
     }
     currentInput(root, ctx);
@@ -751,9 +771,9 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
             if (name === 'assign') root.pending.delete(pin.operation);
           }
         }
-        const choices = preflight(name, args, call);
-        if (name === 'confirm') return confirmDelivery(choices, args);
-        if (name === 'workers') return discovery(call.extensionContext, choices, calls.get(call.parentToolCallId), args);
+        const target = preflight(name, args, call);
+        if (name === 'confirm') return confirmDelivery(target, args);
+        if (name === 'workers') return discovery(call.extensionContext, target, calls.get(call.parentToolCallId), args);
         const { pool } = grant, slot = pool.get(args.worker);
         slot.retiring = true;
         requireWorker(await stop(slot), 'Stop unconfirmed. Reconcile before retiring.');
@@ -779,8 +799,9 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     policyChanged(event) { return restore(event ?? {}); },
     input(event, ctx) {
       invalidateBriefs();
-      if (event.source === 'interactive' && !event.streamingBehavior && grant &&
-          ctx.sessionManager === grant.owner && ctx.sessionManager.getSessionId() === grant.root) grant.budget.newTask();
+      const target = grant ?? suspended?.prior;
+      if (event.source === 'interactive' && !event.streamingBehavior && target &&
+          ctx.sessionManager === target.owner && ctx.sessionManager.getSessionId() === target.root) target.budget.newTask();
     },
     revalidate,
   };

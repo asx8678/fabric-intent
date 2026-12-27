@@ -22,7 +22,8 @@ uncertain. `unexpected_tool`, `compaction` and `unverified_reply` never supply
 evidence. `http_error` covers other unsuccessful HTTP responses. Check provider
 records for prior sends; no code alone is a billing receipt.
 
-`request_limit` may follow an earlier spend. `authentication` (401), `forbidden`
+`request_limit` may follow an earlier spend; `summaryBlocked:true` preserves a
+verified primary reply when a cap blocks an extra summary. `authentication` (401), `forbidden`
 (403), `rate_limit` (429) and `provider_error` describe provider responses.
 `output_limit` means generation exhausted, including reasoning. `empty_reply`
 means no visible text at all. Neither these nor `timeout`, `transport`,

@@ -70,7 +70,7 @@ export function checkRequired(root, choices, scope, required) {
   for (const { worker, run, operation, model, thinking } of required) {
     const explicit = model !== undefined || thinking !== undefined;
     const slot = currentOpinion(root, choices, worker, run), last = slot?.last;
-    requireWorker(last?.status === 'READY_FOR_REVIEW' && delivered(last, root) && !last.replyIssue && last.operation === operation &&
+    requireWorker(last?.status === 'READY_FOR_REVIEW' && delivered(last) && !last.replyIssue && last.operation === operation &&
       last.task === scope.task && last.revision === scope.revision && slot.boundary === scope.boundary &&
       // Legacy references stay same-route. An explicit pair names the exact registered source,
       // not a wildcard; the child's own route is authorized separately by the host.
@@ -197,7 +197,7 @@ export function prepareSeat(root, recovery, args, calls) {
 export function prerequisitesLive(root, choices, slot) {
   return slot.answer.prior.every(({ worker, operation, run, model, thinking }) => {
     const source = liveCheckpoint(root.grant, choices, worker, run), last = source?.last;
-    return last?.status === 'READY_FOR_REVIEW' && delivered(last, root) && !last.replyIssue && last.operation === operation &&
+    return last?.status === 'READY_FOR_REVIEW' && delivered(last) && !last.replyIssue && last.operation === operation &&
       source.model === (model ?? slot.model) && source.thinking === (thinking ?? slot.thinking);
   });
 }

@@ -6,16 +6,30 @@ import { join, resolve } from 'node:path';
 // A manual Pi installation can have local bindings to the pre-existing host
 // SDK. Only these named links are outside the release tree. Never follow them.
 export function sdkLinks(dir) {
-  if (!lstatSync(dir,{throwIfNoEntry:false})?.isDirectory()) return false;
+  if (!lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return false;
   const group = join(dir, '@earendil-works');
-  if (readdirSync(dir).length !== 1 || !lstatSync(group,{throwIfNoEntry:false})?.isDirectory()) return false;
+  if (readdirSync(dir).length !== 1 || !lstatSync(group, { throwIfNoEntry: false })?.isDirectory()) return false;
   const names = readdirSync(group);
-  return names.length > 0 && names.every(n => ['pi-ai','pi-coding-agent','pi-tui'].includes(n) &&
-    lstatSync(join(group,n)).isSymbolicLink());
+  return names.length > 0 && names.every(n => {
+    if (!['pi-ai', 'pi-coding-agent', 'pi-tui'].includes(n)) return false;
+    const link = join(group, n);
+    if (!lstatSync(link).isSymbolicLink()) return false;
+    try {
+      const pkg = JSON.parse(readFileSync(join(link, 'package.json'), 'utf8'));
+      return pkg?.name === `@earendil-works/${n}`;
+    } catch { return false; }
+  });
 }
 
 export function differences(source, target, prefix = '') {
-  const dir = path => existsSync(path) ? readdirSync(path) : [];
+  if (!prefix) {
+    const stat = lstatSync(target, { throwIfNoEntry: false });
+    if (stat && !stat.isDirectory()) return ['different: .'];
+  }
+  const dir = path => {
+    const stat = lstatSync(path, { throwIfNoEntry: false });
+    return stat?.isDirectory() ? readdirSync(path) : [];
+  };
   const changes = [];
   for (const name of new Set([...dir(source), ...dir(target)])) {
     const a = join(source, name), b = join(target, name), file = prefix + name;
@@ -36,7 +50,7 @@ export function diagnostics(source, target) {
     const file = line.slice(line.indexOf(': ') + 2);
     if (file === 'pi/version.mjs' || file === 'pi') return 'extension version';
     if (file.startsWith('pi/')) return 'extension';
-    if (file.startsWith('programs')) return 'guest program';
+    if (file === 'programs' || file.startsWith('programs/')) return 'guest program';
     return 'skill';
   }));
   return [`Mismatch in ${[...scopes].join(', ')}: ${target}`, ...diff,

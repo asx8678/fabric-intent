@@ -58,7 +58,7 @@ and cannot exceed 4,096. Parsed reply body ≤4,000 UTF-16 units.
 |---|---|
 | `worker` (default) | Continue with the latest `replyTo` run, fixed model, effort and boundary. A ready reply needs confirmed delivery even on the same task. Resolve questions and blocks only on their original task. |
 | `secondOpinion`, `council` | Independent, fresh name, no `replyTo`. Add `role`, `question` ≤1,000 UTF-16 units and supporting material only in `prompt`. Check combined `opinionLimits`. |
-| `activation:'escalation'` | Only for unresolved issues. Set `escalateFrom` to another model's latest eligible delivered run in this grant, task, revision and boundary. Rediscover; never infer from list position. No automatic forwarding. |
+| `activation:'escalation'` | Only for unresolved issues; independent roles only (never `worker`). Set `escalateFrom` to another model's latest eligible delivered run in this grant, task, revision and boundary; omit `escalateFrom` on non-escalation routes. Rediscover; never infer from list position. No automatic forwarding. |
 
 ## Delivery and verification
 

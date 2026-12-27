@@ -51,7 +51,7 @@ export async function releaseFailure(events, groups = requiredGroups, names = re
     if (type !== 'test:pass' || data.skip || data.todo || data.details.type !== 'test') continue;
     passed++;
     absent.delete(data.name);
-    for (const tag of data.tags) missing.delete(tag);
+    for (const tag of data.tags ?? []) missing.delete(tag);
   }
   const counts = summary?.counts;
   if (summary?.success !== true || !counts || !passed || counts.tests !== passed || counts.passed !== passed ||

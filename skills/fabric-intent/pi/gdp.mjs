@@ -106,6 +106,14 @@ export function validProofs(proofs) {
           parts[i] = parts[i].map(({ name, ...predicate }) => JSON.stringify(predicate));
           if (new Set(parts[i]).size !== parts[i].length) return false;
         }
+      } else if (method === 'proveDecision') {
+        const { name, ...goal } = parts[1];
+        parts[1] = goal;
+      } else if (method === 'proveLeadsTo') {
+        parts[1] = parts[1].map(({ name, ...predicate }) => JSON.stringify(predicate));
+        if (new Set(parts[1]).size !== parts[1].length) return false;
+        const { name, ...step } = parts[2];
+        parts[2] = step;
       }
       const key = JSON.stringify([method, ...parts.slice(0, n), anyState]);
       if (statements.has(key)) return false;
@@ -228,14 +236,16 @@ export async function runProofs(pin, jobs, prior) {
         !validProofs(plan.proofs) || jobs.length !== plan.proofs.length ||
         ![plan.operation, plan.contract, plan.revision].every(hasText)) return hold('invalid_plan');
     jobs = Array.from(jobs, ({ id, method, args, witness }) => ({ id, method, args: [...args], witness }));
-    // Resolve only when the trusted host requests a run, from its project.
+    // Resolve only from this project's own node_modules, never ancestor trees.
     const cwd = process.cwd();
-    const { createRequire } = await import('node:module');
-    const { pathToFileURL } = await import('node:url');
-    const project = createRequire(cwd + '/package.json');
+    const [{ readFileSync }, { createRequire }, { join }, { pathToFileURL }] = await Promise.all([
+      import('node:fs'), import('node:module'), import('node:path'), import('node:url'),
+    ]);
     failure = 'dependency_unavailable';
-    const pkg = project('gdp-wired/package.json');
+    const pkgPath = join(cwd, 'node_modules', 'gdp-wired', 'package.json');
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
     if (pkg.name !== 'gdp-wired' || pkg.version !== '0.75.1') return hold('dependency_unavailable');
+    const project = createRequire(join(cwd, 'package.json'));
     const load = name => import(pathToFileURL(project.resolve(name)).href);
     const sdk = await load('gdp-wired');
     if (typeof sdk.auditRule !== 'function') return hold('unsupported');

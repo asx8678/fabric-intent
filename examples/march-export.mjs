@@ -81,4 +81,4 @@ async function main() {
   log('C committed receipt', committed, await guarded(pin, committed));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (import.meta.main || (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)) await main();

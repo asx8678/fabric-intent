@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { authorized, capture, checkAssignment, checkPiHost, liveChoices, outcome, REPLY_BODY_LIMIT, requestBudget } from '../skills/fabric-intent/pi/worker-policy.mjs';
-import { workerStatus } from '../skills/fabric-intent/pi/worker-recovery.mjs';
+import { confirmDelivery, delivered, issueHandoff, recordResult, unchangedDelivery } from '../skills/fabric-intent/pi/worker-delivery.mjs';
+import { reviewReceipt, withdraw, workerStatus } from '../skills/fabric-intent/pi/worker-recovery.mjs';
+import { opinionLimits, reviewBrief } from '../skills/fabric-intent/pi/worker-roles.mjs';
 import { fixture, response, sdk as pi } from './worker-fixture.mjs';
 
 test('an interrupted send needs reconciliation even while its session is closing', () => {
@@ -13,6 +15,78 @@ test('an interrupted send needs reconciliation even while its session is closing
     worker: 'alpha', model: 'route', thinking: 'low', boundary: 'test',
     run: 'new', operation: 'op', task: 'report', revision: 'r2', status: 'RECONCILE',
   });
+});
+
+test('delivery views detect forged getters and field edits; in-flight withdrawal restores prior escalation eligibility', () => {
+  const pool = new Map();
+  const base = { task: 't1', revision: 'r1', status: 'READY_FOR_REVIEW', requests: [{ phase: 'primary' }] };
+  const slot1 = { model: 'm1', thinking: 'high', boundary: 'b1' };
+  const slot2 = { model: 'm1', thinking: 'high', boundary: 'b1' };
+  pool.set('w1', slot1); pool.set('w2', slot2);
+  recordResult(pool, slot1, { ...base, run: 'run-1', operation: 'op-1' });
+  const root1 = { handoffs: new Map() };
+  const r1 = issueHandoff(root1, reviewReceipt(slot1, 'w1', 'g1', () => 'first', () => ({ selected: true, current: true, bridged: true, accepted: () => true })));
+  const r1Preview = JSON.stringify(r1);
+  assert.equal(unchangedDelivery(r1, r1Preview), true);
+  // Confirming w1 delivers it and rejects replay of the same handoff.
+  const h1 = r1.handoff;
+  assert.deepEqual(confirmDelivery(root1, { handoff: h1, run: 'run-1' }), { confirmed: 'run-1' });
+  assert.throws(() => confirmDelivery(root1, { handoff: h1, run: 'run-1' }), /Unknown or expired handoff/);
+  assert.equal(delivered(slot1.last), true);
+  assert.equal(slot1.lastConfirmed, slot1.last);
+
+  // Confirming w2 supersedes w1; withdrawing w2 in-flight reverts w1's supersession flag and w2's lastConfirmed.
+  recordResult(pool, slot2, { ...base, run: 'run-2', operation: 'op-2' });
+  const root2 = { handoffs: new Map() };
+  const r2 = issueHandoff(root2, reviewReceipt(slot2, 'w2', 'g1', () => 'second', () => ({ selected: true, current: true, bridged: true, accepted: () => true })));
+  const ack2 = confirmDelivery(root2, { handoff: r2.handoff, run: 'run-2' });
+  assert.equal(ack2.confirmed, 'run-2');
+  assert.equal(slot1.last.supersededForEscalation, true);
+  assert.equal(slot2.lastConfirmed, slot2.last);
+  withdraw(slot2.last);
+  assert.equal(ack2.confirmed, null);
+  assert.equal(delivered(slot2.last), false);
+  assert.equal(slot2.lastConfirmed, undefined);
+  assert.equal(slot1.last.supersededForEscalation, undefined);
+  // Stale receipt omits handoff in both spread and toJSON.
+  const staleView = issueHandoff({ handoffs: new Map() }, reviewReceipt(slot2, 'w2', 'g1', () => 'second', () => ({ selected: true, current: false, bridged: true, accepted: () => true })));
+  assert.equal(staleView.handoff, undefined);
+  assert.equal('handoff' in JSON.parse(JSON.stringify(staleView)), false);
+
+  // Replacing text with a forged getter, mutating non-text fields, or changing prototype fails unchangedDelivery.
+  const slot3 = { model: 'm1', thinking: 'high', boundary: 'b1' };
+  pool.set('w3', slot3);
+  recordResult(pool, slot3, { ...base, run: 'run-3', operation: 'op-3' });
+  const forgedGetter = issueHandoff({ handoffs: new Map() }, reviewReceipt(slot3, 'w3', 'g1', () => 'real', () => ({ selected: true, current: true, bridged: true, accepted: () => true })));
+  const forgedPreview = JSON.stringify(forgedGetter);
+  Object.defineProperty(forgedGetter, 'text', { get: () => 'REDACTED', enumerable: true });
+  assert.equal(unchangedDelivery(forgedGetter, forgedPreview), false);
+  const mutatedField = issueHandoff({ handoffs: new Map() }, reviewReceipt(slot3, 'w3', 'g1', () => 'real', () => ({ selected: true, current: true, bridged: true, accepted: () => true })));
+  const mutatedPreview = JSON.stringify(mutatedField);
+  assert.equal(unchangedDelivery(mutatedField, mutatedPreview), true);
+  Object.defineProperty(mutatedField, 'status', { value: 'BLOCKED', enumerable: true });
+  assert.equal(unchangedDelivery(mutatedField, mutatedPreview), false);
+  const forgedProto = issueHandoff({ handoffs: new Map() }, reviewReceipt(slot3, 'w3', 'g1', () => 'real', () => ({ selected: true, current: true, bridged: true, accepted: () => true })));
+  const protoPreview = JSON.stringify(forgedProto);
+  Object.setPrototypeOf(forgedProto, { extra: true });
+  assert.equal(unchangedDelivery(forgedProto, protoPreview), false);
+
+  // unchangedDelivery tolerates host supersession after preview, and returns false without throwing when a recovering receipt goes stale.
+  let current = true;
+  const recovering = issueHandoff({ handoffs: new Map() }, reviewReceipt(slot3, 'w3', 'g1', () => 'real',
+    () => ({ selected: true, current, bridged: true, accepted: () => true }), true));
+  const recoveringPreview = JSON.stringify(recovering);
+  slot3.last.supersededForEscalation = true;
+  assert.equal(unchangedDelivery(recovering, recoveringPreview), true);
+  current = false;
+  assert.equal(unchangedDelivery(recovering, recoveringPreview), false);
+
+  // opinionLimits.combinedUtf16 fits both secondOpinion and council frames without throwing.
+  for (const role of ['secondOpinion', 'council']) {
+    const question = 'q'.repeat(100);
+    const prompt = 'p'.repeat(opinionLimits.combinedUtf16 - question.length);
+    assert.doesNotThrow(() => reviewBrief({ role, worker: 'fresh', question, prompt }, new Map()));
+  }
 });
 
 test('workers require an exact supported Pi version and a trusted main TUI', { tags: ['pi-profile'] }, () => {

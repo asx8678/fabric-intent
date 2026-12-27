@@ -51,23 +51,29 @@ test('candidate publishes coherent version, API, limits, links and benchmark cov
   assert.equal(lock.version, version); assert.equal(lock.packages[''].version, version);
   const gdpVersion = JSON.parse(read('package.json')).dependencies['gdp-wired'];
   assert.equal(lock.packages['node_modules/gdp-wired'].version, gdpVersion);
+  assert(read('bun.lock').includes(`"gdp-wired@${gdpVersion}"`), 'Check bun.lock gdp-wired pin');
   for (const name of ['pi/gdp.mjs', 'examples/local-proof.mjs', 'references/gdp-wired.md'])
     assert(read(`skills/fabric-intent/${name}`).includes(gdpVersion), `Check GDP compatibility in ${name}`);
+  const slug = line => line.replace(/^#+ /, '').toLowerCase().replace(/[^\w\s-]/g, '').replaceAll(' ', '-');
+  const checkLinks = (file, boundary) => {
+    const doc = read(file);
+    for (const [, path, anchor] of doc.matchAll(/\]\(([^)#]*)(?:#([^)]+))?\)/g)) {
+      if (/^https?:\/\//.test(path)) continue;
+      const target = path ? new URL(path, new URL(file, root)) : new URL(file, root);
+      assert((!boundary || target.href.startsWith(new URL(boundary, root).href)) && existsSync(target), `${file}: ${path}`);
+      if (anchor) assert(readFileSync(target, 'utf8').split('\n').some(line => line.startsWith('#') &&
+        slug(line) === anchor), `${file}: #${anchor}`);
+    }
+  };
   const skill='skills/fabric-intent/', dir=skill+'references/';
   const files=readdirSync(new URL(dir, root)).filter(f=>f.endsWith('.md')).map(f=>dir+f);
-  for (const file of [skill+'SKILL.md', ...files]) {
-    const doc=read(file);
-    for (const [,path,anchor] of doc.matchAll(/\]\(([^)#]+)(?:#([^)]+))?\)/g)) {
-      const url=new URL(path,new URL(file,root));
-      assert(url.href.startsWith(new URL(skill,root).href) && existsSync(url),`${file}: ${path}`);
-      if (anchor) assert(readFileSync(url,'utf8').split('\n').some(line=>line.startsWith('#') &&
-        line.replace(/^#+ /,'').toLowerCase().replaceAll(' ','-')===anchor),`${file}: ${anchor}`);
-    }
-  }
+  for (const file of [skill+'SKILL.md', ...files]) checkLinks(file, skill);
+  for (const file of readdirSync(new URL('docs/', root)).filter(f=>f.endsWith('.md')).map(f=>'docs/'+f))
+    checkLinks(file);
   const guide=read(dir+'workers.md'), recovery=read(dir+'recovery.md');
   for (const n of Object.values(WORKER_LIMITS)) assert(guide.includes(n.toLocaleString('en-US')));
   for (const code of ['output_limit','invalid_format','truncated','deliveryPending','RECONCILE','credentials','startup','http_error','unexpected_tool',
-    'unverified_reply','unconfirmed_stop','compaction','empty_reply','response_error','scope_lost','request_limit']) assert(recovery.includes(code));
+    'unverified_reply','unconfirmed_stop','compaction','empty_reply','response_error','scope_lost','request_limit','summaryBlocked']) assert(recovery.includes(code));
   const workflows=read(dir+'workflows.md'), program=read(skill+'programs/reviews.ts');
   assert.equal(read(skill+'programs/reviews.native.js'),nativeGuest(program),'Run npm run build:guest');
   for (const action of ['propose','reviewWave','collect','recoverPage','assign','recover']) {
@@ -77,8 +83,10 @@ test('candidate publishes coherent version, API, limits, links and benchmark cov
   assert(read('README.md').includes('Fabric Intent v'+version));
   const verification=read('docs/verification.md');
   assert(verification.includes(`prints ${cases.length} task IDs`));
-  for (const v of SUPPORTED_PI_VERSIONS) assert(read('docs/workers.md').includes(v));
-  assert(read('docs/workers.md').includes('intent.confirm'));
+  const workersDoc = read('docs/workers.md');
+  for (const v of SUPPORTED_PI_VERSIONS) assert(workersDoc.includes(v));
+  assert(workersDoc.includes('intent.confirm'));
+  assert(!workersDoc.includes('timeoutMs'));
   for (const method of ['proveDecision','proveSteps','proveRule','proveLeadsTo']) assert(verification.includes(method));
 });
 
@@ -89,4 +97,95 @@ test('the package, installed skill and optional commands agree on the release', 
   assert(skill.includes(`  version: "${version}"`));
   assert(skill.includes(`# Fabric Intent v${version}\n`));
   assert(skill.includes(`return exactly \`Fabric Intent v${version}\``));
+});
+
+test('packaged native workflow validates commands, defers confirm past page overflow, rejects paginated parents and distinguishes parallel_limit', async () => {
+  const src = readFileSync(new URL('../skills/fabric-intent/programs/reviews.native.js', import.meta.url), 'utf8');
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const confirmSchema = {
+    ref: 'intent.confirm',
+    inputSchema: { type: 'object', required: ['grant', 'run', 'handoff'],
+      properties: { grant: { type: 'string' }, run: { type: 'string' }, handoff: { type: 'string' } } },
+  };
+  const runNative = (command, call) => new AsyncFunction('π', 'fabric', 'workflow', src)(
+    { request: JSON.stringify(command) },
+    { tools: { call, describe: async ({ ref }) => ref === 'intent.confirm' ? confirmSchema : undefined } },
+    { parallel: (fns) => Promise.all(fns.map(fn => fn())) },
+  );
+  const scope = { grant: 'g1', task: 't1', revision: 'r1', boundary: 'b1', model: 'm/1', thinking: 'high' };
+  const seat = id => ({ worker: id, operation: id, question: 'Ok?', prompt: 'data' });
+
+  await assert.rejects(runNative({ version: 2, action: 'collect' }, () => {}), /Expected Intent reviews v1/);
+  for (const bad of [
+    { version: 1, action: 'toString' },
+    { version: 1, action: 'propose', request: null },
+    { version: 1, action: 'reviewWave', request: null, approved: {}, seats: [] },
+    { version: 1, action: 'assign', args: null },
+    { version: 1, action: 'collect', scope: null, required: [], allowance: 1 },
+    { version: 1, action: 'collect', scope, required: 'bad', allowance: 1 },
+    { version: 1, action: 'collect', scope, required: [seat('a')], allowance: 1, after: {} },
+    { version: 1, action: 'recoverPage', scope, required: 'bad', start: 0 },
+  ]) await assert.rejects(runNative(bad, () => {}), /Invalid Intent reviews/);
+
+  // Paginated prerequisite (next: 0) is rejected before any tool calls.
+  const paged = await runNative({
+    version: 1, action: 'collect', scope, required: [seat('child')], allowance: 1,
+    after: { required: [seat('parent')], stage: { covered: true, rows: [{ worker: 'parent', operation: 'parent', run: 'r-p' }], notStarted: [], next: 0 } },
+  }, () => assert.fail('must not call host tools'));
+  assert.equal(paged.covered, false);
+  assert.equal(paged.reason, 'Incomplete prerequisite');
+
+  // Global parallel_limit reports 'Insufficient slots or attempts', not 'Check grant'.
+  const busy = await runNative({ version: 1, action: 'collect', scope, required: [seat('a')], allowance: 1 }, ({ ref }) => {
+    assert.equal(ref, 'intent.workers');
+    return {
+      enabled: true, availability: 'unavailable', grant: 'g1', roleProfile: 'p', inputId: 'in1',
+      reviewAuthorization: { maxParallel: 1 }, requestBudget: { remaining: 5 },
+      opinionLimits: { questionUtf16: 1000, combinedUtf16: 31811 },
+      workers: [{ worker: 'busy', status: 'RUNNING' }],
+      routes: [{ model: 'm/1', activation: 'auto', roles: ['secondOpinion'], efforts: ['high'], blocked: { secondOpinion: 'parallel_limit' }, remaining: 5 }],
+    };
+  });
+  assert.equal(busy.covered, false);
+  assert.equal(busy.reason, 'Insufficient slots or attempts');
+
+  // recoverPage must NOT call intent.confirm for a row dropped due to pageChars overflow.
+  const confirmed = [];
+  const big = 'x'.repeat(16000);
+  const page = await runNative({ version: 1, action: 'recoverPage', scope, required: [seat('s1'), seat('s2')], start: 0 }, ({ ref, args }) => {
+    if (ref === 'intent.workers') return {
+      enabled: true, availability: 'available', grant: 'g1', roleProfile: 'p', inputId: 'in1',
+      workers: [
+        { worker: 's1', operation: 's1', run: 'run-1', inputId: 'in1', role: 'secondOpinion', ...scope, status: 'READY_FOR_REVIEW', recoveryChars: 100, deliveryPending: !confirmed.includes('run-1') },
+        { worker: 's2', operation: 's2', run: 'run-2', inputId: 'in1', role: 'secondOpinion', ...scope, status: 'READY_FOR_REVIEW', recoveryChars: 100, deliveryPending: !confirmed.includes('run-2') },
+      ],
+      routes: [], requestBudget: { remaining: 5 },
+    };
+    if (ref === 'intent.recover') {
+      return { ...scope, worker: args.worker, operation: args.operation, run: args.replyTo, inputId: 'in1', role: 'secondOpinion',
+        status: 'READY_FOR_REVIEW', text: big, handoff: 'h-' + args.replyTo };
+    }
+    if (ref === 'intent.confirm') { confirmed.push(args.run); return { confirmed: args.run }; }
+    throw Error('unexpected tool ' + ref);
+  });
+  assert.deepEqual(confirmed, ['run-1']);
+  assert.deepEqual(page.rows.map(r => r.worker), ['s1']);
+  assert.equal(page.next, 1);
+
+  // Oversized first row must also NOT call intent.confirm.
+  const firstConfirmed = [];
+  const oversized = await runNative({ version: 1, action: 'recoverPage', scope, required: [seat('huge')], start: 0 }, ({ ref, args }) => {
+    if (ref === 'intent.workers') return {
+      enabled: true, availability: 'available', grant: 'g1', roleProfile: 'p', inputId: 'in1',
+      workers: [{ worker: 'huge', operation: 'huge', run: 'run-huge', inputId: 'in1', role: 'secondOpinion', ...scope, status: 'READY_FOR_REVIEW', deliveryPending: true }],
+      routes: [], requestBudget: { remaining: 5 },
+    };
+    if (ref === 'intent.recover') return { ...scope, worker: 'huge', operation: 'huge', run: 'run-huge', inputId: 'in1', role: 'secondOpinion',
+      status: 'READY_FOR_REVIEW', text: 'x'.repeat(31000), handoff: 'h-huge' };
+    if (ref === 'intent.confirm') { firstConfirmed.push(args.run); return { confirmed: args.run }; }
+    throw Error('unexpected tool ' + ref);
+  });
+  assert.deepEqual(firstConfirmed, []);
+  assert.deepEqual(oversized.rows, []);
+  assert.deepEqual(oversized.unresolved, ['huge']);
 });

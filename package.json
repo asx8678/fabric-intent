@@ -5,6 +5,9 @@
   "description": "Explicit Pi Fabric skill for prompts, advice, handoffs and verified changes. Substantive engineering requires local GDP-wired.",
   "license": "MIT",
   "private": true,
+  "engines": {
+    "node": ">=26.2.0 <27"
+  },
   "scripts": {
     "test": "npm run test:core",
     "build:guest": "node scripts/build-guest.mjs",

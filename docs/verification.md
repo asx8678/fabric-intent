@@ -97,7 +97,7 @@ lock. For an intentional test change, review the new expectation separately.
 
 ### Local example and compatibility
 
-Run `npm run proof:example` from this trusted checkout with its existing local dependency. It uses [the actual adapter](../examples/local-proof.mjs), verifies a legal increment and a refuted mutant, compares the implementation on independent inputs and times one fresh and one reused receipt. Times are local observations, not a speed guarantee. Inspect the resolved package before use. The portable adapter pins `gdp-wired@0.75.1` with `proveRule`, `proveDecision`, `proveSteps` and `proveLeadsTo`; unsupported capabilities leave acceptance on HOLD. Use a trusted full SDK for `proveMigration` and `checkConflicts`, not a relabeled portable job.
+Run `npm run proof:example` from this trusted checkout with its existing local dependency. The [local proof example](../examples/local-proof.mjs) uses [the actual adapter](../skills/fabric-intent/pi/gdp.mjs), verifies a legal increment and a refuted mutant, compares the implementation on independent inputs and times one fresh and one reused receipt. Times are local observations, not a speed guarantee. Inspect the resolved package before use. The portable adapter pins `gdp-wired@0.75.1` with `proveRule`, `proveDecision`, `proveSteps` and `proveLeadsTo`; unsupported capabilities leave acceptance on HOLD. Use a trusted full SDK for `proveMigration` and `checkConflicts`, not a relabeled portable job.
 
 Identity is not interchangeable: worker operations are fresh bounded tokens and may contain dots. Shared `guarded` dispatch uses a stable service operation key matching `[a-zA-Z0-9_-]+` and a distinct attempt owner for reconciliation. Never truncate or rewrite one ID into the other.
 
@@ -469,7 +469,7 @@ following is a schema example, not a result:
   "settings":{"main":"provider/model", "effort":"high", "fixture":"fixture-v1",
               "tools":"pinned-host-and-tools", "budget":"4 attempts, 2 slots"},
   "prompts":["Main only. Return the missing ID from [12,31,44] versus [12,44]. Digits only."],
-  "intent":"direct-answer", "answers":["31"], "events":[], "ms":520, "costUSD":null
+  "intent":"direct-answer", "answers":["31"], "events":[], "ms":520, "contextTokens":null, "costUSD":null
 }
 ```
 

@@ -131,7 +131,7 @@ for (const hookOrder of ['before', 'after']) {
     }, { width: 1, hookOrder, answer: id => 'checked ' + id });
 }
 
-for (const hookOrder of ['before','after']) for (const method of ['content', 'details', 'in-place']) workflowCase('delivery-confirmation',
+for (const hookOrder of ['before','after']) for (const method of ['content', 'details', 'in-place', 'in-place-getter', 'in-place-field']) workflowCase('delivery-confirmation',
   `withheld ${method} ${hookOrder} Intent cannot deliver assignment or recovery or displace an earlier review`,
   async ({ execute, observe, sent }) => {
     const prior = await execute(`return await collect(scope,seats('good',1),1);`);
@@ -143,6 +143,14 @@ for (const hookOrder of ['before','after']) for (const method of ['content', 'de
       assert.equal(copy.text, 'checked');
       if (method === 'in-place') {
         Object.defineProperty(e.details.result, 'text', { value: 'not the body', enumerable: true });
+        return;
+      }
+      if (method === 'in-place-getter') {
+        Object.defineProperty(e.details.result, 'text', { get: () => 'REDACTED', enumerable: true });
+        return;
+      }
+      if (method === 'in-place-field') {
+        Object.defineProperty(e.details.result, 'status', { value: 'BLOCKED', enumerable: true });
         return;
       }
       if (method === 'content') return { content: [{ type: 'text', text: 'Review withheld' }] };
@@ -157,8 +165,8 @@ for (const hookOrder of ['before','after']) for (const method of ['content', 'de
     assert.equal(good.supersededForEscalation, undefined);
     assert.equal(missing.deliveryPending, true);
     const blocked = await execute(`try { await fabric.tools.call({ ref:'intent.reserve', args:{ ...scope,
-      operations:['blocked'], requires:[{worker:'missing-0',operation:'op-missing-0',run:'${missing.run}'}] } }); return false; } catch { return true; }`);
-    assert(blocked);
+      operations:['blocked'], requires:[{worker:'missing-0',operation:'op-missing-0',run:'${missing.run}'}] } }); return ''; } catch (e) { return String(e); }`);
+    assert.match(blocked, /Required review/);
     replace = false;
     assert.equal((await page()).rows[0].text, 'checked');
     assert.equal((await state())[0].supersededForEscalation, true);
@@ -171,9 +179,17 @@ workflowCase('delivery-confirmation', 'serializing a result without guest confir
   assert.equal(live.workers[0].deliveryPending, true);
   assert.equal(live.routes.find(r => r.activation === 'escalation').blocked.council, 'prior_required');
   assert(!JSON.stringify(live).includes(row.handoff));
-  assert.equal(await execute(`try { await fabric.tools.call({ref:'intent.confirm',args:{grant:scope.grant,run:'${row.run}',handoff:'${row.handoff}'}});return false;}catch{return true;}`),true);
-  assert.deepEqual(sent,['raw-0']);
-}, {width: 1, twoRoutes:true, escalation:true});
+  const wrongRoot = await execute(`try { await fabric.tools.call({ref:'intent.confirm',args:{grant:scope.grant,run:'${row.run}',handoff:'${row.handoff}'}});return '';}catch(e){return String(e);}`);
+  assert.match(wrongRoot, /Unknown or expired handoff/);
+  const replay = await execute(`const r = await fabric.tools.call({ref:'intent.assign',args:{...scope,...seats('once',1)[0],role:'secondOpinion'}}) as any;
+    const ack = await fabric.tools.call({ref:'intent.confirm',args:{grant:scope.grant,run:r.run,handoff:r.handoff}}) as any;
+    let err = '';
+    try { await fabric.tools.call({ref:'intent.confirm',args:{grant:scope.grant,run:r.run,handoff:r.handoff}}); } catch (e) { err = String(e); }
+    return { confirmed: ack.confirmed === r.run, err };`);
+  assert.equal(replay.confirmed, true);
+  assert.match(replay.err, /Unknown or expired handoff/);
+  assert.deepEqual(sent,['raw-0','once-0']);
+}, {width: 1, twoRoutes:true, escalation:true, limit: 2});
 
 workflowCase('delivery-confirmation','late recovery never outranks a newer confirmed run, even after retirement', async ({execute, sent})=>{
   await execute(`const seat=seats('old',1)[0];

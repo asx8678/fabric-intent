@@ -5,16 +5,17 @@ import { requireWorker } from './worker-policy.mjs';
 // Only private receipts have order. Status snapshots and guest objects cannot
 // create evidence. A late recovery keeps the original completion sequence.
 const completions = new WeakMap();
+const superseding = new WeakMap();
 const views = new WeakMap();
 let sequence = 0;
 
 export function recordResult(pool, slot, receipt) {
   slot.last = structuredClone(receipt);
   if (receipt.status === 'READY_FOR_REVIEW')
-    completions.set(slot.last, { pool, slot, order: ++sequence, confirmed: false });
+    completions.set(slot.last, { pool, slot, order: ++sequence, confirmed: false, superseded: [] });
 }
 
-export const delivered = last => !last.stale && completions.get(last)?.confirmed === true;
+export const delivered = last => !last?.stale && completions.get(last)?.confirmed === true;
 
 function accept(last) {
   const completion = completions.get(last);
@@ -27,25 +28,48 @@ function accept(last) {
     if (other.model !== slot.model || other.boundary !== slot.boundary) continue;
     // A pending continuation can hide a previously delivered citation. Mark
     // both so retiring a newer sibling cannot bring either one back.
-    for (const prior of [other.last, other.lastConfirmed]) {
-      if (prior?.task === last.task && prior.revision === last.revision && completions.get(prior)?.order < order)
+    for (const prior of new Set([other.last, other.lastConfirmed])) {
+      if (prior && prior !== last && prior.task === last.task && prior.revision === last.revision &&
+          completions.get(prior)?.order < order) {
+        let winners = superseding.get(prior);
+        if (!winners) superseding.set(prior, winners = new Set());
+        winners.add(completion);
+        completion.superseded.push(prior);
         prior.supersededForEscalation = true;
+      }
     }
   }
   // Keep one receipt, never a body. Only slot.last can be used for replyTo.
+  completion.previousConfirmed = slot.lastConfirmed;
   slot.lastConfirmed = last;
+}
+
+// In-flight withdrawal revokes a still-delivering root's confirmation; do not
+// leave an earlier delivered review disqualified by a withdrawn run.
+export function unaccept(last) {
+  const completion = completions.get(last);
+  if (!completion) return;
+  completion.confirmed = false;
+  if (completion.slot.lastConfirmed === last) completion.slot.lastConfirmed = completion.previousConfirmed;
+  for (const prior of completion.superseded) {
+    const winners = superseding.get(prior);
+    winners?.delete(completion);
+    if (!winners?.size) delete prior.supersededForEscalation;
+  }
+  completion.superseded.length = 0;
 }
 
 export function deliveryView(result, last, read, project) {
   const view = { last, read, snapshot(state) {
-    return { ...project(state), ...(view.handoff && { handoff: view.handoff }) };
+    return { ...project(state), ...(view.handoff && !state.reply.stale && { handoff: view.handoff }) };
   } };
   views.set(result, view);
   return () => {
-    const snapshot = view.snapshot(read());
+    const state = read();
+    const snapshot = view.snapshot(state);
     // Fabric builds tool_result.content from the first serialization. Later
     // reads must still reflect withdrawals and the latest escalation status.
-    if (view.handoff && !view.preview) {
+    if (view.handoff && !view.preview && !state.reply.stale) {
       view.preview = JSON.stringify(snapshot);
       view.supersededForEscalation = snapshot.supersededForEscalation;
     }
@@ -55,7 +79,7 @@ export function deliveryView(result, last, read, project) {
 
 export function unchangedDelivery(result, content) {
   const view = views.get(result);
-  if (!view?.preview || view.preview !== content ||
+  if (!view?.preview || view.preview !== content || Object.getPrototypeOf(result) !== Object.prototype ||
       !isDeepStrictEqual(view.fields, Object.getOwnPropertyDescriptors(result))) return false;
   // A withdrawn recovery no longer permits even reading the body.
   const state = view.read();
@@ -79,7 +103,10 @@ export function issueHandoff(root, result) {
   if (!view || !completions.has(view.last)) return result;
   const handoff = randomUUID();
   view.handoff = handoff;
-  Object.defineProperty(result, 'handoff', { value: handoff, enumerable: true });
+  Object.defineProperty(result, 'handoff', {
+    enumerable: true,
+    get() { return view.read().reply.stale ? undefined : handoff; },
+  });
   view.fields = Object.getOwnPropertyDescriptors(result);
   root.handoffs.set(handoff, view);
   return result;

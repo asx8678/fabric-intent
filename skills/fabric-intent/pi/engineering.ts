@@ -2,6 +2,8 @@ import { isDeepStrictEqual } from 'node:util';
 import type { ExtensionContext, ExtensionFactory, ToolCallEvent } from '@earendil-works/pi-coding-agent';
 import { evaluate } from './evidence.mjs';
 import { proofSpec, runProofs } from './gdp.mjs';
+import { isImproveRun } from './improve-runs.mjs';
+import { hasText } from './text.mjs';
 
 type Execution = { id: string; method: string; version: string; backend: string; outcome: string };
 
@@ -65,11 +67,35 @@ export function engineering(
       if (blocked) return { block: true, reason: `Intent ${blocked.verdict} — ${blocked.reason}` };
     });
 
-    let editor = false;
+    let editor: string | undefined;
+    let proxyAllowed = false;
+    const clearEditor = () => { editor = undefined; proxyAllowed = false; };
     pi.on('before_agent_start', e => {
-      editor = e.messageType === 'custom' && e.message.customType === 'intent-improve';
+      const id = e.messageType === 'custom' && e.message.customType === 'intent-improve' ? e.message.details : undefined;
+      editor = isImproveRun(id) ? (id as string) : undefined;
+      proxyAllowed = false;
     });
-    pi.on('message_start', ({ message }) => { if (message.role === 'user') editor = false; });
+    pi.on('message_start', ({ message }) => {
+      if (!editor) return;
+      if (message.role === 'custom' && message.customType === 'intent-improve' && message.details === editor) {
+        proxyAllowed = true;
+        return;
+      }
+      if (proxyAllowed) {
+        proxyAllowed = false;
+        if (message.role === 'custom' && message.customType === 'pi-fabric-proxy' && message.display === false) {
+          const details = message.details as { origin?: string; names?: string[] } | undefined;
+          if (details?.origin === 'skill' && Array.isArray(details.names) && details.names.length &&
+              details.names.every(hasText)) return;
+        }
+      }
+      if (message.role === 'user' || message.role === 'custom') clearEditor();
+    });
+    pi.on('agent_settled', clearEditor);
+    pi.on('session_before_tree', clearEditor);
+    pi.on('session_before_fork', clearEditor);
+    pi.on('session_before_switch', clearEditor);
+    pi.on('session_shutdown', clearEditor);
     pi.on('message_end', async ({ message }, ctx) => {
       if (editor || message.role !== 'assistant') return;
       const complete = message.stopReason === 'stop';

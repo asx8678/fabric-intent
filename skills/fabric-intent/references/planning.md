@@ -21,10 +21,11 @@ in the [packaged program](workflows.md). A schema rejection or missing plan mean
 
 - 1–15 jobs. `id` is both worker and operation. `thinking` is exact. `models`
   restricts choices; a singleton pins one. `role` defaults to `secondOpinion`.
-  `minTokens` (effective generation ceiling), `minContext` and `capability`
-  are hard constraints. A required job makes its ancestors required too.
-  Set `required:false` only for optional work. Ties among ready jobs follow
-  original job order, not dependency-list order.
+  `escalateFrom` targets an escalation route and cannot combine with
+  `dependsOn` or be depended upon by children. `minTokens` (effective generation
+  ceiling), `minContext` and `capability` are hard constraints. A required job
+  makes its ancestors required too. Set `required:false` only for optional work.
+  Ties among ready jobs follow original job order, not dependency-list order.
 - `distinctModels` requires different IDs across the graph; `diversify` only
   prefers this. `prefer` favors a verified strength. Optional `preferences`
   entries can rank by model, strengths, `latencyMs`, paired `verified` and

@@ -1,4 +1,4 @@
-import { keyOf, sameRoute } from './worker-policy.mjs';
+import { keyOf, sameRoute, WORKER_LIMITS } from './worker-policy.mjs';
 
 const fields = new Set(['strengths','latencyMs','verified','passed','escalationPriority']);
 export function validPreferences(p) {
@@ -44,6 +44,8 @@ export function explainRoutes(ctx, policy, grant, routes, catalog) {
     if (!reason && !sameRoute(selected.get(model).model,route.model)) reason = 'scope_mismatch';
     if (!reason && !route.efforts.some(e => (!pin || pin === e) && (!grant?.thinking || grant.thinking === e) &&
         (row.thinking === 'auto' || row.thinking === e))) reason = 'effort_mismatch';
+    const maxTokens = route && Math.min(row.maxTokens, route.model.maxTokens, WORKER_LIMITS.maxGenerationTokens);
+    if (!reason && !(Number.isSafeInteger(maxTokens) && maxTokens > 0)) reason = 'token_limit';
     if (!reason && !grant) reason = 'no_grant';
     if (!reason && !grant.choices.some(c => c.key === model)) reason = 'not_in_grant';
     if (!reason && (grant.budget.exhausted || (row.maxRequests !== null && grant.budget.usedFor(model) >= row.maxRequests))) reason = 'request_limit';

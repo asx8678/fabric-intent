@@ -1,11 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { visibleText } from '../skills/fabric-intent/pi/text.mjs';
 import { outcome } from '../skills/fabric-intent/pi/worker-policy.mjs';
 import { workflowCase } from './workflow-fixture.mjs';
 
 test('reject unpaired UTF-16 in review bodies without rejecting valid pairs', () => {
+  for (const invisible of ['', '  \n\t', '\u200b', '\ufe0f', '\u0301\u20dd', '\u034f', '\u2800', '\ud800', '\udfff'])
+    assert.equal(visibleText(invisible), false);
+  for (const visible of ['ok', '😀', 'مراجعة 😀 はい', 'نَعَم e\u0301 👩🏽‍💻'])
+    assert.equal(visibleText(visible), true);
   for (const status of ['READY_FOR_REVIEW', 'BLOCKED', 'QUESTION']) {
-    for (const bad of ['\ud800', '\udfff', 'ok\ud800', '\udc00x', '\ud800\ud800\udc00']) {
+    for (const bad of ['\ud800', '\udfff', 'ok\ud800', '\udc00x', '\ud800\ud800\udc00', '\ufe0f', '\u0301\u20dd', '\u034f', '\u2800']) {
       const row = outcome(`${status}: ${bad}`);
       assert.equal(row.status, 'BLOCKED');
       assert.equal(row.replyIssue, 'invalid_format');

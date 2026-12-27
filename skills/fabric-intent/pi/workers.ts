@@ -17,8 +17,9 @@ export default function workers(pi: ExtensionAPI) {
     if (event.isError || (event.toolName !== 'intent.assign' && event.toolName !== 'intent.recover')) return;
     const { toolName, details, content } = event;
     const row = (details as { result?: object } | undefined)?.result;
+    if (!row || typeof row !== 'object' || !Array.isArray(content) || content.length !== 1) return;
     const part = content[0];
-    if (!row || typeof row !== 'object' || content.length !== 1 || part?.type !== 'text') return;
+    if (part?.type !== 'text' || typeof part.text !== 'string') return;
     const original = part.text;
     if (!unchangedDelivery(row, original)) return;
     forwarded.set(row, () => !event.isError && event.toolName === toolName && event.details === details && event.content === content &&

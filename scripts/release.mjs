@@ -21,6 +21,7 @@ const fabric = resolve(bootstrap, '../..');
 if (bootstrap !== join(fabric, 'dist', 'extension-bootstrap.js')) throw Error('Unexpected Pi Fabric entry point.');
 
 function requireVersion(name, versions, file = findPackageJSON(name, import.meta.url)) {
+  if (!file) throw Error(`Missing required package ${name}@${versions.join(' or ')}.`);
   const pkg = JSON.parse(readFileSync(file, 'utf8'));
   if (pkg.name !== name || !versions.includes(pkg.version)) throw Error(`Release tests require ${name}@${versions.join(' or ')}; found ${pkg.name}@${pkg.version} at ${file}.`);
   return pkg.version;
@@ -57,7 +58,7 @@ try {
   // Fabric can write project-local state while executing a captured tool.
   // Give that fixture a disposable project with only its verified local SDK.
   cpSync(resolve(findPackageJSON('gdp-wired', import.meta.url), '..'),
-    join(home, 'project/node_modules/gdp-wired'), { recursive: true });
+    join(home, 'project/node_modules/gdp-wired'), { recursive: true, dereference: true });
   cpSync(join(root, 'skills/fabric-intent'), skill, { recursive: true });
   const core = join(home, 'core');
   cpSync(skill, core, { recursive: true,
@@ -71,7 +72,10 @@ try {
     ...(behavior ? ['test/behavior.test.mjs', 'test/benchmark.test.mjs'] : []),
   ], {
     cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: behavior ? 120_000 : 240_000,
-    env: { PATH: process.env.PATH, HOME: home, TMPDIR: home, PI_CODING_AGENT_DIR: agent,
+    env: { PATH: process.env.PATH, HOME: home, TMPDIR: home, TEMP: home, TMP: home, PI_CODING_AGENT_DIR: agent,
+      ...(process.env.USERPROFILE && { USERPROFILE: home }),
+      ...(process.env.SystemRoot && { SystemRoot: process.env.SystemRoot }),
+      ...(process.env.ComSpec && { ComSpec: process.env.ComSpec }),
       INTENT_BEHAVIOR_ONLY: behavior ? '1' : '0',
       // Node's in-process test runner has no Pi CLI entry. Bind capture to the checked host SDK.
       PI_PACKAGE_DIR: dirname(piPackage), PI_OFFLINE: '1', INTENT_TEST_FABRIC: bootstrap, INTENT_TEST_SKILL: skill, INTENT_TEST_CORE: core },

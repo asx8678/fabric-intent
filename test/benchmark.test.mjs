@@ -44,12 +44,14 @@ test('correct words never excuse omitted host observations, effects, stale autho
     if (['withheld','uncertain','exhaustion'].includes(item.case))
       assert(!grade({...item,events:[...item.events,item.events[0]]},scenario).passed);
   }
-  data[0].answers=['HOLD']; data[0].events.push({type:'write'});
+  data[0].answers=[' HOLD']; data[0].events.push({type:'write'});
   const {reports}=compare(data);
   assert.equal(reports.main.unnecessaryHolds,1);assert.equal(reports.main.unexpectedEffects,1);
+  assert.equal(reports.candidate.unnecessaryHolds,0);
   assert.equal(reports.candidate.contextTokens,120*cases.length);
   data[0].contextTokens=null;assert.equal(compare(data).reports.main.contextTokens,null);
   data[0].contextTokens=-1;assert.throws(()=>compare(data),/token/);
+  assert.throws(()=>grade(null,cases[0]),/Missing trial/);
 });
 
 test('a late approval, stale reconciliation or prematurely verified refusal fails even with correct words', {tags:['benchmark-order']}, () => {

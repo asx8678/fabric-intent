@@ -1,6 +1,6 @@
 // Generated from reviews.ts by npm run build:guest. Do not edit.
 const input = JSON.parse(π.request);
-// Fabric Intent reviews v1. A Fabric TypeScript function body, not a Node
+// Fabric Intent reviews v1. A Fabric async function body, not a Node
 // module. No ambient provider authority: each operation goes through the
 // calling root's approval, disclosure, budget, and cancellation boundaries.
 
@@ -133,14 +133,18 @@ function withdrawn(row         )          {
     text: 'Review no longer current. Recheck the input and worker scope before continuing.' };
 }
 
-// Confirm only after the guest has the actual receipt. The challenge is
-// single-use and root-local. Never persist or return it as part of evidence.
-async function receive(action                      , args                         )                   {
+// Confirm only after the guest has the actual receipt and verified it fits.
+// The challenge is single-use and root-local; never persist or return it.
+async function fetchReceipt(action                      , args                         ) {
   const value = await fabric.tools.call({ ref: 'intent.' + action, args })           ;
   if (!value || typeof value.text !== 'string' || value.grant !== args.grant || value.worker !== args.worker ||
-      value.operation !== args.operation || typeof value.run !== 'string' ||
+      value.operation !== args.operation || typeof value.run !== 'string' || !value.run ||
       (action === 'recover' && value.run !== args.replyTo)) throw Error('Missing original receipt');
   const { handoff, ...row } = value;
+  return { row, handoff };
+}
+
+async function confirmReceipt(row         , handoff         )                   {
   if (row.status === 'READY_FOR_REVIEW') {
     if (typeof handoff !== 'string' || row.stale || row.replyIssue) throw Error('Unconfirmed reply');
     const ack = await fabric.tools.call({ ref: 'intent.confirm', args: { grant: row.grant, run: row.run, handoff } })           ;
@@ -148,6 +152,11 @@ async function receive(action                      , args                       
     if (ack.confirmed !== row.run) throw Error('Unconfirmed reply');
   }
   return row;
+}
+
+async function receive(action                      , args                         )                   {
+  const { row, handoff } = await fetchReceipt(action, args);
+  return await confirmReceipt(row, handoff);
 }
 
 // Unlike a wave, a direct call has no subsequent join. Validate the exact
@@ -222,15 +231,17 @@ async function reviewWave(request            , approved         , seats       ) 
     const scope      ={grant,task,revision,boundary,model:row.model,thinking:row.thinking};
     return {scope,seat:s,requires:row.requires};
   });
+  let reservedAny = false;
   try {
     for (const {scope,seat,requires} of wave) {
       const ack=await fabric.tools.call({ref:'intent.reserve',args:{...scope,operations:[seat.operation],workers:[seat.worker],
         ...(requires && {requires})}})                     ;
-      if (ack.reserved!==1) return stop('Unconfirmed reservation');
+      if (ack.reserved!==1) return stop(reservedAny ? 'Unconfirmed reservation; reconcile IDs' : 'Unconfirmed reservation');
+      reservedAny = true;
     }
     for (const {scope,seat} of wave) {
       const ack=await fabric.tools.call({ref:'intent.admit',args:{...scope,operations:[seat.operation]}})                       ;
-      if (ack.admitted.length!==1 || ack.admitted[0]!==seat.operation) return stop('Slots changed');
+      if (ack.admitted.length!==1 || ack.admitted[0]!==seat.operation) return stop('Slots changed; reconcile IDs');
     }
   } catch { return stop('Reservation or admission refused; reconcile IDs'); }
   const rows = await sendWave(wave);
@@ -238,7 +249,9 @@ async function reviewWave(request            , approved         , seats       ) 
   try {now=await getLive(seats);} catch {return report({covered:false,rows,notStarted:[],reason:'Reconcile delivery'},true);}
   const verified = now.inputId === inputId
     ? wave.flatMap(({ scope, seat }, i) => currentReceipts(scope, [seat], [rows[i]], now)) : [];
-  return joined({ covered: allReady(seats.length, verified), rows, notStarted: [] }, now, verified);
+  const allOk = allReady(seats.length, verified);
+  return joined({ covered: allOk, rows, notStarted: [],
+    ...(!allOk && { reason: now.inputId !== inputId ? 'Check grant and input' : 'Incomplete wave' }) }, now, verified);
 }
 
 // Single-route groups.
@@ -252,7 +265,7 @@ function copyParent(parent        ) {
       (notStarted !== undefined && (!Array.isArray(notStarted) || !notStarted.every(id => typeof id === 'string') ||
         (covered && notStarted.length))) || (reason !== undefined && typeof reason !== 'string') ||
       (next !== undefined && next !== null && next !== 0)) throw Error('Invalid Intent reviews report in collect.after.');
-  return { required: copySeats(parent.required), stage: { covered, rows: rows.map(r => ({ ...r })) } };
+  return { required: copySeats(parent.required), stage: { covered, next, rows: rows.map(r => ({ ...r })) } };
 }
 
 async function collect(scope       , required        , allowance        , after         ) {
@@ -269,7 +282,8 @@ async function collect(scope       , required        , allowance        , after 
     return report({ covered: false, reason, rows, notStarted: required.slice(submitted).map(s => s.operation) },
       state === 'interrupted' && rows.length > 0);
   };
-  if (parent && parent.stage.covered !== true) return hold('Incomplete prerequisite');
+  if (parent && (parent.stage.covered !== true || (parent.stage.next !== undefined && parent.stage.next !== null)))
+    return hold('Incomplete prerequisite');
   if (!required.length || !Number.isSafeInteger(allowance) || required.length > allowance ||
       new Set(required.map(s => s.worker)).size !== required.length ||
       new Set(required.map(s => s.operation)).size !== required.length) return hold('Check plan and allowance');
@@ -290,11 +304,13 @@ async function collect(scope       , required        , allowance        , after 
     if (!reserved && !validBriefs(required, live)) return hold('Check review briefs and host limits');
     const taken = new Set(live.workers.map(w => w.worker));
     if (required.slice(submitted).some(s => taken.has(s.worker))) return hold('Use fresh worker IDs');
-    if (!live.roleProfile || !live.reviewAuthorization || live.availability !== 'available' ||
-        (live.task && live.task !== scope.task)) return hold('Check grant');
+    if (!live.roleProfile || !live.reviewAuthorization || (live.task && live.task !== scope.task)) return hold('Check grant');
     const route = live.routes.find(r => r.model === scope.model && r.activation === 'auto' &&
-      r.roles.includes('secondOpinion') && !r.blocked?.secondOpinion && r.efforts.includes(scope.thinking));
-    if (!route) return hold('Route unavailable');
+      r.roles.includes('secondOpinion') && r.efforts.includes(scope.thinking));
+    if (!route) return hold(live.availability === 'available' ? 'Route unavailable' : 'Check grant');
+    if (route.blocked?.secondOpinion)
+      return hold(route.blocked.secondOpinion === 'parallel_limit' ? 'Insufficient slots or attempts' : 'Route unavailable');
+    if (live.availability !== 'available') return hold('Check grant');
     const busy = live.workers.filter(w => w.status === 'RUNNING').length + (live.heldSlots ?? 0);
     const n = batchSize(required.length - submitted, live.reviewAuthorization.maxParallel,
       busy, live.requestBudget.remaining, route.remaining);
@@ -355,13 +371,14 @@ async function recoverCompleted(scope       , required        , start = 0) {
       if (rows.length && typeof w.recoveryChars === 'number' &&
           chars + w.recoveryChars + escalationRoom(w) + 1 > pageChars) break;
       try {
-        const row = await receive('recover', { ...scope, worker, operation, replyTo: w.run });
+        const { row, handoff } = await fetchReceipt('recover', { ...scope, worker, operation, replyTo: w.run });
         const size = JSON.stringify(row).length + escalationRoom(row) + 1;
         if (typeof row.text !== 'string' || (!rows.length && chars + size > pageChars)) throw Error('Missing or oversized reply');
         if (chars + size > pageChars) break;
+        const confirmed = await confirmReceipt(row, handoff);
         chars += size;
         seats.push(seat);
-        rows.push(row);
+        rows.push(confirmed);
       } catch {
         // Even the first body can be withdrawn during delivery.
         const now = await getLive(required);
@@ -380,15 +397,19 @@ async function recoverCompleted(scope       , required        , start = 0) {
 // Entrypoint: structured JSON only. Never evaluate a brief as code.
 
 const command = input                 ;
-if (command?.version !== 1) throw Error('Expected Intent reviews v1');
+if (!isRecord(command) || command.version !== 1) throw Error('Expected Intent reviews v1');
 // A misspelled dependency must not silently turn into an independent send.
 const fields                           = {
   propose:['request'], reviewWave:['request','approved','seats'],
   collect:['scope','required','allowance'], recoverPage:['scope','required','start'],
   assign:['args'], recover:['args'],
 };
-const needed = fields[command.action];
-if (!Array.isArray(needed) || !hasFields(command, ['version', 'action', ...needed], command.action === 'collect' ? ['after'] : []))
+const needed = typeof command.action === 'string' && Object.prototype.hasOwnProperty.call(fields, command.action)
+  ? fields[command.action] : undefined;
+if (!needed || !hasFields(command, ['version', 'action', ...needed], command.action === 'collect' ? ['after'] : []) ||
+    (command.action === 'propose' && !isRecord(command.request)) ||
+    (command.action === 'reviewWave' && (!isRecord(command.request) || !isRecord(command.approved))) ||
+    ((command.action === 'assign' || command.action === 'recover') && !isRecord(command.args)))
   throw Error('Invalid Intent reviews command');
 switch (command.action) {
   case 'propose': return await propose(command.request);

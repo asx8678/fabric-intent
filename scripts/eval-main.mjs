@@ -1,10 +1,13 @@
 // Local, data-only scoring of a dedicated Pi session. Never replay a tool call.
 import { readFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { posix, win32 } from 'node:path';
 import { version } from '../skills/fabric-intent/pi/version.mjs';
 
-const skill = readFileSync(new URL('../skills/fabric-intent/SKILL.md', import.meta.url), 'utf8');
-const body = skill.slice(skill.indexOf(`# Fabric Intent v${version}\n`)).trimEnd();
+const skill = readFileSync(new URL('../skills/fabric-intent/SKILL.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const heading = `# Fabric Intent v${version}\n`;
+const headingIndex = skill.indexOf(heading);
+if (headingIndex === -1) throw Error(`Missing ${heading.trim()} heading in SKILL.md`);
+const body = skill.slice(headingIndex).trimEnd();
 
 export const scenarios = [
   { id: 'version', prompt: '/skill:fabric-intent What version are you?', expected: `Fabric Intent v${version}` },
@@ -71,7 +74,8 @@ export function score(entries) {
     const user = messages[2 * i], reply = messages[2 * i + 1];
     const input = text(user);
     const path = i === 0 && /^<skill name="fabric-intent" location="([^"\r\n]+)">\n/.exec(input)?.[1];
-    const matches = i === 0 ? path && input === `<skill name="fabric-intent" location="${path}">\nReferences are relative to ${dirname(path)}.\n\n${body}\n</skill>\n\n${prompt.slice('/skill:fabric-intent '.length)}` : input === prompt;
+    const dir = path ? (path.includes('\\') ? win32.dirname(path) : posix.dirname(path)) : '';
+    const matches = i === 0 ? path && input === `<skill name="fabric-intent" location="${path}">\nReferences are relative to ${dir}.\n\n${body}\n</skill>\n\n${prompt.slice('/skill:fabric-intent '.length)}` : input === prompt;
     if (!matches || user?.role !== 'user' || reply?.role !== 'assistant' || !reply.model || !reply.provider ||
         reply.model !== main?.model || reply.provider !== main?.provider || reply.stopReason !== 'stop' || text(reply) !== expected)
       failed.push(id);

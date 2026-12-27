@@ -1,4 +1,4 @@
-import { delivered, deliveryView, readDirect } from './worker-delivery.mjs';
+import { delivered, deliveryView, readDirect, unaccept } from './worker-delivery.mjs';
 export { delivered } from './worker-delivery.mjs';
 import { requireWorker } from './worker-policy.mjs';
 
@@ -26,6 +26,7 @@ export function accounting(turn) {
 export const approved = (choices, model) => choices.some(c => c.key === model);
 
 export function withdraw(last) {
+  unaccept(last);
   last.status = superseded.status;
   last.stale = true;
   last.replyIssue = superseded.replyIssue;
@@ -79,12 +80,12 @@ export function reviewReceipt({ last, boundary, model, thinking }, worker, grant
 }
 
 // Main retains stop and retirement handles after deselection, never provider receipts.
-export function workerStatus(worker, slot, human, choices, root) {
+export function workerStatus(worker, slot, human, choices) {
   const { model, boundary, thinking, active, last } = slot;
   const { run, operation, task, revision, status } = active ?? last;
   const receipt = active ? { task, revision, status: 'RUNNING' }
     : human || approved(choices, model) ? structuredClone(last) : { status };
-  if (!active && status === 'READY_FOR_REVIEW' && !delivered(last, root)) receipt.deliveryPending = true;
+  if (!active && status === 'READY_FOR_REVIEW' && !delivered(last)) receipt.deliveryPending = true;
   return { worker, boundary, model, thinking, ...(slot.role && { role: slot.role }), run, operation, ...receipt,
     ...(slot.uncertain ? { status: 'RECONCILE' } : {}) };
 }

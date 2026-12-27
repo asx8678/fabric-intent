@@ -12,10 +12,12 @@ if (!modules || !isAbsolute(modules) || (flag && flag !== '--behavior') || proce
 const root = resolve(import.meta.dirname, '..');
 const group = realpathSync(join(modules, '@earendil-works'));
 for (const pkg of ['pi-ai', 'pi-tui', 'pi-coding-agent']) realpathSync(join(group, pkg, 'package.json'));
-const gdp = dirname(findPackageJSON('gdp-wired', import.meta.url));
+const gdpPkg = findPackageJSON('gdp-wired', import.meta.url);
+if (!gdpPkg) throw Error('Missing local gdp-wired dependency.');
+const gdp = dirname(gdpPkg);
 const copy = mkdtempSync(join(realpathSync(tmpdir()), 'intent-sdk-'));
 try {
-  for (const path of ['package.json', 'package-lock.json', 'README.md', 'docs', 'examples', 'pi', 'test', 'scripts', 'skills'])
+  for (const path of ['package.json', 'package-lock.json', 'bun.lock', 'README.md', 'docs', 'examples', 'pi', 'test', 'scripts', 'skills'])
     cpSync(join(root, path), join(copy, path), { recursive: true, filter: p => basename(p) !== 'node_modules' });
   mkdirSync(join(copy, 'node_modules'));
   symlinkSync(group, join(copy, 'node_modules/@earendil-works'), 'dir');

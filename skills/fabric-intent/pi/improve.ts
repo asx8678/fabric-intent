@@ -2,6 +2,7 @@ import { version } from './version.mjs';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
+import { registerImproveRun, releaseImproveRun } from './improve-runs.mjs';
 import { hasText, visibleText } from './text.mjs';
 
 const name = 'intent-improve';
@@ -51,12 +52,15 @@ ${programs}` : 'No lookups are available. Improve wording only using existing co
 ${args ? `Draft as a JSON string: ${JSON.stringify(args)}` : `Improve the current user request on this branch, including all corrections. Do not pick an unrelated older task. If none is identifiable, return exactly: ${missing}`}`;
 }
 
+const lookupFields = new Set(['code', 'payloads', 'timeout_ms', 'background']);
 function reader(input: Record<string, unknown>, lookups: Record<string, string>) {
-  if (input.background || typeof input.code !== 'string') return;
+  if (!input || typeof input !== 'object' || Array.isArray(input) || input.background || typeof input.code !== 'string' ||
+      !Object.keys(input).every(k => lookupFields.has(k))) return;
   const code = input.code.trim().replace(/;$/, '');
   const tool = Object.entries(lookups).find(([, source]) => code === source)?.[0];
   const data = input.payloads as Record<string, string> | undefined;
-  if (!tool || !data || !hasText(data.path) || Object.values(data).some(value => typeof value !== 'string')) return;
+  if (!tool || !data || typeof data !== 'object' || Array.isArray(data) || !hasText(data.path) ||
+      Object.values(data).some(value => typeof value !== 'string')) return;
   if (tool === 'read' && !/^[1-9]\d{0,8}$/.test(data.offset)) return;
   if ((tool === 'find' || tool === 'grep') && !hasText(data.pattern)) return;
   return tool;
@@ -75,12 +79,13 @@ function copyRewrite(ctx: ExtensionContext, expectedId: string, skipText?: strin
   }
   const text = reply.content.filter(part => part.type === 'text').map(part => part.text).join('\n');
   if (skipText !== undefined && text.trim() === skipText) return ctx.ui.notify('No current, completed rewrite. Editor unchanged.', 'info');
-  if (!visibleText(text)) return refuse('The current reply has no visible text.');
   // A TUI or transcript may replace unpaired UTF-16 with U+FFFD. Never change
   // the reply text during transfer; valid multilingual text round-trips exactly.
   if (!text.isWellFormed()) return refuse('The reply contains invalid Unicode. Copy it manually after review.');
+  if (!visibleText(text)) return refuse('The current reply has no visible text.');
   // Pi interprets these prefixes as commands on Enter, not as literal prompts.
-  if (/^\s*[!/]/u.test(text) || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/u.test(text)) {
+  // Also reject terminal controls, BiDi override/isolate controls and Unicode Tags.
+  if (/^\s*[!/]/u.test(text) || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\u{E0000}-\u{E007F}]/u.test(text)) {
     return refuse('The reply starts with a command or contains terminal controls. Copy it manually after review.');
   }
   const existing = ctx.ui.getEditorText();
@@ -130,7 +135,10 @@ export default function improve(pi: ExtensionAPI) {
   function clear() {
     const run = active;
     active = undefined;
-    run?.status.clear();
+    if (run) {
+      releaseImproveRun(run.id);
+      run.status.clear();
+    }
   }
 
   // Navigation can be cancelled by another extension. Invalidate the handoff
@@ -154,12 +162,13 @@ export default function improve(pi: ExtensionAPI) {
             m.role === 'compactionSummary' || (m.role === 'custom' && m.customType === name))) {
           return refuse('No current request. Use /intent-improve <prompt>.');
         }
-      } else if (!visibleText(args)) return refuse('Give a prompt with visible text.');
+      } else if (!visibleText(args) || !args.isWellFormed()) return refuse('Give a prompt with visible text.');
       const lookups = lookupsFor(pi);
       if (!Object.keys(lookups).length) ctx.ui.notify('Fabric lookups unavailable. Wording only, using existing context.', 'info');
       const content = request(args, lookups);
       const run: Run = { id: randomUUID(), owner: ctx.sessionManager, session: ctx.sessionManager.getSessionId(),
         implicit: !args, phase: 'pending', reads: new Map(), lookups, status: progress(ctx) };
+      registerImproveRun(run.id);
       active = run;
       try {
         // Custom messages bypass command, template and input expansion. Only the
@@ -177,6 +186,10 @@ export default function improve(pi: ExtensionAPI) {
     if (!active) return;
     if (event.messageType === 'custom' && event.message.customType === name && event.message.details === active.id) {
       active.phase = 'request';
+    } else if (active.phase === 'pending') {
+      // An intervening turn ran ahead of our queued custom message; mark our
+      // rewrite discarded without dropping its read-only guard once it starts.
+      invalidate();
     } else clear();
   });
   pi.on('input', ({ text, source }, ctx) => {
@@ -189,7 +202,7 @@ export default function improve(pi: ExtensionAPI) {
     }
   });
   pi.on('message_start', ({ message }) => {
-    if (!active) return;
+    if (!active || active.phase === 'pending') return;
     if (active.phase === 'request' && message.role === 'custom' && message.customType === name && message.details === active.id) {
       active.phase = 'startup';
       return;
@@ -207,7 +220,7 @@ export default function improve(pi: ExtensionAPI) {
     if (message.role === 'user' || message.role === 'custom') invalidate();
   });
   pi.on('tool_call', event => {
-    if (!active) return;
+    if (!active || active.phase === 'pending') return;
     if (active.discarded) return { block: true, reason: 'The rewrite is no longer current. Stop without further lookups.' };
     if (event.parentToolCallId && active.reads.get(event.parentToolCallId) === event.toolName) return;
     const input = event.input as Record<string, unknown>;
@@ -224,15 +237,16 @@ export default function improve(pi: ExtensionAPI) {
     if (active?.reads.delete(event.toolCallId) && !active.discarded && !active.reads.size) active.status.show('Checking constraints');
   });
   pi.on('message_update', event => {
-    if (active && !active.discarded && event.assistantMessageEvent.type === 'text_delta') active.status.show('Drafting');
+    if (active && active.phase !== 'pending' && !active.discarded && event.assistantMessageEvent.type === 'text_delta')
+      active.status.show('Drafting');
   });
   pi.on('turn_end', ({ outcome, message, messageEntryId }) => {
-    if (active) active.answer = outcome === 'completed' && message.role === 'assistant' && message.stopReason === 'stop'
+    if (active && active.phase !== 'pending') active.answer = outcome === 'completed' && message.role === 'assistant' && message.stopReason === 'stop'
       ? messageEntryId : undefined;
   });
   pi.on('agent_settled', (event, ctx) => {
     const run = active;
-    if (!run) return;
+    if (!run || run.phase === 'pending') return;
     clear();
     if (!sameSession(run, ctx)) return;
     if (run.phase !== 'running' || run.discarded || event.aborted || !run.answer) {

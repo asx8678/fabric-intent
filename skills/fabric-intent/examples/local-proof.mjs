@@ -1,13 +1,16 @@
 // Run only after verifying the current project's local binding. No provisioning.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { proofSpec, runProofs } from '../pi/gdp.mjs';
 import { version } from '../pi/version.mjs';
 
-const local = createRequire(process.cwd() + '/package.json');
-const pkg = local('gdp-wired/package.json');
+const cwd = process.cwd();
+const pkg = JSON.parse(readFileSync(join(cwd, 'node_modules', 'gdp-wired', 'package.json'), 'utf8'));
 assert.equal(pkg.name, 'gdp-wired'); assert.equal(pkg.version, '0.75.1');
+const local = createRequire(join(cwd, 'package.json'));
 const { rule, replayRefutation } = await import(pathToFileURL(local.resolve('gdp-wired')).href);
 const increment = current => current + 2;
 const executions = new Map();

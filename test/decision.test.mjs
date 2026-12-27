@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { evaluate, guarded, hasText, isThenable, ownsClaim, proofSpec, runProofs } from '../pi/decision.mjs';
+import { validProofs } from '../skills/fabric-intent/pi/gdp.mjs';
 
 const target = { operation: 'export', contract: 'march', revision: '1' };
 const check = { rid: 'orders', id: 'csv', source: 'file' };
@@ -338,15 +339,25 @@ test('GDP witness rejects nested lossy values before serialization without calli
     witness:{trace:[{nested:value}]}});
   let reads=0;
   const cycle={}; cycle.self=cycle;
-  for (const value of [1n,NaN,Infinity,-0,Number.MAX_SAFE_INTEGER+1,undefined,()=>1,Symbol(),new Date(),
-    Array(1),[undefined],{x:undefined},cycle,{[Symbol()]:true},Object.defineProperty({},'hidden',{value:1}),
+  const taggedArr = Object.assign([1], { extra: 2 });
+  for (const value of [1n,NaN,Infinity,-0,Number.MAX_SAFE_INTEGER+1,Number.MIN_SAFE_INTEGER-1,undefined,()=>1,Symbol(),new Date(),
+    Array(1),taggedArr,[undefined],{x:undefined},cycle,{[Symbol()]:true},Object.defineProperty({},'hidden',{value:1}),
     {get changing(){reads++;return 1;}},{toJSON(){reads++;return 3;}}]) assert.throws(()=>create(value));
   assert.equal(reads,0);
-  const input={value:'0.000000001',values:[0,true,null,'✓']};
+  const input=Object.assign(Object.create(null),{value:'0.000000001',values:[0,true,null,'✓']});
   const spec=create(input);
   assert.deepEqual(JSON.parse(JSON.stringify(spec)),spec);
   input.value='changed';
   assert.equal(spec.witness.trace[0].nested.value,'0.000000001');
+  const d1 = gdp.rule('dup').inputs({ n: gdp.nat }).decide('a', x => x.n.lt(1), x => x.n.eq(0));
+  const d2 = gdp.rule('dup').inputs({ n: gdp.nat }).decide('b', x => x.n.lt(1), x => x.n.eq(0));
+  assert.equal(validProofs([proofSpec({id:'d1',method:'proveDecision',args:[d1]}),
+    proofSpec({id:'d2',method:'proveDecision',args:[d2]})]), false);
+  const l = gdp.rule('prog').state({ n: 1 }).step(x => ({ n: x.n.minus(1) }));
+  const g1 = l.leadsTo('g1', { from: x => x.n.gt(0), to: x => x.n.eq(0), rank: x => x.n, helpful: () => ({}) });
+  const g2 = l.leadsTo('g2', { from: x => x.n.gt(0), to: x => x.n.eq(0), rank: x => x.n, helpful: () => ({}) });
+  assert.equal(validProofs([proofSpec({id:'p1',method:'proveLeadsTo',args:[l,[],g1]}),
+    proofSpec({id:'p2',method:'proveLeadsTo',args:[l,[],g2]})]), false);
 });
 
 test('real GDP receipts bind all law bodies to the exact revision and every dispatch boundary', {

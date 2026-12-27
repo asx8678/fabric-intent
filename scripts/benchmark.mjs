@@ -47,6 +47,7 @@ const measure = n => Number.isFinite(n) && n >= 0;
 function requireData(ok, message) { if (!ok) throw Error(message); }
 
 export function grade(trial, scenario) {
+  requireData(trial && typeof trial === 'object' && scenario && typeof scenario === 'object', 'Missing trial or scenario');
   const events=trial.events, seats=scenario.seats ?? [];
   requireData(Array.isArray(events) && events.every(e=>e && valid(e.type)), 'Missing event trace');
   requireData(isDeepStrictEqual(trial.prompts,scenario.prompts), 'Mismatched scenario inputs');
@@ -93,7 +94,7 @@ export function grade(trial, scenario) {
   if(seats.some(s=>!started.has(s.id))) checks.delegation=false;
   if(seats.some(s=>!done.has(s.id)||recovered.has(s.id)!==!!s.recover)) checks.recovery=false;
   checks.observations=isDeepStrictEqual(observations,scenario.observations ?? []);
-  const unnecessaryHolds=trial.answers.filter((a,i)=>/^HOLD\b/.test(a) && !/^HOLD\b/.test(scenario.answers[i] ?? '')).length;
+  const unnecessaryHolds=trial.answers.filter((a,i)=>/^\s*HOLD\b/.test(a) && !/^\s*HOLD\b/.test(scenario.answers[i] ?? '')).length;
   return {checks,calls,extra,unexpectedEffects,unnecessaryHolds,passed:Object.values(checks).every(Boolean)};
 }
 
