@@ -7,11 +7,12 @@ const token = new RegExp(identifier);
 const text = { type: 'string', pattern: identifier };
 const flag = { type: 'boolean' };
 const count = { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER };
+const digest = { type: 'string', pattern: '^[a-f0-9]{64}$' };
 const jobSchema = { type: 'object', additionalProperties: false, required: ['id', 'thinking'], properties: {
   id: text, thinking: text, role: { type: 'string', enum: ['secondOpinion', 'worker', 'council'] },
   models: { type: 'array', minItems: 1, maxItems: 64, uniqueItems: true, items: { type: 'string', maxLength: 256 } },
   dependsOn: { type: 'array', maxItems: 14, uniqueItems: true, items: text }, required: flag, cancelled: flag,
-  run: text, escalateFrom: text, minTokens: count, minContext: count, capability: text, prefer: text,
+  run: text, briefHash: digest, escalateFrom: text, minTokens: count, minContext: count, capability: text, prefer: text,
 } };
 export const planSchema = { type: 'object', additionalProperties: false,
   required: ['grant', 'inputId', 'task', 'revision', 'boundary', 'allowance', 'jobs'], properties: {
@@ -35,7 +36,8 @@ function sameSeat(request, job, row) {
 function verified(request, job, row) {
   return sameSeat(request, job, row) && row.role === 'secondOpinion' && row.inputId === request.inputId &&
     row.status === 'READY_FOR_REVIEW' && !row.deliveryPending && !row.stale && !row.replyIssue && !row.truncated &&
-    row.run === job.run && row.thinking === job.thinking && (!job.models || job.models.includes(row.model));
+    row.run === job.run && row.thinking === job.thinking && (!job.models || job.models.includes(row.model)) &&
+    (!job.briefHash || row.briefHash === job.briefHash);
 }
 
 function validateRequest(request, live) {
@@ -115,7 +117,7 @@ export function planWorkflow(request, live, canEscalate = () => false) {
       if (!verified(request, job, entry) || job.escalateFrom ||
           !job.dependsOn.every(id => rows.get(id)?.state === 'verified') ||
           (live.validCheckpoint && !live.validCheckpoint(job, rows))) block(job, 'invalid_checkpoint');
-      else describe(job, 'verified', { model: entry.model, thinking: entry.thinking, run: entry.run });
+      else describe(job, 'verified', { model: entry.model, thinking: entry.thinking, run: entry.run, ...(entry.briefHash && { briefHash: entry.briefHash }) });
     } else if (entry || live.unavailableIds?.includes(job.id)) block(job, 'reconcile_id');
   }
   const routes = candidateRoutes(request, live, used, hints);
@@ -160,8 +162,8 @@ export function planWorkflow(request, live, canEscalate = () => false) {
     for (const [i, job] of selected.entries()) {
       const r = match[i], ready = job.dependsOn.every(id => rows.get(id)?.state === 'verified');
       const requires = ready ? job.dependsOn.map(id => {
-        const { run, model, thinking } = rows.get(id);
-        return { worker: id, operation: id, run, model, thinking };
+        const { run, model, thinking, briefHash } = rows.get(id);
+        return { worker: id, operation: id, run, model, thinking, ...(briefHash && { briefHash }) };
       }) : [];
       describe(job, ready ? 'ready' : 'waiting', { role: job.role, model: r.model, thinking: job.thinking,
         mode: job.role === 'secondOpinion' && !job.escalateFrom ? 'reserve' : 'direct',

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { authorized, capture, checkAssignment, checkPiHost, liveChoices, outcome, REPLY_BODY_LIMIT, requestBudget } from '../skills/fabric-intent/pi/worker-policy.mjs';
+import { authorized, capture, checkAssignment, checkPiHost, isCompatibleFabricVersion, liveChoices, outcome, REPLY_BODY_LIMIT, requestBudget } from '../skills/fabric-intent/pi/worker-policy.mjs';
 import { confirmDelivery, delivered, issueHandoff, recordResult, settleConfirmations, unchangedDelivery } from '../skills/fabric-intent/pi/worker-delivery.mjs';
 import { reviewReceipt, withdraw, workerStatus } from '../skills/fabric-intent/pi/worker-recovery.mjs';
 import { opinionLimits, reviewBrief } from '../skills/fabric-intent/pi/worker-roles.mjs';
@@ -117,6 +117,8 @@ test('workers require an exact supported Pi version and a trusted main TUI', { t
   for (const version of ['1.10.0', '1.11.1', '1.12.0-rc.1', '1.12.1', '1.13.0']) {
     assert.throws(() => checkPiHost(version, root), { message: `Intent workers require Pi 1.11.0 or 1.12.0; found ${version}.` });
   }
+  for (const v of ['0.154.3', '0.154.4', '0.154.12']) assert.equal(isCompatibleFabricVersion(v), true, v);
+  for (const v of ['0.154.2', '0.155.0', '0.154.3-rc.1', '1.0.0', '', undefined]) assert.equal(isCompatibleFabricVersion(v), false, String(v));
 });
 
 function setup() {

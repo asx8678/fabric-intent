@@ -496,6 +496,96 @@ test('GDP: pending routes, ready order, seat validation and immutable delivery',
   }
 });
 
+test('GDP: display metadata allowlist, delivery-echo retention, pre-spend negotiation and brief-bound prerequisites', {
+  tags: ['gdp-hardening'], skip: gdp ? false : 'HOLD: local GDP-wired required',
+}, async t => {
+  const { rule, bool, oneOf, all, any, yes, no } = gdp;
+  const check = checker(t, 'hardening', 'Lookup display metadata, retryable delivery-echo buffer, pre-spend protocol negotiation and canonical brief binding');
+  for (const broken of [false, true]) {
+    // 1. /intent-improve lookup allows exact program + valid payloads + valid display, rejects bad display or extra keys.
+    const lookup = rule('display-lookup-' + broken)
+      .inputs({ exactProgram: bool, validPayloads: bool, noExtraKeys: bool, validDisplay: bool })
+      .state({ allowed: bool.from(false) })
+      .step(x => ({
+        allowed: all(x.exactProgram, x.validPayloads, x.noExtraKeys, broken ? yes : x.validDisplay),
+      }));
+    await check(lookup, [
+      lookup.stepLaw('refuse bad program, payloads, extra keys or display', (_, y) => y.allowed.not(),
+        x => any(x.exactProgram.not(), x.validPayloads.not(), x.noExtraKeys.not(), x.validDisplay.not())),
+      lookup.stepLaw('allow exact read lookup with valid display', (_, y) => y.allowed,
+        x => all(x.exactProgram, x.validPayloads, x.noExtraKeys, x.validDisplay)),
+    ], [
+      { exactProgram: true, validPayloads: true, noExtraKeys: true, validDisplay: true },
+      { exactProgram: true, validPayloads: true, noExtraKeys: true, validDisplay: false },
+      { exactProgram: true, validPayloads: true, noExtraKeys: false, validDisplay: true },
+      { exactProgram: false, validPayloads: true, noExtraKeys: true, validDisplay: true },
+    ], broken);
+
+    // 2. Delivery-echo buffer retains un-echoed IDs across failed intent.workers and never drops a concurrently confirmed ID.
+    const echo = rule('echo-buffer-' + broken)
+      .inputs({ event: oneOf('confirmFirst', 'echoFail', 'confirmSecond', 'echoFirstOk', 'echoSecondOk') })
+      .state({ firstPending: bool.from(false), secondPending: bool.from(false) })
+      .step(x => ({
+        firstPending: any(
+          x.event.is('confirmFirst'),
+          all(x.firstPending, x.event.is('echoFirstOk').not(), broken ? x.event.is('echoFail').not() : yes),
+        ),
+        secondPending: any(
+          x.event.is('confirmSecond'),
+          all(x.secondPending, x.event.is('echoSecondOk').not()),
+        ),
+      }));
+    await check(echo, [
+      echo.stepLaw('failed echo retains pending delivery ID', (x, y) => y.firstPending.iff(x.firstPending),
+        x => x.event.is('echoFail')),
+      echo.stepLaw('successful echo removes only the sent ID', (x, y) => all(y.firstPending.not(), y.secondPending.iff(x.secondPending)),
+        x => x.event.is('echoFirstOk')),
+      echo.stepLaw('confirming adds to pending buffer', (_, y) => y.firstPending,
+        x => x.event.is('confirmFirst')),
+    ], ['confirmFirst', 'echoFail', 'confirmSecond', 'echoFirstOk', 'echoSecondOk'].map(event => ({ event })), broken);
+
+    // 3. Bridged host refuses spend/reservation before deliveryProtocol v2 negotiation.
+    const negotiate = rule('negotiate-pre-spend-' + broken)
+      .inputs({ bridged: bool, negotiated: bool, readOnly: bool })
+      .state({ spent: bool.from(false) })
+      .step(x => ({
+        spent: all(x.readOnly.not(), any(x.bridged.not(), broken ? yes : x.negotiated)),
+      }));
+    await check(negotiate, [
+      negotiate.stepLaw('un-negotiated bridged caller cannot spend', (_, y) => y.spent.not(),
+        x => all(x.bridged, x.negotiated.not())),
+      negotiate.stepLaw('negotiated bridged caller may spend', (_, y) => y.spent,
+        x => all(x.readOnly.not(), x.bridged, x.negotiated)),
+      negotiate.stepLaw('read-only discovery never spends', (_, y) => y.spent.not(),
+        x => x.readOnly),
+    ], [
+      { bridged: true, negotiated: false, readOnly: true },
+      { bridged: true, negotiated: false, readOnly: false },
+      { bridged: true, negotiated: true, readOnly: false },
+      { bridged: false, negotiated: false, readOnly: false },
+    ], broken);
+
+    // 4. Parent prerequisite admission requires canonical briefHash match alongside confirmed live run.
+    const brief = rule('brief-bound-prerequisite-' + broken)
+      .inputs({ runConfirmed: bool, scopeMatch: bool, briefMatch: bool })
+      .state({ admitted: bool.from(false) })
+      .step(x => ({
+        admitted: all(x.runConfirmed, x.scopeMatch, broken ? yes : x.briefMatch),
+      }));
+    await check(brief, [
+      brief.stepLaw('mismatched or missing briefHash blocks dependent spend', (_, y) => y.admitted.not(),
+        x => any(x.runConfirmed.not(), x.scopeMatch.not(), x.briefMatch.not())),
+      brief.stepLaw('confirmed run with matching scope and briefHash admits child', (_, y) => y.admitted,
+        x => all(x.runConfirmed, x.scopeMatch, x.briefMatch)),
+    ], [
+      { runConfirmed: true, scopeMatch: true, briefMatch: true },
+      { runConfirmed: true, scopeMatch: true, briefMatch: false },
+      { runConfirmed: false, scopeMatch: true, briefMatch: true },
+      { runConfirmed: true, scopeMatch: false, briefMatch: true },
+    ], broken);
+  }
+});
+
 test('GDP: complete parent, current reports, open Council seats, durable limits and trusted strengths', {
   tags: ['gdp-review-676'], skip: gdp ? false : 'HOLD: local GDP-wired required',
 }, async t => {

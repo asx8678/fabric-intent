@@ -475,7 +475,7 @@ for (const [kind, phase, unrelated] of [
     let admitted = false, paused = 0;
     observe(async e => {
       if (e.toolName === 'intent.reserve' && child) {
-        assert.deepEqual(e.input.requires, prior.rows.map(({worker,operation,run}) => ({worker,operation,run})));
+        assert.deepEqual(e.input.requires, prior.rows.map(({worker,operation,run,briefHash}) => ({worker,operation,run,briefHash})));
       }
       if (e.toolName === 'intent.admit' && e.input.operations[0] === (child ? 'op-child-0' : 'op-parent-2')) admitted = true;
       if ((phase === 'admit' && admitted && e.toolName === 'intent.admit') ||
@@ -539,7 +539,7 @@ for (const [phase, target] of [['auth','a'], ['auth','b'], ['auth','other'], ['d
     const work = execute(`return await collect(scope,seats('c',1),1,{required:seats('b',1),stage:${JSON.stringify(middle)}});`);
     try {
       await Promise.race([waiting.promise, work.then(() => assert.fail('missed barrier'))]);
-      assert.deepEqual(refs, middle.rows.map(({worker,operation,run}) => ({worker,operation,run})));
+      assert.deepEqual(refs, middle.rows.map(({worker,operation,run,briefHash}) => ({worker,operation,run,briefHash})));
       assert.equal(sent.length, phase === 'auth' ? 3 : 4);
       const ref = ({a:first,b:middle,other})[target].rows[0];
       const result = await execute(`return await fabric.tools.call({ref:'intent.retire',args:{grant:scope.grant,

@@ -280,3 +280,111 @@ for (const first of ['assignment', 'recovery']) for (const echo of [true, false]
     assert.equal(live.routes.find(r => r.activation === 'escalation').blocked?.council, echo ? 'prior_required' : undefined);
     assert.deepEqual(f.sent, ['prior', 'later-0']);
   }, { width: 1, twoRoutes: true, escalation: true });
+
+workflowCase('delivery-negotiation', 'host rejects un-negotiated legacy callers and wrong deliveryProtocol before reserving or spending', async f => {
+  const { status, scope } = await reviewProgram(f);
+  const initial = await status();
+  assert.equal(initial.deliveryProtocol, 2);
+  const fabric = f.session.agent.state.tools.find(tool => tool.name === 'fabric_exec');
+  const rawRoot = async code => {
+    const toolCallId = crypto.randomUUID();
+    const input = { background: false, code: `const value = await (async () => { ${code} })(); return 'RAW' + JSON.stringify(value) + 'END';` };
+    const gate = await f.runner.emitToolCall({ type: 'tool_call', toolName: 'fabric_exec', toolCallId, input });
+    assert(!gate?.block);
+    const res = await fabric.execute(toolCallId, input, AbortSignal.timeout(15000));
+    const text = res.content.map(c => c.text).join('\n');
+    const match = text.match(/RAW(.*)END/);
+    assert(match, text.slice(0, 500));
+    return JSON.parse(match[1]);
+  };
+  const legacyAssign = await rawRoot(`
+    const st = await fabric.tools.call({ref:'intent.workers', args:{}}) as any;
+    try {
+      await fabric.tools.call({ref:'intent.assign', args:{grant:st.grant, task:'test', revision:'r1', boundary:'fixture',
+        model:'${scope.model}', thinking:'high', worker:'legacy', operation:'legacy', role:'secondOpinion', question:'Check?', prompt:'fixture:legacy'}});
+      return 'allowed';
+    } catch (e) { return String(e); }`);
+  assert.match(legacyAssign, /Negotiate deliveryProtocol 2/);
+  const legacyReserve = await rawRoot(`
+    const st = await fabric.tools.call({ref:'intent.workers', args:{}}) as any;
+    try {
+      await fabric.tools.call({ref:'intent.reserve', args:{grant:st.grant, task:'test', revision:'r1', boundary:'fixture',
+        model:'${scope.model}', thinking:'high', operations:['legacy']}});
+      return 'allowed';
+    } catch (e) { return String(e); }`);
+  assert.match(legacyReserve, /Negotiate deliveryProtocol 2/);
+  const wrongProto = await rawRoot(`
+    try {
+      await fabric.tools.call({ref:'intent.workers', args:{deliveryProtocol:1}});
+      return 'allowed';
+    } catch (e) { return String(e); }`);
+  assert.match(wrongProto, /Unsupported deliveryProtocol; expected 2/);
+  assert.deepEqual(f.sent, []);
+  assert.equal((await status()).requestBudget.used, 0);
+  // Negotiating deliveryProtocol: 2 inline on assign works in a fresh root without a separate status call.
+  const ok = await rawRoot(`
+    const st = await fabric.tools.call({ref:'intent.workers', args:{}}) as any;
+    const row = await fabric.tools.call({ref:'intent.assign', args:{grant:st.grant, task:'test', revision:'r1', boundary:'fixture',
+      model:'${scope.model}', thinking:'high', worker:'ok', operation:'ok', role:'secondOpinion',
+      question:'Check?', prompt:'fixture:ok', deliveryProtocol:2}}) as any;
+    const ack = await fabric.tools.call({ref:'intent.confirm', args:{grant:st.grant, run:row.run, handoff:row.handoff}}) as any;
+    await fabric.tools.call({ref:'intent.workers', args:{focus:['ok'], received:[ack.delivery]}});
+    return row;`);
+  assert.equal(ok.status, 'READY_FOR_REVIEW');
+  assert.match(ok.briefHash, /^[a-f0-9]{64}$/);
+  assert.deepEqual(f.sent, ['ok']);
+}, { width: 1, expectedPeak: 1 });
+
+workflowCase('brief-binding', 'host and packaged workflow reject tampered parent briefs and mismatched or missing briefHash before spending', async f => {
+  const { scope, base, state, run, status } = await reviewProgram(f);
+  const parent = { worker: 'parent', operation: 'parent', question: 'Check A?', prompt: 'fixture:parent' };
+  const child = { worker: 'child', operation: 'child', question: 'Follow up?', prompt: 'fixture:child' };
+  const stage = await run({ action: 'collect', scope, required: [parent], allowance: 1 });
+  assert.equal(stage.covered, true);
+  assert.match(stage.rows[0].briefHash, /^[a-f0-9]{64}$/);
+
+  // Tampering with parent question or prompt in collect.after is rejected before any child spend.
+  for (const mutated of [{ ...parent, question: 'Different question?' }, { ...parent, prompt: 'fixture:tampered' }]) {
+    const blocked = await run({ action: 'collect', scope, required: [child], allowance: 1, after: { required: [mutated], stage } });
+    assert.equal(blocked.covered, false);
+    assert.equal(blocked.reason, 'Incomplete prerequisite');
+  }
+  // Raw intent.reserve with missing or mismatched briefHash is rejected by the bridged host pre-spend.
+  for (const ref of [
+    { worker: 'parent', operation: 'parent', run: stage.rows[0].run },
+    { worker: 'parent', operation: 'parent', run: stage.rows[0].run, briefHash: '0'.repeat(64) },
+  ]) {
+    const err = await f.execute(`try {
+      await fabric.tools.call({ref:'intent.reserve', args:{...scope, operations:['raw-child'], requires:[JSON.parse(π.ref)]}});
+      return 'allowed';
+    } catch (e) { return String(e); }`, { payloads: { ref: JSON.stringify(ref) } });
+    assert.match(err, /Required review/);
+  }
+  // Planner rejects a checkpoint job whose pinned briefHash mismatches the host-recorded briefHash.
+  const wrongPlan = await run({ action: 'propose', request: {
+    ...base, inputId: state.inputId, allowance: 1,
+    jobs: [
+      { id: 'parent', thinking: 'high', run: stage.rows[0].run, briefHash: 'f'.repeat(64) },
+      { id: 'child', thinking: 'high', dependsOn: ['parent'] },
+    ],
+  } });
+  assert.equal(wrongPlan.status, 'HOLD');
+  assert.equal(wrongPlan.assignments[0].reason, 'invalid_checkpoint');
+  assert.deepEqual(f.sent, ['parent']);
+
+  // Matching canonical briefHash succeeds through both propose/reviewWave and collect.
+  const goodPlan = await run({ action: 'propose', request: {
+    ...base, inputId: state.inputId, allowance: 1,
+    jobs: [
+      { id: 'parent', thinking: 'high', run: stage.rows[0].run, briefHash: stage.rows[0].briefHash },
+      { id: 'child', thinking: 'high', dependsOn: ['parent'] },
+    ],
+  } });
+  assert.equal(goodPlan.status, 'READY');
+  assert.deepEqual(goodPlan.next, ['child']);
+  assert.equal(goodPlan.assignments[1].requires[0].briefHash, stage.rows[0].briefHash);
+  const done = await run({ action: 'collect', scope, required: [child], allowance: 1, after: { required: [parent], stage } });
+  assert.equal(done.covered, true);
+  assert.deepEqual(f.sent, ['parent', 'child']);
+  assert.equal((await status()).requestBudget.used, 2);
+}, { width: 1, limit: 2 });

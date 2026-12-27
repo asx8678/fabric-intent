@@ -4,7 +4,7 @@ const token = new RegExp(identifier);
 const id = s => typeof s === 'string' && token.test(s);
 const strings = (xs, valid) => Array.isArray(xs) && xs.length <= 64 && xs.every(valid) && new Set(xs).size === xs.length;
 const positive = n => Number.isSafeInteger(n) && n > 0;
-const jobFields = new Set(['id', 'thinking', 'role', 'models', 'dependsOn', 'required', 'run', 'cancelled',
+const jobFields = new Set(['id', 'thinking', 'role', 'models', 'dependsOn', 'required', 'run', 'briefHash', 'cancelled',
   'escalateFrom', 'minTokens', 'minContext', 'capability', 'prefer']);
 
 // Build a stable topological order without trusting input order. A dependency
@@ -20,6 +20,7 @@ export function workflowGraph(jobs) {
       strings(job.dependsOn, id) && typeof job.required === 'boolean' &&
       (job.models === undefined || (strings(job.models, m => typeof m === 'string' && m.length <= 256 && m.includes('/')) && job.models.length)) &&
       ['run','escalateFrom','capability','prefer'].every(k => job[k] === undefined || id(job[k])) &&
+      (job.briefHash === undefined || (typeof job.briefHash === 'string' && /^[a-f0-9]{64}$/.test(job.briefHash) && Boolean(job.run))) &&
       ['minContext','minTokens'].every(k => job[k] === undefined || positive(job[k])) &&
       (job.cancelled === undefined || typeof job.cancelled === 'boolean') && !(job.cancelled && job.run), 'Invalid job constraints.');
     byId.set(job.id, job);

@@ -15,6 +15,7 @@ export const behaviorGroups = Object.freeze([
 ]);
 export const requiredGroups = Object.freeze([
   ...behaviorGroups,
+  'gdp-hardening', 'delivery-echo-retry', 'delivery-negotiation', 'brief-binding',
   'final-projection', 'final-diagnostic', 'role-capabilities', 'planner-capability', 'planner-open-round', 'planner-open-round-host', 'planner-summary-budget',
   'planner-summary-host', 'gdp-review-676', 'release-confirmation', 'gdp-declaration', 'baseline-current', 'engineering-current',
   'guest-preflight', 'planner-overlap', 'planner-ready-order', 'delivery-order', 'delivery-accounting', 'gdp-review-lifecycle',

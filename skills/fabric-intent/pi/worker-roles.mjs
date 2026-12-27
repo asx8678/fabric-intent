@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -156,6 +157,14 @@ export const opinionLimits = Object.freeze({
   questionUtf16: 1000,
   combinedUtf16: WORKER_LIMITS.promptUtf16 - Math.max(frameReview('secondOpinion', '', '').length, frameReview('council', '', '').length),
 });
+
+// Canonical SHA-256 identity of an approved review brief (role + question/prompt).
+// Never includes response text; binds parent prerequisites to the exact brief sent.
+export function briefHash(role, question, prompt) {
+  const effective = role ?? 'worker';
+  const payload = effective === 'worker' ? [effective, prompt] : [effective, question, prompt];
+  return createHash('sha256').update(JSON.stringify(payload), 'utf8').digest('hex');
+}
 
 // Use a fixed, independent review format. A worker name or a role label alone
 // must never turn an open-ended worker prompt into a premium consultation.

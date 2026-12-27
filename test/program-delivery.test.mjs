@@ -193,3 +193,37 @@ for (const native of [false, true]) {
       }, { native, width: 2, answer: id => 'checked ' + id });
   }
 }
+
+for (const native of [false, true]) workflowCase('delivery-echo-retry',
+  `${native ? 'native' : 'saved'} recoverPage preserves un-echoed delivery IDs when an intermediate status call fails`,
+  async f => {
+    const { scope, run, status } = await reviewProgram(f);
+    const seats = [seat('s1'), seat('s2')];
+    // Confirm fails during collect so both seats stay pending for recoverPage.
+    f.observe(e => { if (e.toolName === 'intent.confirm') return { isError: true }; });
+    const stage = await run({ action: 'collect', scope, required: seats, allowance: 2 });
+    assert.equal(stage.covered, false);
+    assert.equal(stage.next, 0);
+    // During recoverPage: s1 confirms (queues delivery ID d1), s2 recover fails -> catch calls getLive (which fails once!),
+    // then the final getLive MUST still echo d1 and commit s1 without resending.
+    let failedEcho = false;
+    const echoed = [];
+    f.observe(e => {
+      if (e.toolName === 'intent.recover' && e.input.worker === 's2') return { isError: true };
+      if (e.toolName === 'intent.workers' && e.input.received?.length) {
+        echoed.push([...e.input.received]);
+        if (!failedEcho) { failedEcho = true; return { isError: true }; }
+      }
+    });
+    const page = await run({ action: 'recoverPage', scope, required: seats, start: 0 });
+    assert.equal(failedEcho, true);
+    assert.equal(echoed.length, 2);
+    assert.deepEqual(echoed[0], echoed[1]);
+    assert.deepEqual(page.rows.map(r => r.worker), ['s1']);
+    assert.equal(page.rows[0].text, 'checked s1');
+    assert.deepEqual(page.unresolved, ['s2']);
+    const live = await status();
+    assert.equal(live.workers.find(w => w.worker === 's1').deliveryPending, undefined);
+    assert.equal(live.workers.find(w => w.worker === 's2').deliveryPending, true);
+    assert.deepEqual(f.sent.slice().sort(), ['s1', 's2']);
+  }, { native, width: 2, answer: id => 'checked ' + id });

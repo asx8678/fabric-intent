@@ -56,7 +56,8 @@ For `mode:direct` use [workers](workers.md) separately: Council, escalation
 or one reusable worker with its entire possible spend covered. Never mix these
 into a reserved wave. Only verified, delivered reserved opinions can be parents.
 Read pages and reconcile interruptions. Replan with the original graph and
-remaining allowance; bind each verified opinion by its `run`. Keep failed and
+remaining allowance; bind each verified opinion by its `run` and original `briefHash`.
+Keep failed and
 retired jobs visible; mark withdrawn jobs `cancelled:true`, without a run.
 For the same grant and input, a reserved or pending seat holds its model
 until released or sent. A sent seat keeps its model even after retirement.

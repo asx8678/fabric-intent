@@ -52,10 +52,18 @@ ${programs}` : 'No lookups are available. Improve wording only using existing co
 ${args ? `Draft as a JSON string: ${JSON.stringify(args)}` : `Improve the current user request on this branch, including all corrections. Do not pick an unrelated older task. If none is identifiable, return exactly: ${missing}`}`;
 }
 
-const lookupFields = new Set(['code', 'payloads', 'timeout_ms', 'background']);
+const lookupFields = new Set(['code', 'payloads', 'timeout_ms', 'background', 'display']);
+function validDisplay(display: unknown) {
+  if (display === undefined) return true;
+  if (typeof display === 'string') return display.length <= 512 && display.isWellFormed();
+  if (!display || typeof display !== 'object' || Array.isArray(display) ||
+      Object.getPrototypeOf(display) !== Object.prototype) return false;
+  return Object.entries(display).every(([key, value]) =>
+    (key === 'name' || key === 'description') && typeof value === 'string' && value.length <= 512 && value.isWellFormed());
+}
 function reader(input: Record<string, unknown>, lookups: Record<string, string>) {
   if (!input || typeof input !== 'object' || Array.isArray(input) || input.background || typeof input.code !== 'string' ||
-      !Object.keys(input).every(k => lookupFields.has(k))) return;
+      !Object.keys(input).every(k => lookupFields.has(k)) || !validDisplay(input.display)) return;
   const code = input.code.trim().replace(/;$/, '');
   const tool = Object.entries(lookups).find(([, source]) => code === source)?.[0];
   const data = input.payloads as Record<string, string> | undefined;

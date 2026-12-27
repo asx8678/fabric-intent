@@ -53,8 +53,10 @@ for (const native of [false, true]) {
         let before;
         f.observe(async e => {
           if (e.toolName !== 'intent.workers' || !e.input.received) return;
+          assert.equal(e.input.deliveryProtocol, 2);
           before = e.details.result.workers.find(w => w.worker === 'left');
           assert.equal(before.status, 'READY_FOR_REVIEW');
+          assert.match(before.briefHash, /^[a-f0-9]{64}$/);
           assert.equal(before.deliveryPending, undefined);
           assert.equal(before.usage.input, 250);
           if (change === 'withdrawal') f.session.setScopedModels(f.session.scopedModels.slice(1));
@@ -76,7 +78,7 @@ for (const native of [false, true]) {
             assert.equal(row.stale, true);
             assert.equal(row.replyIssue, 'superseded');
             assert.deepEqual(row.requests, [{ phase: 'primary' }]);
-            for (const key of ['text', 'inputId', 'usage', 'requestUsage', 'summaryUsage']) assert(!(key in row));
+            for (const key of ['text', 'inputId', 'briefHash', 'usage', 'requestUsage', 'summaryUsage']) assert(!(key in row));
           }
         } else {
           assert.deepEqual(left, unverified('left'));
@@ -84,6 +86,7 @@ for (const native of [false, true]) {
           const page = await run({ action: 'recoverPage', scope, required: seats.slice(0, 1), start: result.next });
           assert.deepEqual(page.unresolved, []);
           assert.equal(page.rows[0].run, before.run);
+          assert.equal(page.rows[0].briefHash, before.briefHash);
           assert.equal(page.rows[0].text, 'checked left');
           assert.deepEqual(page.rows[0].usage, before.usage);
         }

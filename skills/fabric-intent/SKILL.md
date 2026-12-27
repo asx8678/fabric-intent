@@ -87,6 +87,12 @@ non-engineering work need no solver unless required. Classification follows
 the actual work: rewriting a technical request is wording; deciding whether
 its implementation is correct is engineering.
 
+**When local GDP-wired is unavailable (HOLD checklist):**
+- Keep proof-dependent acceptance on **HOLD** (never upgrade to ACCEPT from tests or model opinion alone).
+- Still deliver verified independent work separately (reproduced defects, code findings, non-proof checks, reversible diffs).
+- Never auto-install, weaken the claim, or search outside the project.
+- Name the exact unblock step (authorized local `gdp-wired` install/binding) and preserve undo notes for any edits.
+
 ## Stay within authority
 
 Proceed on requested, reversible local changes without reapproval. Keep
