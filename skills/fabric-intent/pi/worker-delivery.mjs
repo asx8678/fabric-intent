@@ -31,9 +31,28 @@ function accept(last) {
 }
 
 export function deliveryView(result, last, read) {
-  const view = { last, read };
+  const view = { last, read, body: Object.getOwnPropertyDescriptor(result, 'text').get };
   views.set(result, view);
-  return () => view.handoff;
+  return () => {
+    // Fabric serializes the preview before any result hook runs. Only the
+    // host can advance this flag while the unchanged answer is in transit.
+    view.previewSuperseded ??= last.supersededForEscalation === true;
+    return view.handoff;
+  };
+}
+
+// Recheck access now, even if a later hook could restore a lost route.
+// A changed preview or body getter cannot supply a confirmation predicate.
+export function checkPreview(result, content) {
+  const view = views.get(result);
+  if (!view || view.previewSuperseded === undefined) return;
+  const snapshot = result.toJSON();
+  if (!view.handoff || Object.getOwnPropertyDescriptor(result, 'text')?.get !== view.body) return;
+  if (!view.previewSuperseded && view.last.supersededForEscalation === true)
+    delete snapshot.supersededForEscalation;
+  if (JSON.stringify(snapshot) !== content) return;
+  const { text } = snapshot;
+  return () => Object.getOwnPropertyDescriptor(result, 'text')?.get === view.body && view.body.call(result) === text;
 }
 
 // Direct, trusted in-process consumers can read a body without a bridge. The

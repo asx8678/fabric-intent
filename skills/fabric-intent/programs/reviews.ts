@@ -13,6 +13,33 @@ type Snapshot = {
     blocked?: { secondOpinion?: string }; remaining: number | null }[];
 };
 
+// Check the objects we unpack before copying them. A misplaced constraint
+// must not disappear when a seat is combined with the approved route.
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
+}
+
+function hasFields(value: unknown, required: string[], optional: string[] = []) {
+  return isRecord(value) && required.every(k => Object.prototype.hasOwnProperty.call(value, k)) &&
+    Object.keys(value).every(k => required.includes(k) || optional.includes(k));
+}
+
+function hasStrings(value: object, fields: string[]) {
+  return hasFields(value, fields) && Object.values(value).every(v => typeof v === 'string');
+}
+
+function copyScope(scope: Scope) {
+  if (!hasStrings(scope, ['grant', 'task', 'revision', 'boundary', 'model', 'thinking']))
+    throw Error('Invalid Intent reviews scope');
+  return { ...scope };
+}
+
+function copySeats(seats: Seat[]) {
+  if (!Array.isArray(seats) || !seats.every(s => hasStrings(s, ['worker', 'operation', 'question', 'prompt'])))
+    throw Error('Invalid Intent reviews seat. Supply only worker, operation, question and prompt as strings.');
+  return seats.map(s => ({ ...s }));
+}
+
 function batchSize(left: number, slots: number, busy: number, task: number, model: number | null) {
   if (left > task || (model !== null && left > model)) return 0;
   return Math.max(0, Math.min(left, slots - busy));
@@ -119,9 +146,9 @@ async function propose(plan: RequestPlan) {
   return result.plan;
 }
 async function reviewWave(request:RequestPlan, approved:Proposal, seats:Seat[]) {
+  seats = copySeats(seats);
   const input:RequestPlan = JSON.parse(JSON.stringify(request));
   const pin = JSON.stringify(approved);
-  seats = seats.map(({worker,operation,question,prompt})=>({worker,operation,question,prompt}));
   const stop = (reason:string) => report({covered:false,reason,rows:[],notStarted:seats.map(s=>s.operation)});
   const plan = await propose(input);
   if (JSON.stringify(plan)!==pin || !seats.length || seats.length!==plan.next.length ||
@@ -158,12 +185,23 @@ async function reviewWave(request:RequestPlan, approved:Proposal, seats:Seat[]) 
 
 // Single-route groups.
 type Parent = { required: Seat[]; stage: ReturnType<typeof report> };
+function copyParent(parent: Parent) {
+  if (!hasFields(parent, ['required', 'stage']) ||
+      !hasFields(parent.stage, ['covered', 'rows'], ['notStarted', 'reason', 'next']))
+    throw Error('Invalid Intent reviews prerequisite');
+  const { covered, rows, notStarted, reason, next } = parent.stage;
+  if (typeof covered !== 'boolean' || !Array.isArray(rows) || !rows.every(isRecord) ||
+      (notStarted !== undefined && (!Array.isArray(notStarted) || !notStarted.every(id => typeof id === 'string') ||
+        (covered && notStarted.length))) || (reason !== undefined && typeof reason !== 'string') ||
+      (next !== undefined && next !== null && next !== 0)) throw Error('Invalid Intent reviews report');
+  return { required: copySeats(parent.required), stage: { covered, rows: rows.map(r => ({ ...r })) } };
+}
+
 async function collect(scope: Scope, required: Seat[], allowance: number, after?: Parent) {
   // Snapshot before the first await. The same approved fields must reach dispatch.
-  required = required.map(({ worker, operation, question, prompt }) => ({ worker, operation, question, prompt }));
-  scope = { ...scope };
-  const parent = after && { required: after.required.map(s => ({ ...s })),
-    stage: { covered: after.stage.covered, rows: after.stage.rows.map(r => ({ ...r })) } };
+  required = copySeats(required);
+  scope = copyScope(scope);
+  const parent = after === undefined ? undefined : copyParent(after);
   const rows: Receipt[] = [];
   let submitted = 0, reserved = false;
   const hold = (reason: string, state?: 'stale' | 'interrupted') => {
@@ -235,6 +273,8 @@ async function collect(scope: Scope, required: Seat[], allowance: number, after?
 
 // Read only. The cursor counts original seats, including missing results.
 async function recoverCompleted(scope: Scope, required: Seat[], start = 0) {
+  required = copySeats(required);
+  scope = copyScope(scope);
   if (!Number.isSafeInteger(start) || start < 0 || start > required.length) throw Error('Invalid page');
   const live = await getLive(required), workers = workersById(live);
   const rows: Receipt[] = [], seats: Seat[] = [];
@@ -292,9 +332,8 @@ const fields: Record<string, string[]> = {
   assign:['args'], recover:['args'],
 };
 const needed = fields[command.action];
-if (!Array.isArray(needed) || !needed.every(k => Object.prototype.hasOwnProperty.call(command,k)) ||
-    Object.keys(command).some(k => !['action','version',...needed].includes(k) && !(k === 'after' && command.action === 'collect')) ||
-    (command.action === 'collect' && 'after' in command && !command.after)) throw Error('Invalid Intent reviews command');
+if (!Array.isArray(needed) || !hasFields(command, ['version', 'action', ...needed], command.action === 'collect' ? ['after'] : []))
+  throw Error('Invalid Intent reviews command');
 switch (command.action) {
   case 'propose': return await propose(command.request);
   case 'reviewWave': return await reviewWave(command.request, command.approved, command.seats);

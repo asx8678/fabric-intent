@@ -24,18 +24,26 @@ export function workflowGraph(jobs) {
       (job.cancelled === undefined || typeof job.cancelled === 'boolean') && !(job.cancelled && job.run), 'Invalid job constraints.');
     byId.set(job.id, job);
   }
-  // Kahn's algorithm with original-position priority at *each* selection.
-  // At most 15 jobs; scanning is simpler than maintaining a sorted queue.
   const jobsInOrder = [...byId.values()];
-  const done = new Set(), order = [];
-  while (order.length < byId.size) {
-    const job = jobsInOrder.find(j => !done.has(j.id) && j.dependsOn.every(id => done.has(id)));
-    requireWorker(job, 'Unknown or cyclic prerequisite.');
+  const order = topological(jobsInOrder);
+  for (const job of order.toReversed()) {
     job.dependsOn = jobsInOrder.filter(j => job.dependsOn.includes(j.id)).map(j => j.id);
+    if (job.required) for (const parent of job.dependsOn) byId.get(parent).required = true;
+  }
+  // Once checkpoints are bound, an earlier child can already be ready.
+  // Keep the original order for validation and the returned assignments.
+  return { jobs: order, remaining: rows => rows.size ? topological(jobsInOrder, new Set(rows.keys())) : order };
+}
+
+// Kahn's algorithm with original-position priority at each selection.
+// At most 15 jobs; scanning is simpler than maintaining a sorted queue.
+function topological(jobs, done = new Set()) {
+  const order = [];
+  while (done.size < jobs.length) {
+    const job = jobs.find(j => !done.has(j.id) && j.dependsOn.every(id => done.has(id)));
+    requireWorker(job, 'Unknown or cyclic prerequisite.');
     done.add(job.id);
     order.push(job);
   }
-  for (const job of [...order].reverse()) if (job.required)
-    for (const parent of job.dependsOn) byId.get(parent).required = true;
   return order;
 }

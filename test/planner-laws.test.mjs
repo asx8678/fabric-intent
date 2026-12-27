@@ -290,3 +290,74 @@ test('GDP: complete pairing, capacity, parent binding, Council rounds, plan deli
       .map(([linked,fresh,exact,settings])=>({linked,fresh,exact,settings})),broken);
   }
 });
+
+test('GDP: pending routes, ready order, seat validation and immutable delivery', {
+  tags: ['gdp-review-lifecycle'], skip: gdp ? false : 'HOLD: local GDP-wired required',
+}, async t => {
+  const { rule, oneOf, bool, all, any, yes, no } = gdp;
+  const check = checker(t, 'review-lifecycle', 'Review selection, admission and delivery on the same input');
+  for (const broken of [false, true]) {
+    // One preferred route for two distinct seats. The other seat may select
+    // this route only if the first has neither a pending claim nor a spend.
+    const occupancy = rule('overlap-' + broken)
+      .inputs({ event: oneOf('reserve', 'claim', 'send', 'cancel', 'retire', 'reset', 'plan') })
+      .state({ held: bool.from(false), spent: bool.from(false), reuse: bool.from(false) })
+      .step(x => ({
+        held: any(x.event.is('reserve'), x.event.is('claim'), all(x.held, x.event.is('plan'))),
+        spent: all(x.event.is('reset').not(), any(x.spent, all(x.held, x.event.is('send')))),
+        reuse: all(x.event.is('plan'), x.spent.not(), broken ? yes : x.held.not()),
+      }));
+    await check(occupancy, [
+      occupancy.stepLaw('claim before spend', (_, y) => y.held,
+        x => any(x.event.is('reserve'), x.event.is('claim'))),
+      occupancy.stepLaw('no duplicate before or after transport', (_, y) => y.reuse.not(),
+        x => all(x.event.is('plan'), any(x.held, x.spent))),
+      occupancy.stepLaw('free route remains usable', (_, y) => y.reuse,
+        x => all(x.event.is('plan'), x.held.not(), x.spent.not())),
+      occupancy.stepLaw('transfer without a gap', (_, y) => all(y.spent, y.held.not()),
+        x => all(x.held, x.event.is('send'))),
+      occupancy.stepLaw('cancel only releases the hold', (x, y) => all(y.held.not(), y.spent.iff(x.spent)),
+        x => any(x.event.is('cancel'), x.event.is('retire'))),
+      occupancy.stepLaw('clear on input change', (_, y) => all(y.held.not(), y.spent.not()), x => x.event.is('reset')),
+    ], ['reserve','plan','cancel','plan','claim','plan','send','retire','plan','reset','plan'].map(event => ({event})), broken);
+
+    // Both ready jobs have the same priority. The sibling is already a root
+    // of the graph, but the child may appear earlier in the user's request.
+    const order = rule('ready-order-' + broken).inputs({ verified:bool, childFirst:bool })
+      .state({ child:bool.from(false) }).step(x => ({ child:all(x.verified, broken ? no : x.childFirst) }));
+    await check(order, [
+      order.stepLaw('earlier ready child wins', (_, y) => y.child, x => all(x.verified, x.childFirst)),
+      order.stepLaw('never reorder a sibling or skip a prerequisite', (_, y) => y.child.not(),
+        x => any(x.verified.not(), x.childFirst.not())),
+    ], [{verified:false,childFirst:true},{verified:true,childFirst:true},{verified:true,childFirst:false}], broken);
+
+    const seat = rule('seat-shape-' + broken).inputs({ exact:bool, parentsReady:bool })
+      .state({ reserve:bool.from(false) })
+      .step(x => ({ reserve:all(x.parentsReady, broken ? yes : x.exact) }));
+    await check(seat, [
+      seat.stepLaw('invalid seat or pending parent cannot reserve', (_, y) => y.reserve.not(),
+        x => any(x.exact.not(), x.parentsReady.not())),
+      seat.stepLaw('admit a valid shape and verified parents', (_, y) => y.reserve,
+        x => all(x.exact, x.parentsReady)),
+    ], [{exact:true,parentsReady:false},{exact:false,parentsReady:true},{exact:true,parentsReady:true}], broken);
+
+    // Only host-owned escalation eligibility may change during this handoff.
+    for (const defect of ['reject-older', 'ignore-accounting']) {
+      const delivery = rule(defect + '-' + broken).inputs({ body:bool, accounting:bool, superseded:bool })
+        .state({ covered:bool.from(false), escalate:bool.from(false) })
+        .step(x => {
+          const covered = all(x.body, broken && defect === 'ignore-accounting' ? yes : x.accounting,
+            broken && defect === 'reject-older' ? x.superseded.not() : yes);
+          return { covered, escalate:all(covered, x.superseded.not()) };
+        });
+      await check(delivery, [
+        delivery.stepLaw('unchanged evidence remains usable', (_, y) => y.covered, x => all(x.body, x.accounting)),
+        delivery.stepLaw('changed evidence cannot qualify', (_, y) => y.covered.not(),
+          x => any(x.body.not(), x.accounting.not())),
+        delivery.stepLaw('only the latest valid result can escalate', (x, y) =>
+          y.escalate.iff(all(x.body, x.accounting, x.superseded.not()))),
+      ], [[true,true,false],[true,true,true],[true,false,false],[false,true,false]]
+        .map(([body,accounting,superseded]) => ({body,accounting,superseded})), broken);
+    }
+  }
+});

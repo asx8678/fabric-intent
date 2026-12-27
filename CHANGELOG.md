@@ -2,6 +2,13 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.7.3] - 2026-12-27
+
+- Keep distinct review models across overlapping reservations and assignments. Reapply original job order once prerequisites are verified.
+- Reject misplaced dependency and route fields before starting a packaged review. The program changed, so review its new digest before promotion.
+- Preserve current review bodies when another answer changes escalation eligibility. Keep confirmed and recovered usage consistent with host records.
+- Require all previous named release cases and add offline regression tests and GDP-wired checks for the review lifecycle.
+
 ## [6.7.2] - 2026-12-27
 
 The [release plan](docs/release-plan.md) tracks four implementation stages, not four published releases.

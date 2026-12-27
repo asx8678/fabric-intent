@@ -5,6 +5,7 @@ const validId = new RegExp(identifier);
 const fields = ['task', 'revision', 'boundary', 'model', 'thinking'];
 
 const matches = (seat, args) => fields.every(k => args[k] === seat[k]);
+const seatScope = args => Object.fromEntries(fields.map(k => [k, args[k]]));
 
 // Attempt, worker-name and slot holds belong to a live invocation. Invalidation and teardown
 // remove them together, without releasing an already active worker slot.
@@ -14,10 +15,16 @@ function* pending(calls, budget) {
   }
 }
 
-// A proposed operation and a separately reserved name can collide even if
-// the caller used different worker and operation IDs in the older protocol.
-export function pendingNames(calls, budget) {
-  return new Set(pending(calls, budget).map(seat => seat.worker).filter(Boolean));
+// Reservations and prepared assignments stay pending through startup until
+// the first send replaces the hold with a spent seat. Never persist a hold.
+export function plannerSeats(calls, grant) {
+  const names = new Set(), usedSeats = new Map(grant.usedSeats);
+  for (const seat of pending(calls, grant.budget)) {
+    if (seat.worker) names.add(seat.worker);
+    // An operation-only reservation can still bind the matching worker.
+    usedSeats.set(seat.operation, seat.worker ? seat : { ...seat, worker: seat.operation });
+  }
+  return { names, usedSeats };
 }
 
 export function heldSlots(calls, budget) {
@@ -116,7 +123,7 @@ export function checkBatch(args, choices, root, calls, action) {
 // capacity disappears from the calculation on invalidation or invocation end.
 export function reserveBatch(root, recovery, args) {
   recovery.reserve(args.operations);
-  const scope = Object.fromEntries(fields.map(k => [k, args[k]]));
+  const scope = seatScope(args);
   // Parents already passed checkRequired in this synchronous invocation.
   // Inherit exact references, not bodies or slots. Flatten shared ancestors
   // once per plan. Each source carries its own exact route in this grant and input.
@@ -132,7 +139,8 @@ export function reserveBatch(root, recovery, args) {
   }
   const plan = { prior: [...prior.values()] };
   for (const [i, op] of args.operations.entries()) {
-    root.pending.set(op, { ...scope, plan, worker: args.workers?.[i], reserved: true, claimed: false });
+    root.pending.set(op, { ...scope, plan, operation: op, role: 'secondOpinion',
+      worker: args.workers?.[i], reserved: true, claimed: false });
   }
   return { reserved: args.operations.length };
 }
@@ -172,7 +180,7 @@ export function prepareSeat(root, recovery, args, calls) {
   }
   if (!seat) {
     recovery.reserve([args.operation]);
-    root.pending.set(args.operation, { model: args.model, worker: args.worker });
+    root.pending.set(args.operation, { ...seatScope(args), operation: args.operation, worker: args.worker, role: args.role ?? 'worker' });
     return;
   }
   requireWorker(seat.reserved && !seat.claimed, 'Unknown or duplicate operation. Reconcile before retrying.');

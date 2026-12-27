@@ -33,10 +33,16 @@ Every seat still needs approval.
 ## Request v1
 
 Include `version:1` and one `action`. A scope is `{grant,task,revision,boundary,
-model,thinking}`. A seat is `{worker,operation,question,prompt}`. For one-shot
-reviews check the full assembled brief, live `opinionLimits`, well-formed
-Unicode and fresh IDs **before** reserving. Set the outer timeout before launch:
-allow 90 s per wave plus overhead within host limits. Keep original inputs.
+model,thinking}`. A seat is `{worker,operation,question,prompt}`. Both require
+exactly these fields, all strings. This includes parent and recovery seats.
+For `collect`, put `after` on the command and the route in `scope`. For
+`reviewWave`, put `dependsOn`, `models` and `thinking` on the corresponding
+job in [the request](planning.md). An extra field on any seat rejects the
+whole command before reservation.
+
+Check the assembled brief, live `opinionLimits`, well-formed Unicode and fresh
+IDs **before** reserving. Allow 90 s per wave plus overhead within host limits
+when setting the outer timeout. Keep original inputs.
 
 | action | Other fields | Result |
 |---|---|---|

@@ -70,7 +70,7 @@ try {
     '--test-reporter=./scripts/release-reporter.mjs', '--test-reporter-destination=stdout',
     ...(behavior ? ['test/behavior.test.mjs', 'test/benchmark.test.mjs'] : []),
   ], {
-    cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: 120_000,
+    cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: behavior ? 120_000 : 240_000,
     env: { PATH: process.env.PATH, HOME: home, TMPDIR: home, PI_CODING_AGENT_DIR: agent,
       INTENT_BEHAVIOR_ONLY: behavior ? '1' : '0',
       // Node's in-process test runner has no Pi CLI entry. Bind capture to the checked host SDK.

@@ -52,5 +52,6 @@ into a reserved wave. Only verified, delivered reserved opinions can be parents.
 Read pages and reconcile interruptions. Replan with the original graph and
 remaining allowance; bind each verified opinion by its `run`. Keep failed and
 retired jobs visible; mark withdrawn jobs `cancelled:true`, without a run.
-A spent seat still occupies its model for that job in the same grant and input,
-even after retirement. It is not evidence or transferable authority.
+For the same grant and input, a reserved or pending seat holds its model
+until released or sent. A sent seat keeps its model even after retirement.
+Neither a hold nor a spend counts as evidence.

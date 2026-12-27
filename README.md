@@ -76,7 +76,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.7.2`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte; pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
+For this checkout the reply should be exactly `Fabric Intent v6.7.3`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte; pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -130,7 +130,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.7.2 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.7.3 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -336,6 +336,8 @@ Worker grants leave Main’s system prompt unchanged. Main checks the live grant
 **Size a review before sending it.** When enabled, `/intent-workers status` and `intent.workers` show three different limits. The prompt can contain 32,000 UTF-16 units. The provider request allows at most 4,096 generation tokens, which may include thinking. The returned body after the status prefix is limited separately to 4,000 UTF-16 units. Prefer one question with a small fixture and a short answer, such as “Give one counterexample and the expected result.” See [brief sizing](skills/fabric-intent/references/workers.md#check-the-assembled-brief).
 
 A provider `output_limit` needs **reconciliation**, even if some text was generated. It is not the same as a completed response clipped locally (`replyIssue: truncated`). Don't resend or change effort to work around it.
+
+**Upgrading to 6.7.3** — The packaged review program has changed. Review the updated source and promote its new digest before using it. Each seat accepts only `worker`, `operation`, `question` and `prompt`. Keep prerequisites on `collect.after` or on the corresponding planning job.
 
 **6.7.2 migration:** [Structured reviews](skills/fabric-intent/references/workflows.md) use a shipped program, not copied Markdown. In the default additive profile, setup is opt-in and promotion is user-only. Native JavaScript needs an approved host to supply the generated top-level body; Pi Fabric 0.154.3 cannot run it as a saved program. Raw `intent.assign` and `intent.recover` callers must confirm an unchanged ready body via `intent.confirm` in the same root before relying on delivery. Older clients fail closed. A worker is not a fallback for an unavailable route.
 

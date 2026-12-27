@@ -2,6 +2,7 @@ import { version } from './version.mjs';
 import { getAgentDir, type ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { roleReader } from './worker-roles.mjs';
 import { createWorkerHost, fabricProfile } from './worker-host.mjs';
+import { checkPreview } from './worker-delivery.mjs';
 
 // Public pi-fabric/protocol v1 event names. A skill-folder installation does not
 // necessarily have pi-fabric on its own Node module resolution path.
@@ -14,18 +15,16 @@ export default function workers(pi: ExtensionAPI) {
     canDeliver: (row: object) => forwarded.get(row)?.() === true });
   pi.on('tool_result', event => {
     if (event.isError || (event.toolName !== 'intent.assign' && event.toolName !== 'intent.recover')) return;
-    const { details, content } = event;
+    const { toolName, details, content } = event;
     const row = (details as { result?: object } | undefined)?.result;
     const part = content[0];
     if (!row || typeof row !== 'object' || content.length !== 1 || part?.type !== 'text') return;
     const original = part.text;
-    // Earlier hooks may already have substituted content while retaining details.
-    if (original !== JSON.stringify(row)) return;
-    const text = (row as {text?: unknown}).text;
-    const readText = Object.getOwnPropertyDescriptor(row, 'text')?.get;
-    forwarded.set(row, () => !event.isError && event.details === details && event.content === content &&
-      (details as { result?: object }).result === row && content.length === 1 && content[0] === part && part.text === original &&
-      !!readText && Object.getOwnPropertyDescriptor(row, 'text')?.get === readText && readText.call(row) === text);
+    const unchanged = checkPreview(row, original);
+    if (!unchanged) return;
+    forwarded.set(row, () => !event.isError && event.toolName === toolName && event.details === details && event.content === content &&
+      (details as { result?: object }).result === row && content.length === 1 && content[0] === part &&
+      part.type === 'text' && part.text === original && unchanged());
   });
   pi.events.on('pi-model-roles:changed:v1', event => { void host.policyChanged(event); });
   pi.registerCommand('intent-workers', {
