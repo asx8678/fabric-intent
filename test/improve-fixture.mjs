@@ -14,7 +14,7 @@ export function fixture() {
     sessionManager: { getSessionId: () => 'root', getLeafEntry: () => state.leaf,
       buildSessionProjection: () => ({ messages: state.messages }) },
     ui: { notify: message => notices.push(message), setStatus: (key, value) => { assert.equal(key, 'intent-improve'); status.push(value); },
-      getEditorText: () => state.draft, setEditorText: value => editor.push(value) },
+      getEditorText: () => editor.at(-1) ?? state.draft, setEditorText: value => editor.push(value) },
   };
   const emit = (name, event = {}) => events[name]?.(event, ctx);
   improve({ registerCommand(name, command) {

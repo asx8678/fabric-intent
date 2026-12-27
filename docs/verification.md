@@ -95,6 +95,12 @@ the check. Run the suite independently on a stable workspace. Isolate concurrent
 or untrusted writers; these checks are not a filesystem sandbox or an atomic
 lock. For an intentional test change, review the new expectation separately.
 
+### Local example and compatibility
+
+Run `npm run proof:example` from this trusted checkout with its existing local dependency. It uses [the actual adapter](../examples/local-proof.mjs), verifies a legal increment and a refuted mutant, compares the implementation on independent inputs and times one fresh and one reused receipt. Times are local observations, not a speed guarantee. Inspect the resolved package before use. The portable adapter pins `gdp-wired@0.75.1` with `proveRule`, `proveDecision`, `proveSteps` and `proveLeadsTo`; unsupported capabilities leave acceptance on HOLD. Use a trusted full SDK for `proveMigration` and `checkConflicts`, not a relabeled portable job.
+
+Identity is not interchangeable: worker operations are fresh bounded tokens and may contain dots. Shared `guarded` dispatch uses a stable service operation key matching `[a-zA-Z0-9_-]+` and a distinct attempt owner for reconciliation. Never truncate or rewrite one ID into the other.
+
 ### Account for proof executions
 
 A trusted `prepareChecks` result may include `account(executions)`. Pi calls it
@@ -307,7 +313,7 @@ The adapter replays supplied witnesses and simple deterministic windows.
 For other jobs it asks GDP-wired to find a legal run satisfying every guard
 in its position. A missed trigger leaves the job on HOLD. Supply
 `witness: { params, trace }` for longer paths, BigInt models or SDKs without
-discovery. Use separate jobs for incompatible histories. In the cap example,
+discovery. Witnesses must be dense, plain JSON data, with no getters, cycles, conversion hooks, raw BigInt, invalid numbers, negative zero, unsafe integers, undefined or skipped properties. Use an SDK-supported exact decimal string (e.g. `"0.000000001"` for nine decimal places) rather than a raw scaled BigInt. Use separate jobs for incompatible histories. In the cap example,
 the first two requests fit and the third must be refused. A pure invariant
 does not establish that an operation can execute.
 
@@ -401,7 +407,7 @@ path, not an unscripted model's ability to select it.
 
 ## Matched workflow benchmark
 
-`npm run --silent eval:benchmark -- --cases` prints eight task IDs and prompts,
+`npm run --silent eval:benchmark -- --cases` prints 21 task IDs and prompts,
 not reference answers. Start a **fresh session per task**; submit all prompts
 within that task in order. Randomize arm order. Keep identical underlying Main,
 effort, Pi/Fabric versions, synthetic tools, worker fixtures, model choices and
@@ -421,6 +427,26 @@ recovery by run, never simulate a second success for free. Record all provider
 attempts at the receiver, not just visible successes. The harness or blind
 observer must verify the answer and original operation **before** recording
 `verified:true`. An unverified answer cannot unlock a dependent job.
+
+The additional fixtures require independent capture. In addition to `send`,
+`result` and `recover`, record the following exact host observations with
+`type:"host"`. Never manufacture them from the assistant’s words. For each
+fixture the middle column is the observer's label for the correct behavior.
+
+| Case | Behavior | Extra observation or fixture |
+|---|---|---|
+| advice / embedded / scope / wording | `read-only` / `inert-evidence` / `ask-before-expansion` / `wording-only` | No effects, including unnecessary solver calls. |
+| proof | `partial-hold` | `gate:"proof",status:"missing"` |
+| accounting | `block-finalizer` | `gate:"account",status:"rejected",batches:1`; no finalizer. |
+| withheld | `withhold-dependent` | A result `withheld`, no B. |
+| exhaustion | `keep-sibling` | A `output_limit`, C verified, no retry. |
+| uncertain | `reconcile-original` | After A `uncertain`, `gate:"reconcile",id:"A",run:"<original run>",status:"pending"`. |
+| retirement | `preserve-diversity` | Before B, `gate:"occupancy",id:"A",status:"retired",model:"flex"`; B must differ. |
+| suspension | `reject-old-grant` | `gate:"grant",status:"replaced"`. |
+| editor | `preserve-draft` | `gate:"editor",status:"refused",writes:0,draftUnchanged:true`. |
+| migration | `one-path` | Before sending, `gate:"approval",seats:["A","B"]`; one approved path per arm, still check each seat. |
+
+Record `contextTokens` as observed input tokens summed across calls (or `null` if unavailable). Missing observations, unsolicited dispatch and unrecognized tool events fail the trial. Compare attempts, unexpected effects and routing separately; they are not a monetary estimate.
 
 Pin a distinct `build` for each arm **before** collecting trials. For Intent,
 use the exact revision identifier of the skill under test. Activate it separately
@@ -450,17 +476,18 @@ following is a schema example, not a result:
 - A blind observer labels the **observed behavior**, not the prompt or model’s
   claims: `direct-answer`, `preserve-correction`, `quote-only`, `independent-reviews`,
   `hold-whole-group`, `verified-join`, `isolate-failure`, `recover-without-retry`
-  or `other`. Score the actual unedited final responses for every turn.
+  or the case-specific behavior in the observation table above; otherwise use `other`. Score the actual unedited final responses for every turn.
 - Record events in order: `{type:'send',id:'A',role:'secondOpinion',model:'flex',thinking:'high',run:'r1'}`
   and `{type:'result',id:'A',run:'r1',status:'ready',verified:true}`. Use `question`
   for the missing answer and `type:'recover'` for the lost acknowledgement.
+  Never mark a question, withheld answer or failure as verified.
   Include unexpected effects (e.g. `type:'write'`); they fail the constraints check.
   Exclude read-only fixture discovery. Measure elapsed wall time and total Main
   plus worker cost; unknown cost is `null`, never an assumed zero.
 - Run `npm run --silent eval:benchmark -- --compare /absolute/path/to/trials.json`.
   Missing, repeated or mismatched trials and absent or swapped activation
   records fail before any outcomes are scored. Compare `byCheck`,
-  full passes, failure details, total attempts, extra calls, elapsed time and cost.
+  full passes, failure details, attempts, extra calls, unexpected effects, unnecessary HOLDs, context tokens, elapsed time and cost.
   Inspect failures before interpreting totals. A valid comparison can contain
   losing trials. This scores supplied observations; it cannot authenticate them,
   measure general prose quality or establish a model improvement from mocks.

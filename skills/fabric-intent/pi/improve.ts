@@ -2,7 +2,7 @@ import { version } from './version.mjs';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { hasText } from './text.mjs';
+import { hasText, visibleText } from './text.mjs';
 
 const name = 'intent-improve';
 const missing = 'No current request to improve.';
@@ -25,13 +25,15 @@ const python = {
 // and always checks their actual availability and permissions on dispatch.
 function lookupsFor(pi: ExtensionAPI): Record<string, string> {
   if (!pi.getActiveTools().includes('fabric_exec')) return {};
-  let fullCode = false;
+  let fullCode = false, kernel: string | undefined;
   pi.events.emit('pi-fabric:tool-placement:v1', {
-    tools: [], reply(result: { version: number; mode: string }) {
+    tools: [], reply(result: { version: number; mode: string; kernel?: string }) {
+      kernel = result?.kernel;
       fullCode = result?.version === 1 && (result.mode === 'full-code' || result.mode === 'enforce');
     },
   });
   if (!fullCode) return {};
+  if (kernel !== undefined) return kernel === 'typescript' ? typescript : kernel === 'python' ? python : {};
   const schema = pi.getAllTools().find(t => t.name === 'fabric_exec')?.parameters as
     { properties?: { code?: { description?: string } } } | undefined;
   const description = schema?.properties?.code?.description;
@@ -73,7 +75,7 @@ function copyRewrite(ctx: ExtensionContext, expectedId: string, skipText?: strin
   }
   const text = reply.content.filter(part => part.type === 'text').map(part => part.text).join('\n');
   if (skipText !== undefined && text.trim() === skipText) return ctx.ui.notify('No current, completed rewrite. Editor unchanged.', 'info');
-  if (!hasText(text)) return refuse('The current reply has no visible text.');
+  if (!visibleText(text)) return refuse('The current reply has no visible text.');
   // A TUI or transcript may replace unpaired UTF-16 with U+FFFD. Never change
   // the reply text during transfer; valid multilingual text round-trips exactly.
   if (!text.isWellFormed()) return refuse('The reply contains invalid Unicode. Copy it manually after review.');
@@ -82,8 +84,24 @@ function copyRewrite(ctx: ExtensionContext, expectedId: string, skipText?: strin
     return refuse('The reply starts with a command or contains terminal controls. Copy it manually after review.');
   }
   const existing = ctx.ui.getEditorText();
-  ctx.ui.setEditorText(existing ? `${text}\n\n${existing}` : text);
-  ctx.ui.notify(`Reply copied${existing ? ' above your draft' : ''}. Review before sending.`, 'info');
+  const proposed = existing ? `${text}\n\n${existing}` : text;
+  // Both supported Pi editors normalize CR and tabs on setText. Never write
+  // an already-known lossy combination, including a previously typed draft.
+  if (/[\r\t]/.test(proposed) || !proposed.isWellFormed())
+    return refuse('The editor would change literal text. Draft unchanged. Copy the original from the conversation.');
+  try {
+    ctx.ui.setEditorText(proposed);
+    if (ctx.ui.getEditorText() === proposed) {
+      ctx.ui.notify(`Reply copied${existing ? ' above your draft' : ''}. Review before sending.`, 'info');
+      return;
+    }
+  } catch { /* Verify restoration rather than claiming the draft is safe. */ }
+  try {
+    if (ctx.ui.getEditorText() !== existing) ctx.ui.setEditorText(existing);
+    if (ctx.ui.getEditorText() === existing)
+      return refuse('Editor transfer failed. Original draft restored. Copy the reply from the conversation.');
+  } catch { /* The editor is not responding. */ }
+  return refuse('Could not verify the editor. Check your draft and copy the reply from the conversation.');
 }
 
 function progress(ctx: ExtensionContext) {
@@ -136,7 +154,7 @@ export default function improve(pi: ExtensionAPI) {
             m.role === 'compactionSummary' || (m.role === 'custom' && m.customType === name))) {
           return refuse('No current request. Use /intent-improve <prompt>.');
         }
-      } else if (!hasText(args)) return refuse('Give a prompt with visible text.');
+      } else if (!visibleText(args)) return refuse('Give a prompt with visible text.');
       const lookups = lookupsFor(pi);
       if (!Object.keys(lookups).length) ctx.ui.notify('Fabric lookups unavailable. Wording only, using existing context.', 'info');
       const content = request(args, lookups);

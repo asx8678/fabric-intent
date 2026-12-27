@@ -17,7 +17,7 @@ for (const source of ['worker', 'secondOpinion', 'reserved']) for (const correct
         const args=${source === 'worker'}
           ? {...scope,worker:seat.worker,operation:seat.operation,prompt:seat.prompt}
           : {...scope,...seat,role:'secondOpinion'};
-        return await fabric.tools.call({ref:'intent.assign',args});`);
+        return await receive('assign',args);`);
       assert.equal(receipt.status, correct ? 'BLOCKED' : 'READY_FOR_REVIEW');
       assert.equal(receipt.requests.length, 1);
       assert.deepEqual(sent, ['first-0']);
@@ -180,6 +180,7 @@ for (const sameRevision of [true, false]) workflowCase('workflow-late-recovery',
     observe(async e => {
       if (e.toolName !== 'intent.recover') return;
       early = JSON.parse(JSON.stringify(e.details.result));
+      delete early.handoff; // each bridge transfer has its own one-use challenge
       const next = await execute(`return await collect({...scope,revision:'${sameRevision ? 'r1' : 'r2'}'},seats('next',1),1);`);
       assert(next.covered);
     });

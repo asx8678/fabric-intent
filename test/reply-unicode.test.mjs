@@ -16,7 +16,9 @@ test('reject unpaired UTF-16 in review bodies without rejecting valid pairs', ()
   }
 });
 
-for (const [kind, body, valid] of [['lone', '\ud800', false], ['paired', '😀', true]]) {
+for (const [kind, body, valid] of [['lone', '\ud800', false], ['paired', '😀', true],
+  ['variation', '\ufe0f', false], ['combining', '\u0301\u20dd', false], ['joiner', '\u034f', false],
+  ['multilingual', 'نَعَم e\u0301 👩🏽‍💻', true]]) {
   workflowCase('workflow-join', `a ${kind} surrogate in a review cannot be silently repaired at the join`,
     async ({ execute, sent }) => {
       const parent = await execute(`return await collect(scope,seats('a',1),1);`);

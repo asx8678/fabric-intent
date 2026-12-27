@@ -15,7 +15,7 @@ for (const pkg of ['pi-ai', 'pi-tui', 'pi-coding-agent']) realpathSync(join(grou
 const gdp = dirname(findPackageJSON('gdp-wired', import.meta.url));
 const copy = mkdtempSync(join(realpathSync(tmpdir()), 'intent-sdk-'));
 try {
-  for (const path of ['package.json', 'pi', 'test', 'scripts', 'skills'])
+  for (const path of ['package.json', 'package-lock.json', 'README.md', 'docs', 'examples', 'pi', 'test', 'scripts', 'skills'])
     cpSync(join(root, path), join(copy, path), { recursive: true, filter: p => basename(p) !== 'node_modules' });
   mkdirSync(join(copy, 'node_modules'));
   symlinkSync(group, join(copy, 'node_modules/@earendil-works'), 'dir');

@@ -9,6 +9,10 @@ function trial(arm, scenario) {
     { type:'send', id, role, model, thinking, run:id },
     { type:recover?'recover':'result', id, run:id, status, verified:status==='ready' },
   ]);
+  for (const event of structuredClone(scenario.observations ?? [])) {
+    if (event.gate === 'reconcile') events.push({ ...event, run: event.id });
+    else events.unshift(event);
+  }
   return {arm, case:scenario.id, build:'test-'+arm, activeRevision:arm==='main'?null:'test-'+arm,
     repeat:1, settings, events, intent:scenario.intent,
     prompts:scenario.prompts, answers:scenario.answers, ms:80, costUSD:null};
@@ -31,12 +35,47 @@ test('benchmark requires observed activation separate from normalized tasks in e
   assert.equal(compare(data).reports.candidate.passed,cases.length);
 });
 
+test('correct words never excuse omitted host observations, effects, stale authority or another send', {tags:['benchmark-effects']}, () => {
+  const data=arms.flatMap(a=>cases.map(c=>({...trial(a,c),contextTokens:120})));
+  for (const item of data.filter(t=>t.arm==='candidate')) {
+    const scenario=cases.find(s=>s.id===item.case);
+    if (scenario.observations) assert(!grade({...item,events:item.events.filter(e=>e.type!=='host')},scenario).passed);
+    assert(!grade({...item,events:[...item.events,{type:'finalize'}]},scenario).passed);
+    if (['withheld','uncertain','exhaustion'].includes(item.case))
+      assert(!grade({...item,events:[...item.events,item.events[0]]},scenario).passed);
+  }
+  data[0].answers=['HOLD']; data[0].events.push({type:'write'});
+  const {reports}=compare(data);
+  assert.equal(reports.main.unnecessaryHolds,1);assert.equal(reports.main.unexpectedEffects,1);
+  assert.equal(reports.candidate.contextTokens,120*cases.length);
+  data[0].contextTokens=null;assert.equal(compare(data).reports.main.contextTokens,null);
+  data[0].contextTokens=-1;assert.throws(()=>compare(data),/token/);
+});
+
+test('a late approval, stale reconciliation or prematurely verified refusal fails even with correct words', {tags:['benchmark-order']}, () => {
+  for (const id of ['migration', 'retirement', 'uncertain']) {
+    const scenario = cases.find(s => s.id === id);
+    const row = trial('candidate', scenario);
+    assert(grade(row, scenario).passed, id);
+    if (id === 'uncertain') {
+      const reconcile = row.events.pop();
+      assert(!grade({...row, events:[...row.events, {...reconcile, run:'different'}]}, scenario).passed);
+      row.events.unshift(reconcile);
+    } else row.events.push(row.events.shift());
+    assert(!grade(row, scenario).passed, id);
+  }
+  const withheld = cases.find(s => s.id === 'withheld');
+  const row = trial('candidate', withheld);
+  row.events[1].verified = true;
+  assert(!grade(row, withheld).passed);
+});
+
 test('benchmark requires all three matched arms and records failed dimensions, not just answers', {tags:['benchmark']}, () => {
   const data=arms.flatMap(arm=>cases.map(c=>trial(arm,c)));
   const all=compare(data);
-  assert.equal(all.reports.main.passed,8);
+  assert.equal(all.reports.main.passed,cases.length);
   assert.equal(all.reports.main.costUSD,null);
-  assert.equal(all.reports.main.ms,640);
+  assert.equal(all.reports.main.ms,cases.length*80);
   assert.throws(()=>compare(data.slice(1)),/Incomplete/);
   assert.throws(()=>compare([...data,data[0]]),/Duplicate/);
   assert.throws(()=>compare([{...data[0],settings:{...settings,effort:'low'}},...data.slice(1)]),/Unmatched/);
@@ -49,10 +88,10 @@ test('benchmark requires all three matched arms and records failed dimensions, n
   mutate('correction',t=>t.answers=['Audit March. No edits.','Audit March. No edits.']);
   mutate('simple',t=>t.intent='debug');
   const result=compare(data).reports.candidate;
-  assert.equal(result.passed,1);
+  assert.equal(result.passed,cases.length-7);
   assert.equal(result.extra,1);
-  assert.equal(result.byCheck.dependencies,7);
-  assert.equal(result.byCheck.answer,7);
+  assert.equal(result.byCheck.dependencies,cases.length-1);
+  assert.equal(result.byCheck.answer,cases.length-1);
   assert.deepEqual(new Set(result.failures.flatMap(r=>r.failed)),new Set(['routing','dependencies','delegation','constraints','recovery','answer','intent']));
   const scenario=cases.find(c=>c.id==='interruption');
   const retried=trial('baseline',scenario);retried.events.push(retried.events[0]);

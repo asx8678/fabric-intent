@@ -330,6 +330,23 @@ test('engineering cannot use an ordinary row, copied verdict or downgraded plan 
 });
 
 const gdp = await import('gdp-wired').catch(e => { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; });
+test('GDP witness rejects nested lossy values before serialization without calling getters', {tags:['witness-data']}, () => {
+  const r = gdp.rule('literal').state({n:0}).step(x=>({n:x.n.plus(1)}));
+  const create = value => proofSpec({id:'exact',method:'proveSteps',args:[r,[],[r.stepLaw('more',(x,y)=>y.n.gt(x.n))]],
+    witness:{trace:[{nested:value}]}});
+  let reads=0;
+  const cycle={}; cycle.self=cycle;
+  for (const value of [1n,NaN,Infinity,-0,Number.MAX_SAFE_INTEGER+1,undefined,()=>1,Symbol(),new Date(),
+    Array(1),[undefined],{x:undefined},cycle,{[Symbol()]:true},Object.defineProperty({},'hidden',{value:1}),
+    {get changing(){reads++;return 1;}},{toJSON(){reads++;return 3;}}]) assert.throws(()=>create(value));
+  assert.equal(reads,0);
+  const input={value:'0.000000001',values:[0,true,null,'✓']};
+  const spec=create(input);
+  assert.deepEqual(JSON.parse(JSON.stringify(spec)),spec);
+  input.value='changed';
+  assert.equal(spec.witness.trace[0].nested.value,'0.000000001');
+});
+
 test('real GDP receipts bind all law bodies to the exact revision and every dispatch boundary', {
   tags: ['gdp-binding'], skip: gdp ? false : 'HOLD: local GDP-wired required',
 }, async () => {

@@ -21,6 +21,32 @@ const target = { operation: 'check', contract: 'clamp-negative', revision: '1' }
 const suite = { rid: 'behavior', id: 'suite', source: 'runner', expected: 'passed' };
 const original = { ...target, mode: 'local', requirements: [suite.rid], checks: [suite] };
 
+test('baseline forwards lazy non-enumerable accounting without reading unrelated host fields', { tags: ['baseline-account'] }, async t => {
+  const root = fixture(t), baseline = freezeBaseline(root, files);
+  const receipt = {}, batch = [{}];
+  let reads = 0, calls = 0;
+  const host = {
+    plan: original, jobs: [], receipt,
+    get unrelated() { throw Error('unrelated host state'); },
+    current() { assert.equal(this, host); return { revision: this.plan.revision, rows: [] }; },
+  };
+  Object.defineProperty(host, 'account', { get() {
+    assert.equal(this, host);
+    reads++;
+    return async function (rows) {
+      assert.equal(this, host); assert.equal(rows, batch); calls++;
+      throw Error('account rejected');
+    };
+  } });
+  const contract = await withBaseline(baseline, () => host)({cwd: root});
+  assert.equal(contract.receipt, receipt);
+  assert.equal(contract.jobs, host.jobs);
+  assert.equal(contract.current().revision, original.revision);
+  assert.equal(reads, 0);
+  await assert.rejects(contract.account(batch), /account rejected/);
+  assert.equal(reads, 1); assert.equal(calls, 1);
+});
+
 test('a passing suite cannot hide removed cases or newly added setup hooks', { tags: ['baseline'] }, async t => {
   const root = fixture(t), baseline = freezeBaseline(root, files);
   const ctx = { cwd: root }, tool = { toolName: 'finalize' };

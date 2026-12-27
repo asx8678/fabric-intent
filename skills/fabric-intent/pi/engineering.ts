@@ -40,10 +40,11 @@ export function engineering(
         const receipt = await runProofs(JSON.stringify(target), jobs, prior);
         // Execution accounting is independent of evidence and finalization.
         // Never hand a logger a live receipt, private proof labels or inputs.
-        if (receipt !== prior && receipt.telemetry.executions.length && contract.account) {
+        const account = receipt !== prior && receipt.telemetry.executions.length ? contract.account : undefined;
+        if (account !== undefined) {
           const batch = receipt.telemetry.executions.map(({ id, method, version, backend, outcome }) =>
             Object.freeze({ id, method, version, backend, outcome }));
-          await contract.account(Object.freeze(batch));
+          await account.call(contract, Object.freeze(batch));
         }
         if (receipt.status !== 'PROVEN') return hold(receipt.reason);
         if (!current()) return stale;

@@ -6,9 +6,11 @@ import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { getAgentDir, VERSION } from '@earendil-works/pi-coding-agent';
 import { authorized, capture, checkAssignment, checkPiHost, identifier, liveChoices, Refusal, requestBudget, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
-import { accounting, approved, createRecovery, reviewReceipt, settleDeliveries, statusRows, superseded, withdraw, workerStatus } from './worker-recovery.mjs';
-import { admitWave, checkBatch, checkRequired, currentOpinion, freeAttempts, heldSlots, pendingNames, planCapacity, prepareSeat, recoverAnswer, recoveryChars, reserveBatch } from './worker-batches.mjs';
-import { allowsMain, checkEscalation, delegationRoles, grantLine, readProfile, readRoles, recordResult,
+import { confirmDelivery, delivered, issueHandoff, recordResult } from './worker-delivery.mjs';
+import { pinBrief, takeBrief } from './worker-preparation.mjs';
+import { accounting, approved, createRecovery, reviewReceipt, statusRows, superseded, withdraw, workerStatus } from './worker-recovery.mjs';
+import { admitWave, checkBatch, checkRequired, currentOpinion, freeAttempts, heldSlots, pendingNames, planCapacity, recoverAnswer, recoveryChars, reserveBatch } from './worker-batches.mjs';
+import { allowsMain, checkEscalation, delegationRoles, grantLine, readProfile, readRoles,
   opinionLimits, reviewBrief, routeInfo, scopedCatalog, verifyRoles, workerRoutes } from './worker-roles.mjs';
 
 const token = { type: 'string', pattern: identifier };
@@ -36,6 +38,7 @@ const actions = [
   ['recover', 'Read a reserved reply in the current input and grant without sending. Check status and replyIssue; questions and blocks are not evidence.', {
     ...scope, worker: token, operation: token, replyTo: token,
   }],
+  ['confirm', 'Acknowledge one unchanged READY_FOR_REVIEW assignment or recovery in this root. Use the returned handoff and exact run. Does not send.', { grant: token, run: token, handoff: token }],
 ].map(([name, description, properties]) => ({
   name, description, risk: 'agent', effect: { kind: 'emission', ordering: 'ordered' },
   inputSchema: { type: 'object', properties, additionalProperties: false,
@@ -81,6 +84,7 @@ export function checkApprovals(policy = {}) {
     'Automatic classifiers and policy hooks are not supported for worker actions.');
 }
 
+const processStarted = performance.timeOrigin;
 function configIdentity(ctx, inspect) {
   const agentDir = getAgentDir();
   const override = process.env.PI_CODING_AGENT_DIR;
@@ -89,7 +93,7 @@ function configIdentity(ctx, inspect) {
   return files.map(path => {
     const stat = statSync(path, { throwIfNoEntry: false });
     if (!stat) return 'absent';
-    requireWorker(stat.isFile() && stat.ctimeMs < Date.now() - process.uptime() * 1000,
+    requireWorker(stat.isFile() && stat.ctimeMs < processStarted,
       'Fabric configuration changed. Restart Pi before enabling workers.');
     if (inspect) checkApprovals(JSON.parse(readFileSync(path, 'utf8')).approvals);
     return `${stat.dev}:${stat.ino}:${stat.ctimeMs}`;
@@ -228,7 +232,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const choices = visibleChoices(ctx, root.grant);
     const inFlight = calls.get(call.parentToolCallId) === root;
     return { choices, selected: approved(choices, model), current: sameInput(root, ctx, inputId),
-      inFlight, handoffs: canDeliver && root.handoffs,
+      inFlight, bridged: Boolean(canDeliver),
       accepted: () => !canDeliver || (inFlight && canDeliver(result)) };
   }
 
@@ -432,7 +436,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       }
       if (!allowsMain(policy, ctx)) return;
       suspended = undefined;
-      if (prior) grant = { ...prior, id: randomUUID(), pool: new Map(), usedSeats: new Map(), watch: undefined };
+      if (prior) grant = { ...prior, id: randomUUID(), inputId: randomUUID(), pool: new Map(), usedSeats: new Map(), watch: undefined };
       else await authorize(ctx, [], policy);
     } catch (error) {
       if (ticket === generation) suspended = undefined;
@@ -516,6 +520,10 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const choices = verify(ctx, expected);
     if (name === 'workers') return choices;
     requireWorker(args.grant === expected.id, 'Stale worker request.');
+    if (name === 'confirm') {
+      currentInput(root, ctx);
+      return root;
+    }
     const slot = expected.pool.get(args.worker);
     if (name === 'retire') {
       requireWorker(slot && (slot.active ?? slot.last)?.run === args.replyTo, 'Stale retirement request.');
@@ -596,7 +604,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
           }
           // A retirement discards the receipt, not the spent seat. Keep only
           // the planner identity and route, bounded by this input's task cap.
-          if (expected.budget.automatic && oneShot && worker === operation)
+          if (expected.budget.automatic && worker === operation)
             expected.usedSeats.set(operation, { worker, operation, role, task, revision, boundary, model });
           root.pending.delete(operation);
         }
@@ -652,19 +660,17 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       if (turn.reserved && !stale) slot.answer = { text, prior: turn.prior, escapedChars: JSON.stringify(text).length - 2 };
       const { inputId } = expected, { last } = slot;
       if (!stale) root.delivering.push(last);
-      let observed = false;
       return reviewReceipt(slot, worker, expected.id, () => text, result => {
         const state = deliveryState(root, call, inputId, model, result);
         if (!state.current) {
           // A queued correction can precede the input event. Re-reading an
           // already delivered reply later must not revoke legitimate history.
-          if (!observed || state.inFlight) withdraw(last);
+          if (!delivered(last) || state.inFlight) withdraw(last);
         } else {
           const live = state.choices;
           state.current = turn.reserved ? currentOpinion(root, live, worker, run) === slot :
             expected.pool.get(worker) === slot && slot.last === last && !slot.active && !slot.retiring && !slot.uncertain &&
             live.some(c => c.key === model && c.efforts.includes(thinking));
-          if (state.current && state.accepted()) observed = true;
         }
         return state;
       });
@@ -695,7 +701,6 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
   }
 
   const pinned = new Set(['assign', 'reserve', 'admit', 'recover']);
-  const pinKey = (name, args) => `${name}:${name === 'reserve' || name === 'admit' ? args.operations?.[0] : args.operation}`;
   const provider = {
     name: 'intent', description: 'Session-private, scoped Pi review workers. Main verifies results.',
     async list() { return actions; },
@@ -703,30 +708,29 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     prepareArguments(name, args, call) {
       try {
         if (!pinned.has(name)) { preflight(name, args, call); return args; }
-        // Keep the operation list and scalar brief private across approval.
-        const pin = Object.freeze(structuredClone(args));
-        const root = calls.get(call.parentToolCallId), key = pinKey(name, pin);
-        root?.briefs?.delete(key);
-        preflight(name, pin, call);
-        if (name === 'assign') prepareSeat(root, recovery, pin, calls);
-        root.briefs.set(key, pin);
-        return structuredClone(pin);
+        return pinBrief(calls, recovery, name, args, call, preflight);
       } catch (error) { throw new Refusal(reason(error)); }
     },
     async invoke(name, args, call) {
       try {
         if (pinned.has(name)) {
-          const root = calls.get(call.parentToolCallId), key = pinKey(name, args);
-          const pin = root?.briefs?.get(key);
-          root?.briefs?.delete(key); // Consume even on mismatch, cancellation or refusal.
-          requireWorker(pin && isDeepStrictEqual(pin, { ...args }), 'Worker brief missing, stale or changed after preparation.');
-          const result = preflight(name, pin, call);
-          if (name === 'reserve') return reserveBatch(root, recovery, pin);
-          if (name === 'admit') return admitWave(root, calls, pin, result);
-          if (name === 'recover') return result;
-          return await assign(pin, call, result, root, args);
+          const root = calls.get(call.parentToolCallId);
+          const { pin, unchanged } = takeBrief(root, name, args);
+          try {
+            requireWorker(unchanged, 'Worker brief missing, stale or changed after preparation.');
+            const result = preflight(name, pin, call);
+            if (name === 'reserve') return reserveBatch(root, recovery, pin);
+            if (name === 'admit') return admitWave(root, calls, pin, result);
+            const reply = name === 'recover' ? result : await assign(pin, call, result, root, args);
+            return canDeliver ? issueHandoff(root, reply) : reply;
+          } finally {
+            // An invocation has authoritatively settled. Approval-only holds
+            // without an invocation remain protected until root teardown.
+            if (name === 'assign') root.pending.delete(pin.operation);
+          }
         }
         const choices = preflight(name, args, call);
+        if (name === 'confirm') return confirmDelivery(choices, args);
         if (name === 'workers') return discovery(call.extensionContext, choices, calls.get(call.parentToolCallId), args);
         const { pool } = grant, slot = pool.get(args.worker);
         slot.retiring = true;
@@ -737,7 +741,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     },
     async invocationEnded(id) {
       const root = calls.get(id);
-      if (root) settleDeliveries(root);
+      root?.handoffs.clear();
       calls.delete(id);
     },
     async close() { await disable(); },

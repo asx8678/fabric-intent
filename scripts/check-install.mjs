@@ -27,9 +27,28 @@ export function differences(source, target, prefix = '') {
   }
   return changes.sort();
 }
+
+// Compare data only. Do not import an installed extension to learn its version.
+export function diagnostics(source, target) {
+  const diff = differences(source, target);
+  if (!diff.length) return [];
+  const scopes = new Set(diff.map(line => {
+    const file = line.slice(line.indexOf(': ') + 2);
+    if (file === 'pi/version.mjs' || file === 'pi') return 'extension version';
+    if (file.startsWith('pi/')) return 'extension';
+    if (file.startsWith('programs')) return 'guest program';
+    return 'skill';
+  }));
+  return [`Mismatch in ${[...scopes].join(', ')}: ${target}`, ...diff,
+    'Check the skill and every loaded extension path. Save recovery IDs and stop affected sessions before updating.'];
+}
 if (import.meta.main) {
-  const target = process.argv[2] ?? join(homedir(), '.agents/skills/fabric-intent');
-  const diff = differences(resolve(import.meta.dirname, '../skills/fabric-intent'), target);
-  console.log(diff.length ? diff.join('\n') : `Matches checkout: ${target}`);
-  if (diff.length) process.exitCode = 1;
+  const source = resolve(import.meta.dirname, '../skills/fabric-intent');
+  const targets = process.argv.slice(2);
+  if (!targets.length) targets.push(join(homedir(), '.agents/skills/fabric-intent'));
+  for (const target of targets) {
+    const report = diagnostics(source, target);
+    console.log(report.length ? report.join('\n') : `Matches checkout: ${target}`);
+    if (report.length) process.exitCode = 1;
+  }
 }

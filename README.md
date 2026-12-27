@@ -76,7 +76,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.6.2`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte; pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
+For this checkout the reply should be exactly `Fabric Intent v6.7.2`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte; pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -130,7 +130,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.6.2 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.7.2 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -155,6 +155,8 @@ For example, if you asked about March, then corrected it to April, the draft sho
 **2. Watch or cancel.** The footer shows the current stage and elapsed time. Use Pi’s interrupt key (**Esc** by default) to stop without inserting the rewrite. You can type notes while you wait. **Sending** a new message prevents the old result from being inserted. Once Pi is idle, run `/intent-improve` again to include your correction.
 
 **3. Review before sending.** The completed rewrite appears above anything you typed while waiting. Check dates, exclusions, corrections and the stopping point yourself. The extension checks which reply is current but cannot guarantee its meaning. Edit it or discard it. Press Enter only if you want to send the **entire editor contents**.
+
+Pi normally expands tabs and normalizes carriage returns. Intent refuses that transfer **before writing**, including for TSV, Make recipes, CRLF or a draft containing those characters. Copy the original from the conversation instead. A successful transfer is read back and verified.
 
 The rewrite uses your current model and stays in session history. You can cancel the running rewrite even after a correction makes its result stale. Fabric’s hidden startup reminder won’t discard a valid draft.
 
@@ -335,6 +337,8 @@ Worker grants leave Main’s system prompt unchanged. Main checks the live grant
 
 A provider `output_limit` needs **reconciliation**, even if some text was generated. It is not the same as a completed response clipped locally (`replyIssue: truncated`). Don't resend or change effort to work around it.
 
+**6.7.2 migration:** [Structured reviews](skills/fabric-intent/references/workflows.md) use a shipped program, not copied Markdown. In the default additive profile, setup is opt-in and promotion is user-only. Native JavaScript needs an approved host to supply the generated top-level body; Pi Fabric 0.154.3 cannot run it as a saved program. Raw `intent.assign` and `intent.recover` callers must confirm an unchanged ready body via `intent.confirm` in the same root before relying on delivery. Older clients fail closed. A worker is not a fallback for an unavailable route.
+
 - **Main assigns work.** Main chooses how many workers to use and which tasks depend on earlier results. For [required parallel opinions](skills/fabric-intent/references/workflows.md) on one automatic route, Main checks all briefs and reserves names and attempts together. The host holds only the slots still free for each batch. Main passes the original parent stage for dependent groups. The host rechecks all inherited prerequisites and earlier batches just before each send. After an interruption or a large response, Main can read replies, including questions and blocks, in pages without sending again. A failed or retired prerequisite, loss of scope, correction or Main compaction blocks the join. Each conversation handles one assignment at a time. Workers see only the material Main supplies and their own history. They can suggest a patch, but can’t read files, run commands, or edit the project.
 - **The final brief is checked before dispatch.** Main checks the meaning against your latest instructions. The extension pins the exact assignment before Fabric approval and checks it again on the way to the provider. A new message invalidates unsent work from earlier calls. A changed brief requires a fresh check, not a silent rewrite. [See the worker protocol](skills/fabric-intent/references/workers.md#check-the-assembled-brief).
 - **Workers return to Main.** A `QUESTION` or `BLOCKED` result pauses that assignment. For a malformed or clipped reply, `replyIssue` distinguishes `invalid_format` or `truncated` from a worker’s own dependency. Main may request a correction if authorized. `READY_FOR_REVIEW` still requires Main to verify the evidence. A result marked `deliveryPending` cannot justify another request. After a temporary outage, Main can recover a reserved answer without resending it.
@@ -444,7 +448,7 @@ Updating the skill won’t replace extensions installed from a separate copy. Re
 
 Save any [recovery IDs](#change-or-stop-workers), run `/reload` in Pi and repeat the [skill and Fabric checks](#try-it-in-pi). Confirm worker access again only if needed.
 
-For a quick check with local GDP-wired and no Pi SDK or workers, run `npm run test:core` on Node 26.x.
+Run `npm test` (alias `npm run test:core`) for the **development** suite with local GDP-wired and Node 26.x. No Pi SDK or workers are required. `npm run proof:example` demonstrates a fresh proof, bad control and measured reuse. Neither is release acceptance. See the [staged release plan](docs/release-plan.md) for the pinned matrix, migration and rollback.
 
 For [behavioral evaluation](docs/verification.md#behavioral-evaluation), run `npm run test:behavior` with the release prerequisites. Use `npm run --silent eval:main -- --prompts` to prepare a separate, human-run assessment of Main's decisions. Neither command calls a live model. To compare recorded Main-only, baseline and candidate trials, use the [matched benchmark](docs/verification.md#matched-workflow-benchmark).
 

@@ -1,115 +1,80 @@
-# Scoped reviews
+# Scoped reviewers
 
-Use only when helpful or required during active Intent work. Honor requested
-reviews even for simple questions. Otherwise answer simple questions directly.
-Stay on Main for version checks or “do it yourself”. Stop affected
-assignments on request. A human can authorize reviews by saving an automatic
-profile in the Pi TUI (the default) or by confirming a manual session grant for an existing profile.
-Never install or enable the extension for the user. A grant confers no disclosure authority,
-spending budget or permission to act.
+Use only if helpful or required. Stay on Main for simple requests, version
+checks and “do it yourself”. Do not enable or install workers for the user.
+If unavailable keep optional work on Main and report required coverage blocked.
 
-## Plan before assigning
+**Terms:** a grant is the human-approved selection; scope restricts its use.
+A route is a provider/model plus supported efforts (reasoning levels). A seat
+is one review; a wave is the group starting together. A root is one outer
+`fabric_exec` call. Reservation holds attempts and names; admission holds
+slots. A checkpoint is a saved reply, not a proof. A receipt records a run.
+A boundary identifies what may share a history; `inputId` identifies the
+current input. Council seats are independent opinions counted in rounds.
 
-For multiple models, dependencies or tight limits, use the [read-only planner](planning.md).
-`intent.workers` reports `capacity.remaining` and `capacity.models[].remaining` for new
-reservations, distinct from uncharged `requestBudget.remaining`. `reserved` blocks a
-competing send, not the owner's held operation. Ask the human to use
-`/intent-workers explain` for model exclusion reasons. Neither discovery nor a
-proposal grants permission to send. If `plannerVersion` is absent, do not assume
-cross-model checkpoint support.
+## Check authority
 
-## Choose a reviewer
+In a fresh root `fabric_exec` use `await fabric.tools.call({ref:'intent.workers',args:{}})`
+(TypeScript) or `await tools.call(ref="intent.workers", args={})` (Python).
+`focus:[worker,...]` can omit old ready rows; include every proposed name.
+`UNAVAILABLE` still occupies a name. Ask the human for `/intent-workers explain`
+when exclusions are unclear. Discovery, status and planning never grant access.
 
-From a fresh root `fabric_exec` use `await fabric.tools.call({ref:'intent.workers', args:{}})`
-in TypeScript or `await tools.call(ref="intent.workers", args={})` in Python.
-Disabled status grants no access. Check the live grant,
-task restriction, route and effort. `routes` lists candidates. Require `availability: 'available'` and skip any role listed in that route’s `blocked` field. Discovery cannot verify the proposed task, revision or boundary.
-Respect reapproval, refusal and cancellation. Never substitute a model,
-effort or unguarded path. If unavailable, keep optional work on Main and
-report any required opinion blocked.
-
-When `reviewAuthorization` is present, the saved policy already authorizes
-these routes. Do not ask for another enable command. Respect `maxParallel`,
-`maxCouncilRounds`, `councilRoundsUsed` and `requestBudget.remaining`. A fresh
-interactive prompt while idle starts a new task window. Never relabel or
-split work to bypass a cap. If disabled, check the installed versions, scope
-and profile before suggesting manual enable. Legacy profiles need one TUI Save.
-
-Require `roleProfile` and match the exact `roles` and `efforts` on each live route. Never guess a model name. A temporary switch away from an allowed Main revokes old calls. After returning, rediscover the fresh automatic grant; histories are gone and counters are preserved. Never infer Worker from another role. Prefer suitable lower-cost models. Reserve premium seats for consequential questions and respect `remaining` and `maxTokens`. Do not call every eligible model just because it is available. No cross-role fallback.
-
-- `role: 'worker'` permits advisory work and continuation. An absent profile does not authorize a default route.
-- `role: 'secondOpinion'` or `role: 'council'` uses a fresh `worker` and no `replyTo`. Supply `question` (≤1,000 UTF-16 units) and only the authorized supporting material in `prompt`. Leave room for the host's review framing. One assignment per independent opinion or council seat; no reuse or summaries. Check the returned role and run, then verify independently.
-- For `activation: 'escalation'`, require an unresolved question and set `escalateFrom` to a different model's latest verified, delivered READY_FOR_REVIEW run in this grant, task, revision and boundary. Rediscover `intent.workers` after the join. Match the full run and evidence scope against live worker status, not array order or a marker on an earlier return value. Check that the source model and effort are still in scope and that a reserved prior has the current `inputId`. Never cite a run marked `deliveryPending` or `supersededForEscalation`, even after the newer worker retires. Omit `escalateFrom` for other activation modes. Respect explicit-only requests. No role grants spending, disclosure or implementation authority.
+- Require enabled, `availability:'available'`, a live grant, `roleProfile`,
+  matching task, scoped route, role, effort and no relevant `blocked` reason.
+  Do not guess, downgrade, switch Main or substitute models. Honor `explicit`
+  routes only in the human-approved task and model. Check disclosure and cost
+  separately. Neither a profile nor a worker authorizes implementation.
+- `reviewAuthorization` is a human-saved automatic policy. No second enable.
+  Otherwise only the human can confirm a manual TUI grant. A fresh interactive
+  prompt while idle resets automatic task counters, not model caps. Steering or
+  compaction changes the input, not the budget. After suspension rediscover the
+  new grant: counters survive, histories and old authority do not.
+- Respect user limits, task `requestBudget.remaining`, model `remaining`,
+  `maxParallel` including held slots and `maxCouncilRounds` minus
+  `councilRoundsUsed`. Seats claimed before the first seat finishes share one
+  round; even an unsent finish closes membership. Only a send charges a round.
+  A reusable worker may incur several paid summaries. Require a host cap that
+  enforces any tighter call limit. Count **all** attempts including failures.
+  Missing `usage`, `summaryUsage` or cost is unknown, never zero.
 
 ## Check the assembled brief
 
-Reviewers have no tools or project access. Share the smallest authorized
-excerpt or fixture, a concrete question and the limits. Check the final
-text against corrections, evidence, exclusions and the result needed.
-Substitute intended values yourself. Paths and `{previous}` are literal.
-Preserve sufficient wording. Restate changed rules and essential facts after
-summaries. Changing the revision alone leaves the brief unchanged.
+Send only authorized text: workers have no files, tools or project context.
+Check the final question, excerpts, corrections and exclusions. Paths and
+`{previous}` stay literal. Preserve sufficient wording. Restate essential
+facts after summaries. Changing a revision does not change the brief.
 
-Choose a stable `boundary` for data allowed in one history. Never relabel
-material to evade limits. Use fresh workers for independent reviews and
-different boundaries. Check live limits. A prompt can contain 32,000 UTF-16
-units, a parsed reply body 4,000. Each provider request allows at most 4,096 generation
-tokens including reasoning. Ask a focused question without suggesting a verdict.
+Use [workflows](workflows.md) for batches or the packaged `assign` action.
+Raw `intent.assign` takes `{grant,worker,boundary,task,revision,operation,model,
+thinking,prompt}`. Use stable boundaries per disclosure history. IDs: 1–64
+ASCII letters, digits, dots, hyphens or underscores, first alphanumeric.
+Use live `limits` and `opinionLimits`; the values below are current maxima.
+One pending assignment per worker; **new operation per attempt**. Never reuse
+reserved IDs. Prompt ≤32,000 UTF-16 units. Route `maxTokens` includes reasoning
+and cannot exceed 4,096. Parsed reply body ≤4,000 UTF-16 units.
 
-A reusable worker assignment can send a primary request and multiple paid summaries.
-For a strict call limit, require a sufficiently narrow live cap and
-check `requestBudget.remaining` across all reviewers. Never exceed a narrower
-user limit. If the grant cannot enforce it, stay on Main. The cap covers model
-requests, not money. Count all `requests`, including failures. Add `summaryUsage`
-to primary `usage` only when reported. Missing usage or charges are unknown.
+| Role | Rules |
+|---|---|
+| `worker` (default) | Advisory conversation. Continue only with latest `replyTo` run, fixed model, effort and boundary. Resolve a question or block on the same task. |
+| `secondOpinion`, `council` | Independent, fresh name, no `replyTo`. Add `role`, `question` ≤1,000 UTF-16 units and supporting material only in `prompt`. Check combined `opinionLimits`. |
+| `activation:'escalation'` | Only for unresolved issues. Set `escalateFrom` to another model's latest eligible delivered run in this grant, task, revision and boundary. Rediscover; never infer from list position. No automatic forwarding. |
 
-## Assign and verify
+## Delivery and verification
 
-Use the same kernel API to call `intent.assign` with
-`{grant, worker, boundary, task, revision, operation, model, thinking, prompt}`.
-Use distinct operation IDs of 1–64 letters, digits, dots, underscores or
-hyphens starting alphanumeric. One outstanding assignment per conversation.
-For independent work use separate roots or [bounded batches](workflows.md).
-Check live free slots and remaining task, model and user limits before each
-batch. For an all-required group of automatic second opinions on one route,
-check every worker name, question and prompt before `intent.reserve`.
-Pass `workers` in `operations` order to reserve names and attempts together.
-Require well-formed Unicode and the live `opinionLimits`. For routine
-`intent.workers` discovery pass `focus` with all proposed worker names;
-omit it for full history. An `UNAVAILABLE` worker still occupies its name
-but supplies no evidence. For a dependent group on this scope, pass the
-original required list and parent report to `collect` so `intent.reserve`
-pins their exact runs and inherits their prerequisites. A retired ancestor
-blocks the whole dependent chain. Use `intent.admit` for each batch.
-Launch only the admitted prefix; leave unsubmitted seats for the next batch.
-Hold on missing host support or zero admission. Never retry a refused send.
-`Promise.allSettled` collects outcomes; it does not limit starts.
-Keep successful siblings. Never queue dependent work alongside prerequisites.
-Honor collective cancellation. For background chains set `background: true`
-on the root tool and await results inside.
+The packaged program confirms ready receipts. **Raw callers**: only after
+receiving the original body, call `intent.confirm` in that same root with
+`{grant,run,handoff}` from the receipt. Require `confirmed === run`. Never copy
+or replay the one-use handoff. No status read, serialization or middleware
+preview confirms delivery. Pending, superseded, retired, clipped, unverified,
+question or blocked replies cannot authorize dependent work. For escalation
+also exclude `supersededForEscalation`. A newer withheld run does not displace
+a delivered one; late recovery cannot outrank a newer delivered completion.
 
-Compare the complete required list, not just submitted jobs, with distinct
-current `READY_FOR_REVIEW` receipts. Match grant, operation, worker, run,
-task, revision, role, model, effort and boundary. Reserved opinions also
-require the current `inputId` on the receipt and live worker. Read every
-[page](workflows.md) before using the answers. Missing, duplicate, stale,
-clipped, undelivered or unverified results cannot satisfy a prerequisite. Preserve partial
-results and report what was not started. Reconcile failures before any retry.
-
-- For reusable workers only, continue with `replyTo` naming the latest run. Keep worker, boundary,
-  model and effort fixed. Resolve QUESTION or BLOCKED on the same task.
-  For READY_FOR_REVIEW, verify independently before relying on the result.
-  Main applies changes and declares completion.
-- After input changes or Main compaction, inspect outstanding sends, wait
-  for current input and recheck the brief and permissions in a fresh root.
-  Superseded replies retain receipts. Even direct `intent.assign` delivery
-  can be withdrawn before it reaches Main. Never use obsolete text.
-- Stop an active participant via `agents.stop` with ID `provider:intent:<run>`
-  using the full run ID. Stop owning background tasks separately. Discard
-  history via `intent.retire` with `{grant,worker,replyTo:latestRun}`.
-
-## Recovering a failed review
-
-Check [recovery](recovery.md) on interruption, clipping, refusal, failed
-stop or uncertain delivery. Never resend automatically. A local stop
-cannot retract disclosure. Preserve the original operation for reconciliation.
+Compare the **whole** required set to distinct live `READY_FOR_REVIEW` runs:
+grant, worker, operation, task, revision, boundary, model, role and effort must
+match. Require current `inputId` on reserved opinions. Recheck after pauses;
+Main verifies independently, edits and reports. Stop via `agents.stop` with
+`provider:intent:<full run>` and separately stop any owning background task.
+`intent.retire` takes `{grant,worker,replyTo:latestRun}`. Local stops cannot
+undo disclosure. Follow [recovery](recovery.md); never auto-resend.

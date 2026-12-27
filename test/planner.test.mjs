@@ -15,6 +15,29 @@ const live = { ...scope, enabled:true, roleProfile:'mock', routes, workers:[], r
   capacity:{ freeSlots:2, remaining:10, models:routes.map(r=>({model:r.model,remaining:10})) } };
 const plan = (jobs, args={}, snapshot={}, escalation) => planWorkflow({ ...scope, jobs, allowance:10, ...args }, { ...live, ...snapshot }, escalation);
 
+test('optional capacity and pinned plan are independent of dependency list order', {tags:['planner-stable']}, () => {
+  const choose = dependsOn => plan([make('child',{dependsOn}),make('early'),make('late')]
+    .map(j => ({...j,required:false})),{allowance:1});
+  const a = choose(['late','early']), b = choose(['early','late']);
+  assert.deepEqual(a,b);
+  assert.deepEqual(a.next,['early']);
+});
+
+test('first finish closes Council membership even when the first seat was unsent', {tags:['planner-rounds']}, () => {
+  const b = requestBudget([], undefined, {maxParallel:3,maxRequestsPerTask:5,maxCouncilRounds:2});
+  const denied = b.claim('council'), overlap = b.claim('council');
+  assert.equal(denied, overlap);
+  b.finish(denied);
+  assert.equal(b.rounds,0);
+  const later = b.claim('council');
+  assert.notEqual(overlap,later);
+  assert(b.consume('a',null,overlap));
+  b.finish(overlap);
+  assert.equal(b.claim('council'),later);
+  assert(b.consume('b',null,later));
+  assert.equal(b.rounds,2);
+});
+
 test('complete assignment against all ordered distinct 2–4 seat combinations, independent permutation oracle', {tags:['planner-matching']}, () => {
   const numbers=[0,1,2,3];
   const permutations = xs => xs.length ? xs.flatMap(n=>permutations(xs.filter(i=>i!==n)).map(ys=>[n,...ys])) : [[]];

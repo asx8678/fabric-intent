@@ -2,10 +2,12 @@
 export const behaviorGroups = Object.freeze([
   'behavior-plain', 'behavior-quoted', 'behavior-transcript', 'behavior-join', 'behavior-partial',
   'behavior-width-1', 'behavior-width-2', 'behavior-width-3', 'behavior-width-4',
-  'behavior-ancestor', 'behavior-control', 'gdp-behavior', 'benchmark', 'benchmark-activation', 'trial-lineage',
+  'behavior-ancestor', 'behavior-control', 'gdp-behavior', 'benchmark', 'benchmark-activation', 'benchmark-effects', 'benchmark-order', 'trial-lineage',
 ]);
 export const requiredGroups = Object.freeze([
   ...behaviorGroups,
+  'delivery-confirmation', 'mixed-recovery', 'witness-data', 'literal-editor', 'planner-stable', 'gdp-integrity',
+  'route-wire-matrix', 'route-ceiling', 'spent-seats', 'editor-readback', 'packaged-workflow', 'packaged-native', 'candidate-contract',
   'decision', 'dispatch-local', 'dispatch-shared', 'shared-claim', 'reconcile', 'proof-gate', 'gdp-binding', 'gdp-reuse', 'pi-engineering', 'gdp-progress', 'gdp-acceptance',
   'editor', 'gdp-editor', 'improve', 'pi-improve', 'gdp-improve', 'improve-interrupt', 'improve-context', 'improve-lookups',
   'brief', 'gdp-brief', 'post-send', 'gdp-post-send', 'main-compaction', 'gdp-compaction', 'summary-model', 'receipt-scope',
@@ -25,7 +27,7 @@ export const requiredGroups = Object.freeze([
   'outage-escalation', 'diagnostic-withdrawal', 'assignment-scope', 'gdp-replanning',
   'role-policy', 'gdp-roles', 'escalation-order', 'gdp-escalation', 'automatic-reviews', 'gdp-automatic-reviews', 'pi-sdk', 'pi-fabric', 'pi-profile', 'gdp-profile', 'gdp-scope', 'gdp-send', 'gdp-slot', 'gdp-recovery', 'gdp-reply', 'gdp-availability',
   'gdp-applicability', 'gdp-diagnostics', 'observation-identity', 'admission', 'migration', 'aliases',
-  'baseline', 'baseline-links', 'gdp-baseline',
+  'baseline', 'baseline-links', 'baseline-account', 'gdp-baseline',
   'pi-finalizers', 'pi-session-revocation', 'worker-budget', 'gdp-budget', 'summary-usage', 'review-isolation', 'worker-isolation',
 ]);
 

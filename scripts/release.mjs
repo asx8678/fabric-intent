@@ -22,7 +22,7 @@ if (bootstrap !== join(fabric, 'dist', 'extension-bootstrap.js')) throw Error('U
 
 function requireVersion(name, versions, file = findPackageJSON(name, import.meta.url)) {
   const pkg = JSON.parse(readFileSync(file, 'utf8'));
-  if (pkg.name !== name || !versions.includes(pkg.version)) throw Error(`Release tests require ${name}@${versions.join(' or ')}.`);
+  if (pkg.name !== name || !versions.includes(pkg.version)) throw Error(`Release tests require ${name}@${versions.join(' or ')}; found ${pkg.name}@${pkg.version} at ${file}.`);
   return pkg.version;
 }
 requireVersion('pi-fabric', ['0.154.3'], join(fabric, 'package.json'));
@@ -40,8 +40,11 @@ const home = mkdtempSync(join(realpathSync(tmpdir()), 'intent-host-'));
 try {
   const agent = join(home, 'agent'), skill = join(home, 'skill');
   mkdirSync(agent);
-  // Only the approval race uses this project. Worker policy requires the file
-  // to predate the Pi process; leave the shared test agent config untouched.
+  // Separate projects exercise native mode and the approval race. Policy
+  // requires configuration to predate Pi; never change shared agent config.
+  const native = join(home, 'native', '.pi');
+  mkdirSync(native, { recursive:true });
+  writeFileSync(join(native, 'fabric.json'), JSON.stringify({ configVersion:4, executor:{codemodeProfile:'native'} }));
   const approval = join(home, 'approval', '.pi');
   mkdirSync(approval, { recursive: true });
   writeFileSync(join(approval, 'fabric.json'), JSON.stringify({

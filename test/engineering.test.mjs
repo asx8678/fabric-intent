@@ -43,15 +43,22 @@ test('Pi enforces fresh local proof and independent observations without model c
     const counter = rule('counter').state({ n: 0 }).step(x => ({ n: x.n.plus(delta) }));
     const exact = counter.stepLaw('increment', (x, y) => y.n.eq(x.n.plus(2)));
     const advance = counter.stepLaw('advance', (x, y) => y.n.gt(x.n));
-    return { plan, receipt, jobs: missing ? [] : [
-      { id: 'private-condition', method: 'proveSteps', args: [counter, [], [advance]] },
-      { id: 'step', method: 'proveSteps', args: [counter, [], invalid ? [] : [exact]] },
-    ],
+    return new class Host {
+      #plan = plan;
+      get plan() { return this.#plan; }
+      get receipt() { return receipt; }
+      get jobs() {
+        return missing ? [] : [
+          { id: 'private-condition', method: 'proveSteps', args: [counter, [], [advance]] },
+          { id: 'step', method: 'proveSteps', args: [counter, [], invalid ? [] : [exact]] },
+        ];
+      }
       async account(batch) {
+        assert.equal(this.#plan, plan);
         assert(Object.isFrozen(batch) && batch.every(Object.isFrozen));
         executions.push(...batch);
         if (rejectAccounting) throw Error('private accounting error');
-      },
+      }
       current(proof, source) {
         proofs.push(source);
         receipt = proof;
@@ -60,7 +67,8 @@ test('Pi enforces fresh local proof and independent observations without model c
         if (changeTarget && tool) tool.input.target = 'other';
         return { revision, rows: [{ ...this.plan.checks[0], operation: plan.operation, revision: '1', contract: plan.contract,
           ref: 'real-counter', status: 'observed', actual: String(actual), ...substitution }] };
-      } };
+      }
+    };
   }), ['finalize']);
   const fixture = pi => pi.registerTool({
     name: 'finalize', label: 'Finalize', description: 'Count a synthetic effect.',
@@ -143,6 +151,7 @@ test('Pi enforces fresh local proof and independent observations without model c
   rejectAccounting = true;
   const blocked = await call();
   assert(blocked.block);
+  assert.equal(executions.length, count + 4, 'rejected batch was delivered exactly once');
   assert.doesNotMatch(blocked.reason, /private accounting error/);
   rejectAccounting = false;
   actual = 1;

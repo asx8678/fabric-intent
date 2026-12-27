@@ -21,6 +21,23 @@ async function setup(t, maxRequestsPerTask = 4, maxRequests = null, maxParallel 
   return { ...f, scope, seat, provider, prepare, run, reserve, end };
 }
 
+hostTest('duplicate preparation preserves the approved pin; failed invocation releases only its own hold', async t => {
+  const f = await setup(t, 3, null, 1), c = f.call();
+  await f.reserve(c, 'one', 'two');
+  const original = f.prepare(c, 'assign', f.seat('one'));
+  assert.throws(() => f.prepare(c, 'assign', { ...original, prompt: 'different' }), /duplicate/i);
+  assert.equal((await f.status()).heldSlots, 1);
+  const first = await f.provider.invoke('assign', original, c);
+  assert.equal(first.text, 'OK');
+  const second = f.prepare(c, 'assign', f.seat('two'));
+  await assert.rejects(f.provider.invoke('assign', { ...second, prompt: 'changed' }, c), /changed/);
+  assert.equal((await f.status()).heldSlots, undefined);
+  assert.equal((await f.status()).capacity.remaining, 2);
+  await assert.rejects(f.run(c, 'assign', second), /duplicate/);
+  assert.equal(f.sent.length, 1);
+  await f.end(c);
+});
+
 hostTest('reservation admission rechecks both caps after approval, protects held attempts, and releases unused capacity', async t => {
   for (const [task, model] of [[2, null], [4, 2]]) {
     const f = await setup(t, task, model), a = f.call(), b = f.call();
@@ -241,8 +258,9 @@ hostTest('reject split pairs before preparing a seat; size the exact current rec
   const first = await f.run(c, 'assign', seat);
   const key = { ...f.scope, worker: first.worker, operation: first.operation, replyTo: first.run };
   for (const superseded of [false, true]) {
-    if (superseded) await f.run(c, 'assign', f.seat('second'));
+    if (superseded) assert.match((await f.run(c, 'assign', f.seat('second'))).text, /private-reply/);
     const live = await f.status(), row = await f.invoke('recover', key);
+    assert.match(row.text, /private-reply/);
     assert.equal(Boolean(row.supersededForEscalation), superseded);
     assert(!JSON.stringify(live).includes('private-reply'));
     assert.equal(live.workers.find(w => w.run === first.run).recoveryChars, JSON.stringify(row).length);
@@ -260,7 +278,9 @@ hostTest('a newer completion updates escalation metadata while a review is in fl
   const read = () => [first, recovered, status.workers.find(w => w.run === first.run)];
   // A hook can inspect or serialize a result before pausing delivery.
   for (const row of read()) assert.equal(JSON.parse(JSON.stringify(row)).supersededForEscalation, undefined);
+  assert.equal(first.text, 'OK'); // JSON previews above were not delivery
   const second = await f.run(c, 'assign', f.seat('second'));
+  assert.equal(second.text, 'OK');
   assert.equal(second.supersededForEscalation, undefined);
   for (const row of read()) {
     assert.equal(row.run, first.run);

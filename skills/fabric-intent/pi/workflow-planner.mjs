@@ -101,7 +101,9 @@ export function planWorkflow(request, live, canEscalate = () => false) {
   const block = (j, reason) => describe(j, j.required ? 'blocked' : 'skipped', { reason });
   for (const job of jobs) {
     const entry = occupied.get(job.id);
-    const seat = live.usedSeats?.get(job.id) ?? entry;
+    // The live host owns a per-input spend journal. Old pool entries can
+    // still block name reuse, but cannot reintroduce occupancy after reset.
+    const seat = live.usedSeats ? live.usedSeats.get(job.id) : entry;
     if (sameSeat(request, job, seat)) {
       requireWorker(!request.distinctModels || !used.has(seat.model), 'Repeated workflow model.');
       used.set(seat.model, (used.get(seat.model) ?? 0) + 1);

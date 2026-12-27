@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { createAgentSession, createExtensionRuntime, ModelRuntime, SessionManager, SettingsManager } from '@earendil-works/pi-coding-agent';
 import { envApiKeyAuth } from '@earendil-works/pi-ai';
 import { InMemoryCredentialStore } from '@earendil-works/pi-ai/compat';
-import { hasText } from './text.mjs';
+import { visibleText } from './text.mjs';
 import { keyOf, outcome, REPLY_BODY_LIMIT, requireWorker, sameRoute, WORKER_LIMITS } from './worker-policy.mjs';
 import { sdkPlaceholder, sender } from './worker-transport.mjs';
 
@@ -156,7 +156,7 @@ export async function openConversation(route, thinking, send) {
         requireWorker(!requireIdentity || turn.confirmedRequests?.size === turn.requests.length,
           'Provider did not confirm the requested model.');
         const text = reply.content.filter(c => c.type === 'text').map(c => c.text).join('\n');
-        if (!hasText(text)) turn.failure = 'empty_reply';
+        if (!visibleText(text)) turn.failure = 'empty_reply';
         requireWorker(!turn.failure, 'Worker did not return usable text.');
         return outcome(text);
       } catch (error) {

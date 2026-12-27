@@ -196,6 +196,7 @@ check('blocked Main drops history, not counters or scope pins; explicit disable 
   const resumed = await select(neon);
   assert.equal(resumed.enabled, true);
   assert.notEqual(resumed.grant, s.grant);
+  assert.notEqual(resumed.inputId, s.inputId);
   assert.deepEqual(resumed.workers, []);
   assert.deepEqual(resumed.routes.map(r => r.model), [neon]);
   assert.equal(resumed.requestBudget.used, 1);

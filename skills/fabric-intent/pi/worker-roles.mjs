@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { hasText } from './text.mjs';
+import { hasText, visibleText } from './text.mjs';
 import { validPreferences } from './route-diagnostics.mjs';
 import { prerequisitesLive } from './worker-batches.mjs';
 import { delivered } from './worker-recovery.mjs';
@@ -96,7 +96,11 @@ export function scopedCatalog(catalog, policy, limits) {
     const access = entries.get(route.key);
     if (!access) return [];
     const efforts = route.efforts.filter(e => access.thinking === 'auto' || e === access.thinking);
-    return efforts.length ? [{ ...route, efforts, access }] : [];
+    // Narrow once at the scope boundary. All consumers, including resumed
+    // checkpoints and the wire validator, use this effective contract.
+    const maxTokens = Math.min(access.maxTokens, route.model.maxTokens, WORKER_LIMITS.maxGenerationTokens);
+    return efforts.length && Number.isSafeInteger(maxTokens) && maxTokens > 0
+      ? [{ ...route, efforts, access: { ...access, maxTokens } }] : [];
   });
 }
 
@@ -136,26 +140,11 @@ export function reviewBrief(args, pool) {
   }
   requireWorker(delegationRoles.includes(role) && !args.replyTo && !pool.has(args.worker),
     'Independent opinions and council seats require a fresh conversation.');
-  requireWorker(hasText(args.question) && args.question.isWellFormed() && args.question.length <= opinionLimits.questionUtf16,
+  requireWorker(visibleText(args.question) && args.question.isWellFormed() && args.question.length <= opinionLimits.questionUtf16,
     'Supply one bounded independent review question.');
   const prompt = frameReview(role, args.question, args.prompt);
   requireWorker(prompt.length <= WORKER_LIMITS.promptUtf16, 'Assembled review brief too long.');
   return prompt;
-}
-
-// Commit in verified completion order, not worker creation order. Mark older
-// receipts in place so retiring the winner can never revive an earlier run.
-// Continuation still uses the worker's own last run, even when superseded.
-export function recordResult(pool, slot, receipt) {
-  slot.last = structuredClone(receipt);
-  if (receipt.status !== 'READY_FOR_REVIEW') return;
-  for (const other of pool.values()) {
-    if (other === slot || other.model !== slot.model || other.boundary !== slot.boundary) continue;
-    const prior = other.last;
-    if (prior?.status === 'READY_FOR_REVIEW' && prior.task === receipt.task && prior.revision === receipt.revision) {
-      prior.supersededForEscalation = true;
-    }
-  }
 }
 
 function eligiblePrior(slot, target, choices, root) {

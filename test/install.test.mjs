@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
-import { differences } from '../scripts/check-install.mjs';
+import { differences, diagnostics } from '../scripts/check-install.mjs';
 import { syncInstall } from '../scripts/sync-install.mjs';
 
 test('same-version drift: deliberate repair preserves old bytes and refuses extra local files', {tags:['install-drift']}, t=>{
@@ -23,4 +23,9 @@ test('same-version drift: deliberate repair preserves old bytes and refuses extr
   assert.equal(readFileSync(join(backup,host),'utf8'),'previous');
   assert.deepEqual(differences(source,target),[]);
   assert.equal(syncInstall(base),undefined);
+  assert.deepEqual(diagnostics(source,target),[]);
+  writeFileSync(join(target,'pi/version.mjs'), 'throw Error("must not load")');
+  writeFileSync(join(target,'programs/reviews.ts'), 'changed');
+  const [report]=diagnostics(source,target);
+  assert.match(report,/extension version/);assert.match(report,/guest program/);
 });

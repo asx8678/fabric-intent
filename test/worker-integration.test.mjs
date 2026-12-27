@@ -390,14 +390,15 @@ test('a prepared brief is exact, single-use, root-bound and invalidated by corre
   }
   const once = prepare(await f.args({ prompt }));
   assert.throws(() => prepare({ ...once, prompt: 'different' }), /uplicate/);
+  assert.equal((await send(once)).text, 'OK');
   await assert.rejects(send(once), /brief/);
-  const before = prepare(await f.args({ prompt }));
+  const before = prepare(await f.args({ prompt, worker: 'pending' }));
   await assert.rejects(send(before, f.call()), /brief/);
   f.host.invalidateBriefs();
   await assert.rejects(send(before), /stale/);
   const fresh = await f.args({ prompt });
   assert.throws(() => prepare(fresh), /Input changed/);
-  assert.equal(f.sent.length, 0);
+  assert.equal(f.sent.length, 1);
   await provider.invocationEnded(c.parentToolCallId);
   for (const route of [{ model: deep, thinking: 'max' }, { model: neon, thinking: 'xhigh' }]) {
     const reply = await f.ask({ ...route, prompt, worker: randomUUID() });
@@ -1182,7 +1183,7 @@ integration('Pi loads the explicit extension through its public CLI loader', asy
   assert.deepEqual(result.extensions.flatMap(e => [...e.commands.keys()]), ['intent-workers']);
   let provider;
   eventBus.emit('pi-fabric:provider:discover:v1', { version: 1, register: p => { provider = p; } });
-  assert.deepEqual((await provider.list()).map(d => d.name), ['workers', 'assign', 'retire', 'reserve', 'admit', 'recover']);
+  assert.deepEqual((await provider.list()).map(d => d.name), ['workers', 'assign', 'retire', 'reserve', 'admit', 'recover', 'confirm']);
   await assert.rejects(provider.invoke('assign', {}, {}));
 });
 
@@ -1209,7 +1210,7 @@ test('Pi discovers disabled workers without transport or session code and refuse
   checkVersion(loader.getExtensions().extensions, 'intent-workers');
   let provider;
   eventBus.emit('pi-fabric:provider:discover:v1', { version: 1, register: p => { provider = p; } });
-  assert.deepEqual((await provider.list()).map(d => d.name), ['workers', 'assign', 'retire', 'reserve', 'admit', 'recover']);
+  assert.deepEqual((await provider.list()).map(d => d.name), ['workers', 'assign', 'retire', 'reserve', 'admit', 'recover', 'confirm']);
   const { session } = await sdk.createAgentSession({ cwd, agentDir, resourceLoader: loader, settingsManager,
     sessionManager: sdk.SessionManager.inMemory(cwd), modelRuntime: runtime, model: model(neon),
     scopedModels: [{ model: model(deep) }], tools: ['fabric_exec'] });
@@ -1254,7 +1255,7 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
   const requests = [], notices = [], errors = [], statuses = [], writes = [];
   const uiContext = { ...runner.getUIContext(), notify: text => notices.push(text), confirm: async () => true,
     setStatus(key, text) { if (key === 'intent-improve') statuses.push(text); },
-    getEditorText: () => '  my draft\n', setEditorText: text => writes.push(text) };
+    getEditorText: () => writes.at(-1) ?? '  my draft\n', setEditorText: text => writes.push(text) };
   await session.bindExtensions({ mode: 'tui', uiContext, onError: e => errors.push(e.error),
     commandContextActions: { waitForIdle: () => session.waitForIdle() } });
   const prompt = 'Audit March using the original export. No edits.';
@@ -1354,7 +1355,7 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
   await session.sendUserMessage(literal, { expandPromptTemplates: false });
   assert.match(JSON.stringify(requests.at(-1).messages), /A literal string\./);
   assert.equal(writes.length, 4);
-  assert.equal(writes.at(-1), prompt + '\n\n  my draft\n');
+  assert.equal(writes.at(-1), (prompt + '\n\n').repeat(4) + '  my draft\n');
   assert.deepEqual(errors, []);
 });
 

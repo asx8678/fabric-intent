@@ -20,6 +20,65 @@ function checker(t, operation, contract) {
   };
 }
 
+test('GDP: release integrity checks with a reachable defect for every subject', {
+  tags: ['gdp-integrity'], skip:gdp ? false : 'HOLD: local GDP-wired required',
+}, async t => {
+  const {rule, bool, nat, all, any, when, min} = gdp;
+  const check = checker(t,'integrity','Delivery, spend, accounting, reservation, recovery and literal transfer guards');
+  for (const broken of [false,true]) {
+    // In each conjunction every condition must be independently necessary.
+    // Drop the final guard in the mutant and replay each single-fault trace.
+    for (const [name,guards] of Object.entries({
+      dependency:['live','ready','unchanged','exactRun','guestConfirmed'],
+      finalizer:['current','freshProof','observed','accountingSucceeded'],
+      body:['wellFormed','bounded','hasVisibleBase'],
+      transport:['builtIn','exactRoute','resolvedEndpoint','effortEncodable'],
+      editor:['current','literalReply','literalDraft','readbackMatches'],
+      witness:['dense','plainData','finite','safeIntegerIfIntegral','preservesSign'],
+      occupancy:['sameGrant','sameInput','sameJob','spent'],
+      preparation:['authorized','valid','unclaimed'],
+      reconciliation:['sent','uncertainResultObserved','exactOriginalRun'],
+    })) {
+      const fields=Object.fromEntries(guards.map(k=>[k,bool]));
+      const policy=rule(`${name}-${broken}`).inputs(fields).state({allowed:bool.from(false)}).step(x=>({
+        allowed:all(...guards.slice(0,broken?-1:guards.length).map(k=>x[k]))}));
+      const trace=[null,...guards].map(fault=>Object.fromEntries(guards.map(k=>[k,k!==fault])));
+      await check(policy,[...guards.map(key=>policy.stepLaw(`refuse without ${key}`,(_,y)=>y.allowed.not(),x=>x[key].not())),
+        policy.stepLaw('healthy path',(_,y)=>y.allowed,x=>all(...guards.map(k=>x[k])))],trace,broken);
+    }
+    // A later approval cannot validate an earlier unapproved send.
+    const timeline=rule('approval-order-'+broken).inputs({event:gdp.oneOf('begin','approve','send')})
+      .state({approved:bool.from(false),invalid:bool.from(false)})
+      .step(x=>({
+        approved:all(x.event.is('begin').not(),any(x.approved,x.event.is('approve'))),
+        invalid:all(x.event.is('begin').not(),any(broken?all(x.invalid,x.event.is('approve').not()):x.invalid,
+          all(x.event.is('send'),x.approved.not()))),
+      }));
+    await check(timeline,[
+      timeline.stepLaw('keep the violation',(_,y)=>y.invalid,x=>all(x.event.is('begin').not(),
+        any(x.invalid,all(x.event.is('send'),x.approved.not())))),
+      timeline.stepLaw('accept approved send',(_,y)=>y.invalid.not(),x=>all(x.invalid.not(),x.approved,x.event.is('send'))),
+    ],['approve','send','begin','send','approve'].map(event=>({event})),broken);
+    const order=rule('confirmed-order-'+broken).inputs({sequence:nat,confirmed:bool}).state({latest:0})
+      .step(x=>({latest:when(all(broken?gdp.yes:x.confirmed,x.sequence.gt(x.latest)),x.sequence,x.latest)}));
+    await check(order,[
+      order.stepLaw('late recovery or withheld completion cannot displace', (x,y)=>y.latest.eq(x.latest),
+        x=>any(x.confirmed.not(),x.sequence.atMost(x.latest))),
+      order.stepLaw('advance on confirmed newer run',(x,y)=>y.latest.eq(x.sequence),x=>all(x.confirmed,x.sequence.gt(x.latest))),
+    ],[{sequence:1,confirmed:true},{sequence:3,confirmed:false},{sequence:3,confirmed:true},{sequence:2,confirmed:true}],broken);
+    const cap=rule('effective-output-'+broken).inputs({profile:nat,model:nat,need:nat}).state({fit:bool.from(false)})
+      .step(x=>({fit:x.need.atMost(min(x.profile,broken?4096:min(4096,x.model)))}));
+    await check(cap,[cap.stepLaw('no impossible minimum',(_,y)=>y.fit.not(),x=>any(x.need.gt(x.model),x.need.gt(x.profile),x.need.gt(4096))),
+      cap.stepLaw('use legal equality',(_,y)=>y.fit,x=>all(x.need.eq(x.model),x.need.atMost(x.profile),x.need.atMost(4096)))],
+      [4000,4001,4096].map(need=>({model:4000,profile:4096,need})),broken);
+    const recovery=rule('recovery-cursor-'+broken).inputs({oversize:bool,missing:bool,saved:bool}).state({page:bool.from(false)})
+      .step(x=>({page:any(x.oversize,all(x.missing,broken?gdp.yes:x.saved))}));
+    await check(recovery,[recovery.stepLaw('page an oversized or recoverable report',(_,y)=>y.page,x=>any(x.oversize,all(x.missing,x.saved))),
+      recovery.stepLaw('no spurious cursor',(_,y)=>y.page.not(),x=>all(x.oversize.not(),any(x.saved.not(),x.missing.not())))],
+      [[false,true,false],[false,true,true],[true,false,false],[false,false,true]].map(([oversize,missing,saved])=>({oversize,missing,saved})),broken);
+  }
+});
+
 test('GDP: in-flight corrections, delayed receipt visibility and execution counts', {
   tags: ['gdp-delivery-accounting'], skip: gdp ? false : 'HOLD: local GDP-wired required',
 }, async t => {

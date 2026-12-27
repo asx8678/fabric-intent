@@ -2,6 +2,15 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.7.2] - 2026-12-27
+
+The [release plan](docs/release-plan.md) tracks four implementation stages, not four published releases.
+
+- Require one-use guest confirmation for ready reviews, order escalation by delivered completion, and preserve approval pins, sibling results and accounting callbacks.
+- Reject invisible replies and lossy editor transfers or proof witnesses. Align token, model, effort, input and Council constraints with actual execution.
+- Replace the embedded workflow listing with a versioned, digest-pinned guest program. Raw callers must confirm assignment and recovery before using evidence.
+- Expand offline checks, matched evaluation, install diagnostics and the executable local proof example. `npm test` is the portable development check.
+
 ## [6.6.2] - 2026-12-27
 
 - Require delivery of a review before it can justify escalation. Keep pending answers private to the originating call and withdraw stale diagnostics and provider details.

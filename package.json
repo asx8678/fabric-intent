@@ -1,12 +1,14 @@
 {
   "name": "fabric-intent",
-  "version": "6.6.2",
+  "version": "6.7.2",
   "type": "module",
-  "description": "A coding agent skill for grounded prompts, answers, handoffs and verified changes. Requires Pi Fabric.",
+  "description": "Explicit Pi Fabric skill for prompts, advice, handoffs and verified changes. Substantive engineering requires local GDP-wired.",
   "license": "MIT",
   "private": true,
   "scripts": {
-    "test": "node --test",
+    "test": "npm run test:core",
+    "build:guest": "node scripts/build-guest.mjs",
+    "proof:example": "node --permission --allow-fs-read=* examples/local-proof.mjs",
     "test:core": "node --permission --allow-fs-read=* --import=gdp-wired --test --test-isolation=none --test-forbid-only test/contract.test.mjs test/decision.test.mjs test/editor.test.mjs test/gdp-applicability.test.mjs test/improve.test.mjs test/release.test.mjs test/planner.test.mjs test/planner-laws.test.mjs test/benchmark.test.mjs",
     "test:behavior": "node scripts/release.mjs --behavior",
     "eval:main": "node scripts/eval-main.mjs",

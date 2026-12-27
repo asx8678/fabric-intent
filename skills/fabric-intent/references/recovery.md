@@ -1,20 +1,34 @@
-# Recovering a worker review
+# Recover without retrying
 
-Lead with what completed, which requests went out, what remains uncertain
-and the next safe action. Give recovery IDs separately. For example,
-“One review finished. A second hit its output limit after dispatch and may
-incur charges. I kept the first result and did not retry the second.”
-A request cap can block an unsent summary (`summaryBlocked`) while preserving
-a verified reply. Count only initiated attempts. Stop at `exhausted`. A refresh
-cannot renew the budget. Check actual receipts before any further assignment.
+Keep the original operation, grant, task, revision, boundary, route, effort,
+worker and full run. Report the impact, what remains verified and the next
+safe action. Missing data is not proof of no send. Keep independent results.
 
-- **Before any follow-up:** Recheck authority, scope, budget and the current revision in a fresh root. Never retry automatically. Only a reusable `worker` can continue: use the latest `replyTo`, the same worker, task, model, effort and boundary, and a new operation ID. A `secondOpinion` or `council` seat is one-shot. If another independent review is needed and authorized, use a fresh worker and operation, a complete brief and **no** `replyTo`. Check remaining Council rounds. Never replace an uncertain send this way.
-- **Interrupted or oversized reserved batch:** Before new input or compaction, use [recoverCompleted](workflows.md) in a fresh root. Start at index 0 and follow `next` until `null` with the original scope and list. An interrupted wave or a lost assignment acknowledgement with a current saved answer can return `next: 0` even for a small result. Read the replies, do not retry the wave. An `UNVERIFIED` operation without a matching checkpoint still needs reconciliation, even with `next: null`. A page never unlocks dependent work. `intent.recover` reads a reserved reply by original scope, worker, operation and full `replyTo` run ID. Check `status`, `replyIssue` and `truncated`: recovered questions, blocks and clipped replies are diagnostics only. Recovery spends no attempts and never resumes work. The in-memory answer is not part of status or the journal. New input, compaction, retirement or grant loss discards it. A read can also fail during delivery if the model or effort leaves scope. Reconcile every unresolved send.
-- **`deliveryPending: true`:** The provider completed a ready answer, but its body did not reach the guest. Restored availability, status and page sizing are not delivery. For a reserved opinion, recover the exact run in the same grant and input, read and independently verify it, then rediscover before any authorized follow-up. Unreserved answers have no recovery path. Never escalate or start dependent work from a pending result.
-- **Superseded reply:** `BLOCKED` with `replyIssue: "superseded"` and `stale: true` means the request was sent and verified, but input, scope or the exact run changed before delivery. The notice keeps the original revision, run, operation and local attempt phases. Provider IDs, HTTP status and token readings are visible only while the model is approved and available. A correction also marks an in-flight question or block superseded in status. A retired worker may no longer appear in status. The host returns a notice instead of the obsolete answer. This is not an uncertain send or a reason to retry. Never cite the withdrawn answer for escalation. Supply the full corrected brief for authorized follow-up. Reusable workers retain earlier context; use a fresh conversation for a different data boundary.
-- **Question or dependency:** Answer a `QUESTION` or resolve a worker’s `BLOCKED` only with authorized information. Don’t infer the cause from the wording alone.
-- **Malformed or clipped reply:** The host returns `BLOCKED` with `replyIssue: "invalid_format"` for a bad prefix or a body with no text, or `replyIssue: "truncated"` for a clipped body (`truncated: true` on the result). The latest worker status also shows the issue. Neither is complete evidence. If useful, request a shorter or correctly formatted answer once, following the role rules above. A provider `output_limit` or a response with no text anywhere (not even a prefix) requires reconciliation instead. For instance, `READY_FOR_REVIEW:` followed only by a zero-width space is malformed; a zero-width space alone is `empty_reply`.
-- **No request sent:** For a reusable worker only, if the error says `Conversation preserved`, use the previous successful run as `replyTo`, the same task and boundary, and a new operation ID after fixing the cause. The host keeps an untouched conversation or restores its verified Pi history without a summary. If it says `Conversation reset`, start fresh without `replyTo`. Neither message renews permission.
-- **`RECONCILE`:** Do not resend. In `/intent-workers status`, match the original `operation` and `run` in `reconciliation`. Each record has the model, a failure `code` and `requests` for the primary review and any summaries. Each attempt has a `phase` and, when available, `httpStatus` and a bounded `requestId` from a recognized provider header. These IDs are for correlation, not deduplication. No response bodies, raw error text or credentials are stored in these records.
-- `request_limit` means the grant blocked another attempt. Check any earlier sends in the same assignment. `authentication` (401), `forbidden` (403), `rate_limit` (429) and `provider_error` (server error) describe an HTTP response. `transport`, `timeout`, `empty_reply`, `output_limit`, `model_mismatch` and `response_error` do not establish whether the provider processed or billed a request. `scope_lost`, `revoked` and `cancelled` describe local stops. Check the provider’s request history and any outstanding work. If absence of an effect or pending attempt cannot be confirmed, keep the operation on HOLD. Never change the operation ID to bypass this check.
-- The human status command retains these minimal records in memory within the original root session, including after disable, refresh and retirement. `intent.workers` shows provider receipts only for the approved task and models still in the selection. A deselected worker can retain local identifiers for stopping or retiring it. Records do not grant access or restore histories. Save the necessary IDs before reloading Pi or leaving the session.
+| Observation | Action |
+|---|---|
+| `next:0`, lost acknowledgement, timeout or oversized report | Before new input or compaction use [recoverPage](workflows.md) in a fresh root with original scope and seats. Start at index 0, follow `next` until **null**, not falsy. Check actual sizes and unresolved IDs. Inline siblings may remain; oversized reports omit bodies. Pages do not send or establish coverage. |
+| `deliveryPending:true` | No confirmed body. Status, restored availability and `recoveryChars` do not deliver. Recover a reserved run and confirm; unreserved replies cannot be recovered. No dependent work or escalation. |
+| `UNVERIFIED` or `next:null` without a checkpoint | Reconcile every missing operation. A refusal alone is not a page. No automatic retry. |
+| `stale`, `replyIssue:superseded`, changed input, scope, grant or compaction | Discard obsolete text, not receipts. Wait for current input and check the new scope and brief. Never restore old authority. |
+| `QUESTION` or `BLOCKED` | Resolve only with authorized information. Preserve other evidence. A fresh independent consultation needs its own authority and new IDs. |
+| `invalid_format` or `truncated` | Bad prefix, invisible or invalid body, or clipped text. Not complete evidence. Check the reply-body limit separately from generation tokens. |
+| `No request sent` | Only if confirmed, no pending effect and still authorized: repair the cause and use a new operation. For `Conversation preserved`, keep the prior `replyTo` and scope. For `Conversation reset`, start fresh. |
+| `RECONCILE`, unresolved stop or ambiguous send | Do not resend. Match `operation`, `run`, model, failure `code`, every request `phase`, `httpStatus` and available `requestId` in `/intent-workers status`. Check provider history and pending work. IDs correlate, not deduplicate. HOLD unresolved effects. |
+
+`startup` or `credentials` can precede a primary send; check earlier attempts
+before concluding none occurred. `unconfirmed_stop` means local shutdown is
+uncertain. `unexpected_tool`, `compaction` and `unverified_reply` never supply
+evidence. `http_error` covers other unsuccessful HTTP responses. Check provider
+records for prior sends; no code alone is a billing receipt.
+
+`request_limit` may follow an earlier spend. `authentication` (401), `forbidden`
+(403), `rate_limit` (429) and `provider_error` describe provider responses.
+`output_limit` means generation exhausted, including reasoning. `empty_reply`
+means no visible text at all. Neither these nor `timeout`, `transport`,
+`model_mismatch` or `response_error` prove no charge. `scope_lost`, `revoked`
+and `cancelled` are local stops. Do not change effort, route, or retry silently.
+
+Human status retains minimal records in memory for the original root session,
+including after retirement, refresh and disable. Save needed IDs before leaving
+or reloading. `intent.workers` limits provider receipts to approved tasks and
+available models. A local stop handle is not permission to resume.

@@ -1,8 +1,9 @@
 # Working with Pi Fabric
 
 Use the active `fabric_exec` kernel. For unfamiliar capabilities, search by
-purpose, describe the exact ref and check permission before calling. In both
-TypeScript profiles use `fabric.tools` (bare `tools` can mean native Pi tools).
+purpose, describe the exact ref and check permission before calling. In TypeScript use
+`fabric.tools` for Fabric. Bare `tools` exposes Pi tools in the native profile;
+the additive profile keeps Fabric APIs there alongside native tools.
 Python uses `tools.search(query=q)`, `tools.describe(ref=r)` and
 `tools.call(ref=r, args=data)`. Await calls, check terminal results, coverage
 and truncation, and return compact evidence with provenance.

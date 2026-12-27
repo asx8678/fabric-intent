@@ -1,3 +1,5 @@
+import { delivered, deliveryView, readDirect } from './worker-delivery.mjs';
+export { delivered } from './worker-delivery.mjs';
 import { requireWorker } from './worker-policy.mjs';
 
 function total(rows) {
@@ -23,24 +25,7 @@ export function accounting(turn) {
 
 export const approved = (choices, model) => choices.some(c => c.key === model);
 
-// Delivery belongs to an exact private run, not to the name of a worker.
-// Do not retain answer bodies or expose a caller-writable acknowledgement.
-const deliveries = new WeakMap();
-export function delivered(last, root) {
-  return deliveries.has(last) || root?.handoffs?.get(last)?.accepted() === true;
-}
-
-// Within a Fabric call the next wave can use its own successful handoffs.
-// Other roots must wait for the final middleware verdict. Keep no payloads.
-export function settleDeliveries(root) {
-  for (const [last, handoff] of root.handoffs) {
-    if (!last.stale && handoff.accepted()) deliveries.set(last, handoff.token);
-  }
-  root.handoffs.clear();
-}
-
 export function withdraw(last) {
-  deliveries.delete(last);
   last.status = superseded.status;
   last.stale = true;
   last.replyIssue = superseded.replyIssue;
@@ -54,19 +39,13 @@ export const superseded = Object.freeze({ status: 'BLOCKED', stale: true, replyI
 export function reviewReceipt({ last, boundary, model, thinking }, worker, grant, readText, access, recovering = false) {
   const receipt = structuredClone(last);
   const attempts = receipt.requests.map(({ phase }) => ({ phase }));
-  const token = {};
   let withdrawn = last.stale;
   function read() {
-    const { selected, current, inFlight, accepted, handoffs } = access ? access(result) : { selected: true, current: true };
-    if (!current && !withdrawn) {
-      withdrawn = true;
-      // A hook can inspect a reply before the final serialization. A later
-      // failed read must not undo a different delivery or legitimate history.
-      if (inFlight && deliveries.get(last) === token) deliveries.delete(last);
-    }
-    return { reply: withdrawn ? superseded : last, selected, accepted, handoffs };
+    const state = access ? access(result) : { selected: true, current: true };
+    if (!state.current) withdrawn = true;
+    return { ...state, reply: withdrawn ? superseded : last };
   }
-  function view(source) {
+  function view(source, direct = false) {
     const row = {
       ...receipt, worker, boundary, model, thinking, grant,
       get status() { return source().reply.status; },
@@ -75,15 +54,11 @@ export function reviewReceipt({ last, boundary, model, thinking }, worker, grant
       get truncated() { return source().reply.replyIssue === 'truncated'; },
       get stale() { return source().reply.stale; },
       get text() {
-        const { reply, accepted, handoffs } = source();
+        const { reply, bridged } = source();
         if (recovering) requireWorker(!reply.stale, 'Review changed before delivery.');
         if (reply.stale) return superseded.text;
         const text = readText();
-        if (reply.status === 'READY_FOR_REVIEW' && accepted?.() && !deliveries.has(last)) {
-          // A redundant recovery cannot replace a valid handoff with a rejected one.
-          if (!handoffs) deliveries.set(last, token);
-          else if (!handoffs.get(last)?.accepted()) handoffs.set(last, { token, accepted: () => !withdrawn && accepted() });
-        }
+        if (direct && !bridged && access) readDirect(result);
         return text;
       },
     };
@@ -95,12 +70,14 @@ export function reviewReceipt({ last, boundary, model, thinking }, worker, grant
     }
     return row;
   }
-  const result = view(read);
+  const result = view(read, true);
   if (!access) return result;
+  const handoff = deliveryView(result, last, read);
   // One live check per JSON snapshot, including for the provider fields.
   return Object.defineProperty(result, 'toJSON', { value() {
     const snapshot = read();
-    return { ...view(() => snapshot) };
+    const ticket = handoff();
+    return { ...view(() => snapshot), ...(ticket && { handoff: ticket }) };
   } });
 }
 

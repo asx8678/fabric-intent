@@ -44,6 +44,18 @@ for(const question of [false,true]) workflowCase('planner-fabric',`mixed-model r
     }
   },{twoRoutes:true,limit:3,width:2,reply:id=>question&&id==='alpha'?'QUESTION: Which version?':'READY_FOR_REVIEW: ok'});
 
+for (const lost of [false, true]) workflowCase('mixed-recovery', `mixed wave preserves siblings and pages only existing checkpoints: lost=${lost}`,
+  async ({ execute, observe, sent, t, runner }) => {
+    let approvals = 0;
+    t.mock.method(runner.getUIContext(), 'custom', async () => ++approvals === 2 && !lost ? 'deny' : 'allow-once');
+    observe(e => { if (lost && e.toolName === 'intent.assign' && e.input.worker === 'beta') return { isError: true }; });
+    const wave = await execute(binding + `return await reviewWave(initial,await propose(initial),[brief('alpha'),brief('beta')]);`);
+    assert.equal(wave.covered, false);
+    assert.equal(wave.next, lost ? 0 : null);
+    assert.equal(wave.rows.find(r => r.status === 'READY_FOR_REVIEW').text, 'checked');
+    assert.equal(sent.length, lost ? 2 : 1);
+  }, { width:2, expectedPeak:1, twoRoutes:true, askAssignments:true, limit:3 });
+
 async function setup(t,limit=5,escalation=false){
   const policy=manualProfile();
   policy.reviewAuthorization={maxParallel:2,maxRequestsPerTask:limit,maxCouncilRounds:1};
@@ -255,5 +267,8 @@ hostTest('a delayed non-reserved status reflects the superseding run but not a d
   const f=await setup(t);
   await f.ask({worker:'old'});const view=await f.status();
   await f.ask({worker:'other',revision:'r2'});assert(!view.workers[0].supersededForEscalation);
-  await f.ask({worker:'new'});assert.equal(view.workers[0].supersededForEscalation,true);
+  const next = await f.ask({worker:'new'});
+  assert(!view.workers[0].supersededForEscalation);
+  assert.equal(next.text, 'OK');
+  assert.equal(view.workers[0].supersededForEscalation,true);
 });

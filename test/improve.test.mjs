@@ -2,6 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { text, fixture } from './improve-fixture.mjs';
 
+test('literal TSV, Make recipes, CRLF, invisible replies and lossy editor transfers preserve drafts', {tags:['literal-editor']}, async () => {
+  for (const [reply,draft] of [['a\tb','draft'],['all:\n\techo ok','draft'],['a\r\nb','draft'],['a\rb','draft'],
+    ['\u0301\ufe0f','draft'], ['ready','saved\tnote']]) {
+    const f=fixture(), work=f.start(); f.state.draft=draft; f.answer(reply); f.settle(); await work;
+    assert.deepEqual(f.editor,[]); assert.equal(f.ctx.ui.getEditorText(),draft);
+  }
+  const f=fixture(),work=f.start(); f.state.draft='keep';
+  f.ctx.ui.setEditorText = value => f.editor.push(value.replace('answer','modified'));
+  f.answer('answer'); f.settle(); await work;
+  assert.equal(f.ctx.ui.getEditorText(),'keep'); assert.match(f.notices.at(-1),/restored/);
+});
+
 test('explicit prompt stays data; copy once after settlement above newly typed text', { tags: ['improve'] }, async () => {
   const f = fixture();
   const original = '/reload\n!echo example\n"Start now", preserving {previous}. No edits.';
@@ -155,15 +167,17 @@ test('only exact bounded programs for the active Fabric kernel are available', {
     ...['grep', 'find'].map(tool => `return await pi.${tool}({path:π.path,pattern:π.pattern,limit:20})`)];
   const py = ['return await pi.read(path=π.path,offset=int(π.offset),limit=160)',
     ...['grep', 'find'].map(tool => `return await pi.${tool}(path=π.path,pattern=π.pattern,limit=20)`)];
-  for (const profile of ['TypeScript', 'Monty', 'CPython', 'unknown', 'orchestration', 'missing']) {
+  for (const profile of ['TypeScript', 'Monty', 'CPython', 'unknown', 'orchestration', 'missing', 'structured', 'unsupported']) {
     const f = fixture();
     if (profile === 'Monty' || profile === 'CPython') f.state.description = `Python async function body executed by ${profile}.`;
     if (profile === 'CPython') f.state.placement.mode = 'enforce';
+    if (profile === 'structured') f.state.placement.kernel = 'python';
+    if (profile === 'unsupported') f.state.placement.kernel = 'unknown';
     if (profile === 'unknown') f.state.description = 'Unknown kernel';
     if (profile === 'orchestration') f.state.placement.mode = 'orchestration';
     if (profile === 'missing') f.state.placement = undefined;
     const running = f.start(), content = f.requests[0].content;
-    const allow = profile === 'TypeScript' ? ts : ['Monty', 'CPython'].includes(profile) ? py : [];
+    const allow = profile === 'TypeScript' ? ts : ['Monty', 'CPython', 'structured'].includes(profile) ? py : [];
     const payloads = { path: 'src', offset: '1', pattern: 'test' };
     function blocked(code, data = payloads) {
       const input = { code, payloads: data };

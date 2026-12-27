@@ -24,17 +24,17 @@ export function workflowGraph(jobs) {
       (job.cancelled === undefined || typeof job.cancelled === 'boolean') && !(job.cancelled && job.run), 'Invalid job constraints.');
     byId.set(job.id, job);
   }
-  const visiting = new Set(), done = new Set(), order = [];
-  function visit(job) {
-    requireWorker(job && !visiting.has(job.id), 'Unknown or cyclic prerequisite.');
-    if (done.has(job.id)) return;
-    visiting.add(job.id);
-    for (const parent of job.dependsOn) visit(byId.get(parent));
-    visiting.delete(job.id);
+  // Kahn's algorithm with original-position priority at *each* selection.
+  // At most 15 jobs; scanning is simpler than maintaining a sorted queue.
+  const jobsInOrder = [...byId.values()];
+  const done = new Set(), order = [];
+  while (order.length < byId.size) {
+    const job = jobsInOrder.find(j => !done.has(j.id) && j.dependsOn.every(id => done.has(id)));
+    requireWorker(job, 'Unknown or cyclic prerequisite.');
+    job.dependsOn = jobsInOrder.filter(j => job.dependsOn.includes(j.id)).map(j => j.id);
     done.add(job.id);
     order.push(job);
   }
-  for (const job of byId.values()) visit(job);
   for (const job of [...order].reverse()) if (job.required)
     for (const parent of job.dependsOn) byId.get(parent).required = true;
   return order;

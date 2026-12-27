@@ -41,7 +41,7 @@ export function catalog(ctx, available = ctx.modelRegistry.getAvailable(), exclu
     const model = getBuiltinModel(provider, id);
     if (!model) return reject('not_builtin');
     if (model.headers || model.provider !== provider || model.id !== id ||
-        !model.baseUrl.startsWith('https://') || !sameRoute(candidate, model) || !sameRoute(reg.find(provider, id), model)) return reject('route_mismatch');
+        !model.baseUrl.startsWith('https://') || /[{}]|%7[bd]/i.test(model.baseUrl) || !sameRoute(candidate, model) || !sameRoute(reg.find(provider, id), model)) return reject('route_mismatch');
     if (!isDeepStrictEqual(candidate.compat, model.compat)) return reject('compatibility_override');
     if (!isDeepStrictEqual(candidate.thinkingLevelMap, model.thinkingLevelMap)) return reject('thinking_override');
     const wire = protocol(model);
@@ -51,7 +51,11 @@ export function catalog(ctx, available = ctx.modelRegistry.getAvailable(), exclu
     if (!['stored', 'environment', 'runtime'].includes(auth.source)) return reject('unsupported_auth_source');
     if (Boolean(reg.isUsingOAuth(candidate)) !== wire.oauth) return reject('auth_type_mismatch');
     const levels = getSupportedThinkingLevels(candidate);
-    const efforts = getSupportedThinkingLevels(model).filter(e => levels.includes(e));
+    // The SDK can advertise reasoning levels yet omit reasoning_effort on
+    // DeepSeek-format routes. Only off can satisfy our exact wire check then.
+    const offOnly = model.compat?.thinkingFormat === 'deepseek' && model.compat.supportsReasoningEffort === false;
+    const efforts = getSupportedThinkingLevels(model).filter(e => levels.includes(e) && (!offOnly || e === 'off'));
+    if (!efforts.length) return reject('unsupported_protocol');
     return [{ key, model: structuredClone(model), endpoint: model.baseUrl.replace(/\/+$/, '') + wire.path, efforts }];
   });
 }

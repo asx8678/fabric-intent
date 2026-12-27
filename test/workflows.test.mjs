@@ -602,7 +602,8 @@ mounted('workflow-ack', 'a lost assignment acknowledgement pages live checkpoint
     const stage = await execute(`return await collect(scope,seats('lost',4),4);`);
     assert.equal(stage.covered,false); assert.equal(stage.next,0);
     assert.deepEqual(stage.rows.map(r=>r.status),['READY_FOR_REVIEW','UNVERIFIED']);
-    assert(stage.rows.every(r=>!('text' in r)));
+    assert.equal(stage.rows[0].text, 'checked');
+    assert(!('text' in stage.rows[1]));
     const page = await execute(`return await recoverCompleted(scope,seats('lost',4),${stage.next});`);
     assert.deepEqual(page.rows.map(r=>r.worker),['lost-0','lost-1']);
     assert.deepEqual(page.unresolved,stage.notStarted);assert.equal(page.next,null);assert(!page.covered);

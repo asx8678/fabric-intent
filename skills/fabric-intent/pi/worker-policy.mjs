@@ -1,4 +1,4 @@
-import { hasText } from './text.mjs';
+import { visibleText } from './text.mjs';
 
 // Session-private capability state. Never round-trip a grant through Main, a worker or a transcript.
 export class Refusal extends Error {}
@@ -169,7 +169,7 @@ export function checkAssignment(args, worker) {
   for (const field of ['worker', 'boundary', 'operation', 'task', 'revision']) {
     requireWorker(typeof args[field] === 'string' && id.test(args[field]), `Invalid ${field}.`);
   }
-  requireWorker(hasText(args.prompt) && args.prompt.isWellFormed() && args.prompt.length <= WORKER_LIMITS.promptUtf16,
+  requireWorker(visibleText(args.prompt) && args.prompt.isWellFormed() && args.prompt.length <= WORKER_LIMITS.promptUtf16,
     'Expected a bounded text assignment.');
   requireWorker(!worker?.active && !worker?.uncertain && !worker?.retiring, 'Worker busy or quarantined. Reconcile first.');
   if (!worker) {
@@ -190,7 +190,7 @@ export const REPLY_BODY_LIMIT = WORKER_LIMITS.replyBodyUtf16;
 export function outcome(text) {
   const match = /^(QUESTION|BLOCKED|READY_FOR_REVIEW)\s*:\s*([\s\S]+)$/u.exec(text.trim());
   // JSON can carry lone surrogates. Never let a lossy reply unlock a dependent review.
-  if (!match || !hasText(match[2]) || !match[2].isWellFormed()) return { status: 'BLOCKED', replyIssue: 'invalid_format',
+  if (!match || !visibleText(match[2]) || !match[2].isWellFormed()) return { status: 'BLOCKED', replyIssue: 'invalid_format',
     text: 'Unexpected worker response format. Review before continuing.' };
 
   const [, status, body] = match;

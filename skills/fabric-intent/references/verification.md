@@ -27,7 +27,7 @@ boundary in the agreed time zone. An inaccessible CSV leaves that claim open.
 
 When original tests must stay fixed, a trusted host can use the optional
 [baseline helper](../pi/baseline.mjs). Before edits, call `freezeBaseline(root,
-{ tests, fixtures, configs, absent })` with selected relative paths. Wrap the
+{ tests, fixtures, configs, deps, inputs, absent })` with selected relative paths. Wrap the
 host's check provider with `withBaseline(baseline, prepareChecks)`. Keep the
 original handle; never recapture edited files to clear a HOLD. This checks
 only named paths at observation time, not which tests actually ran.

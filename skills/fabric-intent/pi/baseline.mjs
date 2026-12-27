@@ -114,19 +114,30 @@ export function withBaseline(baseline, prepare) {
   if (!snapshots.has(baseline)) throw Error('Expected a live baseline.');
   return async (ctx, tool) => {
     const host = await prepare(ctx, tool);
-    const { requirements, checks } = host.plan;
+    const original = host.plan;
+    const { requirements, checks } = original;
     if (!Array.isArray(requirements) || !requirements.length || !Array.isArray(checks) || !checks.length ||
         requirements.includes(id) || checks.some(c => c.id === id || c.rid === id))
       throw Error('Invalid or conflicting baseline contract.');
-    const plan = { ...host.plan, requirements: [...requirements, id], checks: [...checks, baseline] };
-    return { ...host, plan, current(receipt, source) {
-      // Do not ask the host to run a known-changed suite. Also catch drift
-      // during the observation, even if the host reports a passing result.
-      const before = checkOracle(ctx.cwd, baseline, plan);
-      if (before.status !== 'observed') return { revision: plan.revision, rows: [before] };
-      const live = host.current(receipt, source);
-      if (!Array.isArray(live.rows)) throw Error('Invalid host observations.');
-      return { revision: live.revision, rows: [...live.rows, checkOracle(ctx.cwd, baseline, plan)] };
-    } };
+    const plan = { ...original, requirements: [...requirements, id], checks: [...checks, baseline] };
+    // Keep lazy reads, prototype methods, and the receiver (including private fields).
+    // Do not enumerate unrelated host data or read accounting on a reused proof.
+    return { plan,
+      get jobs() { return host.jobs; },
+      get receipt() { return host.receipt; },
+      get account() {
+        const account = host.account;
+        return account === undefined ? undefined : account.bind(host);
+      },
+      current(receipt, source) {
+        // Do not ask the host to run a known-changed suite. Also catch drift
+        // during the observation, even if the host reports a passing result.
+        const before = checkOracle(ctx.cwd, baseline, plan);
+        if (before.status !== 'observed') return { revision: plan.revision, rows: [before] };
+        const live = host.current(receipt, source);
+        if (!Array.isArray(live.rows)) throw Error('Invalid host observations.');
+        return { revision: live.revision, rows: [...live.rows, checkOracle(ctx.cwd, baseline, plan)] };
+      },
+    };
   };
 }

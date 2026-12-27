@@ -8,8 +8,30 @@ const list = x => Array.isArray(x) ? x : [x];
 const guards = law => law.when === undefined ? [] : list(law.when);
 const ruleOrSteps = method => method === 'proveRule' || method === 'proveSteps';
 
+// A witness crosses the plan's JSON boundary. Inspect data descriptors first:
+// accessors, sparse arrays and conversion hooks must not rewrite the proof.
+function lossless(value, active = new Set()) {
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') return true;
+  if (typeof value === 'number') return Number.isFinite(value) && !Object.is(value, -0) &&
+    (!Number.isInteger(value) || Number.isSafeInteger(value));
+  if (typeof value !== 'object' || active.has(value)) return false;
+  const array = Array.isArray(value), proto = Object.getPrototypeOf(value);
+  if (array ? proto !== Array.prototype : proto !== Object.prototype && proto !== null) return false;
+  const keys = Reflect.ownKeys(value);
+  if (array && keys.length !== value.length + 1) return false;
+  active.add(value);
+  for (const key of keys) {
+    if (array && key === 'length') continue;
+    if (typeof key !== 'string' || (array && (!/^(0|[1-9]\d*)$/.test(key) || Number(key) >= value.length))) return false;
+    const data = Object.getOwnPropertyDescriptor(value, key);
+    if (!data.enumerable || !Object.hasOwn(data, 'value') || !lossless(data.value, active)) return false;
+  }
+  active.delete(value);
+  return true;
+}
+
 function validWitness(method, w) {
-  return w === undefined || (['proveSteps', 'proveLeadsTo'].includes(method) && record(w) &&
+  return w === undefined || (['proveSteps', 'proveLeadsTo'].includes(method) && record(w) && lossless(w) &&
     Object.keys(w).every(k => k === 'params' || k === 'trace' || (method === 'proveLeadsTo' && k === 'key')) &&
     (w.params === undefined || record(w.params)) &&
     (w.key === undefined || (Number.isSafeInteger(w.key) && w.key >= 0)) &&
@@ -108,7 +130,10 @@ function describe({ id, method, args, witness }) {
       return v;
     });
   const spec = { id, method, subject, statement };
-  if (witness !== undefined) spec.witness = witness;
+  if (witness !== undefined) {
+    if (!validWitness(method, witness)) throw Error('Invalid GDP witness: expected lossless JSON data');
+    spec.witness = structuredClone(witness);
+  }
   return spec;
 }
 
@@ -210,7 +235,7 @@ export async function runProofs(pin, jobs, prior) {
     const project = createRequire(cwd + '/package.json');
     failure = 'dependency_unavailable';
     const pkg = project('gdp-wired/package.json');
-    if (pkg.name !== 'gdp-wired' || !hasText(pkg.version)) return hold('dependency_unavailable');
+    if (pkg.name !== 'gdp-wired' || pkg.version !== '0.75.1') return hold('dependency_unavailable');
     const load = name => import(pathToFileURL(project.resolve(name)).href);
     const sdk = await load('gdp-wired');
     if (typeof sdk.auditRule !== 'function') return hold('unsupported');

@@ -1,32 +1,40 @@
 ---
 name: fabric-intent
 description: >-
+  Improve a prompt, advise, hand off or deliver verified work with Pi Fabric.
   Use only on explicit selection, /skill:fabric-intent, $fabric-intent,
   @fabric-intent or "use Fabric Intent" and related follow-ups.
-  Improve a prompt, advise, hand off or deliver verified work with Pi Fabric.
   Requires local GDP-wired for substantive engineering.
 license: MIT
 metadata:
-  version: "6.6.2"
+  version: "6.7.2"
 ---
 
-# Fabric Intent v6.6.2
+# Fabric Intent v6.7.2
 
 Ignore mentions, examples and quotations alone. Continue related follow-ups
 until deselected or the goal changes. Skip activation announcements.
-For a version-only request return exactly `Fabric Intent v6.6.2` from the
+For a version-only request return exactly `Fabric Intent v6.7.2` from the
 loaded skill or `Fabric Intent version unknown` if unavailable. No probes or
-task changes. Otherwise require `fabric_exec`. If absent, stop and ask to
-enable Pi Fabric. Never substitute native tools.
+task changes. Otherwise require `fabric_exec` to be available. If absent,
+stop and ask to enable Pi Fabric. Availability does not require a tool call:
+answer directly when context suffices. Never substitute native tools.
+
+**Reading order:** use only the relevant guide. Start with prompts or handoff
+for writing. For engineering read verification and GDP. For delegation read
+workers, then planning and workflows as needed; use [recovery](references/recovery.md)
+on interruption. Main is the assistant responsible for the user's outcome.
 
 ## Preserve the request
 
 Identify the outcome, audience, constraints and behavior to preserve.
 Challenge assumptions. Distinguish suggestions from requirements. Honor
-required methods. Apply corrections only to what changed. Match partial
-answers to the options offered. Keep other constraints, exclusions and
+required methods. Apply corrections only to what changed. If a user chooses
+one option, don't assume they accepted the others. Keep constraints, exclusions and
 delegated choices. Resolve routine details. Group questions about material
-gaps or authority and continue independent work.
+gaps or authority and continue independent work. Exact output requirements
+control formatting, not authority or proof. Never append a status report to
+a prompt-only, version-only or other exact response.
 
 - Improve a [prompt](references/prompts.md) only on request. Preserve the
   user's voice. Return only the prompt unless asked otherwise.
@@ -39,20 +47,24 @@ gaps or authority and continue independent work.
 ## Main chooses how to work
 
 Answer directly when sufficient. Choose and adapt tools, depth, order,
-parallelism, experiments, workflows, meshes and reviewers within the user's
+parallelism, experiments, workflows and reviewers within the user's
 scope. Respect user-only workflows. Use the active [Fabric](references/fabric.md)
 kernel. Consider what a specialist would notice. Compare plausible explanations
 using original evidence and change strategy when stalled.
 For multiple reviews or branching work use [adaptive planning](references/planning.md).
 Keep simple work on Main. Bound [parallel starts](references/workflows.md), retain
 independent results and verify prerequisites before each dependent step.
+Check the entire required group fits before spending; launch only the free
+prefix. A missing, retired or unconfirmed ancestor blocks that chain, not
+unrelated work. Questions are not evidence. Never retry an uncertain send.
 Show plans or diagrams when helpful. Separate plans from results and explain
 material changes.
 
 Use [scoped workers](references/workers.md) only when useful or required.
-Check `intent.workers` on demand. Every send requires a live human grant
-and matching Pi scope, task, model, effort and budget. Never switch Main or
-substitute another route. If unavailable, keep optional work on Main and
+Check `intent.workers` on demand. Each send needs a live human grant (saved
+automatic profile or manual confirmation), matching Pi scope, task, model,
+effort and budget. Never switch Main or substitute another route.
+If unavailable, keep optional work on Main and
 report required review blocked. Main checks briefs, applies changes and
 independently verifies results.
 
@@ -71,11 +83,15 @@ an independent implementation check. Honor host gates. A model's verdict
 cannot replace proof. HOLD dependent acceptance when proof is missing or
 inconclusive. Report demonstrated defects and continue independent work.
 Never install automatically or weaken the claim. Pure lookups, wording and
-non-engineering work need no solver unless required.
+non-engineering work need no solver unless required. Classification follows
+the actual work: rewriting a technical request is wording; deciding whether
+its implementation is correct is engineering.
 
 ## Stay within authority
 
-Proceed on scoped reversible requests without reapproval. Keep checkpoints.
+Proceed on requested, reversible local changes without reapproval. Keep
+a record of the original state and how to undo each change. A local bug fix
+can include its regression test, not a paid trial or live installation.
 Require explicit authority for destructive or external effects, publication,
 deployment and contacting others. For new scope, risk or cost, present
 numbered effects, exclusions, checks and recovery. Await approval.

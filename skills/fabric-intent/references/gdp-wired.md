@@ -7,6 +7,21 @@ paths, fetch packages implicitly, run untrusted project code or upload sources.
 Provision through npm only with explicit authorization. Respect data-only
 access and host gates. If blocked, leave dependent acceptance on HOLD.
 
+## Local example and limits
+
+From a trusted project with its approved dependency already present, run
+`node --permission --allow-fs-read=* /absolute/skill/examples/local-proof.mjs`
+([source](../examples/local-proof.mjs); checkout: `npm run proof:example`).
+It checks the pinned package before loading,
+proves a step, refutes an off-by-one variant, checks an independent function
+and measures a fresh versus reused receipt. No network or provisioning.
+Inspect the binding in the **target project**, not just the checkout.
+The portable 0.75.1 adapter accepts `proveRule`, `proveSteps`, `proveDecision`
+and `proveLeadsTo`. For migrations or conflicts use the trusted SDK directly;
+if unsupported HOLD that claim. Use plain, dense JSON witnesses and SDK-
+supported decimal strings for exact large values, never raw BigInt. A proof
+of a decision does not certify UI fidelity, latency or the deployed code.
+
 ## Choose a law that can expose a real mistake
 
 What realistic defect would pass every proposed check? Derive the expected
@@ -70,8 +85,9 @@ format takes precedence, finish with this line when counts are supported.
 
 `GDP validation — N runs | CPU: C | GPU: G | mixed: M | unknown: U`
 
-Deduplicate actual `telemetry.executions` by ID across workers. Count proved,
-refuted, failed and unknown executions once. Exclude cached or blocked
-attempts. Use unknown for unattributed backends. Report zero only if observed.
+Deduplicate `telemetry.executions` by ID across workers. The portable
+outcomes are `proved`, `unproved` (including a `refuted` HOLD code) and
+`failed`. Count each execution once, excluding cached and blocked attempts.
+Backend is separate: this adapter reports `unknown`, not inferred CPU. Use unknown for unattributed backends. Report zero only if observed.
 If IDs are missing, counts unavailable or records conflicting or incomplete,
 explain the gap and omit totals.

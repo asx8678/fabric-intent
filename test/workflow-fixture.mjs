@@ -4,20 +4,22 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { sdk, deep, neon, manualProfile, root, response } from './worker-fixture.mjs';
 
-// Run the actual shipped TypeScript block through the stock guest, not a JS reimplementation.
+// The same shipped TypeScript is exercised both at its public saved-program
+// boundary and, for race injection, at its internal function boundaries.
 export function workflowCase(tag, name, check, {
   limit = 6, width = 2, modelLimit = limit, expectedPeak = width,
-  answer = () => 'checked', reply, twoRoutes = false, askAssignments = false, escalation = false,
+  answer = () => 'checked', reply, hookOrder, native = false, twoRoutes = false, askAssignments = false, escalation = false,
 } = {}) {
   test(name, { tags: [tag].flat(), timeout: 30000, skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: isolated Pi + Fabric needed' }, async t => {
     const home = process.env.HOME, agentDir = process.env.PI_CODING_AGENT_DIR;
     assert(process.permission && !process.permission.has('net'));
     assert(home.includes('intent-host-') && agentDir === `${home}/agent`);
-    const cwd = askAssignments ? resolve(home, 'approval') : home;
+    const cwd = native ? resolve(home, 'native') : askAssignments ? resolve(home, 'approval') : home;
     const skill = resolve(process.env.INTENT_TEST_SKILL ?? 'skills/fabric-intent');
-    const doc = readFileSync(resolve(skill, 'references/workflows.md'), 'utf8');
-    const example = doc.match(/```ts\n([\s\S]*?)\n```/)?.[1];
-    assert(example);
+    const programPath = resolve(skill, native ? 'programs/reviews.native.js' : 'programs/reviews.ts');
+    const shipped = readFileSync(programPath, 'utf8');
+    const example = shipped.split('// Entrypoint:')[0];
+    assert(example && example.length < shipped.length);
     const { runtime, model } = await root(t);
     const policy = manualProfile();
     policy.reviewAuthorization = { maxParallel: width, maxRequestsPerTask: limit, maxCouncilRounds: 1 };
@@ -70,11 +72,18 @@ export function workflowCase(tag, name, check, {
       extensionFactories: [pi => {
         pi.events.on('pi-model-roles:query:v1', e => { policyReads++; e.reply(policy); });
         // Pause at real delivery boundaries; a test can also simulate a lost acknowledgement.
-        pi.on('tool_result', async e => { if (e.toolName.startsWith('intent.')) return await observe?.(e); });
+        if (!hookOrder) pi.on('tool_result', async e => { if (e.toolName.startsWith('intent.')) return await observe?.(e); });
       }],
       additionalExtensionPaths: [process.env.INTENT_TEST_FABRIC, resolve(skill, 'pi/workers.ts')] });
     await loader.reload();
     assert.deepEqual(loader.getExtensions().errors, []);
+    if (hookOrder) {
+      // Install the test hook immediately on either side of Intent's real
+      // handler. Do not depend on file or extension-factory discovery order.
+      const handlers = loader.getExtensions().extensions.find(e => e.commands.has('intent-workers')).handlers.get('tool_result');
+      assert.equal(handlers.length,1);
+      handlers.splice(hookOrder === 'before' ? 0 : 1, 0, e => observe?.(e));
+    }
     const { session } = await sdk.createAgentSession({ cwd, agentDir, resourceLoader: loader, settingsManager,
       sessionManager: sdk.SessionManager.inMemory(cwd), model: model(neon), modelRuntime: runtime,
       scopedModels: [{ model: model(deep), thinkingLevel: 'high' },
@@ -92,19 +101,26 @@ export function workflowCase(tag, name, check, {
         const value = await (async()=>{${body}})();
         return ${literal ? 'value' : "'TRACE'+JSON.stringify(value)+'END'"};`;
     const execute = async (body, { literal = false, ...options } = {}) => {
+      // Native hosts supply a trusted top-level body; programs.run adds a TS-only prelude.
       const toolCallId = crypto.randomUUID();
-      const input = { background: false, code: program(body, literal), ...options };
+      const code = !native ? program(body, literal) : options.payloads?.request ? shipped :
+        `const value = await (async()=>{${body}})(); return 'TRACE'+JSON.stringify(value)+'END';`;
+      const input = { background: false, code, ...options };
       const gate = await runner.emitToolCall({ type: 'tool_call', toolName: 'fabric_exec', toolCallId, input });
       assert(!gate?.block);
       const result = await fabric.execute(toolCallId, input, AbortSignal.timeout(15000));
       const text = result.content.map(c => c.text).join('\n');
+      if (native && options.payloads?.request) {
+        assert.doesNotThrow(() => JSON.parse(text), text.slice(0, 800));
+        return JSON.parse(text);
+      }
       if (literal) return text; // exercise the stock object formatter, not just the trace wrapper
       const match = text.match(/TRACE(.*)END/);
       assert(match, text.slice(0, 800));
       return JSON.parse(match[1]);
     };
     const dropRoute = () => session.setScopedModels([{ model: model(neon) }]);
-    await check({ session, program, execute, sent, occupied: occupied.promise, release: release.resolve,
+    await check({ session, program, execute, programPath, sent, occupied: occupied.promise, release: release.resolve,
       runner, observe: fn => { observe = fn; }, dropRoute, policyReads: () => policyReads, t });
     assert.equal(peak, expectedPeak);
     assert.equal(active, 0);
