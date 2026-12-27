@@ -46,7 +46,7 @@ function validateRequest(request, live) {
     ['distinctModels','diversify'].every(k => request[k] === undefined || typeof request[k] === 'boolean'), 'Invalid plan scope or limits.');
   requireWorker(live.enabled && live.roleProfile && live.reviewAuthorization && live.capacity && live.grant === request.grant &&
     live.inputId === request.inputId && (!live.task || live.task === request.task), 'Recheck automatic grant, input and task.');
-  const jobs = workflowGraph(request.jobs);
+  const graph = workflowGraph(request.jobs);
   const hints = new Map();
   requireWorker(request.preferences === undefined || (Array.isArray(request.preferences) && request.preferences.length <= 64), 'Invalid preferences.');
   for (const hint of request.preferences ?? []) {
@@ -55,7 +55,7 @@ function validateRequest(request, live) {
     requireWorker(typeof model === 'string' && model.length <= 256 && model.includes('/') && !hints.has(model) && validPreferences(p), 'Invalid model preferences.');
     hints.set(model, p);
   }
-  return { jobs, hints };
+  return { ...graph, hints };
 }
 
 function candidateRoutes(request, live, used, hints) {
@@ -87,7 +87,7 @@ function supports(job, route, parents, canEscalate) {
 // Pure proposal over a single trusted host snapshot. No discovery, approvals,
 // budget mutations or dispatch. Recompute after each wave; never retry an ID.
 export function planWorkflow(request, live, canEscalate = () => false) {
-  const { jobs, hints } = validateRequest(request, live);
+  const { jobs, remaining, hints } = validateRequest(request, live);
   const rows = new Map(), occupied = new Map(live.workers.map(w => [w.worker, w]));
   const parents = new Set(jobs.flatMap(j => j.dependsOn));
   const used = new Map();
@@ -101,7 +101,7 @@ export function planWorkflow(request, live, canEscalate = () => false) {
   const block = (j, reason) => describe(j, j.required ? 'blocked' : 'skipped', { reason });
   for (const job of jobs) {
     const entry = occupied.get(job.id);
-    // The live host owns a per-input spend journal. Old pool entries can
+    // The host supplies this input's held and spent seats. Old pool entries can
     // still block name reuse, but cannot reintroduce occupancy after reset.
     const seat = live.usedSeats ? live.usedSeats.get(job.id) : entry;
     if (sameSeat(request, job, seat)) {
@@ -119,8 +119,7 @@ export function planWorkflow(request, live, canEscalate = () => false) {
   const routes = candidateRoutes(request, live, used, hints);
   const eligible = (job, route) => supports(job, route, parents, canEscalate);
   const pending = [];
-  for (const job of jobs) {
-    if (rows.has(job.id)) continue;
+  for (const job of remaining(rows)) {
     if (job.dependsOn.some(id => ['blocked','skipped'].includes(rows.get(id)?.state))) block(job, 'prerequisite');
     else if (job.role !== 'secondOpinion' && (job.dependsOn.length || parents.has(job.id))) block(job, 'not_checkpointable');
     // A reusable worker can spend multiple attempts on summaries. Only a
@@ -159,7 +158,7 @@ export function planWorkflow(request, live, canEscalate = () => false) {
     }
   }
   const assignments = jobs.map(j => rows.get(j.id));
-  const ready = assignments.filter(r => r.state === 'ready').sort((a,b) => Number(b.required)-Number(a.required));
+  const ready = selected.map(j => rows.get(j.id)).filter(r => r.state === 'ready');
   // Starting even one Council seat can close a round. Defer that role if
   // the free slots now plus all later waves cannot cover the required seats.
   // Optional seats never delay a required one; unrelated roles can still run.

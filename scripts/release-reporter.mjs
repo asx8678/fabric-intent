@@ -1,3 +1,12 @@
+import { readFileSync } from 'node:fs';
+
+// The 6.7.2 named cases, independent of paths, discovery order and the
+// runner's three empty fixture entries. New cases can be added freely.
+export const requiredCases = Object.freeze(readFileSync(new URL('./release-cases.txt', import.meta.url), 'utf8')
+  .trim().split(/\r?\n/));
+if (!requiredCases[0] || new Set(requiredCases).size !== requiredCases.length)
+  throw Error('Missing or duplicate release case names.');
+
 // Only actual passes in every group qualify. Node emits test:pass even on a skip.
 export const behaviorGroups = Object.freeze([
   'behavior-plain', 'behavior-quoted', 'behavior-transcript', 'behavior-join', 'behavior-partial',
@@ -6,6 +15,7 @@ export const behaviorGroups = Object.freeze([
 ]);
 export const requiredGroups = Object.freeze([
   ...behaviorGroups,
+  'guest-preflight', 'planner-overlap', 'planner-ready-order', 'delivery-order', 'delivery-accounting', 'gdp-review-lifecycle',
   'delivery-confirmation', 'mixed-recovery', 'witness-data', 'literal-editor', 'planner-stable', 'gdp-integrity',
   'route-wire-matrix', 'route-ceiling', 'spent-seats', 'editor-readback', 'packaged-workflow', 'packaged-native', 'candidate-contract',
   'decision', 'dispatch-local', 'dispatch-shared', 'shared-claim', 'reconcile', 'proof-gate', 'gdp-binding', 'gdp-reuse', 'pi-engineering', 'gdp-progress', 'gdp-acceptance',
@@ -31,13 +41,14 @@ export const requiredGroups = Object.freeze([
   'pi-finalizers', 'pi-session-revocation', 'worker-budget', 'gdp-budget', 'summary-usage', 'review-isolation', 'worker-isolation',
 ]);
 
-export async function releaseFailure(events, groups = requiredGroups) {
-  const missing = new Set(groups);
+export async function releaseFailure(events, groups = requiredGroups, names = requiredCases) {
+  const missing = new Set(groups), absent = new Set(names);
   let summary, passed = 0;
   for await (const { type, data } of events) {
     if (type === 'test:summary' && !data.file) summary = data;
     if (type !== 'test:pass' || data.skip || data.todo || data.details.type !== 'test') continue;
     passed++;
+    absent.delete(data.name);
     for (const tag of data.tags) missing.delete(tag);
   }
   const counts = summary?.counts;
@@ -46,10 +57,13 @@ export async function releaseFailure(events, groups = requiredGroups) {
     return 'All tests must run and pass with no skips, cancellations or TODOs.';
   }
   if (missing.size) return `Missing required checks: ${[...missing].join(', ')}.`;
+  if (absent.size) return `Missing release cases: ${[...absent].join(', ')}.`;
 }
 
 export default async function* reporter(events) {
-  const failure = await releaseFailure(events, process.env.INTENT_BEHAVIOR_ONLY === '1' ? behaviorGroups : requiredGroups);
+  const failure = process.env.INTENT_BEHAVIOR_ONLY === '1'
+    ? await releaseFailure(events, behaviorGroups, [])
+    : await releaseFailure(events);
   if (failure) {
     process.exitCode = 1;
     yield `Release blocked: ${failure}\n`;

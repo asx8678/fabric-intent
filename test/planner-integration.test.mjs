@@ -78,15 +78,90 @@ async function setup(t,limit=5,escalation=false){
 }
 const hostTest=(name,fn,...tags)=>test(name,{tags:['planner-host',...tags],skip:sdk?false:'HOLD: Pi SDK required'},fn);
 
-hostTest('one Council slot across two rounds never reuses the completed model or admits it as a parent',async t=>{
+async function distinctHost(t,maxParallel) {
   const policy=manualProfile();
-  policy.reviewAuthorization={maxParallel:1,maxRequestsPerTask:2,maxCouncilRounds:2};
+  policy.reviewAuthorization={maxParallel,maxRequestsPerTask:2,maxCouncilRounds:2};
   for(const model of policy.models) model.roles.push('council','secondOpinion');
   policy.models[0].tier='economy';
   const f=await fixture(t,{readPolicy:()=>policy});
   f.ctx.scopedModels[1].thinkingLevel='high';
   await f.host.start({},f.ctx);
   const {grant,inputId}=await f.status(), scope={grant,task:'job',revision:'r1',boundary:'fixture'};
+  return {...f,scope,inputId};
+}
+
+for (const role of ['secondOpinion','council']) hostTest(`overlapping ${role} plans exclude held models before the first send`,async t=>{
+  const f=await distinctHost(t,2), provider=f.host.provider, owner=f.call();
+  const jobs=['left','right'].map(id=>({id,role,thinking:'high'}));
+  const plan={...f.scope,inputId:f.inputId,allowance:1,distinctModels:true,jobs};
+  const propose=async patch=>(await f.invoke('workers',{plan:{...plan,...patch}})).plan;
+  const pin=(id,model)=>({...f.scope,worker:id,operation:id,model,role,thinking:'high',question:'Check?',prompt:'Test'});
+  const reserve=(c,id,model)=>provider.invoke('reserve',provider.prepareArguments('reserve',
+    {...f.scope,model,thinking:'high',operations:[id],workers:[id]},c),c);
+  const first=await propose({allowance:2,maxParallel:1});
+  assert.deepEqual(first.next,['left']);
+  assert.deepEqual(first.assignments.map(a=>a.model),[deep,neon]);
+  const check=async()=>{
+    const p=await propose();
+    assert.equal(p.status,'HOLD');
+    assert.deepEqual(p.next,['right']);
+    assert.equal(p.assignments[1].model,neon);
+    return p.assignments[1].model;
+  };
+  if (role==='secondOpinion') {
+    await reserve(owner,'left',deep);
+    await check();
+  }
+  const args=provider.prepareArguments('assign',pin('left',deep),owner);
+  await check(); // waiting for approval
+  const registry=f.ctx.modelRegistry, auth=registry.getApiKeyAndHeaders.bind(registry);
+  const started=Promise.withResolvers(), resume=Promise.withResolvers();
+  registry.getApiKeyAndHeaders=async model=>{started.resolve(); await resume.promise; return auth(model);};
+  const left=provider.invoke('assign',args,owner);
+  try {
+    await Promise.race([started.promise,left]);
+    registry.getApiKeyAndHeaders=auth;
+    const model=await check(); // running, with no attempt charged
+    const live=await f.status();
+    assert.equal(live.requestBudget.used,0);
+    assert.equal(live.capacity.remaining,1);
+    const other=f.call();
+    if (role==='secondOpinion') await reserve(other,'right',model);
+    assert.equal((await f.invoke('assign',pin('right',model),other)).text,'OK');
+  } finally {
+    resume.resolve();
+    await left;
+    await provider.invocationEnded(owner.parentToolCallId);
+  }
+  assert.equal((await left).text,'OK');
+  assert.deepEqual(f.sent.map(s=>s.body.model),['gemini-4-neon','deepseek-flash']);
+  assert.equal((await f.status()).requestBudget.used,2);
+},'planner-overlap');
+
+hostTest('unused holds end on rejection, root teardown or changed input without spending',async t=>{
+  const f=await setup(t,2), provider=f.host.provider;
+  for (const id of ['rejected','ended','corrected']) {
+    const c=f.call(), jobs=[{id,thinking:'high'},{id:'next',thinking:'high',models:[deep]}];
+    const next=async patch=>(await f.invoke('workers',{plan:{...f.scope,inputId:(await f.status()).inputId,
+      allowance:1,distinctModels:true,jobs,...patch}})).plan.next;
+    await f.run(c,'reserve',{...f.a,operations:[id]});
+    assert.deepEqual(await next(),[]);
+    assert.deepEqual(await next({revision:'r2'}),['next']);
+    if (id==='rejected') {
+      const args=provider.prepareArguments('assign',{...f.a,worker:id,operation:id,role:'secondOpinion',question:'Check?',prompt:'Test'},c);
+      await assert.rejects(provider.invoke('assign',{...args,prompt:'changed'},c),/changed/);
+    } else if (id==='ended') await provider.invocationEnded(c.parentToolCallId);
+    else f.host.invalidateBriefs();
+    assert.deepEqual(await next(),['next']);
+    assert.equal((await f.status()).capacity.remaining,2);
+    await provider.invocationEnded(c.parentToolCallId);
+  }
+  assert.deepEqual(f.sent,[]);
+  assert.equal((await f.status()).requestBudget.used,0);
+},'planner-overlap');
+
+hostTest('one Council slot across two rounds never reuses the completed model or admits it as a parent',async t=>{
+  const f=await distinctHost(t,1), {scope,inputId}=f, {grant}=scope;
   const jobs=['first','second'].map(id=>({id,role:'council',thinking:'high',models:[deep,neon]}));
   const propose=async(allowance,jobs)=>(await f.invoke('workers',{plan:{...scope,inputId,allowance,jobs,distinctModels:true}})).plan;
   const send=({id,role,model,thinking})=>f.invoke('assign',{...scope,worker:id,operation:id,role,model,thinking,question:'Check?',prompt:'Test'});

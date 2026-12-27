@@ -5,11 +5,14 @@ import { WORKER_LIMITS, SUPPORTED_PI_VERSIONS } from '../skills/fabric-intent/pi
 import { nativeGuest } from '../scripts/build-guest.mjs';
 import { cases } from '../scripts/benchmark.mjs';
 import { version } from '../skills/fabric-intent/pi/version.mjs';
-import reporter, { releaseFailure, requiredGroups } from '../scripts/release-reporter.mjs';
+import reporter, { releaseFailure, requiredGroups, requiredCases } from '../scripts/release-reporter.mjs';
 
-const passes = requiredGroups.map(tag => ({
+const tagged = requiredGroups.map(tag => ({
   type: 'test:pass', data: { tags: [tag], details: { type: 'test' } },
 }));
+const passes = [...tagged, ...requiredCases.map(name => ({
+  type: 'test:pass', data: { name, tags: [], details: { type: 'test' } },
+}))];
 const summary = (n, changes = {}) => ({ type: 'test:summary', data: { success: true,
   counts: { tests: n, passed: n, failed: 0, cancelled: 0, skipped: 0, todo: 0, ...changes } } });
 
@@ -21,7 +24,7 @@ test('release requires every check group and a complete successful run', async (
   assert(await releaseFailure([...passes, failed]));
   assert(await releaseFailure(passes));
   assert(await releaseFailure([summary(0)]));
-  for (const pass of passes) {
+  for (const pass of tagged) {
     const partial = passes.filter(p => p !== pass);
     assert.match(await releaseFailure([...partial, summary(n - 1)]), /Missing required checks/);
     const skip = { ...pass, data: { ...pass.data, skip: 'HOLD' } };
@@ -30,6 +33,15 @@ test('release requires every check group and a complete successful run', async (
   for (const field of ['skipped', 'cancelled', 'failed', 'todo']) {
     assert(await releaseFailure([...passes, summary(n + 1, { passed: n, [field]: 1 })]));
   }
+});
+
+test('release catches a lost case even with every group and an unchanged count', async () => {
+  const name = 'serializing a result without guest confirmation never delivers it';
+  const index = passes.findIndex(e => e.data.name === name);
+  assert(index >= 0);
+  const replaced = passes.with(index, passes.at(-1));
+  assert.match(await releaseFailure([...replaced, summary(replaced.length)]), /Missing release cases: serializing/);
+  assert.equal(await releaseFailure([...passes, tagged[0], summary(passes.length + 1)]), undefined);
 });
 
 test('candidate publishes coherent version, API, limits, links and benchmark coverage', {tags:['candidate-contract']}, () => {

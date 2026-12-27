@@ -9,7 +9,7 @@ import { authorized, capture, checkAssignment, checkPiHost, identifier, liveChoi
 import { confirmDelivery, delivered, issueHandoff, recordResult } from './worker-delivery.mjs';
 import { pinBrief, takeBrief } from './worker-preparation.mjs';
 import { accounting, approved, createRecovery, reviewReceipt, statusRows, superseded, withdraw, workerStatus } from './worker-recovery.mjs';
-import { admitWave, checkBatch, checkRequired, currentOpinion, freeAttempts, heldSlots, pendingNames, planCapacity, recoverAnswer, recoveryChars, reserveBatch } from './worker-batches.mjs';
+import { admitWave, checkBatch, checkRequired, currentOpinion, freeAttempts, heldSlots, planCapacity, plannerSeats, recoverAnswer, recoveryChars, reserveBatch } from './worker-batches.mjs';
 import { allowsMain, checkEscalation, delegationRoles, grantLine, readProfile, readRoles,
   opinionLimits, reviewBrief, routeInfo, scopedCatalog, verifyRoles, workerRoutes } from './worker-roles.mjs';
 
@@ -313,7 +313,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       const choice = choices.find(c => c.key === route.model);
       return { ...route, preferences: choice.access.preferences, contextWindow: choice.model.contextWindow };
     });
-    const names = pendingNames(calls, grant.budget);
+    const { names, usedSeats } = plannerSeats(calls, grant);
     const unavailableIds = request.jobs.filter(j => recovery.spent(j.id) || names.has(j.id)).map(j => j.id);
     const validCheckpoint = (job, rows) => {
       const slot = currentOpinion(root, choices, job.id, job.run);
@@ -327,7 +327,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       return job.dependsOn.every(id => slot.answer.prior.some(ref =>
         ref.worker === id && ref.operation === id && ref.run === rows.get(id).run));
     };
-    return planWorkflow(request, { ...live, routes, unavailableIds, validCheckpoint, usedSeats: grant.usedSeats }, (job, route) => {
+    return planWorkflow(request, { ...live, routes, unavailableIds, validCheckpoint, usedSeats }, (job, route) => {
       const choice = choices.find(c => c.key === route.model);
       try {
         checkEscalation(choice, { ...request, model: route.model, escalateFrom: job.escalateFrom }, root, choices);

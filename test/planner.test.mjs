@@ -23,6 +23,22 @@ test('optional capacity and pinned plan are independent of dependency list order
   assert.deepEqual(a.next,['early']);
 });
 
+test('ready ties follow input order after binding a later parent, including the last optional attempt', {tags:['planner-ready-order']}, () => {
+  const row={...scope,worker:'parent',operation:'parent',role:'secondOpinion',run:'done',
+    status:'READY_FOR_REVIEW',model:'demo/a',thinking:'high'};
+  const choose = (child,sibling,run='done') => plan([
+    make('child',{dependsOn:['parent'],required:child}),make('sibling',{required:sibling}),make('parent',{run}),
+  ],{allowance:child && sibling ? 2 : 1,maxParallel:1},{workers:[row]});
+  for (const required of [true,false]) {
+    const p=choose(required,required);
+    assert.deepEqual(p.next,['child']);
+    assert.equal(p.assignments.find(r=>r.id==='child').requires[0].run,'done');
+    assert.equal(p.assignments.find(r=>r.id==='sibling').state,required?'ready':'skipped');
+    assert.deepEqual(choose(required,required,'stale').next,['sibling']);
+  }
+  assert.deepEqual(choose(false,true).next,['sibling']);
+});
+
 test('first finish closes Council membership even when the first seat was unsent', {tags:['planner-rounds']}, () => {
   const b = requestBudget([], undefined, {maxParallel:3,maxRequestsPerTask:5,maxCouncilRounds:2});
   const denied = b.claim('council'), overlap = b.claim('council');

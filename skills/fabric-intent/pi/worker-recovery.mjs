@@ -62,11 +62,12 @@ export function reviewReceipt({ last, boundary, model, thinking }, worker, grant
         return text;
       },
     };
+    // Never lend out the nested accounting used by a later JSON snapshot.
     // Keep only the locally recorded attempts if the model leaves scope.
     for (const key of ['requests', 'usage', 'requestUsage', 'summaryUsage']) {
       if (!Object.hasOwn(receipt, key)) continue;
       const local = key === 'requests' ? attempts : undefined;
-      Object.defineProperty(row, key, { enumerable: true, get: () => source().selected ? receipt[key] : local });
+      Object.defineProperty(row, key, { enumerable: true, get: () => structuredClone(source().selected ? receipt[key] : local) });
     }
     return row;
   }
