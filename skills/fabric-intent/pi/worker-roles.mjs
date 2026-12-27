@@ -152,9 +152,9 @@ function eligiblePrior(slot, target) {
 
 // Discovery has no proposed task, revision or boundary. Report only known
 // blockers and keep the candidate and its assigned roles visible.
-export function workerRoutes(choices, { budget, pool }) {
+export function workerRoutes(choices, { budget, pool }, held) {
   if (budget.exhausted) return [];
-  const limits = budget.blockers(pool);
+  const limits = budget.blockers(pool, held);
   const routes = choices.map(c => routeInfo(c, budget)).filter(r => r.remaining !== 0);
   for (const route of routes) {
     const needsPrior = route.activation === 'escalation' && !pool.values().some(slot => eligiblePrior(slot, route.model));

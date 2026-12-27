@@ -44,9 +44,9 @@ export function createRecovery() {
     if (entry && entry.root === ctx.sessionManager.getSessionId() && entry.cwd === ctx.cwd) return entry;
   }
   return {
-    reserve(operation) {
-      requireWorker(!operations.has(operation), 'Unknown or duplicate operation. Reconcile before retrying.');
-      operations.add(operation);
+    reserve(ids) {
+      requireWorker(ids.every(id => !operations.has(id)), 'Unknown or duplicate operation. Reconcile before retrying.');
+      for (const id of ids) operations.add(id);
     },
     bind(ctx, budget) {
       const records = current(ctx)?.records ?? new Map();

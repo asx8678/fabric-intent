@@ -45,13 +45,18 @@ export function requestBudget(limits, previous, automatic) {
       used = rounds = 0;
       wave = undefined; // Per-model counters still apply across this grant.
     },
-    blockers(pool) {
-      if (!automatic) return {};
-      const active = pool.values().filter(slot => slot.active).toArray().length;
-      return { parallel: active >= automatic.maxParallel, council: !wave && rounds >= automatic.maxCouncilRounds };
+    freeSlots(pool, held = 0) {
+      if (!automatic) return Infinity;
+      let free = automatic.maxParallel - held;
+      for (const slot of pool.values()) if (slot.active) free--;
+      return Math.max(0, free);
     },
-    check(role, pool) {
-      const blocked = this.blockers(pool);
+    blockers(pool, held) {
+      if (!automatic) return {};
+      return { parallel: !this.freeSlots(pool, held), council: !wave && rounds >= automatic.maxCouncilRounds };
+    },
+    check(role, pool, held) {
+      const blocked = this.blockers(pool, held);
       requireWorker(!blocked.parallel, 'Automatic review parallel limit reached.');
       requireWorker(role !== 'council' || !blocked.council, 'Council round limit reached for this task.');
     },

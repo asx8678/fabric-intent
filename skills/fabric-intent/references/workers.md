@@ -29,7 +29,7 @@ Require `roleProfile` and match the exact `roles` and `efforts` on each live rou
 
 - `role: 'worker'` permits advisory work and continuation. An absent profile does not authorize a default route.
 - `role: 'secondOpinion'` or `role: 'council'` uses a fresh `worker` and no `replyTo`. Supply `question` (≤1,000 UTF-16 units) and only the authorized supporting material in `prompt`. Leave room for the host's review framing. One assignment per independent opinion or council seat; no reuse or summaries. Check the returned role and run, then verify independently.
-- For `activation: 'escalation'`, require an unresolved question and set `escalateFrom` to a different model's latest verified READY_FOR_REVIEW run in this grant, task, revision and boundary. Use completion order across that model’s conversations. Never cite a run marked `supersededForEscalation`, even after the newer worker retires. Omit `escalateFrom` for other activation modes. Respect explicit-only requests. No role grants spending, disclosure or implementation authority.
+- For `activation: 'escalation'`, require an unresolved question and set `escalateFrom` to a different model's latest verified READY_FOR_REVIEW run in this grant, task, revision and boundary. Rediscover `intent.workers` after the join. Match the full run and evidence scope against live worker status, not array order or a marker on an earlier return value. Never cite a run marked `supersededForEscalation`, even after the newer worker retires. Omit `escalateFrom` for other activation modes. Respect explicit-only requests. No role grants spending, disclosure or implementation authority.
 
 ## Check the assembled brief
 
@@ -59,12 +59,24 @@ Use the same kernel API to call `intent.assign` with
 `{grant, worker, boundary, task, revision, operation, model, thinking, prompt}`.
 Use distinct operation IDs of 1–64 letters, digits, dots, underscores or
 hyphens starting alphanumeric. One outstanding assignment per conversation.
-For independent reviews use separate roots or catch each failure inside the
-batch (e.g. `Promise.allSettled` in TypeScript). An output limit on one review
-should leave its siblings running. Honor collective cancellation. For background
-chains set `background: true` on the root tool and await results inside.
-Match the full grant, operation, worker, run, task, revision, model,
-effort and boundary. Ignore stale and duplicate evidence.
+For independent work use separate roots or [bounded batches](workflows.md).
+Check live free slots and remaining task, model and user limits before each
+batch. For an all-required group of automatic second opinions on one route,
+use `intent.reserve` for the plan, then `intent.admit` for each batch.
+Launch only the admitted prefix; leave unsubmitted seats for the next batch.
+Hold on missing host support or zero admission. Never retry a refused send.
+`Promise.allSettled` collects outcomes; it does not limit starts.
+Keep successful siblings. Never queue dependent work alongside prerequisites.
+Honor collective cancellation. For background chains set `background: true`
+on the root tool and await results inside.
+
+Compare the complete required list, not just submitted jobs, with distinct
+current `READY_FOR_REVIEW` receipts. Match grant, operation, worker, run,
+task, revision, role, model, effort and boundary. Reserved opinions also
+require the current `inputId` on the receipt and live worker. Read every
+[page](workflows.md) before using the answers. Missing, duplicate, stale,
+clipped or unverified results cannot satisfy a prerequisite. Preserve partial
+results and report what was not started. Reconcile failures before any retry.
 
 - For reusable workers only, continue with `replyTo` naming the latest run. Keep worker, boundary,
   model and effort fixed. Resolve QUESTION or BLOCKED on the same task.

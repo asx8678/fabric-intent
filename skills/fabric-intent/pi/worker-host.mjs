@@ -5,20 +5,28 @@ import { dirname, join, resolve } from 'node:path';
 import { getAgentDir, VERSION } from '@earendil-works/pi-coding-agent';
 import { authorized, capture, checkAssignment, checkPiHost, identifier, liveChoices, Refusal, requestBudget, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
 import { accounting, createRecovery, workerStatus } from './worker-recovery.mjs';
+import { admitWave, checkBatch, freeAttempts, heldSlots, prepareSeat, recoverAnswer, reserveBatch } from './worker-batches.mjs';
 import { allowsMain, checkEscalation, delegationRoles, grantLine, readProfile, readRoles, recordResult,
   reviewBrief, routeInfo, scopedCatalog, verifyRoles, workerRoutes } from './worker-roles.mjs';
 
 const token = { type: 'string', pattern: identifier };
 const worker = { worker: token, grant: token };
+const scope = { grant: token, task: token, revision: token, boundary: token,
+  model: { type: 'string', maxLength: 256 }, thinking: { type: 'string', maxLength: 12 } };
+const batch = { ...scope, operations: { type: 'array', items: token, minItems: 1, maxItems: 15, uniqueItems: true } };
 const actions = [
   ['workers', 'List Intent route candidates, blocked roles, private worker handles and current grant.', {}],
   ['assign', 'Tool-free review. Default role worker; for an allowed secondOpinion or council use a new worker, question and prompt (evidence only). Escalation needs another model’s latest matching READY_FOR_REVIEW run in escalateFrom. Check disclosure and task limits. Use a new operation ID.', {
-    ...worker, boundary: token, operation: token, task: token, revision: token, replyTo: token,
-    model: { type: 'string', maxLength: 256 }, thinking: { type: 'string', maxLength: 12 },
+    ...scope, worker: token, operation: token, replyTo: token,
     role: { type: 'string', enum: delegationRoles }, question: { type: 'string', maxLength: 1000 }, escalateFrom: token,
     prompt: { type: 'string', minLength: 1, maxLength: WORKER_LIMITS.promptUtf16 },
   }],
   ['retire', 'Stop and discard a specific Intent conversation.', { ...worker, replyTo: token }],
+  ['reserve', 'Reserve task and model attempts for required automatic second opinions in this root. Does not send requests. Use fresh operation IDs.', batch],
+  ['admit', 'Hold live parallel slots for the returned prefix of reserved operations in this root. Does not send. Assign only the admitted IDs.', batch],
+  ['recover', 'Retrieve one completed reserved review in this input and grant without sending. Match the original scope, operation and full run ID.', {
+    ...scope, worker: token, operation: token, replyTo: token,
+  }],
 ].map(([name, description, properties]) => ({
   name, description, risk: 'agent', effect: { kind: 'emission', ordering: 'ordered' },
   inputSchema: { type: 'object', properties, additionalProperties: false,
@@ -188,17 +196,21 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     }
   }
 
-  function status(ctx, human = false, choices = grant && verify(ctx, grant)) {
+  function status(ctx, human = false, choices = grant && verify(ctx, grant), root) {
     if (!human && !grant) return { enabled: false, availability: 'disabled' };
     const history = recovery.inspect(ctx, human, grant);
     if (!grant) return { enabled: false, availability: 'disabled', ...history,
       ...(suspended && { hint: 'Select an allowed Main to resume automatic reviews.' }) };
-    const routes = workerRoutes(choices, grant);
+    const held = heldSlots(calls, grant.budget);
+    const routes = workerRoutes(choices, grant, held);
     const state = !grant.budget.exhausted && choices.length && !routes.length
       ? { availability: 'exhausted', hint: 'All eligible model request limits exhausted.' } : availability(grant, routes);
     const workers = Array.from(grant.pool, ([worker, slot]) => workerStatus(worker, slot, human, grant));
     return { enabled: true, ...state, grant: grant.id, task: grant.task, routes,
       roleProfile: grant.policy.profile,
+      // Keep status available to stale calls for reconciliation, never for joining.
+      ...(root && grant.budget.automatic && !inputChanged(root, ctx) && { inputId: grant.inputId }),
+      ...(held && { heldSlots: held }),
       ...(grant.budget.automatic && { reviewAuthorization: { ...grant.budget.automatic, councilRoundsUsed: grant.budget.rounds } }),
       limits: { ...WORKER_LIMITS }, ...history, requestBudget: grant.budget.snapshot(), workers };
   }
@@ -238,7 +250,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     requireWorker(await cleanup, 'Unconfirmed stop. Workers disabled; reconcile before enabling.');
     if (current !== generation) return;
     requireWorker(unchanged(), 'The selection changed during shutdown. Enable again.');
-    grant = { ...pending, policy, id: randomUUID(), profile: stamp, pool: new Map(), budget, record: recovery.bind(ctx, budget) };
+    grant = { ...pending, policy, id: randomUUID(), inputId: randomUUID(), profile: stamp, pool: new Map(), budget, record: recovery.bind(ctx, budget) };
     if (!saved) ctx.ui.notify(`Intent workers enabled for this session.\n${menu}`, 'info');
   }
 
@@ -331,12 +343,16 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     if (event.toolName !== 'fabric_exec' || event.parentToolCallId || !event.toolCallId) return;
     if (!grant) calls.set(event.toolCallId, null);
     else if (ctx.sessionManager !== grant.owner || ctx.sessionManager.getSessionId() !== grant.root) void revoke();
-    else calls.set(event.toolCallId, { grant, briefs: awaitingMain || ctx.hasPendingMessages?.() ? null : new Map() });
+    else calls.set(event.toolCallId, { grant, pending: new Map(), briefs: awaitingMain || ctx.hasPendingMessages?.() ? null : new Map() });
   }
 
   // A correction can be queued while an approval or credential lookup is pending.
   // Invalidate unsent work, not the human grant or a provider receipt already owed.
   function invalidateBriefs() {
+    if (grant) {
+      grant.inputId = randomUUID();
+      for (const slot of grant.pool.values()) delete slot.answer;
+    }
     for (const [id, root] of calls) {
       if (!root) calls.delete(id);
       else root.briefs = null;
@@ -367,13 +383,19 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       requireWorker(slot && (slot.active ?? slot.last)?.run === args.replyTo, 'Stale retirement request.');
       return;
     }
+    currentInput(root, ctx);
+    if (name === 'reserve' || name === 'admit') return checkBatch(args, choices, root, calls, name);
+    if (name === 'recover') return recoverAnswer(slot, args, choices, expected.task);
     requireWorker(name === 'assign', 'Unknown worker action.');
     requireWorker(!expected.budget.exhausted, exhausted);
-    expected.budget.check(args.role, expected.pool);
-    currentInput(root, ctx);
+    const own = root.pending.get(args.operation)?.admitted ? 1 : 0;
+    expected.budget.check(args.role, expected.pool, heldSlots(calls, expected.budget) - own);
     checkAssignment(args, slot);
     const route = authorized(choices, args, expected.task);
     requireWorker(routeInfo(route, expected.budget).remaining !== 0, 'Model request limit exhausted.');
+    if (!root.pending.get(args.operation)?.reserved)
+      requireWorker(freeAttempts(calls, expected.budget, args.model, route.access.maxRequests, false) > 0,
+        'Remaining attempts reserved for required reviews.');
     checkEscalation(route, args, expected.pool);
     return { ...route, prompt: reviewBrief(args, expected.pool) };
   }
@@ -384,6 +406,8 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const { worker, boundary, task, revision, operation, model, thinking } = args;
     const role = args.role ?? 'worker';
     const oneShot = role === 'secondOpinion' || role === 'council';
+    const seat = root.pending.get(operation);
+    const reserved = seat?.reserved === true;
     const slot = pool.get(worker) ?? { model, thinking, boundary, role };
     const controller = new AbortController();
     const run = randomUUID();
@@ -392,7 +416,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       run, operation, task, revision, thinking, role, oneShot, prompt: route.prompt, registry: expected.registry, signal: controller.signal,
       maxTokens: route.access.maxTokens,
       requests: [], requestUsage: [], canResume: Boolean(slot.session && slot.last), done,
-      councilSeat: expected.budget.claim(role),
+      reserved, councilSeat: expected.budget.claim(role),
       abort() {
         if (controller.signal.aborted) return;
         turn.failure ??= 'cancelled';
@@ -415,13 +439,18 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         if (sending) {
           checkEscalation(route, args, pool);
           requireWorker(!oneShot || (!turn.compacting && !turn.requests.length), 'One-shot reviews cannot send extra requests.');
-        }
-        if (sending && !expected.budget.consume(model, route.access.maxRequests, turn.councilSeat)) {
-          turn.failure = 'request_limit';
-          throw new Refusal(exhausted);
+          const cap = route.access.maxRequests;
+          if ((!reserved && freeAttempts(calls, expected.budget, model, cap, false) < 1) ||
+              !expected.budget.consume(model, cap, turn.councilSeat)) {
+            turn.failure = 'request_limit';
+            throw new Refusal(exhausted);
+          }
+          root.pending.delete(operation);
         }
       },
     };
+    // Transfer the hold to the active worker without a scheduling gap.
+    if (seat?.admitted) seat.admitted = false;
     slot.active = turn;
     pool.set(worker, slot);
     return { slot, turn, finish };
@@ -464,9 +493,11 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         ? { status: 'BLOCKED', replyIssue: 'superseded', text: 'Input changed or Main compacted after dispatch. Recheck the current request.' }
         : result;
       const receipt = { task, revision, run, operation, status, ...(turn.role && { role: turn.role }), ...(replyIssue ? { replyIssue } : {}),
-        ...(stale ? { stale: true } : {}), requests: turn.requests, ...metrics };
+        ...(stale ? { stale: true } : {}), ...(turn.reserved && !stale && { inputId: expected.inputId }),
+        requests: turn.requests, ...metrics };
       participant.settle({ status: 'completed', summary: stale ? 'BLOCKED: superseded' : status });
       recordResult(expected.pool, slot, receipt);
+      if (turn.reserved && status === 'READY_FOR_REVIEW') slot.answer = text;
       return { ...receipt, worker, boundary, model, thinking, grant: expected.id, text,
         truncated: replyIssue === 'truncated' };
     } catch (error) {
@@ -487,6 +518,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     } finally {
       call.signal?.removeEventListener('abort', turn.abort);
       slot.active = undefined;
+      root.pending.delete(operation);
       expected.budget.finish(turn.councilSeat);
       stopWatchIfIdle(expected);
       finish();
@@ -494,36 +526,40 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     }
   }
 
+  const pinned = new Set(['assign', 'reserve', 'admit', 'recover']);
+  const pinKey = (name, args) => `${name}:${name === 'reserve' || name === 'admit' ? args.operations?.[0] : args.operation}`;
   const provider = {
     name: 'intent', description: 'Session-private, scoped Pi review workers. Main verifies results.',
     async list() { return actions; },
     async describe(name) { return actions.find(a => a.name === name); },
     prepareArguments(name, args, call) {
       try {
-        if (name !== 'assign') { preflight(name, args, call); return args; }
-        // All assignment fields are scalars. Keep our own snapshot, never an alias
-        // of the object reviewed by Fabric or one supplied back after approval.
-        const pin = Object.freeze({ ...args });
-        const root = calls.get(call.parentToolCallId);
-        root?.briefs?.delete(pin.operation);
+        if (!pinned.has(name)) { preflight(name, args, call); return args; }
+        // Keep the operation list and scalar brief private across approval.
+        const pin = Object.freeze(structuredClone(args));
+        const root = calls.get(call.parentToolCallId), key = pinKey(name, pin);
+        root?.briefs?.delete(key);
         preflight(name, pin, call);
-        recovery.reserve(pin.operation);
-        root.briefs.set(pin.operation, pin);
-        return { ...pin };
+        if (name === 'assign') prepareSeat(root, recovery, pin);
+        root.briefs.set(key, pin);
+        return structuredClone(pin);
       } catch (error) { throw new Refusal(reason(error)); }
     },
     async invoke(name, args, call) {
       try {
-        if (name === 'assign') {
-          const root = calls.get(call.parentToolCallId);
-          const pin = root?.briefs?.get(args.operation);
-          root?.briefs?.delete(args.operation); // Consume even on mismatch, cancellation or refusal.
+        if (pinned.has(name)) {
+          const root = calls.get(call.parentToolCallId), key = pinKey(name, args);
+          const pin = root?.briefs?.get(key);
+          root?.briefs?.delete(key); // Consume even on mismatch, cancellation or refusal.
           requireWorker(pin && isDeepStrictEqual(pin, { ...args }), 'Worker brief missing, stale or changed after preparation.');
-          const route = preflight(name, pin, call);
-          return await assign(pin, call, route, root, args);
+          const result = preflight(name, pin, call);
+          if (name === 'reserve') return reserveBatch(root, recovery, pin);
+          if (name === 'admit') return admitWave(root, calls, pin);
+          if (name === 'recover') return result;
+          return await assign(pin, call, result, root, args);
         }
         const choices = preflight(name, args, call);
-        if (name === 'workers') return status(call.extensionContext, false, choices);
+        if (name === 'workers') return status(call.extensionContext, false, choices, calls.get(call.parentToolCallId));
         const { pool } = grant, slot = pool.get(args.worker);
         slot.retiring = true;
         requireWorker(await stop(slot), 'Stop unconfirmed. Reconcile before retiring.');

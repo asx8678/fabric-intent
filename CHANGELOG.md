@@ -2,6 +2,13 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.5.4] - 2026-12-26
+
+- Guide Main to bound independent reviews by free slots and remaining attempts, preserve partial results and start dependent work only after verifying all required receipts.
+- Reserve task and model attempts atomically for required automatic second opinions. Recover completed answers after a root timeout within the same grant and input, without resending.
+- Admit each wave against current slots and require matching input IDs at the final join. Page oversized answers without spending more attempts.
+- Exercise contention, last-reply corrections, pagination, timeout and recovery in the offline Pi Fabric release suite. No changes to model permissions, worker limits or the Fabric scheduler.
+
 ## [6.5.3] - 2026-12-26
 
 - Require the latest verified result across conversations on the same source model, task, revision and boundary before escalating. An older run stays superseded even if the newer worker retires.

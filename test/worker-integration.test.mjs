@@ -1064,7 +1064,7 @@ integration('the checkout loads prompt instructions and only /intent-improve wit
   const guide = readFileSync(resolve(skills[0].baseDir, 'references/prompts.md'), 'utf8');
   assert.match(guide, /^## Improve a prompt$/m);
   assert.doesNotMatch(guide, /Handoff to another/);
-  for (const name of ['handoff', 'workers', 'verification', 'gdp-wired', 'fabric']) {
+  for (const name of ['handoff', 'workers', 'verification', 'gdp-wired', 'fabric', 'workflows']) {
     assert(source.includes(`](references/${name}.md)`));
     assert.match(readFileSync(resolve(skills[0].baseDir, 'references', name + '.md'), 'utf8'), /^# /);
   }
@@ -1084,7 +1084,7 @@ integration('Pi loads the explicit extension through its public CLI loader', asy
   assert.deepEqual(result.extensions.flatMap(e => [...e.commands.keys()]), ['intent-workers']);
   let provider;
   eventBus.emit('pi-fabric:provider:discover:v1', { version: 1, register: p => { provider = p; } });
-  assert.deepEqual((await provider.list()).map(d => d.name), ['workers', 'assign', 'retire']);
+  assert.deepEqual((await provider.list()).map(d => d.name), ['workers', 'assign', 'retire', 'reserve', 'admit', 'recover']);
   await assert.rejects(provider.invoke('assign', {}, {}));
 });
 
@@ -1111,7 +1111,7 @@ test('Pi discovers disabled workers without transport or session code and refuse
   checkVersion(loader.getExtensions().extensions, 'intent-workers');
   let provider;
   eventBus.emit('pi-fabric:provider:discover:v1', { version: 1, register: p => { provider = p; } });
-  assert.deepEqual((await provider.list()).map(d => d.name), ['workers', 'assign', 'retire']);
+  assert.deepEqual((await provider.list()).map(d => d.name), ['workers', 'assign', 'retire', 'reserve', 'admit', 'recover']);
   const { session } = await sdk.createAgentSession({ cwd, agentDir, resourceLoader: loader, settingsManager,
     sessionManager: sdk.SessionManager.inMemory(cwd), modelRuntime: runtime, model: model(neon),
     scopedModels: [{ model: model(deep) }], tools: ['fabric_exec'] });

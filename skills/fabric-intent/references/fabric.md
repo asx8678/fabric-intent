@@ -10,6 +10,11 @@ and truncation, and return compact evidence with provenance.
 ## Compose safely
 
 Batch independent reads and keep large intermediate results local.
+`workflow.pipeline` runs stages in order **per item**, not across the whole
+batch. Neither it nor `Promise.allSettled` limits starts to worker capacity.
+Use [bounded batches](workflows.md) for reviews. A rejected `workflow.parallel`
+can leave other lanes taking queued jobs. Keep dependent actions out of that
+queue; a `catch` is not cancellation.
 Test invented helpers against a healthy case and a revealing failure.
 Use structured arguments for untrusted data. Never evaluate generated
 source in privileged extensions. Interpreters can invoke real actions
