@@ -74,6 +74,9 @@ function copyRewrite(ctx: ExtensionContext, expectedId: string, skipText?: strin
   const text = reply.content.filter(part => part.type === 'text').map(part => part.text).join('\n');
   if (skipText !== undefined && text.trim() === skipText) return ctx.ui.notify('No current, completed rewrite. Editor unchanged.', 'info');
   if (!hasText(text)) return refuse('The current reply has no visible text.');
+  // A TUI or transcript may replace unpaired UTF-16 with U+FFFD. Never change
+  // the reply text during transfer; valid multilingual text round-trips exactly.
+  if (!text.isWellFormed()) return refuse('The reply contains invalid Unicode. Copy it manually after review.');
   // Pi interprets these prefixes as commands on Enter, not as literal prompts.
   if (/^\s*[!/]/u.test(text) || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/u.test(text)) {
     return refuse('The reply starts with a command or contains terminal controls. Copy it manually after review.');

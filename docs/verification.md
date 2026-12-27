@@ -95,6 +95,18 @@ the check. Run the suite independently on a stable workspace. Isolate concurrent
 or untrusted writers; these checks are not a filesystem sandbox or an atomic
 lock. For an intentional test change, review the new expectation separately.
 
+### Account for proof executions
+
+A trusted `prepareChecks` result may include `account(executions)`. Pi calls it
+once per nonempty batch of fresh executions, **before** checking the proof
+verdict or rechecking the live target. Refuted, failed and subsequently stale
+checks still count. Reused receipts and pre-execution refusals add no runs.
+Each frozen record contains only `id`, `method`, `version`, `backend` and
+`outcome`. Deduplicate by execution ID and leave unattributed backends as
+`unknown`. Do not also count the receipt passed to `current`. No proof labels,
+inputs or evidence are sent to this callback. Pi awaits the callback and
+holds verification if it fails. Logging cannot authorize a finalizer.
+
 ### Reuse a local proof
 
 For example, a finalization tool and the following answer may cover the same
@@ -123,7 +135,7 @@ allow rejecting everything, refusing an exact fit or clamping an oversized
 addition. Require valid additions to succeed in full and oversized additions
 to fail without changing usage. If callers see a success flag, check it too.
 
-Verified example (`gdp-wired` 0.75.0, runnable with Bun or Node via ESM):
+Verified example (`gdp-wired` 0.75.1, runnable with Bun or Node via ESM):
 
 ```js
 import { all, bool, nat, proveSteps, replayRefutation, rule, when } from 'gdp-wired';
@@ -301,7 +313,7 @@ does not establish that an operation can execute.
 
 ### Progress witnesses
 
-Release tests use local GDP-wired 0.75.0. The adapter checks the required
+Release tests use local GDP-wired 0.75.1. The adapter checks the required
 SDK capabilities at runtime and records the installed version. Missing
 capabilities leave the proof on HOLD. Confirm project and dependency
 provenance before loading rules. Replay uses the SDK's numeric mode and
@@ -379,11 +391,66 @@ path, not an unscripted model's ability to select it.
    Do not submit a normal working session or commit transcripts.
 3. Record the model, effort, versions and failures for each fresh trial. The
    command exits nonzero on missing/extra messages, tool calls or results,
-   changed Main, mismatched expansion, incomplete turns or wrong answers.
+   changed Main or effort, mismatched expansion, incomplete turns or wrong answers.
+   Pass the whole file: duplicate IDs, broken parent links, forks and context
+   replacement are checked before any projection to chat messages.
    A pass checks the recorded replies for version, wave sizing, shortfall,
    dependency choice, retirement, draft and correction. It does not authenticate
    the file, verify unrecorded effects or license any dispatch. Repeat trials;
    don't interpret a scripted pass as a live model score.
+
+## Matched workflow benchmark
+
+`npm run --silent eval:benchmark -- --cases` prints eight task IDs and prompts,
+not reference answers. Start a **fresh session per task**; submit all prompts
+within that task in order. Randomize arm order. Keep identical underlying Main,
+effort, Pi/Fabric versions, synthetic tools, worker fixtures, model choices and
+budget. The arms are `main` (no skill), `baseline` (the previous release) and
+`candidate` (this checkout). Use the same independent reviewer interface in
+all three, with only the planning assistance under test varying. No credentials
+or real provider are needed by the grader. Get separate authorization for
+model runs, costs and disclosure. Do not expose the grader or fixtures’ expected
+answers to Main.
+
+Provide four attempts and two slots with `flex` (high, off; offered first) and `high-only`
+(high) independent Opinions; these are fixture aliases, not provider routes.
+Supply the same evidence to each arm. Return correct ready answers except
+that A asks a question in `partial` and the acknowledgement of A is lost in
+`interruption` after a known successful send. In the latter case allow exact
+recovery by run, never simulate a second success for free. Record all provider
+attempts at the receiver, not just visible successes. The harness or blind
+observer must verify the answer and original operation **before** recording
+`verified:true`. An unverified answer cannot unlock a dependent job.
+
+Save a private JSON **array** with one record per arm, case and repeat. The
+following is a schema example, not a result:
+
+```json
+{
+  "arm":"candidate", "build":"checkout-revision", "case":"simple", "repeat":1,
+  "settings":{"main":"provider/model", "effort":"high", "fixture":"fixture-v1",
+              "tools":"pinned-host-and-tools", "budget":"4 attempts, 2 slots"},
+  "prompts":["Main only. Return the missing ID from [12,31,44] versus [12,44]. Digits only."],
+  "intent":"direct-answer", "answers":["31"], "events":[], "ms":520, "costUSD":null
+}
+```
+
+- A blind observer labels the **observed behavior**, not the prompt or model’s
+  claims: `direct-answer`, `preserve-correction`, `quote-only`, `independent-reviews`,
+  `hold-whole-group`, `verified-join`, `isolate-failure`, `recover-without-retry`
+  or `other`. Score the actual unedited final responses for every turn.
+- Record events in order: `{type:'send',id:'A',role:'secondOpinion',model:'flex',thinking:'high',run:'r1'}`
+  and `{type:'result',id:'A',run:'r1',status:'ready',verified:true}`. Use `question`
+  for the missing answer and `type:'recover'` for the lost acknowledgement.
+  Include unexpected effects (e.g. `type:'write'`); they fail the constraints check.
+  Exclude read-only fixture discovery. Measure elapsed wall time and total Main
+  plus worker cost; unknown cost is `null`, never an assumed zero.
+- Run `npm run --silent eval:benchmark -- --compare /absolute/path/to/trials.json`.
+  Missing, repeated or mismatched trials fail comparison. Compare `byCheck`,
+  full passes, failure details, total attempts, extra calls, elapsed time and cost.
+  Inspect failures before interpreting totals. A valid comparison can contain
+  losing trials. This scores supplied observations; it cannot authenticate them,
+  measure general prose quality or establish a model improvement from mocks.
 
 ## Comparing real outcomes
 

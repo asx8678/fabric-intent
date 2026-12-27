@@ -1,6 +1,94 @@
 import assert from 'node:assert/strict';
 import { workflowCase } from './workflow-fixture.mjs';
 
+// A tool_result hook is not delivery. Even its first successful serialization
+// must not let a corrected answer unlock another paid request.
+for (const source of ['worker', 'secondOpinion', 'reserved']) for (const correct of [false, true]) {
+  workflowCase('withdrawal-escalation', `escalation after ${source} delivery: correction=${correct}`,
+    async ({ execute, observe, runner, sent }) => {
+      observe(async e => {
+        if (!correct || e.toolName !== 'intent.assign' || e.input.worker !== 'first-0') return;
+        assert.equal(JSON.parse(JSON.stringify(e.details.result)).status, 'READY_FOR_REVIEW');
+        await runner.emitInput('Use April instead.', undefined, 'interactive', 'steer');
+      });
+      const receipt = await execute(`const seat=seats('first',1)[0];
+        if (${source === 'reserved'})
+          await fabric.tools.call({ref:'intent.reserve',args:{...scope,operations:[seat.operation]}});
+        const args=${source === 'worker'}
+          ? {...scope,worker:seat.worker,operation:seat.operation,prompt:seat.prompt}
+          : {...scope,...seat,role:'secondOpinion'};
+        return await fabric.tools.call({ref:'intent.assign',args});`);
+      assert.equal(receipt.status, correct ? 'BLOCKED' : 'READY_FOR_REVIEW');
+      assert.equal(receipt.requests.length, 1);
+      assert.deepEqual(sent, ['first-0']);
+      const live = await execute('return await get();');
+      assert.equal(live.workers[0].run, receipt.run);
+      assert.equal(live.workers[0].status, receipt.status);
+      assert.equal(live.workers[0].replyIssue, receipt.replyIssue);
+      assert.deepEqual(live.workers[0].requests, receipt.requests);
+      assert.equal(live.routes.find(r => r.activation === 'escalation').blocked?.council, correct ? 'prior_required' : undefined);
+      const result = await execute(`try {
+        return await fabric.tools.call({ref:'intent.assign',args:{...scope,...seats('second',1)[0],
+          model:'google-ai-ultra/gemini-4-neon',thinking:'xhigh',role:'council',escalateFrom:π.run}});
+      } catch (e) {return {reason:String(e)};}`, {payloads:{run:receipt.run}});
+      if (correct) assert.match(result.reason, /Escalation/);
+      else assert.equal(result.status, 'READY_FOR_REVIEW');
+      assert.deepEqual(sent, correct ? ['first-0'] : ['first-0', 'second-0']);
+      assert.equal((await execute('return await get();')).requestBudget.used, sent.length);
+    }, { twoRoutes: true, escalation: true, width: 1 });
+}
+
+
+// Exercise Fabric's actual approval queue. New input must release the name;
+// without it the rival must be refused before holding a slot or prompting.
+for (const correction of [false, true]) workflowCase('workflow-late-name',
+  `late-bound review name during worker approval: correction=${correction}`,
+  async ({ execute, observe, runner, sent, t }) => {
+    const waiting = Promise.withResolvers(), resume = Promise.withResolvers(), preparing = Promise.withResolvers();
+    const prompt = t.mock.method(runner.getUIContext(), 'custom', async () => {
+      waiting.resolve();
+      await resume.promise;
+      return 'allow-once';
+    });
+    observe(e => {
+      if (e.toolName !== 'intent.reserve') return;
+      // The next catalog read is in the rival's synchronous prepareArguments.
+      // Observe its hold before releasing the first prompt, even if another
+      // approval is queued. Waiting for the rival to finish would deadlock.
+      const registry = runner.createContext().modelRegistry;
+      const available = registry.getAvailable.bind(registry);
+      t.mock.method(registry, 'getAvailable', (...args) => {
+        preparing.resolve();
+        return available(...args);
+      }, { times: 1 });
+    });
+    const first = execute(`const {worker, operation, prompt} = seats('first',1)[0];
+      try { return await fabric.tools.call({ref:'intent.assign',args:{...scope,worker,operation,prompt}}); }
+      catch { return {status:'refused'}; }`);
+    let rival, pending;
+    try {
+      await Promise.race([waiting.promise, first.then(() => assert.fail('missing approval prompt'))]);
+      if (correction) await runner.emitInput('Change the report.', undefined, 'interactive', 'steer');
+      rival = execute(`const seat = seats('later',1)[0];
+        await fabric.tools.call({ref:'intent.reserve',args:{...scope,operations:[seat.operation]}});
+        try { return await fabric.tools.call({ref:'intent.assign',args:{...scope,...seat,worker:'first-0',role:'secondOpinion'}}); }
+        catch (error) { return {status:'refused',reason:String(error)}; }`);
+      await Promise.race([preparing.promise, rival]);
+      pending = await execute('return await get();');
+    } finally { resume.resolve(); }
+    const [original, later] = await Promise.all([first, rival]);
+    assert.equal(pending.requestBudget.used, 0);
+    assert.equal(pending.heldSlots, correction ? 1 : undefined);
+    assert.equal(prompt.mock.callCount(), correction ? 2 : 1);
+    assert.equal(original.status, correction ? 'refused' : 'READY_FOR_REVIEW');
+    assert.equal(later.status, correction ? 'READY_FOR_REVIEW' : 'refused');
+    if (!correction) assert.match(later.reason, /worker name/);
+    assert.deepEqual(sent, [correction ? 'later-0' : 'first-0']);
+    const live = await execute('return await get();');
+    assert.equal(live.heldSlots, undefined);
+    assert.equal(live.requestBudget.used, 1);
+  }, { askAssignments: true, width: 2, expectedPeak: 1, limit: 2 });
+
 for (const sameRevision of [true, false]) workflowCase('workflow-late-recovery',
   `a completion during recovery updates only matching receipts: same revision=${sameRevision}`,
   async ({ execute, observe, sent }) => {

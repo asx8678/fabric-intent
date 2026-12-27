@@ -14,6 +14,12 @@ function* pending(calls, budget) {
   }
 }
 
+// A proposed operation and a separately reserved name can collide even if
+// the caller used different worker and operation IDs in the older protocol.
+export function pendingNames(calls, budget) {
+  return new Set(pending(calls, budget).map(seat => seat.worker).filter(Boolean));
+}
+
 export function heldSlots(calls, budget) {
   let count = 0;
   if (budget.automatic) for (const seat of pending(calls, budget)) if (seat.admitted) count++;
@@ -34,14 +40,35 @@ export function freeAttempts(calls, budget, model, cap, includePending) {
   return Math.min(task, route);
 }
 
+// Public accounting remains the number actually charged. A *new* reservation
+// must also fit alongside pending ordinary primaries and existing reservations.
+// A held seat is not fresh capacity, but is still usable by its original root.
+export function planCapacity(calls, grant, routes, held, root) {
+  const { budget, pool } = grant;
+  const remaining = Math.max(0, freeAttempts(calls, budget, undefined, null, true));
+  const models = routes.map(route => {
+    const { model, maxRequests } = route;
+    if (freeAttempts(calls, budget, model, maxRequests, false) < 1) {
+      const owned = root?.briefs && root.pending.values().some(s => s.reserved && s.model === model);
+      for (const role of route.roles) if (!owned || role !== 'secondOpinion') (route.blocked ??= {})[role] ??= 'reserved';
+    }
+    return { model, remaining: Math.max(0, freeAttempts(calls, budget, model, maxRequests, true)) };
+  });
+  return { remaining, models, freeSlots: budget.freeSlots(pool, held) };
+}
+
 // Only exact, live, verified reviews can justify another spend. A full budget
 // or a newer sibling on the same route does not invalidate this evidence.
 export function checkRequired(grant, choices, scope, required) {
-  for (const { worker, run, operation } of required) {
+  for (const { worker, run, operation, model, thinking } of required) {
+    const explicit = model !== undefined || thinking !== undefined;
     const slot = currentOpinion(grant, choices, worker, run), last = slot?.last;
     requireWorker(last?.status === 'READY_FOR_REVIEW' && !last.replyIssue && last.operation === operation &&
       last.task === scope.task && last.revision === scope.revision && slot.boundary === scope.boundary &&
-      slot.model === scope.model && slot.thinking === scope.thinking, 'Required review is no longer current.');
+      // Legacy references stay same-route. An explicit pair names the exact registered source,
+      // not a wildcard; the child's own route is authorized separately by the host.
+      slot.model === (explicit ? model : scope.model) && slot.thinking === (explicit ? thinking : scope.thinking),
+      'Required review is no longer current.');
   }
 }
 
@@ -92,11 +119,16 @@ export function reserveBatch(root, recovery, args) {
   const scope = Object.fromEntries(fields.map(k => [k, args[k]]));
   // Parents already passed checkRequired in this synchronous invocation.
   // Inherit exact references, not bodies or slots. Flatten shared ancestors
-  // once per plan; all are bound to this same grant, input and scope.
+  // once per plan. Each source carries its own exact route in this grant and input.
   const prior = new Map();
   for (const { worker, operation, run } of args.requires ?? []) {
-    for (const ref of root.grant.pool.get(worker).answer.prior) prior.set(ref.run, ref);
-    prior.set(run, { worker, operation, run });
+    const parent = root.grant.pool.get(worker);
+    // Earlier unnamed waves belonged to the original parent route, not the
+    // new child. Carry the binding when flattening a cross-model chain.
+    for (const ref of parent.answer.prior) prior.set(ref.run, {
+      model: parent.model, thinking: parent.thinking, ...ref,
+    });
+    prior.set(run, { worker, operation, run, model: parent.model, thinking: parent.thinking });
   }
   const plan = { prior: [...prior.values()] };
   for (const [i, op] of args.operations.entries()) {
@@ -131,12 +163,12 @@ export function admitWave(root, calls, args, choices) {
 
 export function prepareSeat(root, recovery, args, calls) {
   const seat = root.pending.get(args.operation);
-  // An already bound seat is the only claimant. Unnamed operations and
-  // ordinary assignments cannot take a name held for a later wave.
+  // Late binding must honor pending assignments just like a named reservation.
+  // Ordinary assignments still race each other at the first send.
   if (seat?.worker !== undefined) requireWorker(seat.worker === args.worker, 'Reserved worker name changed.');
   else if (root.grant.budget.automatic) {
     for (const other of pending(calls, root.grant.budget))
-      requireWorker(!other.reserved || other.worker !== args.worker, 'A worker name is already reserved.');
+      if (seat?.reserved || other.reserved) requireWorker(other.worker !== args.worker, 'A worker name is already reserved.');
   }
   if (!seat) {
     recovery.reserve([args.operation]);
@@ -155,9 +187,10 @@ export function prepareSeat(root, recovery, args, calls) {
 // An answer only inherits earlier waves and declared parents, never its
 // siblings. Its flattened lineage is bounded by the automatic task cap.
 export function prerequisitesLive(grant, choices, slot) {
-  return slot.answer.prior.every(({ worker, operation, run }) => {
-    const last = liveCheckpoint(grant, choices, worker, run)?.last;
-    return last?.status === 'READY_FOR_REVIEW' && !last.replyIssue && last.operation === operation;
+  return slot.answer.prior.every(({ worker, operation, run, model, thinking }) => {
+    const source = liveCheckpoint(grant, choices, worker, run), last = source?.last;
+    return last?.status === 'READY_FOR_REVIEW' && !last.replyIssue && last.operation === operation &&
+      source.model === (model ?? slot.model) && source.thinking === (thinking ?? slot.thinking);
   });
 }
 

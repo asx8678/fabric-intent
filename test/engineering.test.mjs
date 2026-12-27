@@ -32,8 +32,8 @@ test('Pi enforces fresh local proof and independent observations without model c
     requirements: ['step'], checks: [{ rid: 'step', id: 'first', source: 'implementation', expected: '2' }] };
   let delta = 2, revision = '1', actual = 2, observations = 0, missing = false;
   let invalid = false, changeTarget = false, receipt, substitution = {}, effects = 0;
-  const proofs = [], paths = [];
-  let weakenDuringObservation = false;
+  const proofs = [], paths = [], executions = [];
+  let weakenDuringObservation = false, rejectAccounting = false;
   const cases = join(cwd, 'test-input.txt');
   writeFileSync(cases, 'positive,negative', { flag: 'wx' });
   t.after(() => unlinkSync(cases));
@@ -42,7 +42,16 @@ test('Pi enforces fresh local proof and independent observations without model c
     if (tool) paths.push(tool.parentToolCallId ? 'nested' : 'root');
     const counter = rule('counter').state({ n: 0 }).step(x => ({ n: x.n.plus(delta) }));
     const exact = counter.stepLaw('increment', (x, y) => y.n.eq(x.n.plus(2)));
-    return { plan, receipt, jobs: missing ? [] : [{ id: 'step', method: 'proveSteps', args: [counter, [], invalid ? [] : [exact]] }],
+    const advance = counter.stepLaw('advance', (x, y) => y.n.gt(x.n));
+    return { plan, receipt, jobs: missing ? [] : [
+      { id: 'private-condition', method: 'proveSteps', args: [counter, [], [advance]] },
+      { id: 'step', method: 'proveSteps', args: [counter, [], invalid ? [] : [exact]] },
+    ],
+      async account(batch) {
+        assert(Object.isFrozen(batch) && batch.every(Object.isFrozen));
+        executions.push(...batch);
+        if (rejectAccounting) throw Error('private accounting error');
+      },
       current(proof, source) {
         proofs.push(source);
         receipt = proof;
@@ -101,6 +110,7 @@ test('Pi enforces fresh local proof and independent observations without model c
   assert.equal(await ask(), claim);
   assert.equal(receipt, finalizer, 'same proof, new observations for the answer');
   assert.deepEqual(proofs, ['fresh', 'fresh', 'reused']);
+  assert.equal(executions.length, 4, 'two fresh pairs, zero added on reuse');
   actual = 1;
   assert.match(await ask(), /Intent REVISE/);
   assert.equal(receipt, finalizer);
@@ -110,6 +120,11 @@ test('Pi enforces fresh local proof and independent observations without model c
   assert((await call()).block);
   assert.equal((await call('read'))?.block, undefined);
   assert.equal(observations, 4);
+  assert.equal(executions.length, 8);
+  assert.deepEqual(executions.slice(4).map(e => e.outcome), ['proved','unproved','proved','unproved']);
+  assert.equal(new Set(executions.map(e => e.id)).size, 8);
+  assert(executions.every(e => e.backend === 'unknown'));
+  assert.doesNotMatch(JSON.stringify(executions), /private-condition|counter|add-two|increment/);
   delta = 2;
   weakenDuringObservation = true;
   assert.match(await ask(), /Intent HOLD.*independent evidence/);
@@ -121,8 +136,16 @@ test('Pi enforces fresh local proof and independent observations without model c
   writeFileSync(cases, 'positive,negative');
   assert.equal(await ask(), claim);
   changeTarget = true;
+  const count = executions.length;
   assert((await call()).block);
-  changeTarget = false; actual = 1;
+  assert.equal(executions.length, count + 2, 'stale finalizer still records both proofs');
+  changeTarget = false;
+  rejectAccounting = true;
+  const blocked = await call();
+  assert(blocked.block);
+  assert.doesNotMatch(blocked.reason, /private accounting error/);
+  rejectAccounting = false;
+  actual = 1;
   assert.match(await ask(), /Intent REVISE/);
   assert((await call()).block);
   actual = 2; revision = '2';

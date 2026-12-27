@@ -9,7 +9,7 @@ export default function workers(pi: ExtensionAPI) {
   const host = createWorkerHost({ profile: fabricProfile(pi), readPolicy: roleReader(pi, getAgentDir()) });
   pi.events.on('pi-model-roles:changed:v1', event => { void host.policyChanged(event); });
   pi.registerCommand('intent-workers', {
-    description: `Intent ${version} · Session reviewers: enable [task [provider/id [effort]]] [--max-requests N] | status | refresh | disable`,
+    description: `Intent ${version} · Session reviewers: enable [task [provider/id [effort]]] [--max-requests N] | status | explain | refresh | disable`,
     handler: host.command,
   });
   pi.events.on('pi-fabric:provider:discover:v1', event => {

@@ -1,5 +1,11 @@
 # Bounded workflows
 
+Use [adaptive planning](planning.md) for mixed models and per-job dependencies.
+The example here is a single-route, all-required group. Never substitute one
+model for another in it. Explicit cross-model `requires` references add **both**
+`model` and `thinking` of the parent, not the child. Omit both only for the
+original same-route binding. A new wave is not permission to forward answers.
+
 Choose the simplest plan that meets the request. Separate independent work
 from steps that require its results. `workflow.pipeline` orders stages within
 one item; it does not wait for other items. A rejected parallel call can leave

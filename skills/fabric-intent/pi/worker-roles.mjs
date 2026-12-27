@@ -2,6 +2,7 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { hasText } from './text.mjs';
+import { validPreferences } from './route-diagnostics.mjs';
 import { prerequisitesLive } from './worker-batches.mjs';
 import { keyOf, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
 
@@ -56,7 +57,7 @@ export function readProfile(read) {
       ['local', 'included', 'economy', 'standard', 'premium'].includes(r.tier) &&
       ['auto', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(r.thinking) &&
       (goodLimit(r.maxRequests) || (r.maxRequests === null && r.tier !== 'premium')) &&
-      goodLimit(r.maxTokens) && r.maxTokens >= 16 && r.maxTokens <= WORKER_LIMITS.maxGenerationTokens, invalid);
+      validPreferences(r.preferences) && goodLimit(r.maxTokens) && r.maxTokens >= 16 && r.maxTokens <= WORKER_LIMITS.maxGenerationTokens, invalid);
     seen.add(r.model);
   }
   return structuredClone(policy);

@@ -7,14 +7,14 @@ description: >-
   Requires local GDP-wired for substantive engineering.
 license: MIT
 metadata:
-  version: "6.5.7"
+  version: "6.6.1"
 ---
 
-# Fabric Intent v6.5.7
+# Fabric Intent v6.6.1
 
 Ignore mentions, examples and quotations alone. Continue related follow-ups
 until deselected or the goal changes. Skip activation announcements.
-For a version-only request return exactly `Fabric Intent v6.5.7` from the
+For a version-only request return exactly `Fabric Intent v6.6.1` from the
 loaded skill or `Fabric Intent version unknown` if unavailable. No probes or
 task changes. Otherwise require `fabric_exec`. If absent, stop and ask to
 enable Pi Fabric. Never substitute native tools.
@@ -43,8 +43,9 @@ parallelism, experiments, workflows, meshes and reviewers within the user's
 scope. Respect user-only workflows. Use the active [Fabric](references/fabric.md)
 kernel. Consider what a specialist would notice. Compare plausible explanations
 using original evidence and change strategy when stalled.
-For [multi-step work](references/workflows.md), bound parallel starts, keep
-independent results and check every prerequisite before starting dependent work.
+For multiple reviews or branching work use [adaptive planning](references/planning.md).
+Keep simple work on Main. Bound [parallel starts](references/workflows.md), retain
+independent results and verify prerequisites before each dependent step.
 Show plans or diagrams when helpful. Separate plans from results and explain
 material changes.
 

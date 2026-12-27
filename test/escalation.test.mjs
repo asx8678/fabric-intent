@@ -53,6 +53,29 @@ for (const change of ['correction', 'compaction', 'remove', 'credentials', 'none
   });
 }
 
+review('delivery withdrawal binds the exact run, not prior history or a replacement worker', async t => {
+  const f = await setup(t);
+  const prior = await f.ask(source('delivered', { revision: 'r0' }));
+  assert.equal(prior.status, 'READY_FOR_REVIEW');
+  const c = f.call(), p = f.host.provider;
+  const args = await f.args(source('changing'));
+  const result = await p.invoke('assign', p.prepareArguments('assign', args, c), c);
+  const held = await f.status();
+  f.host.input({ source: 'interactive', streamingBehavior: 'steer' }, f.ctx);
+  // Do not access the guest's reply until after checking the live predicate.
+  await assert.rejects(f.ask(seat('tooEarly', result.run)), /Escalation/);
+  const stale = held.workers.find(w => w.run === result.run);
+  assert.equal(stale.replyIssue, 'superseded');
+  assert.equal(stale.requests.length, 1);
+  assert.equal(f.sent.length, 2);
+  await p.invocationEnded(c.parentToolCallId);
+  const replacement = await f.ask(source('changing', {replyTo:result.run, prompt:'Now check April.'}));
+  assert.equal(JSON.parse(JSON.stringify(result)).status, 'BLOCKED');
+  assert.equal((await f.ask(seat('latest', replacement.run))).status, 'READY_FOR_REVIEW');
+  assert.equal((await f.ask({...seat('history', prior.run), revision:'r0'})).status, 'READY_FOR_REVIEW');
+  assert.equal(f.sent.length, 5);
+});
+
 review('transitive escalation source loses eligibility when an earlier required wave retires', async t => {
   const f = await setup(t), c = f.call(), p = f.host.provider;
   const run = (name, args) => p.invoke(name, p.prepareArguments(name, args, c), c);

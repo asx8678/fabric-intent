@@ -83,6 +83,20 @@ hostTest('named plans bind each worker through approval without leaking holds or
   await f.end(fresh); await f.end(next);
 });
 
+hostTest('an operation-only reservation must respect an ordinary name awaiting approval', async t => {
+  const f = await setup(t), first = f.call(), later = f.call();
+  const pending = f.prepare(first, 'assign', { ...f.scope, worker: 'alice', operation: 'one', prompt: 'Check this.' });
+  await f.reserve(later, 'two');
+  assert.throws(() => f.prepare(later, 'assign', { ...f.seat('two'), worker: 'alice' }), /worker name/);
+  assert.equal((await f.status()).heldSlots, undefined);
+  assert.equal(f.sent.length, 0);
+  // The original approval and the still-unclaimed operation both remain usable.
+  assert.equal((await f.provider.invoke('assign', pending, first)).status, 'READY_FOR_REVIEW');
+  assert.equal((await f.run(later, 'assign', { ...f.seat('two'), worker: 'bob' })).status, 'READY_FOR_REVIEW');
+  assert.equal(f.sent.length, 2);
+  await f.end(first); await f.end(later);
+});
+
 hostTest('pending ordinary sends count once; mutation, duplicate IDs and stale roots cannot open reservations', async t => {
   const f = await setup(t, 2), a = f.call(), b = f.call();
   await assert.rejects(f.reserve(a, 'same', 'same'), /distinct/);

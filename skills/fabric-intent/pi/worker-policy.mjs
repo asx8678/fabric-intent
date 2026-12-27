@@ -189,7 +189,8 @@ export const REPLY_BODY_LIMIT = WORKER_LIMITS.replyBodyUtf16;
 // Only parse verified, nonempty replies. A worker cannot declare completion.
 export function outcome(text) {
   const match = /^(QUESTION|BLOCKED|READY_FOR_REVIEW)\s*:\s*([\s\S]+)$/u.exec(text.trim());
-  if (!match || !hasText(match[2])) return { status: 'BLOCKED', replyIssue: 'invalid_format',
+  // JSON can carry lone surrogates. Never let a lossy reply unlock a dependent review.
+  if (!match || !hasText(match[2]) || !match[2].isWellFormed()) return { status: 'BLOCKED', replyIssue: 'invalid_format',
     text: 'Unexpected worker response format. Review before continuing.' };
 
   const [, status, body] = match;

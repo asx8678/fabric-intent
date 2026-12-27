@@ -76,7 +76,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.5.7`. This identifies the skill alone. If an extension shows another version or no version, reload every intended extension from the same folder.
+For this checkout the reply should be exactly `Fabric Intent v6.6.1`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte; pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -130,7 +130,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.5.7 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.6.1 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -175,7 +175,7 @@ If you use the Node.js SDK, run this from the project you want reviewed:
 node --input-type=module -e "console.log(import.meta.resolve('gdp-wired'))"
 ```
 
-A file URL tells you which package Node would load, not whether a proof passed. If it’s missing, use your project’s approved setup or a [trusted local binding](skills/fabric-intent/references/gdp-wired.md). This repo’s release checks use `gdp-wired@0.75.0`.
+A file URL tells you which package Node would load, not whether a proof passed. If it’s missing, use your project’s approved setup or a [trusted local binding](skills/fabric-intent/references/gdp-wired.md). This repo’s release checks use `gdp-wired@0.75.1`.
 
 </details>
 
@@ -262,6 +262,8 @@ Open [assets/console.html](assets/console.html) locally to explore all five exam
 > **Provisional handoff:** Ask the report owner which time zone defines March. Test the order placed at `2025-04-01T03:30:00Z`. Include it if the report uses New York time (March 31, 23:30); exclude it if the report uses UTC (April 1, 03:30). Wait for the owner’s decision before implementing. This handoff does not authorize edits.
 
 ## Adaptive workers
+
+Simple work stays on Main. For multiple reviewers, [propose a plan](skills/fabric-intent/references/planning.md) before sending. Intent matches eligible models to jobs, checks budgets and dependencies, and reports the next bounded wave. A proposal never authorizes a send. Use `/intent-workers explain` to see why a model was excluded.
 
 Main can ask approved models for tool-free reviews without switching models or giving them project access. **Automatic reviews are the default when you save a role profile.** Loading the worker extension alone never grants access or sends a request.
 
@@ -436,13 +438,15 @@ npx skills update fabric-intent -g
 
 You can use `bunx` instead of `npx` for the `skills` commands. For a manual install, copy the **entire** [fabric-intent folder](skills/fabric-intent/) to `~/.agents/skills/fabric-intent/`, not just `SKILL.md`. Back up any local changes first.
 
+For an **existing manual copy**, run `npm run check:install` from the trusted checkout. Review the differences and save recovery IDs. Stop Pi sessions using that copy before running `npm run sync:install -- --apply`. It stages the complete folder, verifies bytes and keeps the previous installation under `~/.agents/.fabric-intent-update-*/previous`, outside skill discovery. Existing `pi/node_modules/@earendil-works` SDK links are preserved without dereferencing them and are excluded from the source comparison. Other extra files and links block repair. To roll back with Pi stopped, move the new folder aside and put the printed `previous` directory back at `~/.agents/skills/fabric-intent`. These commands don't register extensions or modify model roles.
+
 Updating the skill won’t replace extensions installed from a separate copy. Remove old `pi/draft.ts` startup flags and disable any old draft extension in `pi config`. To keep only `/intent-workers`, load `pi/workers.ts` from the same release and leave `pi/improve.ts` disabled.
 
 Save any [recovery IDs](#change-or-stop-workers), run `/reload` in Pi and repeat the [skill and Fabric checks](#try-it-in-pi). Confirm worker access again only if needed.
 
 For a quick check with local GDP-wired and no Pi SDK or workers, run `npm run test:core` on Node 26.x.
 
-For [behavioral evaluation](docs/verification.md#behavioral-evaluation), run `npm run test:behavior` with the release prerequisites. Use `npm run --silent eval:main -- --prompts` to prepare a separate, human-run assessment of Main's decisions. Neither command calls a live model.
+For [behavioral evaluation](docs/verification.md#behavioral-evaluation), run `npm run test:behavior` with the release prerequisites. Use `npm run --silent eval:main -- --prompts` to prepare a separate, human-run assessment of Main's decisions. Neither command calls a live model. To compare recorded Main-only, baseline and candidate trials, use the [matched benchmark](docs/verification.md#matched-workflow-benchmark).
 
 For release verification, use [`npm run test:release`](docs/workers.md#offline-checks-maintainers) once for each supported Pi version with matching local SDK packages and `FABRIC_BOOTSTRAP`. Unlike `node --test`, it rejects skipped or missing checks.
 

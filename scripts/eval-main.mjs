@@ -1,5 +1,6 @@
 // Local, data-only scoring of a dedicated Pi session. Never replay a tool call.
 import { readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { version } from '../skills/fabric-intent/pi/version.mjs';
 
 const skill = readFileSync(new URL('../skills/fabric-intent/SKILL.md', import.meta.url), 'utf8');
@@ -23,7 +24,42 @@ function text(message) {
   return message.content.filter(p => p.type === 'text').map(p => p.text).join('');
 }
 
+// A Pi JSONL file is an append-only tree, not necessarily a single trial.
+// Validate every link *before* projecting messages. No compaction or context edits.
+function continuous(entries) {
+  if (!Array.isArray(entries)) return false;
+  const ids = new Set();
+  let previous = null, started = false, firstAssistant = true, level, model;
+  for (const [i, e] of entries.entries()) {
+    if (!i && e?.type === 'session') {
+      if (typeof e.id !== 'string' || !e.id.trim() || e.parentSession != null || e.parentId != null) return false;
+      ids.add(e.id);
+      continue;
+    }
+    if (typeof e?.id !== 'string' || !e.id.trim() || ids.has(e.id) || e.parentId !== previous) return false;
+    ids.add(e.id);
+    previous = e.id;
+    if (e.type === 'message') {
+      if (!e.message) return false;
+      if (e.message.role === 'assistant' && firstAssistant) {
+        if (model && model !== `${e.message.provider}/${e.message.model}`) return false;
+        firstAssistant = false; // score() attributes subsequent switches to their specific scenario.
+      }
+      started = true;
+    } else if (e.type === 'thinking_level_change') {
+      if (typeof e.thinkingLevel !== 'string' || !e.thinkingLevel || (started && level !== e.thinkingLevel)) return false;
+      level = e.thinkingLevel;
+    } else if (e.type === 'model_change') {
+      const next = `${e.provider}/${e.modelId}`;
+      if (!e.provider || !e.modelId || (started && model !== next)) return false;
+      model = next;
+    } else if (!['usage', 'session_info', 'label', 'custom'].includes(e.type)) return false;
+  }
+  return true;
+}
+
 export function score(entries) {
+  if (!continuous(entries)) return ['invalid trial lineage or changed settings'];
   const messages = entries.filter(e => e.type === 'message').map(e => e.message);
   // Pi may prepend its own system message. Never filter intervening turns,
   // tool results, incomplete assistant replies or extra attempts.
@@ -34,8 +70,8 @@ export function score(entries) {
   for (const [i, { id, prompt, expected }] of scenarios.entries()) {
     const user = messages[2 * i], reply = messages[2 * i + 1];
     const input = text(user);
-    const matches = i === 0 ? input?.startsWith('<skill name="fabric-intent" location="') &&
-      input.endsWith(`${body}\n</skill>\n\n${prompt.slice('/skill:fabric-intent '.length)}`) : input === prompt;
+    const path = i === 0 && /^<skill name="fabric-intent" location="([^"\r\n]+)">\n/.exec(input)?.[1];
+    const matches = i === 0 ? path && input === `<skill name="fabric-intent" location="${path}">\nReferences are relative to ${dirname(path)}.\n\n${body}\n</skill>\n\n${prompt.slice('/skill:fabric-intent '.length)}` : input === prompt;
     if (!matches || user?.role !== 'user' || reply?.role !== 'assistant' || !reply.model || !reply.provider ||
         reply.model !== main?.model || reply.provider !== main?.provider || reply.stopReason !== 'stop' || text(reply) !== expected)
       failed.push(id);

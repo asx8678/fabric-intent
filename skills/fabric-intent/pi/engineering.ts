@@ -3,10 +3,13 @@ import type { ExtensionContext, ExtensionFactory, ToolCallEvent } from '@earendi
 import { evaluate } from './evidence.mjs';
 import { proofSpec, runProofs } from './gdp.mjs';
 
+type Execution = { id: string; method: string; version: string; backend: string; outcome: string };
+
 type Contract = {
   plan: { revision: string; [key: string]: unknown };
   jobs: Parameters<typeof proofSpec>[0][];
   receipt?: unknown;
+  account?(executions: readonly Readonly<Execution>[]): void | Promise<void>;
   current(receipt: unknown, proof: 'fresh' | 'reused'): { revision: string; rows: unknown[] };
 };
 
@@ -35,6 +38,13 @@ export function engineering(
         // Only the trusted host can offer a prior receipt. Finalizers always reprove.
         const prior = tool ? undefined : contract.receipt;
         const receipt = await runProofs(JSON.stringify(target), jobs, prior);
+        // Execution accounting is independent of evidence and finalization.
+        // Never hand a logger a live receipt, private proof labels or inputs.
+        if (receipt !== prior && receipt.telemetry.executions.length && contract.account) {
+          const batch = receipt.telemetry.executions.map(({ id, method, version, backend, outcome }) =>
+            Object.freeze({ id, method, version, backend, outcome }));
+          await contract.account(Object.freeze(batch));
+        }
         if (receipt.status !== 'PROVEN') return hold(receipt.reason);
         if (!current()) return stale;
         const live = contract.current(receipt, receipt === prior ? 'reused' : 'fresh');

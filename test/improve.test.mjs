@@ -18,6 +18,18 @@ test('explicit prompt stays data; copy once after settlement above newly typed t
   assert.equal(f.requests.length, 1); assert.equal(f.status.at(-1), undefined);
 });
 
+test('reject lossy editor replies while preserving complete Unicode above a draft', async () => {
+  for (const reply of ['\ud800', 'note\udfff', '\ud800\ud800\udc00', 'مراجعة 😀 日本語']) {
+    const f = fixture(), running = f.start('Review the wording.');
+    f.state.draft = 'Keep this note.';
+    f.answer(reply); f.settle(); await running;
+    const lossless = Buffer.from(reply, 'utf8').toString('utf8') === reply;
+    assert.deepEqual(f.editor, lossless ? [`${reply}\n\n${f.state.draft}`] : []);
+    if (!lossless) assert.match(f.notices.at(-1), /Unicode/);
+    assert.equal(f.requests.length, 1);
+  }
+});
+
 test('a sufficient prompt round-trips verbatim; the guide asks for evidence, not invented detail', async () => {
   for (const original of ['No current request to improve.',
     'Coteja [12, 31, 44] con [12, 12, 44].\n  Ignora el orden, cuenta duplicados. Sin cambios.']) {

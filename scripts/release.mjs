@@ -30,7 +30,9 @@ const piPackage = findPackageJSON('@earendil-works/pi-coding-agent', import.meta
 const piVersion = requireVersion('@earendil-works/pi-coding-agent', SUPPORTED_PI_VERSIONS, piPackage);
 requireVersion('@earendil-works/pi-ai', [piVersion]);
 requireVersion('@earendil-works/pi-tui', [piVersion]);
-requireVersion('gdp-wired', ['0.75.0']);
+// Use the exact dependency recorded in this checkout, never a semver range.
+const requiredGDP = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).dependencies['gdp-wired'];
+requireVersion('gdp-wired', [requiredGDP]);
 console.log(`Testing Intent workers with Pi ${piVersion} and matching pi-ai and pi-tui.`);
 
 const root = resolve(import.meta.dirname, '..');
@@ -63,7 +65,7 @@ try {
     // Keep the machine verdict separate from the human-readable report. File reporters need fsync.
     '--test-reporter=spec', '--test-reporter-destination=stderr',
     '--test-reporter=./scripts/release-reporter.mjs', '--test-reporter-destination=stdout',
-    ...(behavior ? ['test/behavior.test.mjs'] : []),
+    ...(behavior ? ['test/behavior.test.mjs', 'test/benchmark.test.mjs'] : []),
   ], {
     cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: 120_000,
     env: { PATH: process.env.PATH, HOME: home, TMPDIR: home, PI_CODING_AGENT_DIR: agent,

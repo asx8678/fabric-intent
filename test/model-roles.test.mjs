@@ -70,6 +70,24 @@ integration('only granted roles, exact efforts and scoped routes; no implementat
   assert.equal((await f.status()).workers[1].role, 'council');
 });
 
+integration('a clipped diagnostic permits replyTo only on a reusable worker', async t => {
+  const f = await fixture(t, { readPolicy: basic });
+  await f.control('enable');
+  for (const args of [{ worker:'ongoing', thinking:'high' }, consult('council','seat'),
+    consult('secondOpinion','opinion',{model:neon, thinking:'xhigh'})]) {
+    f.state.answer = 'READY_FOR_REVIEW: ' + 'x'.repeat(4001);
+    const clipped = await f.ask(args);
+    assert.equal(clipped.replyIssue, 'truncated');
+    f.state.answer = 'READY_FOR_REVIEW: shorter';
+    const followUp = f.ask({ ...args, prompt:'Shorter answer', replyTo:clipped.run });
+    if (args.role) {
+      await assert.rejects(followUp, /cannot be resumed/);
+      assert.equal((await f.ask({ ...args, worker:args.worker + '-new' })).text, 'shorter');
+    } else assert.equal((await followUp).text, 'shorter');
+  }
+  assert.equal(f.sent.length, 6);
+});
+
 integration('Main and explicit gates, no eligibility from implementer or manual enable without a policy', async t => {
   const p = policy(row(neon, ['main', 'implementer']), row(deep, ['council'], { activation: 'explicit' }));
   const f = await fixture(t, { readPolicy: () => p });

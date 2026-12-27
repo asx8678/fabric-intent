@@ -25,7 +25,7 @@ function protocol(model) {
   }
 }
 
-export function catalog(ctx, available = ctx.modelRegistry.getAvailable()) {
+export function catalog(ctx, available = ctx.modelRegistry.getAvailable(), excluded) {
   const reg = ctx.modelRegistry;
   const custom = new Set(reg.getRegisteredProviderIds());
   const counts = new Map();
@@ -35,16 +35,21 @@ export function catalog(ctx, available = ctx.modelRegistry.getAvailable()) {
   }
   return available.flatMap(candidate => {
     const { provider, id } = candidate, key = keyOf(candidate);
-    if (counts.get(key) !== 1 || custom.has(provider)) return [];
+    const reject = reason => { excluded?.set(key, reason); return []; };
+    if (counts.get(key) !== 1) return reject('ambiguous_model');
+    if (custom.has(provider)) return reject('custom_provider');
     const model = getBuiltinModel(provider, id);
-    if (!model || model.headers || model.provider !== provider || model.id !== id ||
-        !model.baseUrl.startsWith('https://') || !sameRoute(candidate, model) || !sameRoute(reg.find(provider, id), model) ||
-        !isDeepStrictEqual(candidate.compat, model.compat) || !isDeepStrictEqual(candidate.thinkingLevelMap, model.thinkingLevelMap)) return [];
+    if (!model) return reject('not_builtin');
+    if (model.headers || model.provider !== provider || model.id !== id ||
+        !model.baseUrl.startsWith('https://') || !sameRoute(candidate, model) || !sameRoute(reg.find(provider, id), model)) return reject('route_mismatch');
+    if (!isDeepStrictEqual(candidate.compat, model.compat)) return reject('compatibility_override');
+    if (!isDeepStrictEqual(candidate.thinkingLevelMap, model.thinkingLevelMap)) return reject('thinking_override');
     const wire = protocol(model);
-    if (!wire) return [];
+    if (!wire) return reject('unsupported_protocol');
     const auth = reg.getProviderAuthStatus(provider);
-    if (!auth?.configured || !['stored', 'environment', 'runtime'].includes(auth.source) ||
-        Boolean(reg.isUsingOAuth(candidate)) !== wire.oauth) return [];
+    if (!auth?.configured) return reject('provider_unavailable');
+    if (!['stored', 'environment', 'runtime'].includes(auth.source)) return reject('unsupported_auth_source');
+    if (Boolean(reg.isUsingOAuth(candidate)) !== wire.oauth) return reject('auth_type_mismatch');
     const levels = getSupportedThinkingLevels(candidate);
     const efforts = getSupportedThinkingLevels(model).filter(e => levels.includes(e));
     return [{ key, model: structuredClone(model), endpoint: model.baseUrl.replace(/\/+$/, '') + wire.path, efforts }];

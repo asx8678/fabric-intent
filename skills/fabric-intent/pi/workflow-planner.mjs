@@ -1,0 +1,168 @@
+import { identifier, requireWorker } from './worker-policy.mjs';
+import { workflowGraph } from './workflow-graph.mjs';
+import { matchModels } from './model-matching.mjs';
+import { validPreferences } from './route-diagnostics.mjs';
+
+const token = new RegExp(identifier);
+const text = { type: 'string', pattern: identifier };
+const flag = { type: 'boolean' };
+const count = { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER };
+const jobSchema = { type: 'object', additionalProperties: false, required: ['id', 'thinking'], properties: {
+  id: text, thinking: text, role: { type: 'string', enum: ['secondOpinion', 'worker', 'council'] },
+  models: { type: 'array', minItems: 1, maxItems: 64, uniqueItems: true, items: { type: 'string', maxLength: 256 } },
+  dependsOn: { type: 'array', maxItems: 14, uniqueItems: true, items: text }, required: flag, cancelled: flag,
+  run: text, escalateFrom: text, minTokens: count, minContext: count, capability: text, prefer: text,
+} };
+export const planSchema = { type: 'object', additionalProperties: false,
+  required: ['grant', 'inputId', 'task', 'revision', 'boundary', 'allowance', 'jobs'], properties: {
+    grant: text, inputId: text, task: text, revision: text, boundary: text,
+    allowance: { ...count, minimum: 0 }, maxParallel: count, distinctModels: flag, diversify: flag,
+    jobs: { type: 'array', minItems: 1, maxItems: 15, items: jobSchema },
+    preferences: { type: 'array', maxItems: 64, items: { type: 'object', additionalProperties: false,
+      required: ['model'], properties: { model: { type: 'string', maxLength: 256 },
+        strengths: { type: 'array', maxItems: 32, items: text }, latencyMs: { ...count, minimum: 0 },
+        verified: { ...count, minimum: 0 }, passed: { ...count, minimum: 0 },
+        escalationPriority: { type: 'integer', minimum: 0, maximum: 100 } } } },
+  } };
+
+// A run supplied by Main attests independent review. It is never sufficient by
+// itself: match the precise current host checkpoint and the original operation.
+function verified(request, job, row) {
+  return row?.status === 'READY_FOR_REVIEW' && !row.stale && !row.replyIssue && !row.truncated &&
+    row.run === job.run && row.operation === job.id && row.worker === job.id && row.inputId === request.inputId &&
+    row.role === 'secondOpinion' && job.role === row.role && row.thinking === job.thinking &&
+    (!job.models || job.models.includes(row.model)) && ['task', 'revision', 'boundary'].every(k => row[k] === request[k]);
+}
+
+function validateRequest(request, live) {
+  requireWorker(request && Object.keys(request).every(k => Object.hasOwn(planSchema.properties,k)) &&
+    ['grant','inputId','task','revision','boundary'].every(k => typeof request[k] === 'string' && token.test(request[k])) &&
+    Number.isSafeInteger(request.allowance) && request.allowance >= 0 &&
+    (request.maxParallel === undefined || (Number.isSafeInteger(request.maxParallel) && request.maxParallel > 0)) &&
+    ['distinctModels','diversify'].every(k => request[k] === undefined || typeof request[k] === 'boolean'), 'Invalid plan scope or limits.');
+  requireWorker(live.enabled && live.roleProfile && live.reviewAuthorization && live.capacity && live.grant === request.grant &&
+    live.inputId === request.inputId && (!live.task || live.task === request.task), 'Recheck automatic grant, input and task.');
+  const jobs = workflowGraph(request.jobs);
+  const hints = new Map();
+  requireWorker(request.preferences === undefined || (Array.isArray(request.preferences) && request.preferences.length <= 64), 'Invalid preferences.');
+  for (const hint of request.preferences ?? []) {
+    requireWorker(hint && typeof hint === 'object' && !Array.isArray(hint), 'Invalid model preferences.');
+    const {model, ...p} = hint;
+    requireWorker(typeof model === 'string' && model.length <= 256 && model.includes('/') && !hints.has(model) && validPreferences(p), 'Invalid model preferences.');
+    hints.set(model, p);
+  }
+  return { jobs, hints };
+}
+
+function candidateRoutes(request, live, used, hints) {
+  const capacity = new Map(live.capacity.models.map(m => [m.model, m.remaining]));
+  return live.routes.filter(r => !request.distinctModels || !used.has(r.model)).map(r => ({
+    ...r,
+    // Request preferences can affect ranking only. Capability requirements
+    // must come from the host's profile, never a caller's proposed strengths.
+    capabilities: r.preferences?.strengths,
+    preferences: { ...r.preferences, ...hints.get(r.model) },
+    priorUses: used.get(r.model) ?? 0,
+    remaining: Math.min(r.remaining ?? Infinity, capacity.get(r.model) ?? 0),
+  }));
+}
+
+function supports(job, route, parents, canEscalate) {
+  const reason = route.blocked?.[job.role];
+  if (!route.roles.includes(job.role) || !route.efforts.includes(job.thinking) ||
+      (job.models && !job.models.includes(route.model)) || (reason && reason !== 'parallel_limit')) return false;
+  if ((job.minTokens && !(route.maxTokens >= job.minTokens)) ||
+      (job.minContext && !(route.contextWindow >= job.minContext)) ||
+      (job.capability && !route.capabilities?.includes(job.capability))) return false;
+  // Only reserved automatic opinions can form checkpoint edges. Escalations
+  // are separate consultations on an explicitly identified unresolved issue.
+  if (!job.escalateFrom) return route.activation === 'auto';
+  return route.activation === 'escalation' && !parents.has(job.id) && !job.dependsOn.length && canEscalate(job, route);
+}
+
+// Pure proposal over a single trusted host snapshot. No discovery, approvals,
+// budget mutations or dispatch. Recompute after each wave; never retry an ID.
+export function planWorkflow(request, live, canEscalate = () => false) {
+  const { jobs, hints } = validateRequest(request, live);
+  const rows = new Map(), occupied = new Map(live.workers.map(w => [w.worker, w]));
+  const parents = new Set(jobs.flatMap(j => j.dependsOn));
+  const used = new Map();
+  const width = Math.min(request.maxParallel ?? Infinity, live.reviewAuthorization.maxParallel);
+  const free = Math.min(width, live.capacity.freeSlots);
+  const allowance = Math.min(request.allowance, live.capacity.remaining, live.requestBudget.remaining);
+  const describe = (j, state, details = {}) => rows.set(j.id, {
+    id: j.id, required: j.required, state,
+    ...(j.dependsOn.length && { dependsOn: [...j.dependsOn] }), ...details,
+  });
+  const block = (j, reason) => describe(j, j.required ? 'blocked' : 'skipped', { reason });
+  for (const job of jobs) {
+    const entry = occupied.get(job.id);
+    if (job.cancelled) block(job, 'cancelled');
+    else if (job.run) {
+      if (!verified(request, job, entry) || job.escalateFrom ||
+          !job.dependsOn.every(id => rows.get(id)?.state === 'verified') ||
+          (live.validCheckpoint && !live.validCheckpoint(job, rows))) block(job, 'invalid_checkpoint');
+      else {
+        requireWorker(!request.distinctModels || !used.has(entry.model), 'Repeated checkpoint model.');
+        used.set(entry.model, (used.get(entry.model) ?? 0) + 1);
+        describe(job, 'verified', { model: entry.model, thinking: entry.thinking, run: entry.run });
+      }
+    } else if (entry || live.unavailableIds?.includes(job.id)) block(job, 'reconcile_id');
+  }
+  const routes = candidateRoutes(request, live, used, hints);
+  const eligible = (job, route) => supports(job, route, parents, canEscalate);
+  const pending = [];
+  for (const job of jobs) {
+    if (rows.has(job.id)) continue;
+    if (job.dependsOn.some(id => ['blocked','skipped'].includes(rows.get(id)?.state))) block(job, 'prerequisite');
+    else if (job.role !== 'secondOpinion' && (job.dependsOn.length || parents.has(job.id))) block(job, 'not_checkpointable');
+    // A reusable worker can spend multiple attempts on summaries. Only a
+    // single direct proposal with a sufficiently narrow live cap is safe.
+    else if (job.role === 'worker' && (jobs.length !== 1 || live.requestBudget.remaining > request.allowance)) block(job, 'summary_budget');
+    else if (!routes.some(r => eligible(job, r))) block(job, 'no_eligible_route');
+    else pending.push(job);
+  }
+  const { maxCouncilRounds, councilRoundsUsed } = live.reviewAuthorization;
+  const rounds = maxCouncilRounds - councilRoundsUsed;
+  function solve(group) {
+    if (group.length > allowance) return null;
+    // The last round may still be open. Discovery and dispatch both recheck it.
+    if (group.filter(j => j.role === 'council').length > (rounds > 0 ? rounds * width : free)) return null;
+    return matchModels(group, routes, eligible, request);
+  }
+  const selected = pending.filter(j => j.required);
+  let match = solve(selected);
+  if (!match) for (const job of pending) block(job, 'required_group_does_not_fit');
+  else {
+    for (const job of pending.filter(j => !j.required)) {
+      if (job.dependsOn.some(id => rows.get(id)?.state === 'skipped')) { block(job, 'prerequisite'); continue; }
+      const trial = solve([...selected, job]);
+      if (!trial) block(job, 'optional_limit');
+      else { selected.push(job); match = trial; }
+    }
+    for (const [i, job] of selected.entries()) {
+      const r = match[i], ready = job.dependsOn.every(id => rows.get(id)?.state === 'verified');
+      const requires = ready ? job.dependsOn.map(id => {
+        const { run, model, thinking } = rows.get(id);
+        return { worker: id, operation: id, run, model, thinking };
+      }) : [];
+      describe(job, ready ? 'ready' : 'waiting', { role: job.role, model: r.model, thinking: job.thinking,
+        mode: job.role === 'secondOpinion' && !job.escalateFrom ? 'reserve' : 'direct',
+        ...(job.escalateFrom && { escalateFrom: job.escalateFrom }), ...(requires.length && { requires }) });
+    }
+  }
+  const assignments = jobs.map(j => rows.get(j.id));
+  const ready = assignments.filter(r => r.state === 'ready').sort((a,b) => Number(b.required)-Number(a.required));
+  // Starting even one Council seat can close a round. Defer that role if
+  // the free slots now plus all later waves cannot cover the required seats.
+  // Optional seats never delay a required one; unrelated roles can still run.
+  const requiredCouncil = ready.filter(r => r.required && r.role === 'council').length;
+  const deferCouncil = requiredCouncil > free + Math.max(0, rounds - 1) * width;
+  const wave = deferCouncil ? ready.filter(r => r.role !== 'council') : ready;
+  // Never mix a direct consultation with an all-reserved wave.
+  const next = wave.filter(r => r.mode === wave[0].mode && r.role === wave[0].role).slice(0, free).map(r => r.id);
+  const status = assignments.some(r => r.state === 'blocked') ? 'HOLD' : next.length ? 'READY'
+    : ready.length ? 'BUSY' : 'COMPLETE';
+  const { grant, inputId, task, revision, boundary } = request;
+  return { status, grant, inputId, task, revision, boundary, assignments, next };
+}

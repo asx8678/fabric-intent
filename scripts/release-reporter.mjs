@@ -2,7 +2,7 @@
 export const behaviorGroups = Object.freeze([
   'behavior-plain', 'behavior-quoted', 'behavior-transcript', 'behavior-join', 'behavior-partial',
   'behavior-width-1', 'behavior-width-2', 'behavior-width-3', 'behavior-width-4',
-  'behavior-ancestor', 'behavior-control', 'gdp-behavior',
+  'behavior-ancestor', 'behavior-control', 'gdp-behavior', 'benchmark', 'trial-lineage',
 ]);
 export const requiredGroups = Object.freeze([
   ...behaviorGroups,
@@ -18,8 +18,10 @@ export const requiredGroups = Object.freeze([
   'workflow-barrier', 'workflow-assignment', 'workflow-focus', 'workflow-ack', 'gdp-workflow-effects',
   'workflow-outage', 'workflow-direct', 'workflow-serialization', 'gdp-workflow-handoff',
   'workflow-names', 'workflow-ancestry', 'workflow-size-cache', 'gdp-workflow-lineage',
-  'workflow-late-recovery', 'workflow-receipt-views',
-  'workflow-pending-recovery', 'workflow-clip-withdrawal',
+  'workflow-late-name', 'workflow-late-recovery', 'workflow-receipt-views',
+  'workflow-pending-recovery', 'workflow-clip-withdrawal', 'withdrawal-escalation', 'delivery-scope', 'gdp-delivery-accounting',
+  'install-drift', 'planner-graph', 'planner-matching', 'planner-fabric', 'planner-host', 'gdp-planner',
+  'planner-rounds', 'planner-council', 'planner-delivery',
   'role-policy', 'gdp-roles', 'escalation-order', 'gdp-escalation', 'automatic-reviews', 'gdp-automatic-reviews', 'pi-sdk', 'pi-fabric', 'pi-profile', 'gdp-profile', 'gdp-scope', 'gdp-send', 'gdp-slot', 'gdp-recovery', 'gdp-reply', 'gdp-availability',
   'gdp-applicability', 'gdp-diagnostics', 'observation-identity', 'admission', 'migration', 'aliases',
   'baseline', 'baseline-links', 'gdp-baseline',

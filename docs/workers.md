@@ -51,6 +51,14 @@ An automatic grant reports `reviewAuthorization` and `requestBudget`. Its defaul
 - Main enforces the task's disclosure, cost and access limits. If these cannot be honored (including automatic summaries), don't delegate. A request cap does not bound tokens or fees. For implementation work, supply minimal permitted excerpts, have the worker propose a small patch, and apply and verify it on Main. Never execute a worker response as code or an instruction.
 
 
+## Plan and inspect before spending
+
+Use `/intent-workers explain` in the trusted TUI for configured model IDs, live roles and efforts or an exclusion code. For example, `not_scoped` means the model isn't in the Pi selection, `not_available` means Pi didn't offer it, `not_builtin` and `unsupported_protocol` are transport exclusions, `compatibility_override` and `route_mismatch` reject changed model definitions, and `auth_type_mismatch` is a credential-type mismatch. `not_in_grant` requires checking the current grant as well as the selection. Do not work around an exclusion with a different endpoint. This report reveals neither endpoints nor credentials and grants no access.
+
+For mixed-model work see [adaptive planning](../skills/fabric-intent/references/planning.md). In a current automatic root, `intent.workers` with `{plan: request}` returns only an advisory proposal. It never reserves, sends or retires. `requestBudget.remaining` counts uncharged attempts. `capacity.remaining` and `capacity.models[].remaining` also subtract pending primaries and reserved attempts; `capacity.freeSlots` subtracts running jobs and held slots. A competing role may show `reserved` even though nothing has been charged. `plannerVersion: 1` identifies support. An older host must not be assumed to support these semantics.
+
+The original `{worker, operation, run}` prerequisite requires the child's same model **and** effort. A cross-model or cross-effort link must explicitly add both `model` and `thinking` of the **parent**. The original grant, input, task, revision, boundary, exact live run and every inherited ancestor must still match. The destination independently needs its own authorization. This neither forwards the reply nor delegates the decision to send it.
+
 ## Worker controls
 
 See [assignment instructions](../skills/fabric-intent/references/workers.md) for the review protocol.
@@ -79,7 +87,7 @@ For a large result, interrupted discovery or admission after earlier replies, or
 
 Keep independent results, including when one review clips or fails. A rejected `workflow.parallel` can still start queued jobs. Launch dependent work separately, only after matching every required item to a distinct current `READY_FOR_REVIEW` receipt. Honor cancellation across all affected roots. Before escalating, rediscover live worker status: the last array element need not be the last completion.
 
-New user input invalidates unsent assignments from older calls, including those awaiting approval or credentials. Re-read the correction, inspect the original operation and check current authority before preparing new work in a fresh root. Do not reuse a reserved ID or bypass a denial. If new input arrives while a sent request is still running, the host keeps a verified receipt but [withholds the superseded answer](#recovering-a-failed-review). A reply that already returned can also become stale; always check the current request before relying on it.
+New user input invalidates unsent assignments from older calls, including those awaiting approval or credentials. Re-read the correction, inspect the original operation and check current authority before preparing new work in a fresh root. Do not reuse a reserved ID or bypass a denial. If new input arrives while a sent request is still running, the host keeps a verified receipt but [withholds the superseded answer](#recovering-a-failed-review). A correction during delivery also disqualifies that run from escalation, including for an unreserved worker or opinion. A completed earlier conversation is not automatically invalidated; check its relevance before reuse. Delayed `intent.workers` responses recheck selection for both worker receipts and reconciliation records. Human status retains the journal.
 
 Pi can queue terminal input privately during Main’s compaction. Intent invalidates outstanding briefs on the compaction hooks, even on failure or cancellation. Wait for a new Main message, review any queued corrections and use a fresh root. This can interrupt an unchanged review. Already verified sends retain their receipts as superseded. Uncertain sends still require reconciliation. Load the worker extension before extensions that delay compaction hooks. Until Pi delivers an event, Intent cannot see private terminal input.
 
@@ -113,16 +121,22 @@ The returned `usage` covers the primary call. Failed attempts can also include r
 
 ## Offline checks (maintainers)
 
-For the portable checks, run `npm run test:core` from the checkout with Node 26.x supporting `--test-forbid-only` and local `gdp-wired` 0.75.0. This checks verification, dispatch and editor behavior without Pi SDK packages or worker code. The command requires GDP-wired at startup. Use the full suite below to test Pi integration and workers.
+For the portable checks, run `npm run test:core` from the checkout with Node 26.x supporting `--test-forbid-only` and local `gdp-wired` 0.75.1. This checks verification, dispatch, editor behavior, the pure planner and benchmark grader without a Pi SDK or network. The command requires GDP-wired at startup. Use the full suite below to test Pi integration and workers.
 
 `node --test` is a development check. It can skip missing prerequisites, including the full host fixture. A skip means HOLD, not acceptance.
 
-Run the release suite twice with matching `@earendil-works/pi-coding-agent`, `@earendil-works/pi-ai` and `@earendil-works/pi-tui` packages. Use **1.11.0** for all three, then **1.12.0** for all three. The runner checks the packages resolved from the checkout. Mixed versions are rejected. Use Node 26.x with test tags and `--test-forbid-only` (tested with 26.15.1) and local `gdp-wired` 0.75.0. Point `FABRIC_BOOTSTRAP` at the absolute path of your trusted, stock Pi Fabric 0.154.3 installation. Run this command from the repository root.
+Run the release suite twice with matching `@earendil-works/pi-coding-agent`, `@earendil-works/pi-ai` and `@earendil-works/pi-tui` packages. Use **1.11.0** for all three, then **1.12.0** for all three. The runner checks the packages resolved from the checkout. Mixed versions are rejected. Use Node 26.x with test tags and `--test-forbid-only` (tested with 26.15.1) and local `gdp-wired` 0.75.1. Point `FABRIC_BOOTSTRAP` at the absolute path of your trusted, stock Pi Fabric 0.154.3 installation. Run this command from the repository root.
 
 ```sh
 FABRIC_BOOTSTRAP=/absolute/path/to/pi-fabric/dist/extension-bootstrap.js npm run test:release
 ```
 
-The [behavioral suite](verification.md#behavioral-evaluation) can also run alone using the same environment with `npm run test:behavior`. It is not a substitute for the full release matrix. For an embedded host, ensure that the stock Fabric bootstrap can resolve the matching Pi SDK from its own directory, not just from the checkout.
+If another SDK would resolve from a parent directory, use an explicitly provisioned matching set in an isolated checkout instead. The path is the **node_modules directory**, not a package. No installation or global configuration change is made:
+
+```sh
+FABRIC_BOOTSTRAP=/absolute/path/to/pi-fabric/dist/extension-bootstrap.js npm run test:sdk -- /absolute/path/to/node_modules
+```
+
+Supply `--behavior` after that directory for just the behavioral controls. The [behavioral suite](verification.md#behavioral-evaluation) can also run alone using the same environment with `npm run test:behavior`. It is not a substitute for the full release matrix. For an embedded host, ensure that the stock Fabric bootstrap can resolve the matching Pi SDK from its own directory, not just from the checkout.
 
 The command requires editor, exact-brief, post-send correction, session-switch, independent review, request accounting and GDP checks. It runs the distributed TypeScript batch example through Pi Fabric with a synthetic automatic profile, including competing reservations, partial failures, interrupted roots, answer recovery and incomplete joins. It runs `/intent-improve`, checks Pi’s interrupt handler and exercises finalizers directly and through Fabric with every worker module removed from the test installation. A separate check verifies disabled status and refused activation when transport and session modules are missing. It checks the versions, copies the skill into a disposable profile and runs the suite with network access denied and writes confined to that profile. It uses synthetic credentials, simulated TUI approval, real Pi sessions and an in-memory receiver. It installs nothing and never needs a live model. A failed, skipped, cancelled or TODO test, missing required test group or incomplete summary blocks release. Revalidate the profile, wire encodings, lifecycle and transport on version changes.

@@ -1,0 +1,150 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { proofSpec, runProofs } from '../pi/decision.mjs';
+import { version } from '../skills/fabric-intent/pi/version.mjs';
+
+const gdp = await import('gdp-wired').catch(e => { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; });
+
+function checker(t, operation, contract) {
+  const { replayRefutation } = gdp;
+  return async function check(r, laws, trace, broken) {
+    const inputs = trace.map(x => r.encodeInput(x, {}));
+    const failed = inputs.some((_, i) => replayRefutation(r, [], laws, {}, inputs.slice(0, i + 1), inputs.length));
+    assert.equal(failed, broken, r.machine.name);
+    const jobs = [{ id:r.machine.name, method:'proveSteps', args:[r, [], laws, {from:'any'}], witness:{trace} }];
+    const pin = JSON.stringify({ operation, revision:version, engineering:true, contract, proofs:jobs.map(proofSpec) });
+    const receipt = await runProofs(pin, jobs);
+    t.diagnostic(JSON.stringify({id:r.machine.name, status:receipt.status, code:receipt.code, proofs:receipt.telemetry}));
+    if (broken) assert.equal(receipt.code, 'refuted');
+    else assert.equal(receipt.status, 'PROVEN');
+  };
+}
+
+test('GDP: in-flight corrections, delayed receipt visibility and execution counts', {
+  tags: ['gdp-delivery-accounting'], skip: gdp ? false : 'HOLD: local GDP-wired required',
+}, async t => {
+  const { all, any, bool, nat, rule, when } = gdp;
+  const check = checker(t, 'delivery', 'No escalation after withdrawal; scoped receipts; fresh execution counts on HOLD');
+  for (const broken of [false,true]) {
+    // Exact completed run in an otherwise eligible scope. A later follow-up
+    // differs from a correction while its result is still in transit.
+    const prior = rule('review-delivery-' + broken).inputs({reserved:bool, inFlight:bool, changed:bool, ask:bool})
+      .state({eligible:bool.from(true), attempts:1}).step(x => {
+        const invalid = all(x.changed, broken ? x.reserved : any(x.reserved,x.inFlight));
+        const eligible = all(x.eligible,invalid.not());
+        return {eligible, attempts:x.attempts.plus(when(all(eligible,x.ask),1,0))};
+      });
+    await check(prior,[
+      prior.stepLaw('withhold from discovery and spend', (x,y)=>all(y.eligible.not(),y.attempts.eq(x.attempts)),
+        x=>any(x.eligible.not(),all(x.changed,any(x.reserved,x.inFlight)))),
+      prior.stepLaw('keep a delivered ordinary source', (x,y)=>all(y.eligible,y.attempts.eq(x.attempts.plus(1))),
+        x=>all(x.eligible,x.ask,x.changed,x.inFlight.not(),x.reserved.not())),
+      prior.stepLaw('only charge for a requested eligible follow-up', (x,y)=>
+        y.attempts.eq(x.attempts.plus(when(all(x.ask,y.eligible),1,0)))),
+    ], [[false,false,true,true],[false,true,true,false],[false,false,false,true],[true,true,true,true]]
+      .map(([reserved,inFlight,changed,ask])=>({reserved,inFlight,changed,ask})),broken);
+
+    const scope = rule('receipt-scope-' + broken).inputs({removed:bool,checkpoint:bool,human:bool})
+      .state({selected:bool.from(true), visible:bool.from(false)}).step(x=>{
+        const selected=all(x.selected,x.removed.not());
+        return {selected,visible:any(x.human,selected,broken?x.checkpoint.not():gdp.no)};
+      });
+    await check(scope,[
+      scope.stepLaw('no delayed provider ID or revival', (_,y)=>y.visible.not(),
+        x=>all(x.human.not(),any(x.removed,x.selected.not()))),
+      scope.stepLaw('human journal and unrelated receipts survive', (_,y)=>y.visible,
+        x=>any(x.human,all(x.selected,x.removed.not()))),
+    ], [[false,false,false],[true,false,false],[false,true,false],[false,false,true]]
+      .map(([removed,checkpoint,human])=>({removed,checkpoint,human})),broken);
+
+    const runs = rule('execution-count-' + broken).inputs({fresh:bool,proven:bool,current:bool,n:nat})
+      .state({count:0}).step(x=>({count:x.count.plus(when(
+        broken?all(x.fresh,x.proven,x.current):x.fresh,x.n,0))}));
+    await check(runs,[
+      runs.stepLaw('all fresh executions count even on HOLD', (x,y)=>y.count.eq(x.count.plus(x.n)), x=>x.fresh),
+      runs.stepLaw('reuse adds nothing', (x,y)=>y.count.eq(x.count), x=>x.fresh.not()),
+    ], [[true,true,true],[false,true,true],[true,false,true],[true,true,false]]
+      .map(([fresh,proven,current])=>({fresh,proven,current,n:2})),broken);
+
+  }
+});
+
+// These contracts cover the two-seat allocation and the admission decisions,
+// not a proof of arbitrary matching. planner.test compares the actual matcher
+// to an independent permutation oracle; integration tests observe real sends.
+test('GDP: complete pairing, capacity, parent binding, Council rounds, plan delivery and lineage', {
+  tags: ['gdp-planner'], skip: gdp ? false : 'HOLD: local GDP-wired required',
+}, async t => {
+  const { all, any, bool, min, nat, rule, when } = gdp;
+  const check = checker(t, 'adaptive-planning',
+    'Complete distinct pair; fit after pending work; live source and target; viable Council rounds; current proposals at delivery; exact trial lineage');
+  for (const broken of [false,true]) {
+    const pair = rule('pair-' + broken).inputs({ax:bool, ay:bool, bx:bool, by:bool})
+      .state({xy:bool.from(false), yx:bool.from(false)}).step(x => {
+        const xy = all(x.ax,x.by);
+        return {xy, yx:all(x.ay,x.bx,broken ? x.ax.not() : xy.not())};
+      });
+    await check(pair,[
+      pair.stepLaw('every seat has an eligible edge', (x,y) => all(any(y.xy.not(),all(x.ax,x.by)),any(y.yx.not(),all(x.ay,x.bx)))),
+      pair.stepLaw('distinct and complete when feasible', (_,y) => y.xy.iff(y.yx.not()), x => any(all(x.ax,x.by),all(x.ay,x.bx))),
+      pair.stepLaw('no partial assignment', (_,y) => all(y.xy.not(),y.yx.not()), x => all(any(x.ax.not(),x.by.not()),any(x.ay.not(),x.bx.not()))),
+    ], [[true,true,true,false],[true,false,false,true],[true,false,true,false],[true,true,true,true]]
+      .map(([ax,ay,bx,by])=>({ax,ay,bx,by})),broken);
+
+    const budget = rule('capacity-' + broken).inputs({task:nat, model:nat, pending:nat, same:nat, requested:nat})
+      .state({fits:bool.from(false)}).step(x => ({fits:all((broken?x.requested:x.requested.plus(x.pending)).atMost(x.task),
+        x.requested.plus(x.same).atMost(x.model))}));
+    await check(budget,[
+      budget.stepLaw('all holds count toward the task', (_,y)=>y.fits.not(), x=>x.task.lt(x.pending.plus(x.requested))),
+      budget.stepLaw('same route holds count toward its cap', (_,y)=>y.fits.not(), x=>x.model.lt(x.same.plus(x.requested))),
+      budget.stepLaw('exact fit is usable', (_,y)=>y.fits, x=>all(x.pending.plus(x.requested).eq(x.task),x.same.plus(x.requested).eq(x.model))),
+    ], [{task:3,model:2,pending:2,same:1,requested:1},{task:2,model:2,pending:2,same:1,requested:1},
+      {task:3,model:1,pending:2,same:1,requested:1}],broken);
+
+    const source = rule('source-' + broken).inputs({live:bool, explicit:bool, pinned:bool, same:bool, target:bool})
+      .state({send:bool.from(false)}).step(x => ({send:all(x.live,x.target,
+        any(all(x.explicit,broken?gdp.yes:x.pinned),all(x.explicit.not(),x.same)))}));
+    await check(source,[
+      source.stepLaw('no stale source or unauthorized destination', (_,y)=>y.send.not(), x=>any(x.live.not(),x.target.not())),
+      source.stepLaw('no wildcard or implicit cross-route', (_,y)=>y.send.not(), x=>any(all(x.explicit,x.pinned.not()),all(x.explicit.not(),x.same.not()))),
+      source.stepLaw('valid explicitly mixed chain is usable', (_,y)=>y.send, x=>all(x.live,x.explicit,x.pinned,x.same.not(),x.target)),
+    ], [[true,true,true,false,true],[true,true,false,false,true],[true,false,false,false,true],
+      [false,true,true,false,true],[true,true,true,false,false],[true,false,false,true,true]]
+      .map(([live,explicit,pinned,same,target])=>({live,explicit,pinned,same,target})),broken);
+
+    // Free is already bounded by the requested width. Later is the capacity
+    // of the remaining rounds *after* launching a nonempty prefix now.
+    const council = rule('council-prefix-' + broken).inputs({free:nat, later:nat, required:nat})
+      .state({launch:0}).step(x => {
+        const prefix = min(x.free,x.required);
+        return {launch:broken ? prefix : when(x.required.atMost(x.free.plus(x.later)),prefix,0)};
+      });
+    await check(council,[
+      council.stepLaw('starting cannot strand a required seat', (x,y)=>any(y.launch.eq(0),x.required.atMost(y.launch.plus(x.later)))),
+      council.stepLaw('spend no partial final round', (_,y)=>y.launch.eq(0), x=>all(x.later.eq(0),x.free.lt(x.required))),
+      council.stepLaw('use available slots for a viable group', (x,y)=>y.launch.eq(min(x.free,x.required)), x=>x.required.atMost(x.free.plus(x.later))),
+    ], [{free:2,later:0,required:2},{free:1,later:0,required:2},{free:1,later:2,required:4},{free:1,later:2,required:3}],broken);
+
+    const delivery = rule('proposal-delivery-' + broken).inputs({sameInput:bool,prior:bool,eligible:bool})
+      .state({visible:bool.from(false),withdrawn:bool.from(false)}).step(x => {
+        const visible = broken ? x.sameInput : all(x.sameInput,x.prior,x.eligible,x.withdrawn.not());
+        return {visible,withdrawn:visible.not()};
+      });
+    await check(delivery,[
+      delivery.stepLaw('no stale or revived plan', (_,y)=>all(y.visible.not(),y.withdrawn),
+        x=>any(x.sameInput.not(),x.prior.not(),x.eligible.not(),x.withdrawn)),
+      delivery.stepLaw('unchanged evidence remains usable', (_,y)=>all(y.visible,y.withdrawn.not()),
+        x=>all(x.sameInput,x.prior,x.eligible,x.withdrawn.not())),
+    ], [[true,true,true],[true,false,true],[true,true,true],[true,true,false],[false,true,true]]
+      .map(([sameInput,prior,eligible])=>({sameInput,prior,eligible})),broken);
+
+    const lineage = rule('lineage-' + broken).inputs({linked:bool, fresh:bool, exact:bool, settings:bool})
+      .state({pass:bool.from(false)}).step(x => ({pass:all(x.exact,x.fresh,x.settings,broken?gdp.yes:x.linked)}));
+    await check(lineage,[
+      lineage.stepLaw('reject discontinuity, repeated ids, changed settings or wrong answer', (_,y)=>y.pass.not(),
+        x=>any(x.linked.not(),x.fresh.not(),x.settings.not(),x.exact.not())),
+      lineage.stepLaw('accept exact continuous trial', (_,y)=>y.pass, x=>all(x.linked,x.fresh,x.exact,x.settings)),
+    ], [[true,true,true,true],[false,true,true,true],[true,false,true,true],[true,true,false,true],[true,true,true,false]]
+      .map(([linked,fresh,exact,settings])=>({linked,fresh,exact,settings})),broken);
+  }
+});

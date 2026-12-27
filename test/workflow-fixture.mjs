@@ -7,9 +7,9 @@ import { sdk, deep, neon, manualProfile, root, response } from './worker-fixture
 // Run the actual shipped TypeScript block through the stock guest, not a JS reimplementation.
 export function workflowCase(tag, name, check, {
   limit = 6, width = 2, modelLimit = limit, expectedPeak = width,
-  answer = () => 'checked', reply, twoRoutes = false, askAssignments = false,
+  answer = () => 'checked', reply, twoRoutes = false, askAssignments = false, escalation = false,
 } = {}) {
-  test(name, { tags: [tag], timeout: 30000, skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: isolated Pi + Fabric needed' }, async t => {
+  test(name, { tags: [tag].flat(), timeout: 30000, skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: isolated Pi + Fabric needed' }, async t => {
     const home = process.env.HOME, agentDir = process.env.PI_CODING_AGENT_DIR;
     assert(process.permission && !process.permission.has('net'));
     assert(home.includes('intent-host-') && agentDir === `${home}/agent`);
@@ -22,8 +22,9 @@ export function workflowCase(tag, name, check, {
     const policy = manualProfile();
     policy.reviewAuthorization = { maxParallel: width, maxRequestsPerTask: limit, maxCouncilRounds: 1 };
     Object.assign(policy.models[0], { roles: ['secondOpinion'], maxRequests: modelLimit, thinking: 'high' });
-    if (askAssignments) policy.models[0].roles.push('worker');
-    if (twoRoutes) policy.models[1].roles.push('secondOpinion');
+    if (askAssignments || escalation) policy.models[0].roles.push('worker');
+    if (escalation) Object.assign(policy.models[1], { roles: ['main', 'council'], activation: 'escalation' });
+    else if (twoRoutes) policy.models[1].roles.push('secondOpinion');
     const file = resolve(agentDir, 'model-roles.json');
     writeFileSync(file, JSON.stringify({ version: 1, revision: policy.revision, active: policy.profile,
       profiles: [{ name: policy.profile, models: policy.models, reviewAuthorization: policy.reviewAuthorization }] }), { flag: 'wx' });

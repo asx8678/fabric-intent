@@ -899,17 +899,73 @@ test('receipt visibility follows approved model choices even without a command m
   assert.deepEqual((await f.status()).reconciliation, original);
 });
 
+for (const automatic of [false, true]) test(`delayed receipt visibility follows selection: automatic=${automatic}`, {
+  tags: ['delivery-scope'], skip: sdk ? false : 'HOLD: local Pi SDK required',
+}, async t => {
+  const policy = manualProfile();
+  if (automatic) {
+    policy.reviewAuthorization = { maxParallel: 2, maxRequestsPerTask: 10, maxCouncilRounds: 1 };
+    policy.models[0].roles.push('secondOpinion');
+  }
+  const f = await fixture(t, { readPolicy: () => policy });
+  if (automatic) await f.host.start({}, f.ctx);
+  else await f.control('enable job');
+  const { grant } = await f.status();
+  const scope = { grant, task: 'job', revision: 'r1', boundary: 'fixture', model: deep, thinking: 'high' };
+  const kinds = automatic ? ['worker', 'opinion', 'reserved'] : ['worker'];
+  for (const kind of kinds) for (const failed of [false, true]) {
+    const worker = kind + (failed ? '-failed' : '-ok');
+    f.state.respond = () => {
+      const res = failed ? new Response('busy', {status:429}) : response(f.sent.at(-1).body, 'READY_FOR_REVIEW: private-answer');
+      res.headers.set('x-request-id', 'provider-' + worker);
+      return res;
+    };
+    const c = f.call(), p = f.host.provider;
+    const run = (name, args) => p.invoke(name, p.prepareArguments(name, args, c), c);
+    try {
+      if (kind === 'reserved') await run('reserve', { ...scope, operations: [worker] });
+      const result = run('assign', { ...scope, worker, operation: worker, prompt: 'check',
+        ...(kind !== 'worker' && { role: 'secondOpinion', question: 'Any issue?' }) });
+      if (failed) await assert.rejects(result, /rate_limit/);
+      else assert.equal((await result).status, 'READY_FOR_REVIEW');
+    } finally { await p.invocationEnded(c.parentToolCallId); }
+  }
+  f.state.respond = () => {
+    const res = response(f.sent.at(-1).body, 'READY_FOR_REVIEW: unrelated');
+    res.headers.set('x-request-id', 'unrelated-id');
+    return res;
+  };
+  const other = await f.ask({ worker: 'other', model: neon, thinking: 'xhigh' });
+  const held = await f.status(), original = JSON.parse(JSON.stringify(held));
+  assert.equal(original.reconciliation.length, kinds.length);
+  assert.equal(JSON.stringify(original).match(/provider-/g).length, kinds.length * 2);
+  const [removed, keep] = f.ctx.scopedModels;
+  f.ctx.scopedModels = [keep]; // no model event and no intervening discovery
+  for (const view of [JSON.parse(JSON.stringify(held)), { ...held }, await f.status()]) {
+    assert.deepEqual(view.reconciliation, []);
+    assert.doesNotMatch(JSON.stringify(view), /provider-|private-answer/);
+    assert.equal(view.workers.find(w => w.run === other.run).requests[0].requestId, 'unrelated-id');
+    assert.equal(view.workers.find(w => w.worker === 'worker-ok').run, original.workers[0].run);
+  }
+  f.ctx.scopedModels = [removed, keep];
+  assert.doesNotMatch(JSON.stringify(held), /provider-/);
+  await f.control('status');
+  assert.deepEqual(JSON.parse(f.notices.at(-1)).reconciliation, original.reconciliation);
+  assert.equal(f.sent.length, kinds.length * 2 + 1);
+});
+
 integration('retirement and reapproval do not grant access to another task’s receipts', async t => {
   const f = await fixture(t); await f.control('enable job');
   f.state.respond = async () => { throw Error('lost response'); };
   await assert.rejects(f.ask({ operation: 'lost-followup' }), /reconcile/);
-  const state = await f.status();
+  const state = await f.status(), original = state.reconciliation;
   await f.invoke('retire', { grant: state.grant, worker: 'alpha', replyTo: state.workers[0].run });
-  assert.deepEqual((await f.status()).reconciliation, state.reconciliation);
+  assert.deepEqual((await f.status()).reconciliation, original);
   await f.control('refresh other');
+  assert.deepEqual(state.reconciliation, []);
   assert.deepEqual((await f.status()).reconciliation, []);
   await f.control('status');
-  assert.deepEqual(JSON.parse(f.notices.at(-1)).reconciliation, state.reconciliation);
+  assert.deepEqual(JSON.parse(f.notices.at(-1)).reconciliation, original);
   assert.equal(f.sent.length, 1);
 });
 

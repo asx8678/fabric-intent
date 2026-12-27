@@ -2,6 +2,18 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.6.1] - 2026-12-27
+
+- Prevent withdrawn reviews from justifying escalation. Recheck provider receipt visibility at delivery and clarify one-shot recovery.
+- Let trusted Pi hosts account for fresh GDP executions even when verification is refuted or the target changes.
+
+## [6.6.0] - 2026-12-27
+
+- Add opt-in read-only planning to `intent.workers`, capacity-aware model matching, bounded mixed-model waves, exact cross-model prerequisites and replanning after verified results.
+- Wait for enough Council slots to finish the required seats within the remaining rounds. Withdraw delayed proposals when evidence or eligibility changes.
+- Separate uncommitted capacity from actual attempt counts. Explain model exclusions with `/intent-workers explain`. Ranking preferences cannot add permissions.
+- Validate full Pi evaluation lineage and add a matched three-arm behavioral benchmark. Check installed bytes, pin GDP-wired 0.75.1 and test against explicitly supplied SDKs without changing the host.
+
 ## [6.5.7] - 2026-12-27
 
 - Keep assignment, recovery and JSON receipts consistent when another review finishes during delivery. Recovery size estimates now use the same receipt format.

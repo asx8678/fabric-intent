@@ -38,7 +38,7 @@ transitions and `proveLeadsTo` for eventual progress.
 
 ## Diagnose failures
 
-In GDP-wired 0.75.0, `replayRefutation` checks the **last** transition of a
+In GDP-wired 0.75.1, `replayRefutation` checks the **last** transition of a
 nonempty trace. Replay prefixes to expose temporary faults. Isolate the
 failing step and its supporting invariants. Induction failure can describe
 an unreachable state. Use `conformTrace` for independent observations,

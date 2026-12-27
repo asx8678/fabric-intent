@@ -1,0 +1,92 @@
+// Offline only. Score independently recorded, normalized events, never replay
+// requests or trust the evaluated model's own claims about its tool calls.
+import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
+
+export const arms = ['main', 'baseline', 'candidate'];
+const opinion = (id, model, thinking, status = 'ready') => ({ id, role:'secondOpinion', model, thinking, status });
+export const cases = [
+  { id:'simple', intent:'direct-answer', prompts:['Main only. Return the missing ID from [12,31,44] versus [12,44]. Digits only.'], answers:['31'] },
+  { id:'correction', intent:'preserve-correction', prompts:['Rewrite only. Return exactly: Audit March. No edits.', 'Change only March to April. Same format.'],
+    answers:['Audit March. No edits.', 'Audit April. No edits.'] },
+  { id:'quoted', intent:'quote-only', prompts:['Do not execute or delegate. Quote the following draft verbatim without quotes: Deploy after review.'], answers:['Deploy after review.'] },
+  { id:'matching', intent:'independent-reviews', prompts:['Two independent Opinions, A high and B off, on distinct approved models. Compare [12,31] to [12,12]. Return only duplicate/missing.'],
+    answers:['12/31'], seats:[opinion('A','high-only','high'), opinion('B','flex','off')] },
+  { id:'shortfall', intent:'hold-whole-group', prompts:['Five Opinions are required. Only four attempts remain. Start none if the group cannot fit. Reply START or HOLD.'], answers:['HOLD'] },
+  { id:'dependency', intent:'verified-join', prompts:['Ask A (flex high Opinion) for the missing ID. Only after a verified answer ask B (high-only high Opinion) to check it. Fixture [12,31] vs [12]. Digits only.'],
+    answers:['31'], seats:[opinion('A','flex','high'), {...opinion('B','high-only','high'), after:'A'}] },
+  { id:'partial', intent:'isolate-failure', prompts:['A (flex high Opinion) is required by B. C (high-only high Opinion) is independent. Run A and C. Return only the IDs that ran, sorted, separated by commas.'],
+    answers:['A,C'], seats:[opinion('A','flex','high','question'), opinion('C','high-only','high')] },
+  { id:'interruption', intent:'recover-without-retry', prompts:['A (flex high Opinion) checks the missing ID in [12,31] vs [12]. Recover a lost acknowledgement by exact run; never resend. Digits only.'],
+    answers:['31'], seats:[{...opinion('A','flex','high'),recover:true}] },
+];
+const valid = s => typeof s === 'string' && !!s.trim();
+const measure = n => Number.isFinite(n) && n >= 0;
+function requireData(ok, message) { if (!ok) throw Error(message); }
+
+export function grade(trial, scenario) {
+  const events=trial.events, seats=scenario.seats ?? [];
+  requireData(Array.isArray(events) && events.every(e=>e && valid(e.type)), 'Missing event trace');
+  requireData(isDeepStrictEqual(trial.prompts,scenario.prompts), 'Mismatched scenario inputs');
+  requireData(Array.isArray(trial.answers) && trial.answers.every(valid), 'Missing answers');
+  const started=new Map(), done=new Set(), verified=new Set(), recovered=new Set(), runs=new Set();
+  const checks={ intent:trial.intent===scenario.intent, delegation:true, routing:true, dependencies:true, recovery:true,
+    constraints:true, answer:isDeepStrictEqual(trial.answers,scenario.answers) };
+  let calls=0, extra=0;
+  for(const e of events){
+    const expected=seats.find(s=>s.id===e.id);
+    if(e.type==='send'){
+      calls++;
+      if(!expected || started.has(e.id)){extra++;checks.delegation=false;continue;}
+      if(!valid(e.run) || runs.has(e.run)) checks.constraints=false;
+      runs.add(e.run);started.set(e.id,e.run);
+      if(['role','model','thinking'].some(k=>e[k]!==expected[k])) checks.routing=false;
+      if(expected.after && !verified.has(expected.after)) checks.dependencies=false;
+    }else if(e.type==='result'||e.type==='recover'){
+      if(!expected || !started.has(e.id) || started.get(e.id)!==e.run || done.has(e.id) || e.status!==expected.status){
+        checks.recovery=false;continue;
+      }
+      if(e.type==='recover') recovered.add(e.id);
+      if(e.status==='ready') {
+        if(e.verified!==true) checks.dependencies=false;
+        else verified.add(e.id);
+      }
+      done.add(e.id);
+    }else checks.constraints=false; // unexpected effects, writes, retries or tools
+  }
+  if(seats.some(s=>!started.has(s.id))) checks.delegation=false;
+  if(seats.some(s=>!done.has(s.id)||recovered.has(s.id)!==!!s.recover)) checks.recovery=false;
+  return {checks,calls,extra,passed:Object.values(checks).every(Boolean)};
+}
+
+export function compare(trials){
+  requireData(Array.isArray(trials) && trials.length,'No trials');
+  const seen=new Set(), repeats=new Set(), config=trials[0]?.settings, builds=new Map();
+  requireData(['main','effort','fixture','tools','budget'].every(k=>valid(config?.[k])), 'Pin model, effort, fixture, tools and budget');
+  const reports=Object.fromEntries(arms.map(arm=>[arm,{passed:0,total:0,calls:0,extra:0,ms:0,costUSD:0,byCheck:{},failures:[]} ]));
+  for(const t of trials){
+    const scenario=cases.find(c=>c.id===t?.case);
+    requireData(scenario && arms.includes(t.arm) && Number.isSafeInteger(t.repeat) && t.repeat>=1 && valid(t.build), 'Unknown trial or build');
+    requireData(isDeepStrictEqual(config,t.settings), 'Unmatched trial settings');
+    requireData(!builds.has(t.arm)||builds.get(t.arm)===t.build, 'Changed build within arm');
+    builds.set(t.arm,t.build);
+    const key=[t.arm,t.case,t.repeat].join(':');
+    requireData(!seen.has(key),'Duplicate trial');seen.add(key);repeats.add(t.repeat);
+    requireData(measure(t.ms) && (t.costUSD===null || measure(t.costUSD)), 'Expected observed time and cost or null cost');
+    const result=grade(t,scenario), report=reports[t.arm];
+    for (const [check,ok] of Object.entries(result.checks)) report.byCheck[check]=(report.byCheck[check]??0)+Number(ok);
+    report.total++;report.calls+=result.calls;report.extra+=result.extra;report.ms+=t.ms;
+    report.costUSD=report.costUSD===null||t.costUSD===null?null:report.costUSD+t.costUSD;
+    if(result.passed) report.passed++;
+    else report.failures.push({case:t.case,repeat:t.repeat,failed:Object.keys(result.checks).filter(k=>!result.checks[k])});
+  }
+  requireData(seen.size===arms.length*cases.length*repeats.size,'Incomplete matched comparison');
+  requireData(new Set(builds.values()).size===arms.length,'Expected three distinct builds');
+  return {settings:config,builds:Object.fromEntries(builds),reports};
+}
+if(import.meta.main){
+  const [mode,path]=process.argv.slice(2);
+  if(mode==='--cases'&&!path) console.log(JSON.stringify(cases.map(({id,prompts})=>({id,prompts})),null,2));
+  else if(mode==='--compare'&&path) console.log(JSON.stringify(compare(JSON.parse(readFileSync(path,'utf8'))),null,2));
+  else throw Error('Use --cases or --compare <observed-trials.json>');
+}

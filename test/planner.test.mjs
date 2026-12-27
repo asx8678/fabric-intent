@@ -1,0 +1,182 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { matchModels } from '../skills/fabric-intent/pi/model-matching.mjs';
+import { planCapacity } from '../skills/fabric-intent/pi/worker-batches.mjs';
+import { requestBudget } from '../skills/fabric-intent/pi/worker-policy.mjs';
+import { planWorkflow } from '../skills/fabric-intent/pi/workflow-planner.mjs';
+
+const scope = { grant:'g', inputId:'i', task:'t', revision:'r', boundary:'b' };
+const make = (id, extra = {}) => ({ id, thinking:'high', ...extra });
+const route = (model, efforts = ['high']) => ({ model:'demo/'+model, activation:'auto', roles:['secondOpinion'], efforts,
+  maxTokens:256, contextWindow:8192, remaining:null, tier:'standard' });
+const routes = [route('a',['off','high']), route('b'), route('c'), route('d')];
+const live = { ...scope, enabled:true, roleProfile:'mock', routes, workers:[], requestBudget:{ remaining:10 },
+  reviewAuthorization:{ maxParallel:4, maxCouncilRounds:2, councilRoundsUsed:0 },
+  capacity:{ freeSlots:2, remaining:10, models:routes.map(r=>({model:r.model,remaining:10})) } };
+const plan = (jobs, args={}, snapshot={}, escalation) => planWorkflow({ ...scope, jobs, allowance:10, ...args }, { ...live, ...snapshot }, escalation);
+
+test('complete assignment against all ordered distinct 2–4 seat combinations, independent permutation oracle', {tags:['planner-matching']}, () => {
+  const numbers=[0,1,2,3];
+  const permutations = xs => xs.length ? xs.flatMap(n=>permutations(xs.filter(i=>i!==n)).map(ys=>[n,...ys])) : [[]];
+  const orders=permutations(numbers);
+  function cases(choices) {
+    let total=0, possible=0;
+    function visit(masks) {
+      if (masks.length>=2) {
+        const fits=order=>masks.every((m,i)=>m & (1<<order[i]));
+        const expected=orders.some(fits);
+        const chosen=matchModels(masks,routes,(m,r)=>m & (1<<routes.indexOf(r)),{distinctModels:true});
+        assert.equal(!!chosen, expected);
+        if (chosen) {
+          assert.equal(chosen.length,masks.length);
+          assert.equal(new Set(chosen).size,masks.length);
+          assert(fits(chosen.map(r=>routes.indexOf(r))));
+          possible++;
+        }
+        total++;
+      }
+      if (masks.length < 4) for (const c of choices) visit([...masks,c]);
+    }
+    visit([]);
+    return [total,possible];
+  }
+  assert.deepEqual(cases([1,8,15,12,15,12,3]),[2793,1800]);
+  assert.deepEqual(cases(Array.from({length:15},(_,i)=>i+1)),[54225,41169]);
+});
+
+test('graph, cancellation, optional limits, changing concurrency and checkpoint validation', {tags:['planner-graph']},()=>{
+  const first=make('a',{required:false}), child=make('b',{dependsOn:['a'],thinking:'off'}), extra=make('c',{required:false});
+  const jobs=[child,first,extra];
+  const p=plan(jobs,{distinctModels:true,allowance:2});
+  assert.deepEqual(p.next,['a']);
+  assert.deepEqual(p.assignments.map(row=>[row.id,row.model,row.state]),[['a','demo/b','ready'],['b','demo/a','waiting'],['c',undefined,'skipped']]);
+  assert.equal(first.required,false);
+  assert.equal(plan(jobs,{allowance:1}).status,'HOLD');
+  assert.deepEqual(plan(jobs,{allowance:1}).next,[]);
+  assert.throws(()=>plan(jobs,{inputId:'old'}));
+  assert.throws(()=>plan([make('a',{dependsOn:['b']}),child]));
+  assert.throws(()=>plan([make('a',{dependsOn:['absent']})]));
+  assert.throws(()=>plan([first,first]));
+  const row={...scope,worker:'a',operation:'a',role:'secondOpinion',run:'run',status:'READY_FOR_REVIEW',model:'demo/b',thinking:'high'};
+  const revised=[{...first,run:row.run},child,make('independent')];
+  const ok=plan(revised,{}, {workers:[row]});
+  assert.deepEqual(ok.next,['b','independent']);
+  assert.equal(ok.assignments[1].requires[0].model,'demo/b');
+  assert.deepEqual(plan(revised,{maxParallel:1},{workers:[row]}).next,['b']);
+  for (const patch of [{run:'other'},{status:'QUESTION'},{inputId:'new'},{stale:true},{operation:'other'},{revision:'new'},{replyIssue:'truncated'}]) {
+    const p=plan(revised,{}, {workers:[{...row,...patch}]});
+    assert.deepEqual(p.next,['independent']);assert.equal(p.status,'HOLD');
+  }
+  assert.deepEqual(plan([{...first,cancelled:true},child,make('free')]).next,['free']);
+  assert.equal(plan(jobs,{}, {capacity:{...live.capacity,freeSlots:0}}).status,'BUSY');
+});
+
+test('capacity-aware reuse minimizes total tier cost against a full allocation oracle', {tags:['planner-matching']},()=>{
+  const triples=xs=>xs.flatMap(a=>xs.flatMap(b=>xs.map(c=>[a,b,c])));
+  const all=triples([0,1,2]);
+  let checked=0;
+  for(const caps of triples([0,1,2])) {
+    const candidates=['local','economy','standard'].map((tier,i)=>({...routes[i],tier,remaining:caps[i]}));
+    const allowed=all.filter(allocation=>caps.every((n,i)=>allocation.filter(x=>x===i).length<=n));
+    for(const masks of triples([1,2,3,4,5,6,7])) {
+      const fits=xs=>xs.every((x,i)=>masks[i]&(1<<x));
+      const price=xs=>xs.reduce((sum,i)=>sum+i,0);
+      const best=Math.min(...allowed.filter(fits).map(price));
+      const actual=matchModels(masks,candidates,(mask,r)=>mask&(1<<candidates.indexOf(r)));
+      const indices=actual?.map(r=>candidates.indexOf(r));
+      if(indices) assert(allowed.some(a=>a.every((x,i)=>indices[i]===x)) && fits(indices));
+      assert.equal(indices ? price(indices) : Infinity,best);
+      checked++;
+    }
+  }
+  assert.equal(checked,9261);
+});
+
+test('fresh capacity counts unspent primary attempts, model holds and busy slots exactly once',()=>{
+  let checked=0;
+  for(let limit=1;limit<=5;limit++) for(let spent=0;spent<=limit;spent++)
+    for(let same=0;same<=limit-spent;same++) for(let other=0;other<=limit-spent-same;other++)
+      for(const reserved of [false,true]) for(const cap of [1,3,null]) {
+        const budget=requestBudget([],null,{maxParallel:3,maxRequestsPerTask:limit,maxCouncilRounds:1});
+        for(let n=0;n<spent;n++) budget.consume('y');
+        const grant={budget,pool:new Map([['running',{active:true}]])};
+        const pending=new Map(Array.from({length:same+other},(_,i)=>[i,{model:i<same?'x':'y',reserved}]));
+        const calls=new Map([['owner',{grant,pending,briefs:new Map()}]]);
+        const x={model:'x',roles:['secondOpinion'],maxRequests:cap};
+        const result=planCapacity(calls,grant,[x],1);
+        const left=limit-spent-same-other;
+        assert.equal(result.remaining,left);
+        assert.equal(result.models[0].remaining,Math.max(0,Math.min(left,(cap??Infinity)-same)));
+        assert.equal(result.freeSlots,1);
+        assert.equal(budget.snapshot().used,spent);
+        checked++;
+      }
+  assert.equal(checked,750);
+});
+
+test('request hints rank already approved routes, never supply new capabilities or access',()=>{
+  const preferences=[{model:'demo/b',strengths:['memory'],verified:10,passed:10,latencyMs:1}];
+  assert.equal(plan([make('a',{prefer:'memory'})],{preferences}).assignments[0].model,'demo/b');
+  assert.equal(plan([make('a',{capability:'memory'})],{preferences}).status,'HOLD');
+  assert.equal(plan([make('a',{thinking:'off',prefer:'memory'})],{preferences}).assignments[0].model,'demo/a');
+  for (const bad of [{passed:1},{verified:2,passed:3},{roles:['worker']},{latencyMs:-1},{escalationPriority:101}])
+    assert.throws(()=>plan([make('a')],{preferences:[{model:'demo/b',...bad}]}));
+  const row={...scope,worker:'a',operation:'a',role:'secondOpinion',run:'run',status:'READY_FOR_REVIEW',model:'demo/a',thinking:'high'};
+  assert.equal(plan([make('a',{run:row.run}),make('b')],{diversify:true},{workers:[row]}).assignments[1].model,'demo/b');
+  const single=plan([make('a'),make('b')],{}, {routes:[routes[0]]});
+  assert.deepEqual(single.assignments.map(r=>r.model),['demo/a','demo/a']);
+  assert.deepEqual(plan([make('a'),make('b')],{distinctModels:true}, {routes:[routes[0]]}).next,[]);
+});
+
+test('Council prefixes preserve a feasible schedule for every remaining required seat', {tags:['planner-rounds']},()=>{
+  const flexible={...routes[0],roles:['council','secondOpinion']};
+  const seat=(id,required=true)=>make(id,{role:'council',required});
+  const snapshot=(free,used)=>({routes:[flexible],capacity:{...live.capacity,freeSlots:free},
+    reviewAuthorization:{...live.reviewAuthorization,councilRoundsUsed:used}});
+  // Count later waves independently by chunking the seats left after the proposed prefix.
+  for (const used of [1,0]) for (let width=1;width<=4;width++) for (let free=0;free<=4;free++) {
+    for (let n=1;n<=9;n++) {
+      const jobs=Array.from({length:n},(_,i)=>seat('c'+i));
+      const p=plan(jobs,{maxParallel:width},snapshot(free,used));
+      const rounds=2-used, prefix=Math.min(free,width,n);
+      const possible=Math.ceil(n/width)<=rounds;
+      const start=possible && prefix>0 && Math.ceil((n-prefix)/width)<rounds;
+      const label=JSON.stringify({used,width,free,n});
+      assert.deepEqual(p.next,start?jobs.slice(0,prefix).map(j=>j.id):[],label);
+      assert.equal(p.status,!possible?'HOLD':start?'READY':'BUSY',label);
+    }
+  }
+  const limited=snapshot(1,1);
+  assert.deepEqual(plan([seat('a'),seat('b'),make('independent')],{},limited).next,['independent']);
+  assert.deepEqual(plan([seat('opt',false),seat('must')],{},limited).next,['must']);
+});
+
+test('direct proposals respect rounds, summary headroom, role isolation and mode boundaries',()=>{
+  const flexible={...routes[0],roles:['worker','secondOpinion','council']};
+  const one={routes:[flexible]}, council=make('c',{role:'council'}), worker=make('w',{role:'worker'});
+  assert.deepEqual(plan([council,make('x')],{},one).next,['c']);
+  assert.deepEqual(plan([make('x'),council],{},one).next,['x']);
+  assert.equal(plan([council,{...council,id:'d'}],{maxParallel:1},
+    {...one,reviewAuthorization:{...live.reviewAuthorization,maxCouncilRounds:1}}).status,'HOLD');
+  assert.equal(plan([worker],{allowance:1},one).status,'HOLD');
+  assert.equal(plan([worker],{},one).assignments[0].mode,'direct');
+  assert.equal(plan([worker]).status,'HOLD');
+  assert.equal(plan([council,make('x',{dependsOn:['c']})],{},one).status,'HOLD');
+  assert.equal(plan([make('a')],{},{routes:[{...flexible,activation:'explicit'}]}).status,'HOLD');
+});
+
+test('preferences only rank legal candidates; model caps and exact escalation survive replanning',()=>{
+  const a={...routes[0],remaining:1,tier:'premium',preferences:{strengths:['debugging'],latencyMs:50,verified:30,passed:29}}, b=routes[1];
+  const job=make('a');
+  assert.equal(plan([job],{}, {routes:[a,b]}).assignments[0].model,b.model);
+  assert.equal(plan([{...job,capability:'debugging'}],{}, {routes:[a,b]}).assignments[0].model,a.model);
+  assert.equal(plan([{...job,prefer:'debugging',models:[b.model]}],{}, {routes:[a,b]}).assignments[0].model,b.model);
+  assert.equal(plan([{...job,minContext:9999}]).status,'HOLD');
+  assert.equal(plan([job,make('b')],{}, {routes:[a]}).status,'HOLD');
+  const high={...b,activation:'escalation'};
+  const esc=make('escalated',{escalateFrom:'original'});
+  assert.equal(plan([esc],{}, {routes:[high]}).status,'HOLD');
+  assert.equal(plan([job],{}, {routes:[high]},()=>true).status,'HOLD');
+  assert.deepEqual(plan([esc],{}, {routes:[high]},j=>j.escalateFrom==='wrong').next,[]);
+  assert.deepEqual(plan([esc],{}, {routes:[high]},(j,r)=>j.escalateFrom==='original'&&r.model===b.model).next,['escalated']);
+});

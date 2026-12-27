@@ -8,6 +8,16 @@ profile in the Pi TUI (the default) or by confirming a manual session grant for 
 Never install or enable the extension for the user. A grant confers no disclosure authority,
 spending budget or permission to act.
 
+## Plan before assigning
+
+For multiple models, dependencies or tight limits, use the [read-only planner](planning.md).
+`intent.workers` reports `capacity.remaining` and `capacity.models[].remaining` for new
+reservations, distinct from uncharged `requestBudget.remaining`. `reserved` blocks a
+competing send, not the owner's held operation. Ask the human to use
+`/intent-workers explain` for model exclusion reasons. Neither discovery nor a
+proposal grants permission to send. If `plannerVersion` is absent, do not assume
+cross-model checkpoint support.
+
 ## Choose a reviewer
 
 From a fresh root `fabric_exec` use `await fabric.tools.call({ref:'intent.workers', args:{}})`
