@@ -7,6 +7,8 @@ const record = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const list = x => Array.isArray(x) ? x : [x];
 const guards = law => law.when === undefined ? [] : list(law.when);
 const ruleOrSteps = method => method === 'proveRule' || method === 'proveSteps';
+// Number of compiled components before optional solver settings.
+const declarationLength = method => method === 'proveDecision' ? 5 : method === 'proveRule' ? 2 : 3;
 
 // A witness crosses the plan's JSON boundary. Inspect data descriptors first:
 // accessors, sparse arrays and conversion hooks must not rewrite the proof.
@@ -58,7 +60,10 @@ function condition(c) {
     case 'flag': return hasText(c.name);
     case 'and': case 'or': return Array.isArray(c.xs) && c.xs.every(condition);
     case 'not': return condition(c.x);
-    case 'all': return hasText(c.key) && condition(c.c);
+    case 'all': return hasText(c.key) && condition(c.c) &&
+      (c.keys === undefined || (Array.isArray(c.keys) && c.keys.every(hasText) &&
+        new Set([c.key, ...c.keys]).size === c.keys.length + 1)) &&
+      (c.witness === undefined || term(c.witness));
     default: return false;
   }
 }
@@ -79,7 +84,8 @@ function validStatement(method, subject, [machine, laws, step, then, decisionSte
   if (!validMachine(machine, subject)) return false;
   if (method === 'proveDecision')
     // A quantified decision also supplies a step machine used for the actual audit.
-    return (decisionSteps == null || (Array.isArray(decisionSteps) && validMachine(decisionSteps[0], subject))) &&
+    return (decisionSteps == null || (Array.isArray(decisionSteps) && decisionSteps.length === 2 &&
+        validStatement('proveSteps', subject, [decisionSteps[0], [], [decisionSteps[1]]]))) &&
       hasText(laws?.name) && Array.isArray(laws.hyps) && laws.hyps.length && laws.hyps.every(condition) &&
       Array.isArray(step) && step.every(condition) && condition(then);
   if (!Array.isArray(laws) || !laws.every(l => condition(l?.holds))) return false;
@@ -109,7 +115,7 @@ export function validProofs(proofs) {
       if (!Array.isArray(parts) || !validStatement(method, subject, parts)) return false;
       // Compare coverage separately from the exact execution pin. Ignore only law labels
       // and search budgets. Machine, variable names, premises and domains still matter.
-      const n = method === 'proveDecision' ? 5 : method === 'proveRule' ? 2 : 3;
+      const n = declarationLength(method);
       const anyState = ruleOrSteps(method) && parts[n]?.from === 'any';
       if (ruleOrSteps(method)) {
         for (let i = 1; i < n; i++) {
@@ -119,6 +125,8 @@ export function validProofs(proofs) {
       } else if (method === 'proveDecision') {
         const { name, ...goal } = parts[1];
         parts[1] = goal;
+        // Quantified decisions also carry a compiled copy of the law.
+        if (parts[4] != null) delete parts[4][1].name;
       } else if (method === 'proveLeadsTo') {
         parts[1] = parts[1].map(({ name, ...predicate }) => JSON.stringify(predicate));
         if (new Set(parts[1]).size !== parts[1].length) return false;
@@ -134,19 +142,55 @@ export function validProofs(proofs) {
   } catch { return false; }
 }
 
+// Reading Rule.machine may allocate fresh everyKey names on every access.
+// Alpha-normalize only bound keys and their references in the serialized
+// declaration. Never rewrite free variables, rule names or solver options.
+function pinStatement(parts, method) {
+  let quantified = false;
+  const names = new Set();
+  const raw = JSON.stringify(parts, (_, v) => {
+    if (typeof v === 'function' || typeof v === 'bigint' || typeof v === 'number' && !Number.isFinite(v))
+      throw Error('GDP obligations must be serializable');
+    if (v?.op === 'all') quantified = true;
+    if (v?.op === 'var' && typeof v.name === 'string') names.add(v.name);
+    return v;
+  });
+  if (!quantified) return raw;
+  const data = JSON.parse(raw);
+  let prefix = '@bound:';
+  while ([...names].some(name => name.startsWith(prefix))) prefix = '@' + prefix;
+  function visit(node, env) {
+    if (!node || typeof node !== 'object') return;
+    if (node.op === 'var' && env.has(node.name)) node.name = env.get(node.name);
+    if (node.op === 'all') {
+      const local = new Map(env);
+      const bind = name => {
+        if (!hasText(name) || local.has(name)) throw Error('Invalid quantified key');
+        const label = prefix + local.size;
+        local.set(name, label);
+        return label;
+      };
+      node.key = bind(node.key);
+      if (node.keys !== undefined) node.keys = node.keys.map(bind);
+      visit(node.c, local);
+      visit(node.witness, env);
+      return;
+    }
+    for (const value of Object.values(node)) visit(value, env);
+  }
+  for (const part of data.slice(0, declarationLength(method))) visit(part, new Map());
+  return JSON.stringify(data);
+}
+
 function describe({ id, method, args, witness }) {
   if (!Array.isArray(args)) throw Error('Expected GDP arguments');
   const [rule] = args;
   const decision = method === 'proveDecision';
   const subject = decision ? rule.rule.name : rule.name;
   // Include compiled predicates and premises, not merely a user-selected law name.
-  const statement = JSON.stringify(decision ? [rule.rule.machine, rule.goal, rule.given, rule.then,
+  const statement = pinStatement(decision ? [rule.rule.machine, rule.goal, rule.given, rule.then,
     rule.steps && [rule.steps.rule.machine, rule.steps.law], ...args.slice(1)]
-    : [rule.machine, ...args.slice(1)], (_, v) => {
-      if (typeof v === 'function' || typeof v === 'bigint' || typeof v === 'number' && !Number.isFinite(v))
-        throw Error('GDP obligations must be serializable');
-      return v;
-    });
+    : [rule.machine, ...args.slice(1)], method);
   const spec = { id, method, subject, statement };
   if (witness !== undefined) {
     if (!validWitness(method, witness)) throw Error('Invalid GDP witness: expected lossless JSON data');

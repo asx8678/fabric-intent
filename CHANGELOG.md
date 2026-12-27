@@ -2,6 +2,12 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [Unreleased]
+
+- Allow an unconfirmed retirement to be retried for the same run once the turn settles. Keep other conversations and reconciliation records intact.
+- Give bound GDP keys stable names and reject duplicate decision laws under different labels. Rebuild saved declarations that use quantified keys.
+- Show model exclusions on the same call that revokes a grant. Report unavailable models accurately when the catalog is empty.
+
 ## [6.7.6] - 2026-12-27
 
 Update the skill and extension together. The saved reviews program has a new digest. Review and promote it before use.

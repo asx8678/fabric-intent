@@ -109,6 +109,7 @@ function snapshot(ctx) {
   // Compare keys before filtering to supported reviewers, and use this same snapshot for routing.
   const available = ctx.modelRegistry?.getAvailable?.();
   requireWorker(Array.isArray(available), 'Cannot verify the available Pi catalog.');
+  requireWorker(available.length, 'No models are available. Check provider setup in Pi.');
   const selected = [];
   for (const model of available) {
     requireWorker(validModel(model), 'Invalid Pi catalog entry.');

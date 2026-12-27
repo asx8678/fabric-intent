@@ -78,9 +78,9 @@ async function setup(t,limit=5,escalation=false){
 }
 const hostTest=(name,fn,...tags)=>test(name,{tags:['planner-host',...tags],skip:sdk?false:'HOLD: Pi SDK required'},fn);
 
-async function distinctHost(t,maxParallel) {
+async function distinctHost(t,maxParallel,maxRequestsPerTask=2) {
   const policy=manualProfile();
-  policy.reviewAuthorization={maxParallel,maxRequestsPerTask:2,maxCouncilRounds:2};
+  policy.reviewAuthorization={maxParallel,maxRequestsPerTask,maxCouncilRounds:2};
   for(const model of policy.models) model.roles.push('council','secondOpinion');
   policy.models[0].tier='economy';
   const f=await fixture(t,{readPolicy:()=>policy});
@@ -185,6 +185,39 @@ hostTest('one Council slot across two rounds never reuses the completed model or
   assert.equal((await f.status()).reviewAuthorization.councilRoundsUsed,2);
   assert.deepEqual(f.sent.map(s=>s.body.model),['deepseek-flash','gemini-4-neon']);
 },'planner-distinct-host');
+
+hostTest('a charged open Council round can admit a seat before the last full round', async t => {
+  const f = await distinctHost(t, 2, 4);
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  f.state.respond = async () => {
+    const { body } = f.sent.at(-1);
+    if (f.sent.length === 1) { entered.resolve(); await release.promise; }
+    return response(body, 'READY_FOR_REVIEW: OK');
+  };
+  const ask = id => f.ask({ ...f.scope, worker: id, operation: id, role: 'council', model: deep,
+    thinking: 'high', question: 'Check?', prompt: id });
+  const propose = ids => f.invoke('workers', { plan: { ...f.scope, inputId: f.inputId, allowance: ids.length,
+    jobs: ids.map(id => ({ id, role: 'council', thinking: 'high', models: [deep] })) } });
+  const a = ask('a');
+  try {
+    await Promise.race([entered.promise, a.then(() => assert.fail('Expected an active review'))]);
+    const current = await f.status();
+    assert.equal(current.reviewAuthorization.councilRoundsUsed, 1);
+    assert.equal(current.capacity.freeSlots, 1);
+    const proposed = await propose(['b', 'c', 'd']);
+    assert.deepEqual(proposed.plan.next, ['b']);
+    assert.equal((await ask('b')).text, 'OK');
+    // The first finish closes the round even while a is still running.
+    assert.deepEqual(proposed.plan.next, []);
+    assert.equal((await propose(['c', 'd'])).plan.status, 'BUSY');
+  } finally { release.resolve(); await a; }
+  assert.deepEqual((await propose(['c', 'd'])).plan.next, ['c', 'd']);
+  const last = await Promise.all([ask('c'), ask('d')]);
+  assert.deepEqual(last.map(r => r.text), ['OK', 'OK']);
+  const end = await f.status();
+  assert.equal(end.requestBudget.used, 4);
+  assert.equal(end.reviewAuthorization.councilRoundsUsed, 2);
+}, 'planner-council');
 
 hostTest('last Council round waits for a competing hold, then fits both seats in one round',async t=>{
   const f=await setup(t), c=f.call();
@@ -389,6 +422,29 @@ hostTest('conditional planning uses only the latest eligible source on a differe
   assert.equal(f.sent.length,2);
   await f.host.provider.invocationEnded(c.parentToolCallId);
 });
+
+for (const [change, reason] of [['empty scope', 'not_scoped'], ['empty catalog', 'not_available'],
+  ['whole catalog', 'explicit_subset_required']]) {
+  hostTest(`explain reports exclusions on the first call that revokes a grant for ${change}`, async t => {
+    const f = await fixture(t);
+    await f.control('enable');
+    assert(f.host.enabled());
+    const registry = f.ctx.modelRegistry;
+    if (change === 'empty scope') f.ctx.scopedModels = [];
+    else if (change === 'empty catalog') registry.getAvailable = () => [];
+    else f.ctx.scopedModels = registry.getAvailable().map(model => ({ model }));
+    f.notices.length = 0;
+    await f.control('explain');
+    assert.equal(f.host.enabled(), false);
+    assert.equal(f.notices.length, 2, 'Expected the revocation warning and the exclusion report');
+    if (change === 'empty catalog') assert.doesNotMatch(f.notices[0], /select an explicit subset/i);
+    const report = JSON.parse(f.notices[1]);
+    assert.deepEqual(report.models.map(m => m.reason), [reason, reason]);
+    await f.control('explain');
+    assert.deepEqual(JSON.parse(f.notices.at(-1)), report);
+    assert.deepEqual(f.sent, []);
+  });
+}
 
 hostTest('explain identifies provider exclusion without reading credentials or changing grant limits',async t=>{
   const f=await setup(t), registry=f.ctx.modelRegistry;

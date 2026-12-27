@@ -793,6 +793,97 @@ integration('stop by run isolates two labeled reviews; disable retains both unce
   assert.equal(f.participants.size, 0);
 });
 
+integration('retirement can be retried after a late stop without clearing other conversations or receipts', async t => {
+  const f = await fixture(t);
+  await f.control('enable');
+  const sibling = await f.ask({ worker: 'sibling' });
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  f.state.respond = async request => {
+    entered.resolve(request);
+    await release.promise;
+    throw Error('Provider settled after abort');
+  };
+  const rejected = assert.rejects(f.ask({ worker: 'slow', operation: 'delayed' }), /reconcile/i);
+  const request = await entered.promise;
+  const { workers, grant } = await f.status();
+  const { worker, run } = workers.find(w => w.worker === 'slow');
+  const args = { worker, grant, replyTo: run };
+  const retire = () => f.invoke('retire', args);
+  // Advance only the host's stop timeout. Leave the provider pending until
+  // we have checked both the in-progress lock and the unconfirmed state.
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const first = assert.rejects(retire(), /Stop unconfirmed/);
+    assert(request.signal.aborted);
+    await assert.rejects(retire(), /Stale retirement/);
+    t.mock.timers.tick(4000);
+    await first;
+    await assert.rejects(retire(), /Stale retirement/);
+  } finally {
+    t.mock.timers.reset();
+    release.resolve();
+    await rejected;
+  }
+  const settled = await f.status();
+  assert.equal(settled.workers.find(w => w.run === run).status, 'RECONCILE');
+  await assert.rejects(f.ask({ worker, replyTo: run }), /quarantined/);
+  await assert.rejects(f.invoke('retire', { ...args, replyTo: sibling.run }), /Stale retirement/);
+  assert.deepEqual(await retire(), { retired: worker, reconcile: true });
+  await assert.rejects(retire(), /Stale retirement/);
+  const after = await f.status();
+  assert.equal(after.grant, grant);
+  assert.deepEqual(after.workers.map(w => w.run), [sibling.run]);
+  assert.equal(after.reconciliation.find(r => r.run === run).operation, 'delayed');
+  assert.equal(f.sent.length, 2);
+});
+
+integration('a failed idle close permits only an exact retirement retry', async t => {
+  const f = await fixture(t);
+  await f.control('enable');
+  const { worker, grant, run } = await f.ask();
+  const args = { worker, grant, replyTo: run };
+  let during;
+  const close = t.mock.method(sdk.ModelRuntime.prototype, 'dispose', async () => {
+    during = (await f.status()).workers[0];
+    throw Error('temporary');
+  }, { times: 1 });
+  try { await assert.rejects(f.invoke('retire', args), /Stop unconfirmed/); }
+  finally { close.mock.restore(); }
+  assert.equal(during.status, 'RECONCILE');
+  const [held] = (await f.status()).workers;
+  assert.equal(held.status, 'RECONCILE');
+  assert.equal(held.run, run);
+  await assert.rejects(f.ask({ worker, replyTo: run }), /quarantined/);
+  assert.deepEqual(await f.invoke('retire', args), { retired: worker, reconcile: false });
+  assert.equal(f.sent.length, 1);
+  assert.deepEqual((await f.status()).workers, []);
+});
+
+integration('an interrupted active session retains its close handle for a retirement retry', async t => {
+  const f = await fixture(t);
+  await f.control('enable');
+  const started = Promise.withResolvers();
+  f.state.respond = request => new Promise((_, reject) => {
+    request.signal.addEventListener('abort', () => reject(Error('stopped')), { once: true });
+    started.resolve();
+  });
+  const rejected = assert.rejects(f.ask({ operation: 'interrupted' }), /reconcile/i);
+  await started.promise;
+  const { grant, workers: [{ worker, run }] } = await f.status();
+  const retire = () => f.invoke('retire', { grant, worker, replyTo: run });
+  const close = t.mock.method(sdk.ModelRuntime.prototype, 'dispose', async () => { throw Error('temporary'); }, { times: 1 });
+  try { await assert.rejects(retire(), /Stop unconfirmed/); }
+  finally { close.mock.restore(); await rejected; }
+  await assert.rejects(f.ask({ worker, replyTo: run }), /quarantined/);
+  const retry = t.mock.method(sdk.ModelRuntime.prototype, 'dispose');
+  try {
+    assert.deepEqual(await retire(), { retired: worker, reconcile: true });
+    assert.equal(retry.mock.callCount(), 1);
+  } finally { retry.mock.restore(); }
+  assert.equal((await f.status()).reconciliation[0].operation, 'interrupted');
+  assert.equal(f.sent.length, 1);
+});
+
 integration('post-send failures retain distinct, nonsecret receipts on both exact routes', async t => {
   for (const [model, thinking] of [[deep, 'max'], [neon, 'xhigh']]) {
     const f = await fixture(t); await f.control('enable');

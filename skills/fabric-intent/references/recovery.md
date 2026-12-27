@@ -22,6 +22,11 @@ uncertain. `unexpected_tool`, `compaction` and `unverified_reply` never supply
 evidence. `http_error` covers other unsuccessful HTTP responses. Check provider
 records for prior sends; no code alone is a billing receipt.
 
+After an unconfirmed retirement, wait for the turn and any pending request to
+settle. Reconcile the original operation, then retry `intent.retire` with the
+same grant, worker and full run in `replyTo`. This closes only that worker,
+preserves the reconciliation record and sends no new request.
+
 `request_limit` may follow an earlier spend; `summaryBlocked:true` preserves a
 verified primary reply when a cap blocks an extra summary. `authentication` (401), `forbidden`
 (403), `rate_limit` (429) and `provider_error` describe provider responses.

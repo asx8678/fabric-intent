@@ -30,7 +30,7 @@ export function explainRoutes(ctx, policy, grant, routes, catalog) {
   }
   const available = ctx.modelRegistry.getAvailable();
   const candidates = available.filter(m => review.has(keyOf(m)));
-  if (selected.size !== ctx.scopedModels.length || available.every(m => selected.has(keyOf(m)))) {
+  if (selected.size !== ctx.scopedModels.length || (available.length > 0 && available.every(m => selected.has(keyOf(m))))) {
     for (const key of review) reasons.set(key,'explicit_subset_required');
     candidates.length = 0;
   }

@@ -270,10 +270,14 @@ if (verdict === 'ACCEPT' && authorizedToDispatch) {
 Supply the same receipt object in `io.current()` and optional `io.inspect()`.
 Withdraw it on invalidation. Copies, JSON labels, missing laws, changed jobs
 and receipts from another plan or process leave the operation on HOLD.
-Changing the proof ID or search budget alone adds no coverage. For
-`proveRule` and `proveSteps`, repeating the same compiled predicate under
-a new label is rejected within a list or an otherwise identical job. Order
-and variable names matter. This check cannot establish logical equivalence. Treat evidence provenance as a host responsibility,
+Changing the proof ID or search budget alone adds no coverage. Renaming a
+decision law, including its compiled step law, cannot add coverage either.
+For `proveRule` and `proveSteps`, repeating the same compiled predicate under
+a new label is rejected within a list or an otherwise identical job. Bound
+keys receive stable names within each quantifier. Free variable names, key
+order, premises and witness terms still matter. Rebuild older declarations
+that use quantified keys. This check cannot establish logical equivalence.
+Treat evidence provenance as a host responsibility,
 even though the gate rejects common spelling and punctuation variants of
 the reserved proof source.
 Recheck after a revision change. A proof alone cannot replace missing rows.

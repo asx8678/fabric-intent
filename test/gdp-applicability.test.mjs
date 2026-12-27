@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { evaluate, proofSpec, runProofs } from '../pi/decision.mjs';
+import { validProofs } from '../skills/fabric-intent/pi/gdp.mjs';
 
 const sdk = await import('gdp-wired').catch(e => { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; });
 const skip = sdk ? false : 'HOLD: local GDP-wired required';
@@ -10,6 +11,65 @@ const plan = (jobs, expected = '1') => ({ ...target, mode: 'local', engineering:
   requirements: ['balance'], checks: [{ ...check, expected }] });
 const prove = (...jobs) => runProofs(JSON.stringify(plan(jobs)), jobs);
 const job = (rule, steps, witness) => ({ id: 'use', method: 'proveSteps', args: [rule, [], steps], witness });
+
+test('GDP: quantified decisions reach the prover and still reject changed premises and duplicate laws', {
+  tags: ['gdp-binding'], skip,
+}, async () => {
+  const decision = (id, broken = false) => ({ id, method: 'proveDecision', args: [
+    sdk.rule('keys').inputs({ n: sdk.nat }).decide(id, x => broken ? x.n.lt(2) : x.n.eq(0),
+      x => sdk.everyKey(k => k.atLeast(x.n))),
+  ] });
+  const good = decision('lower'), bad = decision('lower', true);
+  const pin = JSON.stringify(plan([good]));
+  const receipt = await runProofs(pin, [good]);
+  assert.equal(receipt.status, 'PROVEN', receipt.reason);
+  assert.equal(receipt.telemetry.runs, 1);
+  assert.equal(JSON.stringify(plan([decision('lower')])), pin);
+  assert.equal((await runProofs(pin, [bad], receipt)).code, 'stale');
+  const fault = await prove(bad);
+  assert.equal(fault.code, 'refuted');
+  assert.equal(fault.telemetry.runs, 1);
+  assert.equal(sdk.proveDecision(bad.args[0]).witness.n, 1);
+  const duplicate = await prove(good, decision('renamed'));
+  assert.equal(duplicate.code, 'invalid_plan');
+  assert.equal(duplicate.telemetry.runs, 0);
+
+  const spec = proofSpec(good);
+  for (const invalid of [{ flags: [] }, { state: 0 }, { flags: false }]) {
+    const parts = JSON.parse(spec.statement);
+    Object.assign(parts[0].step, invalid);
+    assert(!validProofs([{ ...spec, statement: JSON.stringify(parts) }]));
+  }
+  const parts = JSON.parse(spec.statement);
+  delete parts[4][1].then;
+  assert(!validProofs([{ ...spec, statement: JSON.stringify(parts) }]));
+});
+
+test('GDP: normalizing bound keys preserves key order, free variables and proof options', {
+  tags: ['gdp-binding'], skip,
+}, async () => {
+  const make = (then, options) => {
+    const d = sdk.rule('pairs').inputs({ n: sdk.nat, m: sdk.nat }).decide('order', x => x.n.eq(0), then);
+    return { id: 'order', method: 'proveDecision', args: options ? [d, options] : [d] };
+  };
+  const ordered = () => sdk.everyKey((a, b) => a.lt(b).implies(b.atLeast(a)));
+  const pair = make(ordered);
+  const original = proofSpec(pair);
+  assert.equal((await prove(pair)).status, 'PROVEN');
+  assert.deepEqual(proofSpec(make(ordered)), original);
+  assert.notDeepEqual(proofSpec(make(() => sdk.everyKey((a, b) => a.lt(b).implies(a.atLeast(b))))), original);
+  assert.notDeepEqual(proofSpec(make(x => sdk.everyKey(k => k.atLeast(x.n)))),
+    proofSpec(make(x => sdk.everyKey(k => k.atLeast(x.m)))));
+  const witnessed = field => proofSpec(make(x => sdk.someKey(k => k.atLeast(x.n), x[field])));
+  assert.deepEqual(witnessed('n'), witnessed('n'));
+  assert.notDeepEqual(witnessed('n'), witnessed('m'));
+  assert.notDeepEqual(proofSpec(make(ordered, { ms: 10 })), proofSpec(make(ordered, { ms: 20 })));
+  for (const keys of [false, [''], ['duplicate', 'duplicate']]) {
+    const parts = JSON.parse(original.statement);
+    parts[3].keys = keys;
+    assert(!validProofs([{ ...original, statement: JSON.stringify(parts) }]));
+  }
+});
 
 test('GDP: a step proof needs the entire legal window, including implicit assumptions', {
   tags: ['gdp-applicability'], skip,

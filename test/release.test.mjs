@@ -157,13 +157,16 @@ test('packaged native workflow validates commands, defers confirm past page over
     { version: 1, action: 'recoverPage', scope, required: 'bad', start: 0 },
   ]) await assert.rejects(runNative(bad, () => {}), /Invalid Intent reviews/);
 
-  // Paginated prerequisite (next: 0) is rejected before any tool calls.
-  const paged = await runNative({
-    version: 1, action: 'collect', scope, required: [seat('child')], allowance: 1,
-    after: { required: [seat('parent')], stage: { covered: true, rows: [{ worker: 'parent', operation: 'parent', run: 'r-p' }], notStarted: [], next: 0 } },
-  }, () => assert.fail('must not call host tools'));
-  assert.equal(paged.covered, false);
-  assert.equal(paged.reason, 'Incomplete prerequisite');
+  // A pending or omitted cursor must stop the child before any tool call.
+  for (const cursor of [{ next: 0 }, {}]) {
+    const stage = { covered: true, rows: [{ worker: 'parent', operation: 'parent', run: 'r-p' }], notStarted: [], ...cursor };
+    const paged = await runNative({
+      version: 1, action: 'collect', scope, required: [seat('child')], allowance: 1,
+      after: { required: [seat('parent')], stage },
+    }, () => assert.fail('must not call host tools'));
+    assert.equal(paged.covered, false);
+    assert.equal(paged.reason, 'Incomplete prerequisite');
+  }
 
   // Global parallel_limit reports 'Insufficient slots or attempts', not 'Check grant'.
   const blocked = (availability, reason) => runNative({ version: 1, action: 'collect', scope, required: [seat('a')], allowance: 1 }, ({ ref }) => {

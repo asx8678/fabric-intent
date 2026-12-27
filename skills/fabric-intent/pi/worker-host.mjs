@@ -112,9 +112,14 @@ function configIdentity(ctx, inspect) {
 
 const exhausted = 'Worker request limit exhausted. Refresh does not reset it.';
 const reason = error => error instanceof Refusal ? error.message : 'Worker unavailable; check the trusted host and credentials.';
-async function closeSession(session) {
-  try { await session?.close(); return true; }
-  catch { return false; } // Never leak SDK or credential errors into the activity log.
+async function closeSession(slot) {
+  // A failed close must leave a handle for an explicit stop retry. The
+  // quarantined slot cannot resume or supply evidence in the meantime.
+  try {
+    await slot.session?.close();
+    slot.session = undefined;
+    return true;
+  } catch { return false; } // Never leak SDK or credential errors into the activity log.
 }
 
 // A temporary outage leaves the approved selection intact. An observed removal does not.
@@ -135,14 +140,14 @@ function stopWatchIfIdle(expected) {
 
 async function stop(slot, code = 'cancelled') {
   const turn = slot.active;
-  if (!turn) return !slot.failedStop && await closeSession(slot.session);
+  if (!turn) return !slot.sending && await closeSession(slot);
   turn.failure ??= code;
   turn.abort();
   // Fabric allows five seconds for all owned stops together. Never confirm a timeout.
   let timer;
   try {
     const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(false), 4000); });
-    return await Promise.race([turn.done.then(() => !turn.pending && !slot.failedStop), timeout]);
+    return await Promise.race([turn.done.then(() => !turn.pending && !slot.session), timeout]);
   } finally { clearTimeout(timer); }
 }
 
@@ -152,9 +157,8 @@ async function discard(expected, worker, slot, turn) {
   slot.last = { task, revision, run, operation, status: 'STOPPED' };
   slot.uncertain = turn.requests.length > 0;
   if (slot.uncertain) expected.record(slot.model, turn);
-  slot.failedStop = !await closeSession(slot.session) || turn.pending === true;
-  slot.session = undefined;
-  if (slot.failedStop && !slot.uncertain) {
+  const closed = await closeSession(slot);
+  if ((!closed || turn.pending) && !slot.uncertain) {
     turn.failure = 'unconfirmed_stop';
     slot.uncertain = true;
     expected.record(slot.model, turn);
@@ -507,7 +511,16 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         const { catalog } = await import('./worker-transport.mjs');
         profile(ctx);
         const policy = readRoles(readPolicy, ctx);
-        const routes = grant ? status(ctx, true).routes : [];
+        let routes = [];
+        if (grant) {
+          try { routes = status(ctx, true).routes; }
+          catch (error) {
+            if (grant) throw error;
+            // Live scope verification may have revoked the grant. Explain
+            // the exclusions on this call, using only the new public scope.
+            ctx.ui.notify(reason(error), 'warning');
+          }
+        }
         const report = explainRoutes(ctx, policy, grant, routes, catalog);
         return ctx.ui.notify(JSON.stringify({ profile: policy.profile, models: report }, null, 2), 'info');
       }
@@ -584,7 +597,11 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     }
     const slot = expected.pool.get(args.worker);
     if (name === 'retire') {
-      requireWorker(slot && !slot.retiring && (slot.active ?? slot.last)?.run === args.replyTo, 'Stale retirement request.');
+      // An unconfirmed stop keeps the slot quarantined. Retry only the exact
+      // retirement, after the old turn settles, never an assignment.
+      const retry = slot?.retiring === 'unconfirmed' && !slot.active;
+      requireWorker(slot && (!slot.retiring || retry) && (slot.active ?? slot.last)?.run === args.replyTo,
+        'Stale retirement request.');
       return;
     }
     currentInput(root, ctx);
@@ -635,6 +652,10 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       maxTokens: route.access.maxTokens,
       requests: [], requestUsage: [], canResume: Boolean(slot.session && slot.last), done,
       reserved, prior: seat?.prior, councilSeat: expected.budget.claim(role),
+      // Transport can settle after the SDK turn ends. Keep just its live
+      // pending bit on the slot, without retaining the turn or prompt.
+      get pending() { return slot.sending; },
+      set pending(value) { slot.sending = value; },
       abort() {
         if (controller.signal.aborted) return;
         turn.failure ??= 'cancelled';
@@ -706,10 +727,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       turn.check();
       participant.update({ phase: 'review' });
       const result = await slot.session.ask(turn);
-      if (turn.oneShot) {
-        requireWorker(await closeSession(slot.session), 'Could not close independent review.');
-        slot.session = undefined;
-      }
+      if (turn.oneShot) requireWorker(await closeSession(slot), 'Could not close independent review.');
       turn.check();
       const { receipt: metrics, totalUsage } = accounting(turn);
       participant.update({ phase: 'returned', ...(totalUsage ? { usage: totalUsage } : { message: 'Usage incomplete' }) });
@@ -804,8 +822,13 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
           return discovery(call.extensionContext, target, root, args);
         }
         const { pool } = grant, slot = pool.get(args.worker);
-        slot.retiring = true;
-        requireWorker(await stop(slot), 'Stop unconfirmed. Reconcile before retiring.');
+        slot.retiring = 'stopping';
+        try {
+          requireWorker(await stop(slot), 'Stop unconfirmed. Reconcile before retiring.');
+        } catch (error) {
+          slot.retiring = 'unconfirmed';
+          throw error;
+        }
         if (pool.get(args.worker) === slot) pool.delete(args.worker);
         return { retired: args.worker, reconcile: Boolean(slot.uncertain) };
       } catch (error) { throw new Refusal(reason(error)); }

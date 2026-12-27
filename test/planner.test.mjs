@@ -75,15 +75,20 @@ test('first finish closes Council membership even when the first seat was unsent
   const b = requestBudget([], undefined, {maxParallel:3,maxRequestsPerTask:5,maxCouncilRounds:2});
   const denied = b.claim('council'), overlap = b.claim('council');
   assert.equal(denied, overlap);
+  assert.equal(b.chargedCouncilRoundOpen, false);
   b.finish(denied);
   assert.equal(b.rounds,0);
   const later = b.claim('council');
   assert.notEqual(overlap,later);
   assert(b.consume('a',null,overlap));
+  assert.equal(b.chargedCouncilRoundOpen, false);
   b.finish(overlap);
   assert.equal(b.claim('council'),later);
   assert(b.consume('b',null,later));
   assert.equal(b.rounds,2);
+  assert.equal(b.chargedCouncilRoundOpen, true);
+  b.newTask();
+  assert.equal(b.chargedCouncilRoundOpen, false);
 });
 
 test('a charged Council round contributes only its free slots until the first finish', {tags:['planner-open-round']}, () => {
@@ -324,7 +329,7 @@ test('Council prefixes preserve a feasible schedule for every remaining required
   const snapshot=(free,used)=>({routes:[flexible],capacity:{...live.capacity,freeSlots:free},
     reviewAuthorization:{...live.reviewAuthorization,councilRoundsUsed:used}});
   // Count later waves independently by chunking the seats left after the proposed prefix.
-  for (const used of [1,0]) for (let width=1;width<=4;width++) for (let free=0;free<=4;free++) {
+  for (const used of [2,1,0]) for (let width=1;width<=4;width++) for (let free=0;free<=4;free++) {
     for (let n=1;n<=9;n++) {
       const jobs=Array.from({length:n},(_,i)=>seat('c'+i));
       const p=plan(jobs,{maxParallel:width},snapshot(free,used));
@@ -339,6 +344,23 @@ test('Council prefixes preserve a feasible schedule for every remaining required
   const limited=snapshot(1,1);
   assert.deepEqual(plan([seat('a'),seat('b'),make('independent')],{},limited).next,['independent']);
   assert.deepEqual(plan([seat('opt',false),seat('must')],{},limited).next,['must']);
+});
+
+test('Council proposals count free slots in a charged open round exactly once', { tags: ['planner-rounds'] }, () => {
+  const council = { ...routes[0], roles: ['council'] };
+  for (let slots = 2; slots <= 4; slots++) for (let width = 1; width <= slots; width++) {
+    for (let free = 1; free < slots; free++) for (const left of [0, 1]) for (let n = 1; n <= 9; n++) {
+      const jobs = Array.from({ length: n }, (_, i) => make('seat' + i, { role: 'council' }));
+      const result = plan(jobs, { maxParallel: width }, {
+        routes: [council], capacity: { ...live.capacity, freeSlots: free, chargedCouncilRoundOpen: true },
+        reviewAuthorization: { maxParallel: slots, maxCouncilRounds: 2, councilRoundsUsed: 2 - left },
+      });
+      const prefix = jobs.slice(0, Math.min(free, width));
+      const fits = Math.ceil((n - prefix.length) / width) <= left;
+      assert.deepEqual(result.next, fits ? prefix.map(j => j.id) : [], JSON.stringify({ slots, width, free, left, n }));
+      assert.equal(result.status, fits ? 'READY' : 'HOLD');
+    }
+  }
 });
 
 test('direct proposals respect rounds, summary headroom, role isolation and mode boundaries',()=>{

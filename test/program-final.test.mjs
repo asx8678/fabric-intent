@@ -42,7 +42,7 @@ for (const native of [false, true]) {
   for (const action of ['collect', 'reviewWave']) {
     const mixed = action === 'reviewWave';
     const width = mixed ? 2 : 1;
-    for (const change of ['withdrawal', 'input', 'outage', 'interruption']) {
+    for (const change of ['withdrawal', 'input', 'outage', 'interruption', 'interrupted withdrawal']) {
       workflowCase('final-projection', `${profile} ${action} rechecks copied rows at final status during ${change}`, async f => {
         const program = await reviewProgram(f);
         const { scope, status, run } = program;
@@ -59,11 +59,13 @@ for (const native of [false, true]) {
           assert.match(before.briefHash, /^[a-f0-9]{64}$/);
           assert.equal(before.deliveryPending, undefined);
           assert.equal(before.usage.input, 250);
-          if (change === 'withdrawal') f.session.setScopedModels(f.session.scopedModels.slice(1));
+          if (change === 'withdrawal' || change === 'interrupted withdrawal')
+            f.session.setScopedModels(f.session.scopedModels.slice(1));
           if (change === 'input') await f.runner.emitInput('Use April.', undefined, 'interactive', 'steer');
           if (change === 'outage') registry.getProviderAuthStatus = id =>
             id === 'deepseek' ? { configured: false } : auth.call(registry, id);
-          if (change === 'interruption') return { isError: true, content: [{ type: 'text', text: 'Status unavailable' }] };
+          if (change === 'interruption' || change === 'interrupted withdrawal')
+            return { isError: true, content: [{ type: 'text', text: 'Status unavailable' }] };
         });
         let result;
         try { result = await run(request); }
@@ -80,6 +82,12 @@ for (const native of [false, true]) {
             assert.deepEqual(row.requests, [{ phase: 'primary' }]);
             for (const key of ['text', 'inputId', 'briefHash', 'usage', 'requestUsage', 'summaryUsage']) assert(!(key in row));
           }
+        } else if (change === 'interrupted withdrawal') {
+          assert.deepEqual(result.rows, seats.map(s => unverified(s.worker)));
+          assert.equal(result.next, 0);
+          const page = await run({ action: 'recoverPage', scope, required: seats.slice(0, 1), start: result.next });
+          assert.deepEqual(page.rows, []);
+          assert.deepEqual(page.unresolved, ['left']);
         } else {
           assert.deepEqual(left, unverified('left'));
           assert.equal(result.next, 0);

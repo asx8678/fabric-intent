@@ -87,5 +87,7 @@ when setting the outer timeout. Keep original inputs.
   page cannot make an incomplete parent covered.
 - **Incomplete joins:** `collect` and `reviewWave` keep text only for rows
   matching live receipts. Changed diagnostics and uncertain replies are
-  `UNVERIFIED`. Withdrawn replies retain local handles and attempt phases only.
+  `UNVERIFIED`, including when the final status response is lost. Withdrawn
+  replies are `BLOCKED` with `stale:true` and retain local handles and attempt
+  phases only.
   Follow `next:0` to read the original without resending.

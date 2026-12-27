@@ -100,7 +100,10 @@ export function statusRows(grant, focus) {
     if (names && !names.has(worker) && !active && !uncertain && !slot.retiring &&
         last?.inputId && last.inputId !== grant.inputId && last.status === 'READY_FOR_REVIEW') continue;
     const running = active && { run: active.run, operation: active.operation, task: active.task, revision: active.revision };
-    rows.push({ worker, model, boundary, thinking, role, last: active ? undefined : last, active: running, uncertain });
+    // An idle worker is no longer usable once closing starts, even while
+    // waiting for the session to confirm disposal.
+    rows.push({ worker, model, boundary, thinking, role, last: active ? undefined : last, active: running,
+      uncertain: uncertain || (!active && Boolean(slot.retiring)) });
   }
   return rows;
 }
