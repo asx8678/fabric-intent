@@ -115,6 +115,7 @@ integration('premium OpenRouter seat requires prior matching evidence and shares
   const seat = consult('council', 'premium', { model: routed, thinking: 'off' });
   await assert.rejects(f.ask(seat), /Escalation/);
   const prior = await f.ask({ thinking: 'high', prompt: 'prior private text' });
+  assert.equal(prior.text, 'OK');
   seat.escalateFrom = prior.run;
   for (const patch of [{ role: 'worker' }, { role: 'secondOpinion' }, { task: 'other' }, { revision: 'r2' },
     { boundary: 'other' }, { escalateFrom: 'nonexistent' }]) await assert.rejects(f.ask({ ...seat, ...patch }));

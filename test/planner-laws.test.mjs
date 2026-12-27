@@ -69,6 +69,89 @@ test('GDP: in-flight corrections, delayed receipt visibility and execution count
   }
 });
 
+// Exact run, unchanged scope and one remaining escalation attempt. Reading
+// status, restoring the route and previewing a body are not a handoff.
+test('GDP: delivery before spending, distinct prior seats, activation and withdrawal', {
+  tags:['gdp-replanning'], skip:gdp?false:'HOLD: local GDP-wired required',
+}, async t=>{
+  const {rule,oneOf,bool,all,any,when,yes}=gdp;
+  const check=checker(t,'replanning','Delivered prior, distinct seats without direct dependencies, observed activation, scoped notices');
+  for(const broken of [false,true]) {
+    const handoff=rule('handoff-'+broken).inputs({event:oneOf('preview','withdraw','status','deliver','recover','ask'),live:bool,reserved:bool})
+      .state({seen:bool.from(false),withdrawn:bool.from(false),attempts:1}).step(x=>{
+        const withdrawn=any(x.withdrawn,x.event.is('withdraw'));
+        const body=all(x.live,any(all(x.event.is('deliver'),withdrawn.not()),all(x.event.is('recover'),x.reserved)));
+        // Defect: a newly visible READY status counts as delivery of a withheld body.
+        const seen=any(body,all(x.seen,x.event.is('withdraw').not()),broken?all(x.live,x.event.is('status')):gdp.no);
+        const send=all(x.live,x.event.is('ask'),x.attempts.eq(1),seen);
+        return {seen,withdrawn,attempts:x.attempts.plus(when(send,1,0))};
+      });
+    await check(handoff,[
+      handoff.stepLaw('withholding revokes the preview',(_,y)=>all(y.seen.not(),y.withdrawn),x=>x.event.is('withdraw')),
+      handoff.stepLaw('no implicit recovery', (x,y)=>y.seen.iff(x.seen), x=>any(x.event.is('preview'),x.event.is('status'),
+        all(x.event.is('recover'),any(x.reserved.not(),x.live.not())),all(x.event.is('deliver'),x.withdrawn))),
+      handoff.stepLaw('a successful handoff is sufficient',(_,y)=>y.seen,x=>all(x.live,any(
+        all(x.event.is('recover'),x.reserved),all(x.event.is('deliver'),x.withdrawn.not())))),
+      handoff.stepLaw('no spend before delivery or without a request',(x,y)=>y.attempts.eq(x.attempts),
+        x=>any(x.seen.not(),x.event.is('ask').not(),x.live.not(),x.attempts.atLeast(2))),
+      handoff.stepLaw('allow the requested escalation',(_,y)=>y.attempts.eq(2),
+        x=>all(x.event.is('ask'),x.live,x.seen,x.attempts.eq(1))),
+    ],['preview','deliver','withdraw','status','ask','deliver','recover','recover','recover','ask','ask']
+      .map((event,i)=>({event,live:i!==2&&i!==7,reserved:i!==6})),broken);
+
+    // Even a successful preview isn't visible as evidence to another root.
+    const publish=rule('publish-handoff-'+broken).inputs({read:bool,close:bool,accepted:bool})
+      .state({pending:bool.from(false),published:bool.from(false)}).step(x=>{
+        const local=all(x.accepted,any(x.read,x.pending));
+        return {pending:all(local,x.close.not()),published:any(x.published,all(local,broken?yes:x.close))};
+      });
+    await check(publish,[
+      publish.stepLaw('no publication before close or after rejection',(x,y)=>y.published.iff(x.published),
+        x=>any(x.close.not(),x.accepted.not(),all(x.pending.not(),x.read.not()))),
+      publish.stepLaw('same root keeps valid handoffs',(_,y)=>y.pending,x=>all(x.accepted,x.close.not(),any(x.pending,x.read))),
+      publish.stepLaw('publish the final accepted result',(_,y)=>all(y.published,y.pending.not()),x=>all(x.close,x.accepted,x.pending)),
+      publish.stepLaw('drop rejected previews',(_,y)=>y.pending.not(),x=>x.accepted.not()),
+    ],[[true,false,true],[false,true,false],[true,false,true],[false,true,true],[false,true,false]]
+      .map(([read,close,accepted])=>({read,close,accepted})),broken);
+
+    // A is preferred if available. A completed direct review excludes it
+    // exactly like a reserved success, but cannot authorize a dependent job.
+    const seats=rule('prior-seat-'+broken).inputs({direct:bool,verified:bool,a:bool,b:bool,child:bool})
+      .state({reuse:bool.from(false),other:bool.from(false)}).step(x=>{
+        const checkpoint=all(x.verified,x.direct.not());
+        const allowed=any(x.child.not(),checkpoint);
+        const taken=broken?checkpoint:any(x.direct,checkpoint);
+        const reuse=all(allowed,x.a,taken.not());
+        return {reuse,other:all(allowed,x.b,reuse.not())};
+      });
+    await check(seats,[
+      seats.stepLaw('no repeats across rounds',(_,y)=>y.reuse.not(),x=>any(x.direct,x.verified)),
+      seats.stepLaw('a direct result is not a checkpoint',(_,y)=>all(y.reuse.not(),y.other.not()),x=>all(x.child,x.direct)),
+      seats.stepLaw('use the eligible alternative or hold', (x,y)=>y.other.iff(x.b),x=>all(x.child.not(),any(x.direct,x.verified))),
+      seats.stepLaw('a verified reserved parent permits a distinct child',(_,y)=>y.other,x=>all(x.child,x.verified,x.direct.not(),x.b)),
+    ],[[true,false,true,true,false],[true,false,true,false,false],[true,true,true,true,true],[false,true,true,true,true]]
+      .map(([direct,verified,a,b,child])=>({direct,verified,a,b,child})),broken);
+
+    const trial=rule('activation-'+broken).inputs({main:bool,recorded:bool,active:bool,matching:bool})
+      .state({accept:bool.from(false)}).step(x=>({accept:broken?yes:all(x.recorded,
+        any(all(x.main,x.active.not()),all(x.main.not(),x.active,x.matching)))}));
+    await check(trial,[
+      trial.stepLaw('missing observations fail closed',(_,y)=>y.accept.not(),x=>x.recorded.not()),
+      trial.stepLaw('Main must explicitly have no skill',(x,y)=>y.accept.iff(x.active.not()),x=>all(x.recorded,x.main)),
+      trial.stepLaw('Intent requires the pinned revision',(x,y)=>y.accept.iff(all(x.active,x.matching)),x=>all(x.recorded,x.main.not())),
+    ],[[true,true,false,false],[true,true,true,true],[false,false,false,false],[false,true,true,false],[false,true,true,true]]
+      .map(([main,recorded,active,matching])=>({main,recorded,active,matching})),broken);
+
+    const notice=rule('notice-'+broken).inputs({selected:bool,corrected:bool,ready:bool})
+      .state({stale:bool.from(false),details:bool.from(false)}).step(x=>({
+        stale:any(x.stale,all(x.corrected,broken?x.ready:yes)),details:broken?yes:x.selected}));
+    await check(notice,[
+      notice.stepLaw('diagnostics also withdraw', (x,y)=>y.stale.iff(any(x.stale,x.corrected))),
+      notice.stepLaw('provider fields follow selection independently',(x,y)=>y.details.iff(x.selected)),
+    ],[{selected:true,corrected:true,ready:false},{selected:false,corrected:false,ready:false}],broken);
+  }
+});
+
 // These contracts cover the two-seat allocation and the admission decisions,
 // not a proof of arbitrary matching. planner.test compares the actual matcher
 // to an independent permutation oracle; integration tests observe real sends.

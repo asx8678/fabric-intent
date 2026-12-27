@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { hasText } from './text.mjs';
 import { validPreferences } from './route-diagnostics.mjs';
 import { prerequisitesLive } from './worker-batches.mjs';
+import { delivered } from './worker-recovery.mjs';
 import { keyOf, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
 
 // Read-only, synchronous v1 bus. A saved policy must never silently turn into
@@ -157,24 +158,24 @@ export function recordResult(pool, slot, receipt) {
   }
 }
 
-function eligiblePrior(slot, target, choices, grant) {
-  const prior = slot.last;
+function eligiblePrior(slot, target, choices, root) {
+  const { grant } = root, prior = slot.last;
   return slot.model !== target && !slot.active && !slot.retiring && !slot.uncertain &&
-    prior?.status === 'READY_FOR_REVIEW' && !prior.supersededForEscalation && !prior.stale && !prior.replyIssue &&
-    (prior.inputId === undefined || (prior.inputId === grant.inputId && slot.answer && prerequisitesLive(grant, choices, slot))) &&
+    prior?.status === 'READY_FOR_REVIEW' && delivered(prior, root) && !prior.supersededForEscalation && !prior.stale && !prior.replyIssue &&
+    (prior.inputId === undefined || (prior.inputId === grant.inputId && slot.answer && prerequisitesLive(root, choices, slot))) &&
     // Check live scope, not unspent attempts: the last permitted answer is still evidence.
     choices.some(c => c.key === slot.model && c.efforts.includes(slot.thinking));
 }
 
 // Discovery has no proposed task, revision or boundary. Report only known
 // blockers and keep the candidate and its assigned roles visible.
-export function workerRoutes(choices, grant, held) {
-  const { budget, pool } = grant;
+export function workerRoutes(choices, root, held) {
+  const { budget, pool } = root.grant;
   if (budget.exhausted) return [];
   const limits = budget.blockers(pool, held);
   const routes = choices.map(c => routeInfo(c, budget)).filter(r => r.remaining !== 0);
   for (const route of routes) {
-    const needsPrior = route.activation === 'escalation' && !pool.values().some(slot => eligiblePrior(slot, route.model, choices, grant));
+    const needsPrior = route.activation === 'escalation' && !pool.values().some(slot => eligiblePrior(slot, route.model, choices, root));
     for (const role of route.roles) {
       let reason;
       if (limits.parallel) reason = 'parallel_limit';
@@ -186,13 +187,13 @@ export function workerRoutes(choices, grant, held) {
   return routes;
 }
 
-export function checkEscalation(route, args, grant, choices) {
+export function checkEscalation(route, args, root, choices) {
   if (route.access?.activation !== 'escalation') {
     requireWorker(args.escalateFrom === undefined, 'Unexpected escalation reference.');
     return;
   }
-  const current = hasText(args.escalateFrom) && grant.pool.values().some(slot =>
-    eligiblePrior(slot, args.model, choices, grant) && slot.last.run === args.escalateFrom && slot.boundary === args.boundary &&
+  const current = hasText(args.escalateFrom) && root.grant.pool.values().some(slot =>
+    eligiblePrior(slot, args.model, choices, root) && slot.last.run === args.escalateFrom && slot.boundary === args.boundary &&
     slot.last.task === args.task && slot.last.revision === args.revision);
-  requireWorker(current, 'Escalation needs the latest verified READY_FOR_REVIEW run on another model for this task, revision and boundary.');
+  requireWorker(current, 'Escalation needs the latest verified and delivered READY_FOR_REVIEW run on another model for this task, revision and boundary.');
 }

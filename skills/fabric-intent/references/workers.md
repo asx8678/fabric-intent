@@ -39,7 +39,7 @@ Require `roleProfile` and match the exact `roles` and `efforts` on each live rou
 
 - `role: 'worker'` permits advisory work and continuation. An absent profile does not authorize a default route.
 - `role: 'secondOpinion'` or `role: 'council'` uses a fresh `worker` and no `replyTo`. Supply `question` (≤1,000 UTF-16 units) and only the authorized supporting material in `prompt`. Leave room for the host's review framing. One assignment per independent opinion or council seat; no reuse or summaries. Check the returned role and run, then verify independently.
-- For `activation: 'escalation'`, require an unresolved question and set `escalateFrom` to a different model's latest verified READY_FOR_REVIEW run in this grant, task, revision and boundary. Rediscover `intent.workers` after the join. Match the full run and evidence scope against live worker status, not array order or a marker on an earlier return value. Check that the source model and effort are still in scope and that a reserved prior has the current `inputId`. Never cite a run marked `supersededForEscalation`, even after the newer worker retires. Omit `escalateFrom` for other activation modes. Respect explicit-only requests. No role grants spending, disclosure or implementation authority.
+- For `activation: 'escalation'`, require an unresolved question and set `escalateFrom` to a different model's latest verified, delivered READY_FOR_REVIEW run in this grant, task, revision and boundary. Rediscover `intent.workers` after the join. Match the full run and evidence scope against live worker status, not array order or a marker on an earlier return value. Check that the source model and effort are still in scope and that a reserved prior has the current `inputId`. Never cite a run marked `deliveryPending` or `supersededForEscalation`, even after the newer worker retires. Omit `escalateFrom` for other activation modes. Respect explicit-only requests. No role grants spending, disclosure or implementation authority.
 
 ## Check the assembled brief
 
@@ -93,7 +93,7 @@ current `READY_FOR_REVIEW` receipts. Match grant, operation, worker, run,
 task, revision, role, model, effort and boundary. Reserved opinions also
 require the current `inputId` on the receipt and live worker. Read every
 [page](workflows.md) before using the answers. Missing, duplicate, stale,
-clipped or unverified results cannot satisfy a prerequisite. Preserve partial
+clipped, undelivered or unverified results cannot satisfy a prerequisite. Preserve partial
 results and report what was not started. Reconcile failures before any retry.
 
 - For reusable workers only, continue with `replyTo` naming the latest run. Keep worker, boundary,

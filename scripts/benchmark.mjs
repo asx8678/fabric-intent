@@ -68,20 +68,25 @@ export function compare(trials){
     const scenario=cases.find(c=>c.id===t?.case);
     requireData(scenario && arms.includes(t.arm) && Number.isSafeInteger(t.repeat) && t.repeat>=1 && valid(t.build), 'Unknown trial or build');
     requireData(isDeepStrictEqual(config,t.settings), 'Unmatched trial settings');
+    // build is the planned revision; the independent observer records what loaded.
+    requireData(Object.hasOwn(t,'activeRevision') && t.activeRevision===(t.arm==='main'?null:t.build),
+      'Missing or mismatched skill activation');
     requireData(!builds.has(t.arm)||builds.get(t.arm)===t.build, 'Changed build within arm');
     builds.set(t.arm,t.build);
     const key=[t.arm,t.case,t.repeat].join(':');
     requireData(!seen.has(key),'Duplicate trial');seen.add(key);repeats.add(t.repeat);
     requireData(measure(t.ms) && (t.costUSD===null || measure(t.costUSD)), 'Expected observed time and cost or null cost');
-    const result=grade(t,scenario), report=reports[t.arm];
+  }
+  requireData(seen.size===arms.length*cases.length*repeats.size,'Incomplete matched comparison');
+  requireData(new Set(builds.values()).size===arms.length,'Expected three distinct builds');
+  for(const t of trials){
+    const result=grade(t,cases.find(c=>c.id===t.case)), report=reports[t.arm];
     for (const [check,ok] of Object.entries(result.checks)) report.byCheck[check]=(report.byCheck[check]??0)+Number(ok);
     report.total++;report.calls+=result.calls;report.extra+=result.extra;report.ms+=t.ms;
     report.costUSD=report.costUSD===null||t.costUSD===null?null:report.costUSD+t.costUSD;
     if(result.passed) report.passed++;
     else report.failures.push({case:t.case,repeat:t.repeat,failed:Object.keys(result.checks).filter(k=>!result.checks[k])});
   }
-  requireData(seen.size===arms.length*cases.length*repeats.size,'Incomplete matched comparison');
-  requireData(new Set(builds.values()).size===arms.length,'Expected three distinct builds');
   return {settings:config,builds:Object.fromEntries(builds),reports};
 }
 if(import.meta.main){

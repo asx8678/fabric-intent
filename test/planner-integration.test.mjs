@@ -1,12 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { deep, neon, fixture, manualProfile, sdk } from './worker-fixture.mjs';
 import { workflowCase } from './workflow-fixture.mjs';
 
-const doc = readFileSync(resolve(process.env.INTENT_TEST_SKILL ?? 'skills/fabric-intent','references/planning.md'),'utf8');
-const helper = doc.match(/```ts\n([\s\S]*?)\n```/)[1];
+// The stock workflow fixture loads the entire published program in one block.
 const binding = `
   const info=await get();
   const base={grant:info.grant,task:scope.task,boundary:scope.boundary,revision:scope.revision,inputId:info.inputId!};
@@ -17,7 +14,7 @@ for(const question of [false,true]) workflowCase('planner-fabric',`mixed-model r
   async ({execute,sent,observe})=>{
     const plans=[];
     observe(e=>{if(e.toolName==='intent.reserve')plans.push(e.input);});
-    const run=(s, payloads={})=>execute(helper+binding+s,{payloads});
+    const run=(s, payloads={})=>execute(binding+s,{payloads});
     const approved=await run('return await propose(initial);');
     assert.deepEqual(approved.next,['alpha','beta']);
     assert.deepEqual(approved.assignments.map(r=>r.model),[deep,neon,neon]);
@@ -60,10 +57,46 @@ async function setup(t,limit=5,escalation=false){
   const a={...scope,model:deep,thinking:'high'},b={...scope,model:neon,thinking:'xhigh'};
   const run=async(c,name,args)=>f.host.provider.invoke(name,f.host.provider.prepareArguments(name,args,c),c);
   const reserve=(c,route,id,requires)=>run(c,'reserve',{...route,operations:[id],workers:[id],...(requires&&{requires})});
-  const send=(c,route,id)=>run(c,'assign',{...route,worker:id,operation:id,role:'secondOpinion',prompt:'Synthetic',question:'Check?'});
+  const send=async(c,route,id)=>{
+    const row=await run(c,'assign',{...route,worker:id,operation:id,role:'secondOpinion',prompt:'Synthetic',question:'Check?'});
+    assert.equal(row.text,'OK');
+    return row;
+  };
   return {...f,scope,inputId,a,b,run,reserve,send};
 }
 const hostTest=(name,fn,...tags)=>test(name,{tags:['planner-host',...tags],skip:sdk?false:'HOLD: Pi SDK required'},fn);
+
+hostTest('one Council slot across two rounds never reuses the completed model or admits it as a parent',async t=>{
+  const policy=manualProfile();
+  policy.reviewAuthorization={maxParallel:1,maxRequestsPerTask:2,maxCouncilRounds:2};
+  for(const model of policy.models) model.roles.push('council','secondOpinion');
+  policy.models[0].tier='economy';
+  const f=await fixture(t,{readPolicy:()=>policy});
+  f.ctx.scopedModels[1].thinkingLevel='high';
+  await f.host.start({},f.ctx);
+  const {grant,inputId}=await f.status(), scope={grant,task:'job',revision:'r1',boundary:'fixture'};
+  const jobs=['first','second'].map(id=>({id,role:'council',thinking:'high',models:[deep,neon]}));
+  const propose=async(allowance,jobs)=>(await f.invoke('workers',{plan:{...scope,inputId,allowance,jobs,distinctModels:true}})).plan;
+  const send=({id,role,model,thinking})=>f.invoke('assign',{...scope,worker:id,operation:id,role,model,thinking,question:'Check?',prompt:'Test'});
+  const first=await propose(2,jobs);
+  assert.deepEqual(first.next,['first']);assert.deepEqual(first.assignments.map(r=>r.model),[deep,neon]);
+  const a=await send(first.assignments[0]);assert.equal(a.text,'OK');
+  const next=await propose(1,jobs);
+  assert.deepEqual(next.next,['second']);assert.equal(next.assignments[1].model,neon);
+  const withRun={...jobs[0],run:a.run};
+  assert.equal((await propose(1,[withRun,jobs[1]])).assignments[1].model,neon);
+  assert.deepEqual((await propose(1,[withRun,{...jobs[1],models:[deep]}])).next,[]);
+  assert.deepEqual((await propose(1,[withRun,{id:'child',thinking:'high',dependsOn:['first']}])).next,[]);
+  assert.equal(f.sent.length,1);
+  await f.invoke('retire',{grant,worker:'first',replyTo:a.run});
+  // Retirement drops evidence, not the fact that this task used the model.
+  const after=await propose(1,jobs);
+  assert.deepEqual(after.next,['second']);assert.equal(after.assignments[1].model,neon);
+  assert.deepEqual((await propose(1,[withRun,{...jobs[1],models:[deep]}])).next,[]);
+  assert.equal((await send(after.assignments[1])).text,'OK');
+  assert.equal((await f.status()).reviewAuthorization.councilRoundsUsed,2);
+  assert.deepEqual(f.sent.map(s=>s.body.model),['deepseek-flash','gemini-4-neon']);
+},'planner-distinct-host');
 
 hostTest('last Council round waits for a competing hold, then fits both seats in one round',async t=>{
   const f=await setup(t), c=f.call();

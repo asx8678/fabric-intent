@@ -25,13 +25,17 @@ export const planSchema = { type: 'object', additionalProperties: false,
         escalationPriority: { type: 'integer', minimum: 0, maximum: 100 } } } },
   } };
 
-// A run supplied by Main attests independent review. It is never sufficient by
-// itself: match the precise current host checkpoint and the original operation.
+// A direct seat uses a model even though it can never be a dependency.
+// Bind occupancy to the original job and scope, not a caller-supplied run.
+function sameSeat(request, job, row) {
+  return row?.operation === job.id && row.worker === job.id && row.role === job.role &&
+    ['task', 'revision', 'boundary'].every(k => row[k] === request[k]);
+}
+
 function verified(request, job, row) {
-  return row?.status === 'READY_FOR_REVIEW' && !row.stale && !row.replyIssue && !row.truncated &&
-    row.run === job.run && row.operation === job.id && row.worker === job.id && row.inputId === request.inputId &&
-    row.role === 'secondOpinion' && job.role === row.role && row.thinking === job.thinking &&
-    (!job.models || job.models.includes(row.model)) && ['task', 'revision', 'boundary'].every(k => row[k] === request[k]);
+  return sameSeat(request, job, row) && row.role === 'secondOpinion' && row.inputId === request.inputId &&
+    row.status === 'READY_FOR_REVIEW' && !row.deliveryPending && !row.stale && !row.replyIssue && !row.truncated &&
+    row.run === job.run && row.thinking === job.thinking && (!job.models || job.models.includes(row.model));
 }
 
 function validateRequest(request, live) {
@@ -97,16 +101,17 @@ export function planWorkflow(request, live, canEscalate = () => false) {
   const block = (j, reason) => describe(j, j.required ? 'blocked' : 'skipped', { reason });
   for (const job of jobs) {
     const entry = occupied.get(job.id);
+    const seat = live.usedSeats?.get(job.id) ?? entry;
+    if (sameSeat(request, job, seat)) {
+      requireWorker(!request.distinctModels || !used.has(seat.model), 'Repeated workflow model.');
+      used.set(seat.model, (used.get(seat.model) ?? 0) + 1);
+    }
     if (job.cancelled) block(job, 'cancelled');
     else if (job.run) {
       if (!verified(request, job, entry) || job.escalateFrom ||
           !job.dependsOn.every(id => rows.get(id)?.state === 'verified') ||
           (live.validCheckpoint && !live.validCheckpoint(job, rows))) block(job, 'invalid_checkpoint');
-      else {
-        requireWorker(!request.distinctModels || !used.has(entry.model), 'Repeated checkpoint model.');
-        used.set(entry.model, (used.get(entry.model) ?? 0) + 1);
-        describe(job, 'verified', { model: entry.model, thinking: entry.thinking, run: entry.run });
-      }
+      else describe(job, 'verified', { model: entry.model, thinking: entry.thinking, run: entry.run });
     } else if (entry || live.unavailableIds?.includes(job.id)) block(job, 'reconcile_id');
   }
   const routes = candidateRoutes(request, live, used, hints);

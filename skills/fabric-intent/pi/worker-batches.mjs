@@ -1,5 +1,5 @@
 import { authorized, identifier, requireWorker } from './worker-policy.mjs';
-import { reviewReceipt } from './worker-recovery.mjs';
+import { delivered, reviewReceipt } from './worker-recovery.mjs';
 
 const validId = new RegExp(identifier);
 const fields = ['task', 'revision', 'boundary', 'model', 'thinking'];
@@ -59,11 +59,11 @@ export function planCapacity(calls, grant, routes, held, root) {
 
 // Only exact, live, verified reviews can justify another spend. A full budget
 // or a newer sibling on the same route does not invalidate this evidence.
-export function checkRequired(grant, choices, scope, required) {
+export function checkRequired(root, choices, scope, required) {
   for (const { worker, run, operation, model, thinking } of required) {
     const explicit = model !== undefined || thinking !== undefined;
-    const slot = currentOpinion(grant, choices, worker, run), last = slot?.last;
-    requireWorker(last?.status === 'READY_FOR_REVIEW' && !last.replyIssue && last.operation === operation &&
+    const slot = currentOpinion(root, choices, worker, run), last = slot?.last;
+    requireWorker(last?.status === 'READY_FOR_REVIEW' && delivered(last, root) && !last.replyIssue && last.operation === operation &&
       last.task === scope.task && last.revision === scope.revision && slot.boundary === scope.boundary &&
       // Legacy references stay same-route. An explicit pair names the exact registered source,
       // not a wildcard; the child's own route is authorized separately by the host.
@@ -105,7 +105,7 @@ export function checkBatch(args, choices, root, calls, action) {
     requireWorker(Array.isArray(refs) && refs.length > 0 && refs.length <= budget.automatic.maxRequestsPerTask &&
       [...refs].every(r => [r?.worker, r?.operation, r?.run].every(v => typeof v === 'string' && validId.test(v))) &&
       new Set(refs.map(r => r.run)).size === refs.length, 'Expected distinct prerequisite runs.');
-    checkRequired(root.grant, choices, args, refs);
+    checkRequired(root, choices, args, refs);
   }
   requireWorker(ids.length <= freeAttempts(calls, budget, args.model, route.access.maxRequests, true),
     'Insufficient uncommitted attempts for the required reviews.');
@@ -155,7 +155,7 @@ export function admitWave(root, calls, args, choices) {
   const admitted = args.operations.slice(0, budget.freeSlots(pool, heldSlots(calls, budget)));
   if (admitted.length) {
     const { plan } = root.pending.get(admitted[0]);
-    checkRequired(root.grant, choices, args, plan.prior);
+    checkRequired(root, choices, args, plan.prior);
     holdWave(root, plan, admitted);
   }
   return { admitted };
@@ -186,17 +186,17 @@ export function prepareSeat(root, recovery, args, calls) {
 
 // An answer only inherits earlier waves and declared parents, never its
 // siblings. Its flattened lineage is bounded by the automatic task cap.
-export function prerequisitesLive(grant, choices, slot) {
+export function prerequisitesLive(root, choices, slot) {
   return slot.answer.prior.every(({ worker, operation, run, model, thinking }) => {
-    const source = liveCheckpoint(grant, choices, worker, run), last = source?.last;
-    return last?.status === 'READY_FOR_REVIEW' && !last.replyIssue && last.operation === operation &&
+    const source = liveCheckpoint(root.grant, choices, worker, run), last = source?.last;
+    return last?.status === 'READY_FOR_REVIEW' && delivered(last, root) && !last.replyIssue && last.operation === operation &&
       source.model === (model ?? slot.model) && source.thinking === (thinking ?? slot.thinking);
   });
 }
 
-export function currentOpinion(grant, choices, worker, run) {
-  const slot = liveCheckpoint(grant, choices, worker, run);
-  if (slot && prerequisitesLive(grant, choices, slot)) return slot;
+export function currentOpinion(root, choices, worker, run) {
+  const slot = liveCheckpoint(root.grant, choices, worker, run);
+  if (slot && prerequisitesLive(root, choices, slot)) return slot;
 }
 
 // Exhausting a request cap is not revocation. A lost route or run is.
@@ -221,15 +221,15 @@ export function recoveryChars(slot, worker, grant) {
   return answer.sizing.chars;
 }
 
-export function recoverAnswer(args, choices, grant, liveChoices) {
-  const slot = currentOpinion(grant, choices, args.worker, args.replyTo);
+export function recoverAnswer(args, choices, root, delivery) {
+  const { grant } = root;
+  const slot = currentOpinion(root, choices, args.worker, args.replyTo);
   requireWorker(slot && slot.last.operation === args.operation && slot.last.task === args.task &&
     slot.last.revision === args.revision && slot.boundary === args.boundary &&
     slot.model === args.model && slot.thinking === args.thinking, 'No current answer for this review.');
   authorized(choices, { ...args, role: 'secondOpinion' }, grant.task);
-  return reviewReceipt(slot, args.worker, grant.id, () => {
-    requireWorker(currentOpinion(grant, liveChoices(), args.worker, args.replyTo) === slot,
-      'Review changed before delivery.');
-    return slot.answer.text;
-  });
+  return reviewReceipt(slot, args.worker, grant.id, () => slot.answer.text, result => {
+    const state = delivery(result);
+    return { ...state, current: state.current && currentOpinion(root, state.choices, args.worker, args.replyTo) === slot };
+  }, true);
 }

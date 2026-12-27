@@ -9,9 +9,27 @@ function trial(arm, scenario) {
     { type:'send', id, role, model, thinking, run:id },
     { type:recover?'recover':'result', id, run:id, status, verified:status==='ready' },
   ]);
-  return {arm, case:scenario.id, build:'test-'+arm, repeat:1, settings, events, intent:scenario.intent,
+  return {arm, case:scenario.id, build:'test-'+arm, activeRevision:arm==='main'?null:'test-'+arm,
+    repeat:1, settings, events, intent:scenario.intent,
     prompts:scenario.prompts, answers:scenario.answers, ms:80, costUSD:null};
 }
+
+test('benchmark requires observed activation separate from normalized tasks in every arm', {tags:['benchmark-activation']}, () => {
+  const data=arms.flatMap(arm=>cases.map(c=>trial(arm,c)));
+  const changed=(arm,patch)=>data.map(t=>t.arm===arm && t.case==='correction'?{...t,...patch}:t);
+  assert.throws(()=>compare(data.map(({activeRevision,...t})=>t)),/activation/i);
+  for (const arm of arms) {
+    for (const wrong of [undefined,'','test-main',arm==='candidate'?'test-baseline':'test-candidate'])
+      assert.throws(()=>compare(changed(arm,{activeRevision:wrong})),/activation/i);
+    if(arm!=='main') assert.throws(()=>compare(changed(arm,{activeRevision:null})),/activation/i);
+  }
+  const prefixed=cases.find(c=>c.id==='correction').prompts.slice();
+  prefixed[0]='/skill:fabric-intent '+prefixed[0];
+  assert.throws(()=>compare(changed('candidate',{prompts:prefixed})),/scenario inputs/);
+  const swapped=data.map(t=>({...t,activeRevision:t.arm==='main'?null:t.arm==='candidate'?'test-baseline':'test-candidate'}));
+  assert.throws(()=>compare(swapped),/activation/i);
+  assert.equal(compare(data).reports.candidate.passed,cases.length);
+});
 
 test('benchmark requires all three matched arms and records failed dimensions, not just answers', {tags:['benchmark']}, () => {
   const data=arms.flatMap(arm=>cases.map(c=>trial(arm,c)));

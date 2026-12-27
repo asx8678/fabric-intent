@@ -39,6 +39,88 @@ for (const source of ['worker', 'secondOpinion', 'reserved']) for (const correct
 }
 
 
+for (const source of ['worker','secondOpinion','reserved']) workflowCase('outage-escalation',
+  `withheld ${source} cannot fund escalation on provider restoration`, async ({execute, observe, runner, sent}) => {
+    const reg=runner.createContext().modelRegistry, auth=reg.getProviderAuthStatus.bind(reg);
+    let offline=false;
+    reg.getProviderAuthStatus=id=>offline && id==='deepseek'?{configured:false}:auth(id);
+    observe(e=>{
+      if(e.toolName!=='intent.assign' || e.input.worker!=='first-0') return;
+      // Fabric and middleware can serialize the response before the guest sees it.
+      assert.equal(JSON.parse(JSON.stringify(e.details.result)).text,'private answer');
+      offline=true;
+    });
+    const first=await execute(`const seat=seats('first',1)[0];
+      if (${source==='reserved'}) await fabric.tools.call({ref:'intent.reserve',args:{...scope,operations:[seat.operation]}});
+      const args=${source==='worker'} ? {...scope,worker:seat.worker,operation:seat.operation,prompt:seat.prompt}
+        : {...scope,...seat,role:'secondOpinion'};
+      return await fabric.tools.call({ref:'intent.assign',args});`);
+    assert.equal(first.status,'BLOCKED');assert.equal(first.replyIssue,'superseded');
+    assert(!JSON.stringify(first).includes('private answer'));assert.equal(first.requests.length,1);
+    const escalate=id=>execute(`try {
+      return await fabric.tools.call({ref:'intent.assign',args:{...scope,...seats('${id}',1)[0],role:'council',
+        model:'google-ai-ultra/gemini-4-neon',thinking:'xhigh',escalateFrom:π.run}});
+    } catch(e){return {reason:String(e)};}`,{payloads:{run:first.run}});
+    assert.match((await escalate('outage')).reason,/Escalation/);
+    offline=false;
+    const restored=await execute('return await get();');
+    assert.match((await escalate('early')).reason,/Escalation/);
+    assert.equal(restored.routes.find(r=>r.activation==='escalation').blocked.council,'prior_required');
+    assert.equal(restored.workers[0].deliveryPending,true);
+    assert.deepEqual(sent,['first-0']);assert.equal(restored.requestBudget.used,1);
+    assert.equal(restored.reviewAuthorization.councilRoundsUsed,0);
+    if(source!=='reserved') return;
+    const page=await execute(`return await recoverCompleted(scope,seats('first',1));`);
+    assert.equal(page.rows[0].text,'private answer');assert.equal(page.rows[0].run,first.run);
+    assert.equal((await execute('return await get();')).requestBudget.used,1);
+    assert.equal((await escalate('valid')).status,'READY_FOR_REVIEW');
+    assert.deepEqual(sent,['first-0','valid-0']);
+  },{twoRoutes:true,escalation:true,width:1,answer:()=> 'private answer'});
+
+workflowCase('outage-escalation','lost assignment and recovery acknowledgements are not body delivery',
+  async ({execute,observe,sent})=>{
+    let refuse=true;
+    const during=[];
+    observe(async e=>{
+      if(!refuse || !['intent.assign','intent.recover'].includes(e.toolName)) return;
+      assert.equal(JSON.parse(JSON.stringify(e.details.result)).text,'checked');
+      const concurrent=await execute('return await get();');
+      during.push(concurrent.routes.find(r=>r.activation==='escalation').blocked?.council);
+      return {isError:true,content:[{type:'text',text:'Lost acknowledgement'}]};
+    });
+    const stage=await execute(`return await collect(scope,seats('lost',1),1);`);
+    assert(!stage.covered);assert.equal(stage.next,0);
+    const recover=()=>execute(`return await recoverCompleted(scope,seats('lost',1));`);
+    const blocked=async()=>{
+      const live=await execute('return await get();');
+      assert.equal(live.workers[0].deliveryPending,true);
+      assert.equal(live.routes.find(r=>r.activation==='escalation').blocked.council,'prior_required');
+      assert.equal(live.requestBudget.used,1);
+    };
+    await blocked();
+    assert.deepEqual((await recover()).rows,[]);
+    await blocked();
+    assert.deepEqual(during,['prior_required','prior_required']);
+    refuse=false;
+    assert.equal((await recover()).rows[0].text,'checked');
+    const live=await execute('return await get();');
+    assert.equal(live.workers[0].deliveryPending,undefined);
+    assert.equal(live.routes.find(r=>r.activation==='escalation').blocked?.council,undefined);
+    assert.deepEqual(sent,['lost-0']);
+  },{twoRoutes:true,escalation:true,width:1});
+
+for (const answer of ['QUESTION: Which month?', 'BLOCKED: Missing statement']) workflowCase('diagnostic-withdrawal',
+  `a correction supersedes a delayed ${answer.split(':')[0]} in status too`,async ({execute,observe,runner,sent})=>{
+    observe(async e=>{
+      if(e.toolName==='intent.assign') await runner.emitInput('Use April.',undefined,'interactive','steer');
+    });
+    const row=await execute(`return await fabric.tools.call({ref:'intent.assign',args:{...scope,...seats('diag',1)[0],role:'secondOpinion'}});`);
+    const [live]=(await execute('return await get();')).workers;
+    assert.equal(row.replyIssue,'superseded');assert.equal(live.run,row.run);
+    assert.equal(live.status,'BLOCKED');assert.equal(live.replyIssue,'superseded');assert(live.stale);
+    assert.deepEqual(live.requests,row.requests);assert.deepEqual(sent,['diag-0']);
+  },{width:1,reply:()=>answer});
+
 // Exercise Fabric's actual approval queue. New input must release the name;
 // without it the rival must be refused before holding a slot or prompting.
 for (const correction of [false, true]) workflowCase('workflow-late-name',

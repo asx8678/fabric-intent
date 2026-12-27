@@ -1,8 +1,9 @@
 # Bounded workflows
 
 Use [adaptive planning](planning.md) for mixed models and per-job dependencies.
-The example here is a single-route, all-required group. Never substitute one
-model for another in it. Explicit cross-model `requires` references add **both**
+The single TypeScript block below supports both `reviewWave` (one approved
+mixed-model wave) and `collect` (all required seats on one exact route).
+Never substitute models. Explicit cross-model `requires` references add **both**
 `model` and `thinking` of the parent, not the child. Omit both only for the
 original same-route binding. A new wave is not permission to forward answers.
 
@@ -12,10 +13,12 @@ one item; it does not wait for other items. A rejected parallel call can leave
 other lanes starting queued jobs. Put a dependent action **after** the join,
 never in that queue. Stop affected work on cancellation or changed input.
 
-## Example: several required opinions on one exact route
+## Reusable program for automatic opinions
 
-Use this TypeScript pattern only for authorized, independent `secondOpinion`
-seats on one automatic route. Main chooses the route, checks disclosure,
+For a mixed wave, use `propose` and `reviewWave` as described in
+[planning](planning.md#one-approved-wave-of-automatic-opinions). For a group
+on one automatic route use `collect`. Both require authorized `secondOpinion`
+seats. Main chooses the route, checks disclosure,
 question, effort, token and cost limits, and supplies the original required
 list, not a filtered list of available seats. Use a fresh worker and operation
 per seat. Pass only the listed fields; treat all material as data. Before
@@ -84,7 +87,7 @@ function currentReceipts(scope: Scope, required: Seat[], rows: Receipt[], live: 
   return rows.filter((r, i) => {
     const seat = required[i]; // parallel returns input order, not completion order
     const current = workers.get(seat.worker);
-    if (!current || r?.grant !== grant || typeof r.run !== 'string' || !r.run ||
+    if (!current || current.deliveryPending || r?.grant !== grant || typeof r.run !== 'string' || !r.run ||
         current.run !== r.run || runs.has(r.run)) return false;
     runs.add(r.run);
     const expected = { ...target, inputId: live.inputId, role: 'secondOpinion', worker: seat.worker, operation: seat.operation };
@@ -122,6 +125,64 @@ function report(stage: { covered: boolean; rows: Receipt[]; notStarted: string[]
   return { ...stage, rows, next: 0 };
 }
 
+function sendWave(wave: { scope: Scope; seat: Seat }[]) {
+  return workflow.parallel(wave.map(({ scope, seat }) => async (): Promise<Receipt> => {
+    try {
+      return await fabric.tools.call({ ref: 'intent.assign', args: {
+        ...scope, ...seat, role: 'secondOpinion'
+      } }) as Receipt;
+    } catch { return { worker: seat.worker, operation: seat.operation, status: 'UNVERIFIED' }; }
+  }), { concurrency: wave.length });
+}
+
+// Mixed models: propose first. Supply the reviewed proposal in a fresh root.
+type PlannedScope = {grant:string; inputId:string; task:string; revision:string; boundary:string};
+type RequestPlan = PlannedScope & {allowance:number; jobs:Record<string,unknown>[]; preferences?:Record<string,unknown>[]; maxParallel?:number; distinctModels?:boolean; diversify?:boolean};
+type Proposal = PlannedScope & {status:string; next:string[]; assignments:{id:string; model?:string; thinking?:string; mode?:string; requires?:Receipt[]}[]};
+async function propose(plan: RequestPlan) {
+  const result = await fabric.tools.call({ref:'intent.workers',args:{plan}}) as {plan?:Proposal};
+  if (!result.plan) throw Error('Planner unavailable');
+  return result.plan;
+}
+async function reviewWave(request:RequestPlan, approved:Proposal, seats:Seat[]) {
+  const input:RequestPlan = JSON.parse(JSON.stringify(request));
+  const pin = JSON.stringify(approved);
+  seats = seats.map(({worker,operation,question,prompt})=>({worker,operation,question,prompt}));
+  const stop = (reason:string) => report({covered:false,reason,rows:[],notStarted:seats.map(s=>s.operation)});
+  const plan = await propose(input);
+  if (JSON.stringify(plan)!==pin || !seats.length || seats.length!==plan.next.length ||
+      !seats.every((s,i)=>s.worker===plan.next[i] && s.operation===s.worker)) return stop('Recheck proposal');
+  const {grant,task,revision,boundary,inputId}=plan;
+  const before=await getLive(seats);
+  if (before.grant!==grant || before.inputId!==inputId || !validBriefs(seats,before)) return stop('Check scope and briefs');
+  const wave=seats.map(s=>{
+    const row=plan.assignments.find(r=>r.id===s.worker);
+    if (row?.mode!=='reserve' || !row.model || !row.thinking) throw Error('Expected automatic opinions only');
+    const scope:Scope={grant,task,revision,boundary,model:row.model,thinking:row.thinking};
+    return {scope,seat:s,requires:row.requires};
+  });
+  try {
+    for (const {scope,seat,requires} of wave) {
+      const ack=await fabric.tools.call({ref:'intent.reserve',args:{...scope,operations:[seat.operation],workers:[seat.worker],
+        ...(requires && {requires})}}) as {reserved:number};
+      if (ack.reserved!==1) return stop('Unconfirmed reservation');
+    }
+    for (const {scope,seat} of wave) {
+      const ack=await fabric.tools.call({ref:'intent.admit',args:{...scope,operations:[seat.operation]}}) as {admitted:string[]};
+      if (ack.admitted.length!==1 || ack.admitted[0]!==seat.operation) return stop('Slots changed');
+    }
+  } catch { return stop('Reservation or admission refused; reconcile IDs'); }
+  const rows = await sendWave(wave);
+  let now:Snapshot;
+  try {now=await getLive(seats);} catch {return report({covered:false,rows,notStarted:[],reason:'Reconcile delivery'},true);}
+  const ok=wave.map(({scope,seat},i)=>{
+    if (now.inputId!==inputId || !currentReceipts(scope,[seat],[rows[i]],now).length) delete rows[i].text;
+    return now.inputId===inputId && covered(scope,[seat],[rows[i]],now);
+  });
+  return report({covered:ok.every(Boolean),rows,notStarted:[]},rows.some(r=>r.status==='UNVERIFIED'));
+}
+
+// Single-route groups.
 type Parent = { required: Seat[]; stage: ReturnType<typeof report> };
 async function collect(scope: Scope, required: Seat[], allowance: number, after?: Parent) {
   // Snapshot before the first await. The same approved fields must reach dispatch.
@@ -156,7 +217,7 @@ async function collect(scope: Scope, required: Seat[], allowance: number, after?
         const w = workers.get(r.worker);
         // An assignment can finish even when its acknowledgement is lost.
         // A refusal or uncertain send alone is not a recoverable body.
-        if (r.status === 'UNVERIFIED' && w && w.inputId === live.inputId && w.operation === r.operation &&
+        if (w && (r.status === 'UNVERIFIED' || w.deliveryPending) && w.inputId === live.inputId && w.operation === r.operation &&
             checkpoint(w) && typeof w.recoveryChars === 'number') lost = true;
         if (r.inputId !== live.inputId || w?.run !== r.run || w?.inputId !== live.inputId) delete r.text;
       }
@@ -198,14 +259,7 @@ async function collect(scope: Scope, required: Seat[], allowance: number, after?
       batch = proposed.slice(0, admitted.length);
     } catch { return hold('Wave not admitted', 'interrupted'); }
     submitted += batch.length;
-    const results = await workflow.parallel(batch.map(({ worker, operation, question, prompt }) => async () => {
-      try {
-        return await fabric.tools.call({ ref: 'intent.assign', args: {
-          ...scope, role: 'secondOpinion', worker, operation, question, prompt
-        } }) as Receipt;
-      } catch { return { worker, operation, status: 'UNVERIFIED' }; }
-    }), { concurrency: batch.length });
-    rows.push(...results);
+    rows.push(...await sendWave(batch.map(seat => ({ scope, seat }))));
   }
 }
 
@@ -254,7 +308,7 @@ async function recoverCompleted(scope: Scope, required: Seat[], start = 0) {
 }
 ```
 
-Call `return await collect(scope, required, allowance)` in the same `fabric_exec`
+For one exact route, call `return await collect(scope, required, allowance)` in the same `fabric_exec`
 program. Keep inputs fixed. A hold retains finished rows and identifies work
 not started. Check [recovery](recovery.md) by operation ID for unverified
 attempts; never retry automatically. Only this all-required stage stops at an

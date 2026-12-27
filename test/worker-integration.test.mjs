@@ -954,6 +954,48 @@ for (const automatic of [false, true]) test(`delayed receipt visibility follows 
   assert.equal(f.sent.length, kinds.length * 2 + 1);
 });
 
+test('delayed assignment and recovery filter provider details without losing local attempts or human records', {
+  tags:['assignment-scope'],skip:sdk?false:'HOLD: local Pi SDK required',
+},async t=>{
+  const policy=manualProfile();
+  policy.reviewAuthorization={maxParallel:1,maxRequestsPerTask:4,maxCouncilRounds:1};
+  policy.models[0].roles.push('secondOpinion');
+  const f=await fixture(t,{readPolicy:()=>policy});await f.host.start({},f.ctx);
+  f.state.respond=()=>{
+    const res=response(f.sent.at(-1).body,'READY_FOR_REVIEW: private text');
+    res.headers.set('x-request-id','private-provider-id');return res;
+  };
+  const {grant}=await f.status(), c=f.call(), p=f.host.provider;
+  const scope={grant,task:'job',revision:'r1',boundary:'fixture',model:deep,thinking:'high'};
+  const run=(name,args)=>p.invoke(name,p.prepareArguments(name,args,c),c);
+  const views=[];
+  for (const worker of ['worker','direct','reserved']) {
+    if(worker==='reserved') await run('reserve',{...scope,operations:[worker]});
+    const reply=await run('assign',{...scope,worker,operation:worker,prompt:'review',
+      ...(worker!=='worker' && {role:'secondOpinion',question:'Check?'})});
+    assert.equal(JSON.parse(JSON.stringify(reply)).requests[0].requestId,'private-provider-id');
+    views.push(reply);
+  }
+  const recovery=await run('recover',{...scope,worker:'reserved',operation:'reserved',replyTo:views[2].run});
+  const status=await f.status(), [removed,keep]=f.ctx.scopedModels;
+  f.ctx.scopedModels=[keep];
+  for(const reply of views) for(const view of [reply,{...reply},JSON.parse(JSON.stringify(reply))]) {
+    assert.equal(view.replyIssue,'superseded');assert(view.run && view.operation);
+    assert.deepEqual(view.requests,[{phase:'primary'}]);assert.equal(view.usage,undefined);
+    assert.doesNotMatch(JSON.stringify(view),/private-provider-id|private text/);
+  }
+  assert.deepEqual(recovery.requests,[{phase:'primary'}]);assert.equal(recovery.usage,undefined);
+  assert.throws(()=>recovery.text,/changed/);
+  f.ctx.scopedModels=[removed,keep];
+  assert.doesNotMatch(JSON.stringify([status,await f.status(),views]),/private-provider-id/);
+  await f.control('status');
+  const human=JSON.parse(f.notices.at(-1));
+  assert.equal(human.workers.length,3);
+  assert(human.workers.every(w=>w.requests[0].requestId==='private-provider-id' && w.usage.input>0));
+  assert.equal(human.requestBudget.used,3);
+  await p.invocationEnded(c.parentToolCallId);
+});
+
 integration('retirement and reapproval do not grant access to another task’s receipts', async t => {
   const f = await fixture(t); await f.control('enable job');
   f.state.respond = async () => { throw Error('lost response'); };

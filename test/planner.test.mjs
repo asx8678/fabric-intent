@@ -128,6 +128,60 @@ test('request hints rank already approved routes, never supply new capabilities 
   assert.deepEqual(plan([make('a'),make('b')],{distinctModels:true}, {routes:[routes[0]]}).next,[]);
 });
 
+test('distinct models across two waves: every allowlist pair and tier order, direct and reserved', {tags:['planner-distinct-waves']}, t=>{
+  const orders=xs=>xs.length?xs.flatMap(x=>orders(xs.filter(y=>y!==x)).map(rest=>[x,...rest])):[[]];
+  const lists=Array.from({length:15},(_,i)=>routes.filter((_,k)=>(i+1)&(1<<k)).map(r=>r.model));
+  for(const role of ['secondOpinion','council']) {
+    let initial=0, feasible=0, repeats=0;
+    for(const tiers of orders(['local','economy','standard','premium'])) {
+      const candidates=routes.map((r,i)=>({...r,tier:tiers[i],roles:[role]}));
+      const options={distinctModels:true,maxParallel:1,allowance:2};
+      for(const left of lists) for(const right of lists) {
+        const jobs=[make('left',{role,models:left}),make('right',{role,models:right})];
+        const first=plan(jobs,options,{routes:candidates});
+        initial++;
+        const possible=left.some(a=>right.some(b=>a!==b));
+        assert.equal(first.status==='READY',possible);
+        if(!possible) continue;
+        feasible++;
+        const model=first.assignments[0].model;
+        assert.deepEqual(first.next,['left']);
+        assert(left.includes(model) && right.includes(first.assignments[1].model) && first.assignments[1].model!==model);
+        const done={...scope,worker:'left',operation:'left',role,run:'done',thinking:'high',model,status:'READY_FOR_REVIEW'};
+        if(role==='secondOpinion') jobs[0].run=done.run;
+        else delete done.inputId; // direct receipts have no reserved input binding
+        const next=plan(jobs,{...options,allowance:1},{routes:candidates,workers:[done],
+          reviewAuthorization:{...live.reviewAuthorization,councilRoundsUsed:Number(role==='council')}});
+        assert.deepEqual(next.next,['right']);
+        const choice=next.assignments[1].model;
+        assert(right.includes(choice));
+        if(choice===model) repeats++;
+      }
+    }
+    t.diagnostic(`${role}: ${initial} initial, ${feasible} feasible, ${repeats} repeats`);
+    assert.deepEqual([initial,feasible,repeats],[5400,5304,0]);
+  }
+});
+
+test('a direct seat occupies a model without becoming dependency evidence', {tags:['planner-distinct-waves']},()=>{
+  const candidates=routes.slice(0,2).map((r,i)=>({...r,roles:['council','secondOpinion'],tier:i?'premium':'local'}));
+  const row={worker:'a',operation:'a',task:'t',revision:'r',boundary:'b',thinking:'high',role:'council',
+    model:'demo/a',status:'READY_FOR_REVIEW',run:'done'};
+  const seat=make('a',{role:'council'}), other=make('b',{role:'council'});
+  const snapshot={routes:candidates,workers:[row]};
+  for(const a of [seat,{...seat,run:'done'}]) {
+    for(const options of [{distinctModels:true},{diversify:true}]) {
+      const p=plan([a,other,make('child',{dependsOn:['a']})],options,snapshot);
+      assert.deepEqual(p.next,['b']);
+      assert.equal(p.assignments[1].model,'demo/b');
+      assert.equal(p.assignments[2].reason,'prerequisite');
+    }
+    assert.deepEqual(plan([a,{...other,models:['demo/a']}],{distinctModels:true},snapshot).next,[]);
+    assert.equal(plan([a,other],{},snapshot).assignments[1].model,'demo/a');
+    assert.equal(plan([a,other],{distinctModels:true},{...snapshot,workers:[{...row,operation:'unrelated'}]}).assignments[1].model,'demo/a');
+  }
+});
+
 test('Council prefixes preserve a feasible schedule for every remaining required seat', {tags:['planner-rounds']},()=>{
   const flexible={...routes[0],roles:['council','secondOpinion']};
   const seat=(id,required=true)=>make(id,{role:'council',required});

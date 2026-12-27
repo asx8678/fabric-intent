@@ -76,7 +76,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.6.1`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte; pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
+For this checkout the reply should be exactly `Fabric Intent v6.6.2`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte; pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -130,7 +130,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.6.1 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.6.2 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -337,9 +337,9 @@ A provider `output_limit` needs **reconciliation**, even if some text was genera
 
 - **Main assigns work.** Main chooses how many workers to use and which tasks depend on earlier results. For [required parallel opinions](skills/fabric-intent/references/workflows.md) on one automatic route, Main checks all briefs and reserves names and attempts together. The host holds only the slots still free for each batch. Main passes the original parent stage for dependent groups. The host rechecks all inherited prerequisites and earlier batches just before each send. After an interruption or a large response, Main can read replies, including questions and blocks, in pages without sending again. A failed or retired prerequisite, loss of scope, correction or Main compaction blocks the join. Each conversation handles one assignment at a time. Workers see only the material Main supplies and their own history. They can suggest a patch, but can’t read files, run commands, or edit the project.
 - **The final brief is checked before dispatch.** Main checks the meaning against your latest instructions. The extension pins the exact assignment before Fabric approval and checks it again on the way to the provider. A new message invalidates unsent work from earlier calls. A changed brief requires a fresh check, not a silent rewrite. [See the worker protocol](skills/fabric-intent/references/workers.md#check-the-assembled-brief).
-- **Workers return to Main.** A `QUESTION` or `BLOCKED` result pauses that assignment. For a malformed or clipped reply, `replyIssue` distinguishes `invalid_format` or `truncated` from a worker’s own dependency. Main may request a correction if authorized. `READY_FOR_REVIEW` still requires Main to verify the evidence and decide whether the task is complete.
+- **Workers return to Main.** A `QUESTION` or `BLOCKED` result pauses that assignment. For a malformed or clipped reply, `replyIssue` distinguishes `invalid_format` or `truncated` from a worker’s own dependency. Main may request a correction if authorized. `READY_FOR_REVIEW` still requires Main to verify the evidence. A result marked `deliveryPending` cannot justify another request. After a temporary outage, Main can recover a reserved answer without resending it.
 - **Pi keeps the conversation in memory.** Main can reuse it with the same model, effort, and data-sharing limits. Pi compacts long histories automatically. Reuse may help provider caching, but there’s no keep-alive traffic or guarantee of cache hits.
-- **The extension checks each request** against the approved selection and the current Pi scope. It also checks model identities when providers report them, including on summaries. Once observed, removing a model blocks further sends and hides its provider receipts from Main. Adding one requires renewed approval. If a required reviewer is unavailable, Main reports `HOLD`.
+- **The extension checks each request** against the approved selection and the current Pi scope. It also checks model identities when providers report them, including on summaries. Once observed, removing a model blocks further sends and hides provider IDs, HTTP status and token readings from Main. A delayed assignment can still show local run IDs and attempt phases. Adding one requires renewed approval. If a required reviewer is unavailable, Main reports `HOLD`.
 
 ### Change or stop workers
 

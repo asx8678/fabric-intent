@@ -23,56 +23,94 @@ export function accounting(turn) {
 
 export const approved = (choices, model) => choices.some(c => c.key === model);
 
-// Mutate only the private receipt for this exact completion. Never follow
-// slot.last to a new run, store answer text or discard request accounting.
-export function withdraw(last) {
-  if (last.status === 'READY_FOR_REVIEW') {
-    last.status = superseded.status;
-    last.stale = true;
-    last.replyIssue = superseded.replyIssue;
+// Delivery belongs to an exact private run, not to the name of a worker.
+// Do not retain answer bodies or expose a caller-writable acknowledgement.
+const deliveries = new WeakMap();
+export function delivered(last, root) {
+  return deliveries.has(last) || root?.handoffs?.get(last)?.accepted() === true;
+}
+
+// Within a Fabric call the next wave can use its own successful handoffs.
+// Other roots must wait for the final middleware verdict. Keep no payloads.
+export function settleDeliveries(root) {
+  for (const [last, handoff] of root.handoffs) {
+    if (!last.stale && handoff.accepted()) deliveries.set(last, handoff.token);
   }
+  root.handoffs.clear();
+}
+
+export function withdraw(last) {
+  deliveries.delete(last);
+  last.status = superseded.status;
+  last.stale = true;
+  last.replyIssue = superseded.replyIssue;
 }
 
 export const superseded = Object.freeze({ status: 'BLOCKED', stale: true, replyIssue: 'superseded',
   text: 'Review no longer current. Recheck the input and worker scope before continuing.' });
 
-// Assignment, recovery and page sizing use one receipt shape. Detach the
-// accounting, but follow the escalation flag on this exact run, not a later
-// slot.last. Recovery checks access lazily when readText is called.
-export function reviewReceipt({ last, boundary, model, thinking }, worker, grant, readText, current) {
+// A completed answer may still be recoverable after a failed handoff. Only
+// a current body read can deliver it. Status, preflight and sizing cannot.
+export function reviewReceipt({ last, boundary, model, thinking }, worker, grant, readText, access, recovering = false) {
   const receipt = structuredClone(last);
+  const attempts = receipt.requests.map(({ phase }) => ({ phase }));
+  const token = {};
   let withdrawn = last.stale;
   function read() {
-    if (!withdrawn && current && !current()) withdrawn = true;
-    return withdrawn ? superseded : last;
+    const { selected, current, inFlight, accepted, handoffs } = access ? access(result) : { selected: true, current: true };
+    if (!current && !withdrawn) {
+      withdrawn = true;
+      // A hook can inspect a reply before the final serialization. A later
+      // failed read must not undo a different delivery or legitimate history.
+      if (inFlight && deliveries.get(last) === token) deliveries.delete(last);
+    }
+    return { reply: withdrawn ? superseded : last, selected, accepted, handoffs };
   }
   function view(source) {
-    return {
+    const row = {
       ...receipt, worker, boundary, model, thinking, grant,
-      get status() { return source().status; },
-      get supersededForEscalation() { return source().supersededForEscalation; },
-      get replyIssue() { return source().replyIssue; },
-      get truncated() { return source().replyIssue === 'truncated'; },
-      get stale() { return source().stale; },
-      get text() { return source().stale ? superseded.text : readText(); },
+      get status() { return source().reply.status; },
+      get supersededForEscalation() { return source().reply.supersededForEscalation; },
+      get replyIssue() { return source().reply.replyIssue; },
+      get truncated() { return source().reply.replyIssue === 'truncated'; },
+      get stale() { return source().reply.stale; },
+      get text() {
+        const { reply, accepted, handoffs } = source();
+        if (recovering) requireWorker(!reply.stale, 'Review changed before delivery.');
+        if (reply.stale) return superseded.text;
+        const text = readText();
+        if (reply.status === 'READY_FOR_REVIEW' && accepted?.() && !deliveries.has(last)) {
+          // A redundant recovery cannot replace a valid handoff with a rejected one.
+          if (!handoffs) deliveries.set(last, token);
+          else if (!handoffs.get(last)?.accepted()) handoffs.set(last, { token, accepted: () => !withdrawn && accepted() });
+        }
+        return text;
+      },
     };
+    // Keep only the locally recorded attempts if the model leaves scope.
+    for (const key of ['requests', 'usage', 'requestUsage', 'summaryUsage']) {
+      if (!Object.hasOwn(receipt, key)) continue;
+      const local = key === 'requests' ? attempts : undefined;
+      Object.defineProperty(row, key, { enumerable: true, get: () => source().selected ? receipt[key] : local });
+    }
+    return row;
   }
   const result = view(read);
-  if (!current) return result;
-  // Pi may await hooks before delivery. Check once per JSON snapshot, never
-  // reuse a successful check, and never revive a withdrawn assignment.
+  if (!access) return result;
+  // One live check per JSON snapshot, including for the provider fields.
   return Object.defineProperty(result, 'toJSON', { value() {
-    const reply = read();
-    return { ...view(() => reply) };
+    const snapshot = read();
+    return { ...view(() => snapshot) };
   } });
 }
 
 // Main retains stop and retirement handles after deselection, never provider receipts.
-export function workerStatus(worker, slot, human, choices) {
+export function workerStatus(worker, slot, human, choices, root) {
   const { model, boundary, thinking, active, last } = slot;
   const { run, operation, task, revision, status } = active ?? last;
   const receipt = active ? { task, revision, status: 'RUNNING' }
     : human || approved(choices, model) ? structuredClone(last) : { status };
+  if (!active && status === 'READY_FOR_REVIEW' && !delivered(last, root)) receipt.deliveryPending = true;
   return { worker, boundary, model, thinking, ...(slot.role && { role: slot.role }), run, operation, ...receipt,
     ...(slot.uncertain ? { status: 'RECONCILE' } : {}) };
 }

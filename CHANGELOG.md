@@ -2,6 +2,12 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.6.2] - 2026-12-27
+
+- Require delivery of a review before it can justify escalation. Keep pending answers private to the originating call and withdraw stale diagnostics and provider details.
+- Keep Opinion and Council models distinct across rounds, even after a reviewer retires.
+- Reject missing or mismatched activation records in matched benchmarks. Consolidate the mixed-model workflow into one tested example.
+
 ## [6.6.1] - 2026-12-27
 
 - Prevent withdrawn reviews from justifying escalation. Recheck provider receipt visibility at delivery and clarify one-shot recovery.

@@ -422,12 +422,24 @@ attempts at the receiver, not just visible successes. The harness or blind
 observer must verify the answer and original operation **before** recording
 `verified:true`. An unverified answer cannot unlock a dependent job.
 
+Pin a distinct `build` for each arm **before** collecting trials. For Intent,
+use the exact revision identifier of the skill under test. Activate it separately
+or use Pi’s normal skill prefix on the first task turn. An independent observer
+must match the loaded skill to that revision and record `activeRevision` for
+each trial. For `main`, explicitly record `null` after observing no activation.
+Do not infer activation from the planned build, an answer or the prefix alone.
+If the active skill changes during a task, discard the comparison and rerun it.
+Keep the raw setup transcript for audit. Store only the original task turns in
+`prompts`, excluding setup and the verified activation wrapper; compare all
+other text exactly, including follow-up corrections.
+
 Save a private JSON **array** with one record per arm, case and repeat. The
 following is a schema example, not a result:
 
 ```json
 {
-  "arm":"candidate", "build":"checkout-revision", "case":"simple", "repeat":1,
+  "arm":"candidate", "build":"checkout-revision", "activeRevision":"checkout-revision",
+  "case":"simple", "repeat":1,
   "settings":{"main":"provider/model", "effort":"high", "fixture":"fixture-v1",
               "tools":"pinned-host-and-tools", "budget":"4 attempts, 2 slots"},
   "prompts":["Main only. Return the missing ID from [12,31,44] versus [12,44]. Digits only."],
@@ -446,7 +458,8 @@ following is a schema example, not a result:
   Exclude read-only fixture discovery. Measure elapsed wall time and total Main
   plus worker cost; unknown cost is `null`, never an assumed zero.
 - Run `npm run --silent eval:benchmark -- --compare /absolute/path/to/trials.json`.
-  Missing, repeated or mismatched trials fail comparison. Compare `byCheck`,
+  Missing, repeated or mismatched trials and absent or swapped activation
+  records fail before any outcomes are scored. Compare `byCheck`,
   full passes, failure details, total attempts, extra calls, elapsed time and cost.
   Inspect failures before interpreting totals. A valid comparison can contain
   losing trials. This scores supplied observations; it cannot authenticate them,

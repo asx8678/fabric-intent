@@ -140,6 +140,7 @@ hostTest('admission pins the scope, rechecks capacity, and protects slots throug
   assert.equal(f.sent.length, 0);
   const row = await f.provider.invoke('assign', approved, a);
   assert.equal(row.inputId, busy.inputId);
+  assert.equal(row.text, 'OK');
   assert.equal((await f.status()).heldSlots, 1);
   await f.end(b);
   assert.equal((await f.status()).heldSlots, undefined);
@@ -275,7 +276,9 @@ hostTest('a newer completion updates escalation metadata while a review is in fl
 hostTest('parent references are scope-bound, pinned through approval and checked before every wave', async t => {
   const f = await setup(t, 8), a = f.call(), b = f.call();
   await f.reserve(a, 'parent', 'question');
-  const { worker, operation, run } = await f.run(a, 'assign', f.seat('parent'));
+  const parent = await f.run(a, 'assign', f.seat('parent'));
+  assert.equal(parent.text, 'OK');
+  const { worker, operation, run } = parent;
   f.state.answer = 'QUESTION: Which month?';
   const q = await f.run(a, 'assign', f.seat('question'));
   await f.end(a);
@@ -310,7 +313,11 @@ hostTest('transitive ancestry survives shared parents and earlier waves, not ret
     const c = f.call();
     await f.run(c, 'reserve', { ...f.scope, operations, ...(parents.length && { requires: parents.map(link) }) });
     const rows = [];
-    for (const op of operations) rows.push(await f.run(c, 'assign', f.seat(op)));
+    for (const op of operations) {
+      const row = await f.run(c, 'assign', f.seat(op));
+      assert.equal(row.text, 'OK');
+      rows.push(row);
+    }
     await f.end(c);
     return rows;
   };
@@ -354,6 +361,8 @@ test('direct reservation claims bind later assignments and admitted waves before
     f.state.answer = reply;
     const row = await f.provider.invoke('assign', first, c);
     if (row.status === 'READY_FOR_REVIEW') {
+      await assert.rejects(admit(), /Required review/); // status alone isn't delivery
+      assert.equal(row.text, 'OK');
       assert.deepEqual((await admit()).admitted, ['next']);
       assert.equal((await f.run(c, 'assign', f.seat('next'))).status, 'READY_FOR_REVIEW');
       assert.equal(f.sent.length, 2);
@@ -376,6 +385,7 @@ hostTest('a missing earlier run cannot be replaced by a new run with the same wo
   await wave('first');
   await assert.rejects(wave('later'), /Required review/);
   const first = await f.run(a, 'assign', f.seat('first'));
+  assert.equal(first.text, 'OK');
   await wave('later');
   const assignment = f.prepare(a, 'assign', f.seat('later'));
   await f.invoke('retire', { grant: f.scope.grant, worker: first.worker, replyTo: first.run });

@@ -6,7 +6,20 @@ import { createWorkerHost, fabricProfile } from './worker-host.mjs';
 // Public pi-fabric/protocol v1 event names. A skill-folder installation does not
 // necessarily have pi-fabric on its own Node module resolution path.
 export default function workers(pi: ExtensionAPI) {
-  const host = createWorkerHost({ profile: fabricProfile(pi), readPolicy: roleReader(pi, getAgentDir()) });
+  // Stock Fabric serializes the result to prepare Pi's tool_result event.
+  // That preview is not guest delivery (a hook can still reject the reply).
+  const forwarded = new WeakMap<object, () => boolean>();
+  const host = createWorkerHost({ profile: fabricProfile(pi), readPolicy: roleReader(pi, getAgentDir()),
+    canDeliver: (row: object) => forwarded.get(row)?.() === true });
+  pi.on('tool_result', event => {
+    if (event.isError || (event.toolName !== 'intent.assign' && event.toolName !== 'intent.recover')) return;
+    const row = (event.details as { result?: object } | undefined)?.result;
+    // Pi passes a single mutable event through all handlers. A later one
+    // can still reject the result or substitute a different payload.
+    const { details, content } = event;
+    if (row && typeof row === 'object') forwarded.set(row, () =>
+      !event.isError && event.details === details && event.content === content);
+  });
   pi.events.on('pi-model-roles:changed:v1', event => { void host.policyChanged(event); });
   pi.registerCommand('intent-workers', {
     description: `Intent ${version} · Session reviewers: enable [task [provider/id [effort]]] [--max-requests N] | status | explain | refresh | disable`,

@@ -19,7 +19,14 @@ async function setup(t, { stranded = false, roles = ['council'], activation = 'e
   const f = await fixture(t, { router: true, readPolicy: () => policy });
   f.ctx.scopedModels.push({ model: f.ctx.modelRegistry.find('openrouter', 'openai/gpt-4o') });
   await f.host.start({}, f.ctx);
-  return f;
+  // Normal direct-host calls consume the body as the guest would. Tests of
+  // pending delivery use the raw provider to control the handoff explicitly.
+  const ask = async options => {
+    const reply = await f.ask(options);
+    assert.equal(typeof reply.text, 'string');
+    return reply;
+  };
+  return { ...f, ask };
 }
 
 for (const change of ['correction', 'compaction', 'remove', 'credentials', 'none']) {
@@ -33,6 +40,7 @@ for (const change of ['correction', 'compaction', 'remove', 'credentials', 'none
     const a = await run('assign', { ...scope, worker: 'A', operation: 'review', role: 'secondOpinion', question: 'Any issue?', prompt: 'fixture' });
     await p.invocationEnded(call.parentToolCallId);
     assert.equal(a.status, 'READY_FOR_REVIEW');
+    assert.equal(a.text, 'OK');
     assert.equal(a.inputId, (await f.status()).inputId);
     const remove = () => { f.ctx.scopedModels = f.ctx.scopedModels.filter(s => s.model.provider !== 'google-ai-ultra'); };
     if (change === 'correction') f.host.input({ source: 'interactive', streamingBehavior: 'steer' }, f.ctx);
@@ -52,6 +60,43 @@ for (const change of ['correction', 'compaction', 'remove', 'credentials', 'none
     assert.equal(f.sent.length, state.requestBudget.used);
   });
 }
+
+review('status, sizing and failed or unread recovery cannot deliver a reserved answer', async t => {
+  const f=await setup(t), c=f.call(), p=f.host.provider;
+  const {grant,inputId}=await f.status();
+  const scope={grant,task:'job',revision:'r1',boundary:'fixture',model:neon,thinking:'xhigh'};
+  const run=(name,args)=>p.invoke(name,p.prepareArguments(name,args,c),c);
+  await run('reserve',{...scope,operations:['a']});
+  const first=await run('assign',{...scope,worker:'a',operation:'a',role:'secondOpinion',question:'Check?',prompt:'review'});
+  const reg=f.ctx.modelRegistry, auth=reg.getProviderAuthStatus.bind(reg);
+  const offline=()=>{reg.getProviderAuthStatus=id=>id==='google-ai-ultra'?{configured:false}:auth(id);};
+  offline();
+  assert.equal(first.replyIssue,'superseded');
+  reg.getProviderAuthStatus=auth;
+  const [row]=JSON.parse(JSON.stringify(await f.status())).workers;
+  assert(row.recoveryChars>0);
+  const args={...scope,worker:'a',operation:'a',replyTo:row.run};
+  const ref={worker:'a',operation:'a',run:row.run};
+  const child={...scope,requires:[ref],operations:['child']};
+  const propose=async()=> (await f.invoke('workers',{plan:{grant,inputId,task:'job',revision:'r1',boundary:'fixture',allowance:1,
+    jobs:[{id:'a',run:row.run,thinking:'xhigh'},{id:'b',dependsOn:['a'],thinking:'xhigh'}]}})).plan.next;
+  const lost=await run('recover',args);
+  offline();assert.throws(()=>lost.text,/changed/);reg.getProviderAuthStatus=auth;
+  const next=await run('recover',args);
+  assert.equal(next.status,'READY_FOR_REVIEW');
+  await assert.rejects(f.ask(seat('early',row.run)),/Escalation/);
+  await assert.rejects(f.invoke('reserve',child),/Required review/);
+  assert.deepEqual(await propose(),[]);
+  assert.equal(f.sent.length,1);
+  assert.equal(next.text,'OK');
+  assert.equal(first.replyIssue,'superseded'); // a stale view cannot revoke the successful recovery
+  assert.deepEqual(await propose(),['b']);
+  await f.invoke('reserve',child);
+  assert.equal(f.sent.length,1);
+  await p.invocationEnded(c.parentToolCallId);
+  assert.equal((await f.ask(seat('allowed',row.run))).status,'READY_FOR_REVIEW');
+  assert.equal(f.sent.length,2);
+});
 
 review('delivery withdrawal binds the exact run, not prior history or a replacement worker', async t => {
   const f = await setup(t);
@@ -82,7 +127,10 @@ review('transitive escalation source loses eligibility when an earlier required 
   const scope = { grant: (await f.status()).grant, task: 'job', revision: 'r1', boundary: 'fixture', model: neon, thinking: 'xhigh' };
   await run('reserve', { ...scope, operations: ['one', 'two'] });
   const assign = operation => run('assign', { ...scope, worker: operation, operation, role:'secondOpinion', question:'Review?', prompt:'fixture' });
-  const a = await assign('one'), b = await assign('two');
+  const a = await assign('one');
+  assert.equal(a.text, 'OK');
+  const b = await assign('two');
+  assert.equal(b.text, 'OK');
   await p.invocationEnded(c.parentToolCallId);
   const route = async () => (await f.status()).routes.find(r => r.model === reviewer);
   assert(!((await route()).blocked?.council));
