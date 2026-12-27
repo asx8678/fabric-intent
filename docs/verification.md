@@ -387,6 +387,14 @@ path, not an unscripted model's ability to select it.
 
 ### Evaluate Main from a dedicated Pi session
 
+Use a clean trial with just the reviewed skill, stock Pi 1.11.0 or 1.12.0
+and Fabric 0.154.3. Omit custom project instructions, extra skills and other
+tools. The grader accepts a transcript without a system entry or with the
+recognized opening Pi instructions and tool declarations. It checks the
+structured preamble against the stock TypeScript and native profiles after
+normalizing variable paths, model identity and time. An unrecognized preamble
+invalidates the trial. Keep the original session file intact.
+
 1. Run `npm run --silent eval:main -- --prompts`. This prints the prompts, not
    the answers. In a **fresh** Pi session with this exact skill and Fabric,
    submit one line at a time in order. Keep the same model and effort. Do not

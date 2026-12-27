@@ -141,6 +141,8 @@ async function getLive(required                       = []) {
     ref: 'intent.workers',
     args: { focus, ...(ids.length && { received: ids }), ...(deliveryProtocol && { deliveryProtocol }) },
   })            ;
+  if (typeof snapshot?.enabled !== 'boolean' || (snapshot.enabled && (!Array.isArray(snapshot.workers) ||
+      snapshot.workers.some(w => typeof w?.worker !== 'string')))) throw Error('Missing worker status');
   if (deliveryProtocol) protocolNegotiated = true;
   for (const id of ids) received.delete(id);
   return snapshot;
@@ -155,6 +157,8 @@ function workersById(live          ) {
 function checkReceipt(row         , current                     , expected         )                                   {
   if (!current || current.deliveryPending || typeof row?.run !== 'string' || !row.run || current.run !== row.run ||
       !checkpoint(row) || row.status !== current.status || row.replyIssue !== current.replyIssue) return false;
+  if (expected.inputId !== undefined && typeof current.recoveryChars !== 'number') return false;
+  if (row.status !== 'READY_FOR_REVIEW' && current.diagnosticVerified !== true) return false;
   for (const r of [row, current]) {
     if (r.stale || (r.truncated && r.replyIssue !== 'truncated') ||
         Object.entries(expected).some(([key, value]) => r[key] !== value)) return false;
@@ -208,9 +212,9 @@ function validBriefs(required        , live          ) {
 
 // Leave space for formatting under the stock 50,000-character output cap.
 const pageChars = 30000;
-function report(stage                                                                              , page = false) {
+function report(stage                                                                              ) {
   const inline = { ...stage, next: null };
-  if (!page && JSON.stringify(inline).length <= pageChars) return inline;
+  if (JSON.stringify(inline).length <= pageChars) return inline;
   // Retain status and diagnostics, but page every body, including questions.
   const rows = stage.rows.map(({ text, ...receipt }) => receipt);
   return { ...stage, rows, next: 0 };
@@ -220,10 +224,24 @@ function report(stage                                                           
 // Retain local handles and attempt phases only, even if the route was removed.
 function withdrawn(row         )          {
   const { grant, worker, operation, run, task, revision, boundary, model, thinking, role } = row;
-  const requests = Array.isArray(row.requests) ? row.requests.map(({ phase }) => ({ phase })) : [];
+  const requests = Array.isArray(row.requests) ? row.requests.flatMap(r =>
+    r?.phase === 'primary' || r?.phase === 'summary' ? [{ phase: r.phase }] : []) : [];
   return { grant, worker, operation, run, task, revision, boundary, model, thinking, role, requests,
     status: 'BLOCKED', stale: true, replyIssue: 'superseded', truncated: false,
     text: 'Review no longer current. Recheck the input and worker scope before continuing.' };
+}
+
+function unverified({ worker, operation }         )          {
+  return { worker, operation, status: 'UNVERIFIED' };
+}
+
+// Older hosts retain just the stop handle on deselection. A temporary
+// UNAVAILABLE entry has no run and must stay eligible for a fresh read.
+function withheld(row         , current          ) {
+  const local = current && checkpoint(current) && current.run === row.run &&
+    current.operation === row.operation && current.model === row.model &&
+    current.task === undefined && current.revision === undefined && current.requests === undefined;
+  return typeof row.run === 'string' && (!current || current.stale || local) ? withdrawn(row) : unverified(row);
 }
 
 // Confirm only after the guest has the actual receipt and verified it fits.
@@ -261,10 +279,13 @@ async function pendingReceipt(action                      , args                
 async function receive(action                      , args         ) {
   await requireConfirmation();
   const row = await pendingReceipt(action, args);
-  if (row.stale) return row;
+  // Even a null acknowledgement can be a temporary outage. Resolve it
+  // against the focused status before reporting a permanent withdrawal.
   const { grant, worker, operation, task, revision, boundary, model, thinking } = args;
   if (typeof worker !== 'string') throw Error('Missing worker');
-  const live = await getLive([{ worker }]);
+  let live          ;
+  try { live = await getLive([{ worker }]); }
+  catch { return unverified(row); }
   const current = workersById(live).get(worker);
   const reserved = action === 'recover' || row.inputId !== undefined;
   const role = action === 'recover' ? 'secondOpinion' : args.role ?? 'worker';
@@ -275,25 +296,22 @@ async function receive(action                      , args         ) {
     inputId: reserved ? live.inputId : undefined,
     ...(expectedBrief && (typeof row.briefHash === 'string' || typeof current?.briefHash === 'string') && { briefHash: expectedBrief }),
   };
-  if (!live.enabled || live.grant !== grant || (live.reviewAuthorization && !live.inputId) ||
-      (reserved && (!live.inputId || typeof current?.recoveryChars !== 'number')) ||
-      !checkReceipt(row, current, expected)) return withdrawn(row);
-  return row;
+  if (!live.enabled || live.grant !== grant || ((reserved || live.reviewAuthorization) && !live.inputId))
+    return row.stale ? row : withdrawn(row);
+  return checkReceipt(row, current, expected) ? row : withheld(row, current);
 }
 
-function joined(stage                              , live          , verified           ) {
-  const workers = workersById(live);
-  let recoverable = false;
+function joined(stage                              , live                                    , verified            = []) {
+  const workers = typeof live === 'string' ? undefined : workersById(live);
+  let recoverable = live === 'interrupted' && stage.rows.length > 0;
   const rows = stage.rows.map(r => {
     if (verified.includes(r)) return r;
-    const w = workers.get(r.worker);
-    if (w && w.inputId === live.inputId && w.operation === r.operation && checkpoint(w) &&
-        typeof w.recoveryChars === 'number') {
-      // A replacement question is no more trustworthy than a lost reply.
-      recoverable = true;
-      return { worker: r.worker, operation: r.operation, status: 'UNVERIFIED' };
-    }
-    const { text, ...receipt } = r;
+    if (live === 'interrupted') return unverified(r);
+    const w = workers?.get(r.worker);
+    const { text, ...receipt } = withheld(r, w);
+    if (receipt.status === 'UNVERIFIED' && w && live !== 'stale' && (w.status === 'UNAVAILABLE' ||
+        (w.inputId === live.inputId && w.operation === r.operation && checkpoint(w) &&
+          typeof w.recoveryChars === 'number'))) recoverable = true;
     return receipt;
   });
   const result = report({ ...stage, rows });
@@ -304,7 +322,7 @@ function sendWave(wave                                ) {
   return workflow.parallel(wave.map(({ scope, seat }) => async ()                   => {
     try {
       return await pendingReceipt('assign', { ...scope, ...seat, role: 'secondOpinion' });
-    } catch { return { worker: seat.worker, operation: seat.operation, status: 'UNVERIFIED' }; }
+    } catch { return unverified(seat); }
   }), { concurrency: wave.length });
 }
 
@@ -348,12 +366,13 @@ async function reviewWave(request            , approved         , seats       ) 
   } catch { return stop('Reservation or admission refused; reconcile IDs'); }
   const rows = await sendWave(wave);
   let now         ;
-  try {now=await getLive(seats);} catch {return report({covered:false,rows,notStarted:[],reason:'Reconcile delivery'},true);}
-  const verified = now.inputId === inputId
-    ? wave.flatMap(({ scope, seat }, i) => currentReceipts(scope, [seat], [rows[i]], now)) : [];
+  try {now=await getLive(seats);} catch {return joined({covered:false,rows,notStarted:[],reason:'Reconcile delivery'},'interrupted');}
+  if (!now.enabled || now.grant !== grant || now.inputId !== inputId)
+    return joined({ covered: false, rows, notStarted: [], reason: 'Check grant and input' }, 'stale');
+  const verified = wave.flatMap(({ scope, seat }, i) => currentReceipts(scope, [seat], [rows[i]], now));
   const allOk = allReady(seats.length, verified);
   return joined({ covered: allOk, rows, notStarted: [],
-    ...(!allOk && { reason: now.inputId !== inputId ? 'Check grant and input' : 'Incomplete wave' }) }, now, verified);
+    ...(!allOk && { reason: 'Incomplete wave' }) }, now, verified);
 }
 
 // Single-route groups.
@@ -376,15 +395,12 @@ async function collect(scope       , required        , allowance        , after 
   scope = copyScope(scope);
   const parent = after === undefined ? undefined : copyParent(after);
   const rows            = [];
-  let submitted = 0, reserved = false;
+  let submitted = 0, reserved = false, inputId                    ;
   const hold = (reason        , state                          ) => {
-    if (state === 'stale') for (const row of rows) delete row.text;
-    // Lost acknowledgements do not invalidate earlier checkpoints. Withhold
-    // the bodies until a fresh root checks them, and explicitly offer page 0.
-    return report({ covered: false, reason, rows, notStarted: required.slice(submitted).map(s => s.operation) },
-      state === 'interrupted' && rows.length > 0);
+    const stage = { covered: false, reason, rows, notStarted: required.slice(submitted).map(s => s.operation) };
+    return state ? joined(stage, state) : report(stage);
   };
-  if (parent && (parent.stage.covered !== true || (parent.stage.next !== undefined && parent.stage.next !== null)))
+  if (parent && (parent.stage.covered !== true || parent.stage.next !== null))
     return hold('Incomplete prerequisite');
   if (!required.length || !Number.isSafeInteger(allowance) || required.length > allowance ||
       new Set(required.map(s => s.worker)).size !== required.length ||
@@ -395,7 +411,9 @@ async function collect(scope       , required        , allowance        , after 
     let live          ;
     try { live = await getLive(required); }
     catch { return hold('Discovery failed', 'interrupted'); }
-    if (!live.enabled || !live.inputId || live.grant !== scope.grant) return hold('Check grant and input', 'stale');
+    inputId ??= live.inputId;
+    if (!live.enabled || !inputId || live.inputId !== inputId || live.grant !== scope.grant)
+      return hold('Check grant and input', 'stale');
     const missingParent = parent && !covered(scope, parent.required, parent.stage.rows, live);
     const verified = submitted ? currentReceipts(scope, required.slice(0, submitted), rows, live) : [];
     if (missingParent || (submitted && !allReady(submitted, verified))) {

@@ -76,7 +76,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.7.5`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte. Pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
+For this checkout the reply should be exactly `Fabric Intent v6.7.6`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte. Pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -130,7 +130,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.7.5 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.7.6 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -337,9 +337,9 @@ Worker grants leave Main’s system prompt unchanged. Main checks the live grant
 
 A provider `output_limit` needs **reconciliation**, even if some text was generated. It is not the same as a completed response clipped locally (`replyIssue: truncated`). Don't resend or change effort to work around it.
 
-**Upgrading to 6.7.5** — Update the skill and reload the matching worker extension together. The review program is unchanged from 6.7.4. If you already promoted that version, its digest remains valid.
+**Upgrading to 6.7.6** — Update the skill and worker extension together. The [review program](skills/fabric-intent/programs/reviews.ts) changed. If you use saved programs, review and promote the new digest. Older extensions cannot verify diagnostic replies. [Raw callers](docs/workers.md) must echo ready deliveries in the same root and check diagnostic replies against focused status.
 
-If you use a saved review program from 6.7.3 or earlier, review the [updated source](skills/fabric-intent/programs/reviews.ts) and promote its new digest. The program checks both confirmation steps before reserving or sending. [Raw callers](docs/workers.md) must pass the `delivery` ID from `intent.confirm` to `intent.workers` in the same root. A pending reply cannot authorize more work. Recover a reserved reply without resending it.
+The standard model picker still works without extra configuration. To require a verified strength such as `review` on a planning job, see [trusted model strengths](docs/workers.md#trusted-model-strengths).
 
 When upgrading from 6.7.2 or earlier, keep prerequisites on `collect.after` or on the corresponding planning job. Each seat accepts only `worker`, `operation`, `question` and `prompt`.
 

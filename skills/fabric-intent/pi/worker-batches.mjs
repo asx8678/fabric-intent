@@ -61,7 +61,8 @@ export function planCapacity(calls, grant, routes, held, root) {
     }
     return { model, remaining: Math.max(0, freeAttempts(calls, budget, model, maxRequests, true)) };
   });
-  return { remaining, models, freeSlots: budget.freeSlots(pool, held) };
+  return { remaining, models, freeSlots: budget.freeSlots(pool, held),
+    chargedCouncilRoundOpen: budget.chargedCouncilRoundOpen };
 }
 
 const validHash = /^[a-f0-9]{64}$/;

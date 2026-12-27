@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deep, neon, fixture, manualProfile, sdk } from './worker-fixture.mjs';
+import { deep, neon, fixture, manualProfile, response, sdk } from './worker-fixture.mjs';
 import { workflowCase } from './workflow-fixture.mjs';
 
 // The stock workflow fixture loads the entire published program in one block.
@@ -125,6 +125,7 @@ for (const role of ['secondOpinion','council']) hostTest(`overlapping ${role} pl
     const live=await f.status();
     assert.equal(live.requestBudget.used,0);
     assert.equal(live.capacity.remaining,1);
+    assert.equal(live.capacity.chargedCouncilRoundOpen,false);
     const other=f.call();
     if (role==='secondOpinion') await reserve(other,'right',model);
     assert.equal((await f.invoke('assign',pin('right',model),other)).text,'OK');
@@ -211,6 +212,109 @@ hostTest('last Council round waits for a competing hold, then fits both seats in
   assert.equal((await f.status()).reviewAuthorization.councilRoundsUsed,1);
   assert.equal(f.sent.length,2);
 },'planner-council');
+
+for (const closeFirst of [false, true]) hostTest(`four Council seats across two rounds with the first round ${closeFirst ? 'closed' : 'open'}`, async t => {
+  const policy = manualProfile();
+  policy.reviewAuthorization = {maxParallel:2, maxRequestsPerTask:5, maxCouncilRounds:2};
+  const models = [deep, neon, 'deepseek/deepseek-v4-pro', 'google-ai-ultra/gemini-4-hydrogen'];
+  policy.models = models.map(model => ({...policy.models[0], model, roles:['main','council']}));
+  const f = await fixture(t, {readPolicy:() => policy});
+  f.ctx.scopedModels = models.map(key => ({model:f.model(key)}));
+  await f.host.start({}, f.ctx);
+  const {grant, inputId} = await f.status(), scope = {grant, task:'job', revision:'r1', boundary:'fixture'};
+  const jobs = ['a','b','c','d'].map((id,i) => ({id, role:'council', models:[models[i]], thinking:'high'}));
+  const propose = allowance => f.invoke('workers', {plan:{...scope, inputId, jobs, allowance, distinctModels:true}});
+  const send = id => {
+    const {role, models, thinking} = jobs.find(j => j.id === id);
+    return f.invoke('assign', {...scope, worker:id, operation:id, model:models[0], thinking, role, prompt:'Test', question:'Check?'});
+  };
+  assert.deepEqual((await propose(4)).plan.next, ['a','b']);
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  f.state.respond = async () => {
+    const {body} = f.sent.at(-1);
+    if (f.sent.length === 1) { entered.resolve(); await release.promise; }
+    return response(body, 'READY_FOR_REVIEW: OK');
+  };
+  const first = send('a');
+  try {
+    await Promise.race([entered.promise, first]);
+    const open = await f.status(), delayed = await propose(3);
+    assert.equal(open.capacity.chargedCouncilRoundOpen, true);
+    assert.equal(open.reviewAuthorization.councilRoundsUsed, 1);
+    assert.deepEqual(delayed.plan.next, ['b']);
+    if (closeFirst) {
+      release.resolve();
+      await first;
+      assert.equal(JSON.parse(JSON.stringify(delayed)).plan.reason, 'plan_changed');
+      assert.deepEqual((await propose(3)).plan.next, []);
+    }
+    assert.equal((await send('b')).status, 'READY_FOR_REVIEW');
+    assert.equal((await f.status()).capacity.chargedCouncilRoundOpen, false);
+  } finally { release.resolve(); await first; }
+  if (closeFirst) {
+    await assert.rejects(send('c'), /round limit/);
+    await assert.rejects(send('d'), /round limit/);
+  } else {
+    const {next} = (await propose(2)).plan;
+    assert.deepEqual(next, ['c','d']);
+    const last = await Promise.all(next.map(send));
+    assert(last.every(row => row.status === 'READY_FOR_REVIEW'));
+  }
+  const done = await f.status();
+  assert.equal(done.requestBudget.used, closeFirst ? 2 : 4);
+  assert.equal(done.requestBudget.used, f.sent.length);
+  assert.equal(new Set(done.workers.map(row => row.model)).size, f.sent.length);
+  assert.equal(done.reviewAuthorization.councilRoundsUsed, 2);
+}, 'planner-open-round-host');
+
+hostTest('a prepared Council seat rechecks the last round after approval', async t => {
+  const f = await setup(t), c = f.call();
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  f.state.respond = async () => {
+    entered.resolve();
+    await release.promise;
+    return response(f.sent.at(-1).body, 'READY_FOR_REVIEW: OK');
+  };
+  const args = (route, id) => ({...route, worker:id, operation:id, role:'council', prompt:'Test', question:'Check?'});
+  const first = f.invoke('assign', args(f.a, 'first'));
+  try {
+    await Promise.race([entered.promise, first]);
+    const second = f.host.provider.prepareArguments('assign', args(f.b, 'second'), c);
+    release.resolve();
+    await first;
+    await assert.rejects(f.host.provider.invoke('assign', second, c), /round limit/);
+    assert.equal(f.sent.length, 1);
+  } finally {
+    release.resolve();
+    await first;
+    await f.host.provider.invocationEnded(c.parentToolCallId);
+  }
+}, 'planner-open-round-host');
+
+hostTest('worker proposals use the remaining model cap and ignore temporary savings from reservations', async t => {
+  const policy = manualProfile();
+  policy.reviewAuthorization = {maxParallel:2, maxRequestsPerTask:4, maxCouncilRounds:1};
+  policy.models[0].maxRequests = 2;
+  policy.models[1].roles.push('secondOpinion');
+  const f = await fixture(t, {readPolicy:() => policy});
+  await f.host.start({}, f.ctx);
+  const {grant, inputId} = await f.status(), scope = {grant, task:'job', revision:'r1', boundary:'fixture'};
+  const propose = async (model, thinking) => (await f.invoke('workers', {plan:{...scope, inputId, allowance:1,
+    jobs:[{id:'review', role:'worker', models:[model], thinking}]}})).plan;
+  assert.equal((await propose(deep, 'high')).assignments[0].reason, 'summary_budget');
+  await f.ask({worker:'prior', thinking:'high'});
+  const c = f.call(), reserve = {...scope, model:neon, thinking:'xhigh', operations:['held1','held2']};
+  await f.host.provider.invoke('reserve', f.host.provider.prepareArguments('reserve', reserve, c), c);
+  assert.equal((await f.status()).capacity.remaining, 1);
+  assert.equal((await propose(neon, 'xhigh')).assignments[0].reason, 'summary_budget');
+  const approved = await propose(deep, 'high');
+  assert.deepEqual(approved.next, ['review']);
+  await f.host.provider.invocationEnded(c.parentToolCallId);
+  assert.equal((await f.ask({worker:'review', operation:'review', thinking:'high'})).status, 'READY_FOR_REVIEW');
+  await assert.rejects(f.ask({worker:'extra', thinking:'high'}), /Model request limit/);
+  assert.equal((await f.status()).requestBudget.remaining, 2);
+  assert.equal(f.sent.length, 2);
+}, 'planner-summary-host');
 
 hostTest('delayed READY and COMPLETE proposals withdraw after retirement, including at serialization',async t=>{
   const f=await setup(t), c=f.call();

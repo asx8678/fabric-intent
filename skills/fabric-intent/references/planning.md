@@ -31,10 +31,15 @@ in the [packaged program](workflows.md). A schema rejection or missing plan mean
   entries can rank by model, strengths, `latencyMs`, paired `verified` and
   `passed` counts or `escalationPriority` (0–100). Use independent measurements;
   omit unknowns. Hints cannot grant capabilities, relax constraints or quote
-  a price. Tier including `local` ranks eligible routes, not custom transports.
+  a price. Use `routes[].strengths` from the trusted profile or the matching
+  agent-local `intent-capabilities.json`. On `missing_capability`, keep the
+  requirement and report it blocked. Tier including `local` ranks eligible routes, not custom transports.
 - `allowance` counts remaining permitted attempts, not money or slots. Check
   `capacity.remaining` and `capacity.models[].remaining` for new reservations;
-  held attempts are not fresh capacity. A short required budget starts nothing.
+  held attempts are not fresh capacity. Plan `maxParallel` limits each wave.
+  The profile caps all concurrent seats. An open, charged Council round
+  can still take free seats until the first finish. Council goes first if
+  required seats would otherwise be lost. A short required budget starts nothing.
   Only start `next`. `waiting` needs parents; `BUSY` may protect a Council
   round. `HOLD` can retain independent work. `COMPLETE` is not acceptance.
   Recheck a withdrawn `plan_changed` or `input_changed` proposal from scratch.
@@ -51,7 +56,8 @@ For `mode:direct` use [workers](workers.md) separately: Council, escalation
 or one reusable worker with its entire possible spend covered. Never mix these
 into a reserved wave. Only verified, delivered reserved opinions can be parents.
 Read pages and reconcile interruptions. Replan with the original graph and
-remaining allowance; bind each verified opinion by its `run`. Keep failed and
+remaining allowance; bind each verified opinion by its `run` and original `briefHash`.
+Keep failed and
 retired jobs visible; mark withdrawn jobs `cancelled:true`, without a run.
 For the same grant and input, a reserved or pending seat holds its model
 until released or sent. A sent seat keeps its model even after retirement.

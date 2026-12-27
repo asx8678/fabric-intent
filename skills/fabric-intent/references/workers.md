@@ -85,6 +85,9 @@ must follow the full delivery and binding contract in the **same root**:
    require `confirmed === run` plus a nonempty `delivery` ID. Echo `delivery`
    once via `intent.workers({focus:[worker],received:[delivery]})` and confirm
    the exact live run is current and no longer `deliveryPending`.
+   For a question or block, require `diagnosticVerified:true` for the
+   exact current run in focused status in this root before showing text or
+   usage. Recover an unverified reserved reply without a new send.
 3. **Handle withdrawal & supersession:** never persist `handoff` or `delivery`.
    Plain status reads or middleware previews never confirm delivery. If input or
    scope changes during confirmation, `confirmed` can be `null` — discard the

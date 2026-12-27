@@ -83,7 +83,9 @@ when setting the outer timeout. Keep original inputs.
   every page in order, match every run and operation to the original report, and
   stop on any unresolved seat. Once the last page returns `next:null`, pass the
   original compact report with `next:null` in `after.stage` and keep the
-  original `after.required`. A page alone cannot make an incomplete parent covered.
+  original `after.required`. Omitting the cursor blocks the child. A single
+  page cannot make an incomplete parent covered.
 - **Incomplete joins:** `collect` and `reviewWave` keep text only for rows
-  matching live receipts. If a question replaces a recoverable answer, the row
-  is marked `UNVERIFIED`; follow `next:0` to read the original without resending.
+  matching live receipts. Changed diagnostics and uncertain replies are
+  `UNVERIFIED`. Withdrawn replies retain local handles and attempt phases only.
+  Follow `next:0` to read the original without resending.

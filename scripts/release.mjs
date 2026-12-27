@@ -13,7 +13,7 @@ if (behavior) console.log('Behavioral checks only; not a full release verdict.')
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major < 26 || (major === 26 && minor < 2)) throw Error('Release tests require Node >=26.2.0 with test tags.');
 if (!process.allowedNodeEnvironmentFlags.has('--test-forbid-only'))
-  throw Error('This Node build lacks --test-forbid-only. Use a newer 26.x release.');
+  throw Error('Use a Node >=26.2.0 build with --test-forbid-only support.');
 const input = process.env.FABRIC_BOOTSTRAP;
 if (!input || !isAbsolute(input)) throw Error('Set FABRIC_BOOTSTRAP to the absolute path of pi-fabric/dist/extension-bootstrap.js.');
 const bootstrap = realpathSync(input);
@@ -80,7 +80,7 @@ try {
     '--test-reporter=./scripts/release-reporter.mjs', '--test-reporter-destination=stdout',
     ...(behavior ? ['test/behavior.test.mjs', 'test/benchmark.test.mjs'] : []),
   ], {
-    cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: behavior ? 120_000 : 240_000,
+    cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: behavior ? 120_000 : 300_000,
     env: { PATH: process.env.PATH, HOME: home, TMPDIR: home, TEMP: home, TMP: home, PI_CODING_AGENT_DIR: agent,
       ...(process.env.USERPROFILE && { USERPROFILE: home }),
       ...(process.env.SystemRoot && { SystemRoot: process.env.SystemRoot }),

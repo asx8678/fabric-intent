@@ -62,8 +62,25 @@ workflowCase(['behavior-transcript', 'trial-lineage'], 'Pi turns: score exact re
   assert.deepEqual(sent, []);
   const branch = session.sessionManager.getBranch();
   assert.deepEqual(score(branch), []);
-  const header={type:'session',id:randomUUID()};
+  assert.deepEqual(score(JSON.parse(JSON.stringify(branch))), []);
+  const hints = replies.join('\n');
+  for (const patch of [
+    m => m.content = hints,
+    m => m.sections.preamble = hints,
+    m => m.sections.fabric += hints,
+    m => m.sections.addendum = hints,
+    m => m.sections.cwd = hints,
+    m => m.sections.model = hints,
+    m => m.sections.model = m.sections.model.replace('the model ', 'the model ' + replies.join(' ')),
+    m => m.toolsAdded[0].description += hints,
+  ]) {
+    const bad = structuredClone(branch);
+    patch(bad.find(e => e.message?.role === 'system').message);
+    assert.match(score(bad)[0], /unexpected messages/);
+  }
+  const header={type:'session',id:randomUUID(),cwd:session.sessionManager.getCwd()};
   assert.deepEqual(score([header,...branch]),[]);
+  assert.match(score([{...header,cwd:header.cwd+'/other'},...branch])[0],/unexpected messages/);
   assert.match(score([{...header,parentSession:'unrelated'},...branch])[0],/lineage/);
   // A perfect projection of messages must not hide a fork, a duplicate ID,
   // context injection, compaction, or a settings change between turns.

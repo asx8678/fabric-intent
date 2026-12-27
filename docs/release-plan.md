@@ -1,4 +1,4 @@
-# Fabric Intent 6.7.5 release plan
+# Fabric Intent 6.7.6 release plan
 
 Base: `1c00530` (6.6.2) through `eaca4da` (6.7.5) plus post-6.7.5 hardening.
 The four stages below record the original 6.7.2 verification checkpoints
@@ -13,7 +13,16 @@ spend review budget implicitly.
 | 6.7.0 — workflow migration | FI-13: ship the digest-pinned [guest](../skills/fabric-intent/programs/reviews.ts); preserve per-seat checks, never double-dispatch. Run `npm run build:guest` after source changes. The native-profile artifact is generated and checked byte-for-byte. Pi Fabric 0.154.3 injects TypeScript into saved calls even in native mode. Use only the separately approved top-level native integration there; see [profile selection](../skills/fabric-intent/references/workflows.md). FI-14: isolate delivery and preparation. FI-15: shorten references and use a recovery table. Check `program`, `workflow-races`, `workflows` and the installed skill. |
 | 6.7.2 — assurance | FI-16: [local proof example](../examples/local-proof.mjs) and checked controls. FI-17: [matched evaluation](verification.md#matched-workflow-benchmark). FI-18: dev/release split, compatibility pins, drift and contract checks. |
 
-## Local verification record
+## 6.7.6 checks
+
+Retain the post-6.7.5 negotiation, brief binding, delivery echo and display
+checks. Run the [complete matrix](workers.md#offline-checks-maintainers)
+on both Pi versions. The gate now requires every one of the 470 named cases
+from `eaca4da` and the new regression groups. Check paginated parents, partial
+withdrawals, replaced diagnostics, open Council rounds, durable worker limits
+and trusted strengths in both the host and the GDP models.
+
+## Previous local verification record for 6.7.5 with hardening
 
 On Node 26.15.0, stock Pi Fabric 0.154.3 and GDP-wired 0.75.1:
 

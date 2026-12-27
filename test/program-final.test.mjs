@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import { neon } from './worker-fixture.mjs';
+import { reviewProgram, workflowCase } from './workflow-fixture.mjs';
+
+const seat = worker => ({ worker, operation: worker, question: 'Which month?', prompt: 'fixture:' + worker });
+const unverified = worker => ({ worker, operation: worker, status: 'UNVERIFIED' });
+
+async function command(program, action, seats, mixed = false) {
+  const { base, scope, run, state } = program;
+  if (action === 'collect') return { action, scope, required: seats, allowance: seats.length };
+  const jobs = seats.map(({ worker: id }, i) => mixed && i
+    ? { id, models: [neon], thinking: 'xhigh' } : { id, models: [scope.model], thinking: scope.thinking });
+  const request = { ...base, inputId: state.inputId, allowance: seats.length, jobs };
+  const approved = await run({ action: 'propose', request });
+  assert.deepEqual(approved.next, seats.map(s => s.worker));
+  return { action, request, approved, seats };
+}
+
+for (const native of [false, true]) {
+  const profile = native ? 'native' : 'saved';
+  workflowCase('final-projection', `${profile} direct assignment and recovery distinguish an outage from withdrawal`, async f => {
+    const { run, scope, status } = await reviewProgram(f);
+    const required = [seat('reserved')];
+    const [original] = (await run({ action: 'collect', scope, required, allowance: 1 })).rows;
+    const recovery = { action: 'recover', args: { ...scope, worker: 'reserved', operation: 'reserved', replyTo: original.run } };
+    const registry = f.runner.createContext().modelRegistry, auth = registry.getProviderAuthStatus;
+    for (const request of [
+      { action: 'assign', args: { ...scope, ...seat('direct'), role: 'secondOpinion' } }, recovery,
+    ]) {
+      f.observe(e => {
+        if (e.toolName === 'intent.confirm') registry.getProviderAuthStatus = id =>
+          id === 'deepseek' ? { configured: false } : auth.call(registry, id);
+      });
+      try { assert.deepEqual(await run(request), unverified(request.args.worker)); }
+      finally { registry.getProviderAuthStatus = auth; f.observe(undefined); }
+    }
+    assert.deepEqual(await run(recovery), original);
+    assert.equal((await status()).requestBudget.used, 2);
+    assert.deepEqual(f.sent, ['reserved', 'direct']);
+  }, { native, width: 1, twoRoutes: true });
+
+  for (const action of ['collect', 'reviewWave']) {
+    const mixed = action === 'reviewWave';
+    const width = mixed ? 2 : 1;
+    for (const change of ['withdrawal', 'input', 'outage', 'interruption']) {
+      workflowCase('final-projection', `${profile} ${action} rechecks copied rows at final status during ${change}`, async f => {
+        const program = await reviewProgram(f);
+        const { scope, status, run } = program;
+        const seats = [seat('left'), seat('right')].slice(0, width);
+        const request = await command(program, action, seats, mixed);
+        const registry = f.runner.createContext().modelRegistry;
+        const auth = registry.getProviderAuthStatus;
+        let before;
+        f.observe(async e => {
+          if (e.toolName !== 'intent.workers' || !e.input.received) return;
+          assert.equal(e.input.deliveryProtocol, 2);
+          before = e.details.result.workers.find(w => w.worker === 'left');
+          assert.equal(before.status, 'READY_FOR_REVIEW');
+          assert.match(before.briefHash, /^[a-f0-9]{64}$/);
+          assert.equal(before.deliveryPending, undefined);
+          assert.equal(before.usage.input, 250);
+          if (change === 'withdrawal') f.session.setScopedModels(f.session.scopedModels.slice(1));
+          if (change === 'input') await f.runner.emitInput('Use April.', undefined, 'interactive', 'steer');
+          if (change === 'outage') registry.getProviderAuthStatus = id =>
+            id === 'deepseek' ? { configured: false } : auth.call(registry, id);
+          if (change === 'interruption') return { isError: true, content: [{ type: 'text', text: 'Status unavailable' }] };
+        });
+        let result;
+        try { result = await run(request); }
+        finally { f.observe(undefined); registry.getProviderAuthStatus = auth; }
+        assert(before);
+        assert.equal(result.covered, false);
+        const [left, right] = result.rows;
+        if (change === 'input' || change === 'withdrawal') {
+          assert.equal(left.run, before.run);
+          for (const row of change === 'input' ? result.rows : [left]) {
+            assert.equal(row.status, 'BLOCKED');
+            assert.equal(row.stale, true);
+            assert.equal(row.replyIssue, 'superseded');
+            assert.deepEqual(row.requests, [{ phase: 'primary' }]);
+            for (const key of ['text', 'inputId', 'briefHash', 'usage', 'requestUsage', 'summaryUsage']) assert(!(key in row));
+          }
+        } else {
+          assert.deepEqual(left, unverified('left'));
+          assert.equal(result.next, 0);
+          const page = await run({ action: 'recoverPage', scope, required: seats.slice(0, 1), start: result.next });
+          assert.deepEqual(page.unresolved, []);
+          assert.equal(page.rows[0].run, before.run);
+          assert.equal(page.rows[0].briefHash, before.briefHash);
+          assert.equal(page.rows[0].text, 'checked left');
+          assert.deepEqual(page.rows[0].usage, before.usage);
+        }
+        if (mixed && ['withdrawal', 'outage'].includes(change)) {
+          assert.equal(right.text, 'checked right');
+          assert.equal(right.status, 'READY_FOR_REVIEW');
+          assert.equal(right.model, neon);
+        }
+        if (mixed && change === 'interruption') assert.deepEqual(right, unverified('right'));
+        assert.equal((await status()).requestBudget.used, width);
+        assert.deepEqual(f.sent.toSorted(), seats.map(s => s.worker));
+      }, { native, twoRoutes: true, width, answer: id => 'checked ' + id });
+    }
+
+    for (const hookOrder of ['before', 'after']) {
+      workflowCase('final-diagnostic',
+        `${profile} ${action} verifies same-status questions and blocks with handler ${hookOrder} Intent`, async f => {
+          const program = await reviewProgram(f);
+          const { scope, status, run } = program;
+          const seats = [seat('question'), seat('blocked'), seat('sibling')];
+          const request = await command(program, action, seats);
+          const confirmations = [];
+          let replace = true;
+          f.observe(e => {
+            if (e.toolName === 'intent.confirm') confirmations.push(e.input.run);
+            if (!['intent.assign', 'intent.recover'].includes(e.toolName) || e.input.worker === 'sibling') return;
+            const row = JSON.parse(e.content[0].text);
+            assert.equal(row.status, e.input.worker.toUpperCase());
+            assert(!('handoff' in row));
+            if (!replace) return;
+            row.text = 'Jun?';
+            row.usage.input = 999;
+            row.requests[0].requestId = 'replacement';
+            return { details: { ...e.details, result: row } };
+          });
+          const result = await run(request);
+          assert.equal(result.covered, false);
+          assert.equal(result.next, 0);
+          assert.deepEqual(result.rows.slice(0, 2), [unverified('question'), unverified('blocked')]);
+          assert.equal(result.rows[2].text, 'valid sibling');
+          const page = () => run({ action: 'recoverPage', scope, required: seats.slice(0, 2), start: result.next });
+          const rejected = await page();
+          assert.deepEqual(rejected.rows, []);
+          assert.deepEqual(rejected.unresolved, ['question', 'blocked']);
+          const live = await status();
+          for (const diagnostic of seats.slice(0, 2)) {
+            const { worker, operation } = diagnostic;
+            const current = live.workers.find(w => w.worker === worker);
+            const args = { ...scope, worker, operation, replyTo: current.run };
+            assert.deepEqual(await run({ action: 'recover', args }), unverified(worker));
+          }
+          replace = false;
+          const fresh = await page();
+          assert.equal(fresh.covered, false);
+          assert.deepEqual(fresh.unresolved, []);
+          assert.deepEqual(fresh.rows.map(r => r.status), ['QUESTION', 'BLOCKED']);
+          for (const row of fresh.rows) {
+            assert.equal(row.text, 'May?');
+            assert.equal(row.usage.input, 250);
+            assert.deepEqual(row.requests, [{ phase: 'primary', httpStatus: 200 }]);
+          }
+          assert.deepEqual(confirmations, [result.rows[2].run]);
+          assert.deepEqual(f.sent.toSorted(), ['blocked', 'question', 'sibling']);
+        }, { native, width: 3, hookOrder,
+          reply: id => id === 'sibling' ? 'READY_FOR_REVIEW: valid sibling' : id.toUpperCase() + ': May?' });
+    }
+  }
+}

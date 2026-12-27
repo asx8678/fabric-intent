@@ -69,6 +69,9 @@ function candidateRoutes(request, live, used, hints) {
     capabilities: r.preferences?.strengths,
     preferences: { ...r.preferences, ...hints.get(r.model) },
     priorUses: used.get(r.model) ?? 0,
+    // Temporary holds can disappear before a worker requests a summary.
+    // Only charged attempts reduce its worst-case spend on this route.
+    spendLimit: Math.min(live.requestBudget.remaining, r.remaining ?? Infinity),
     remaining: Math.min(r.remaining ?? Infinity, capacity.get(r.model) ?? 0),
   }));
 }
@@ -78,8 +81,7 @@ function supports(job, route, parents, canEscalate) {
   if (!route.roles.includes(job.role) || !route.efforts.includes(job.thinking) ||
       (job.models && !job.models.includes(route.model)) || (reason && reason !== 'parallel_limit')) return false;
   if ((job.minTokens && !(route.maxTokens >= job.minTokens)) ||
-      (job.minContext && !(route.contextWindow >= job.minContext)) ||
-      (job.capability && !route.capabilities?.includes(job.capability))) return false;
+      (job.minContext && !(route.contextWindow >= job.minContext))) return false;
   // Only reserved automatic opinions can form checkpoint edges. Escalations
   // are separate consultations on an explicitly identified unresolved issue.
   if (!job.escalateFrom) return route.activation === 'auto';
@@ -119,24 +121,33 @@ export function planWorkflow(request, live, canEscalate = () => false) {
     } else if (entry || live.unavailableIds?.includes(job.id)) block(job, 'reconcile_id');
   }
   const routes = candidateRoutes(request, live, used, hints);
-  const eligible = (job, route) => supports(job, route, parents, canEscalate);
-  const pending = [];
+  const candidates = new Map();
   for (const job of remaining(rows)) {
     if (job.dependsOn.some(id => ['blocked','skipped'].includes(rows.get(id)?.state))) block(job, 'prerequisite');
     else if (job.role !== 'secondOpinion' && (job.dependsOn.length || parents.has(job.id))) block(job, 'not_checkpointable');
-    // A reusable worker can spend multiple attempts on summaries. Only a
-    // single direct proposal with a sufficiently narrow live cap is safe.
-    else if (job.role === 'worker' && (jobs.length !== 1 || live.requestBudget.remaining > request.allowance)) block(job, 'summary_budget');
-    else if (!routes.some(r => eligible(job, r))) block(job, 'no_eligible_route');
-    else pending.push(job);
+    else if (job.role === 'worker' && jobs.length !== 1) block(job, 'summary_budget');
+    else {
+      const supported = routes.filter(r => supports(job, r, parents, canEscalate));
+      const affordable = job.role === 'worker' ? supported.filter(r => r.spendLimit <= request.allowance) : supported;
+      const eligible = job.capability ? affordable.filter(r => r.capabilities?.includes(job.capability)) : affordable;
+      if (!supported.length) block(job, 'no_eligible_route');
+      else if (!affordable.length) block(job, 'summary_budget');
+      else if (!eligible.length) block(job, 'missing_capability');
+      else candidates.set(job, new Set(eligible));
+    }
   }
+  const pending = [...candidates.keys()];
   const { maxCouncilRounds, councilRoundsUsed } = live.reviewAuthorization;
-  const rounds = maxCouncilRounds - councilRoundsUsed;
+  // An open, already charged round can take only its currently free slots.
+  // Starting a fresh or as yet uncharged round uses one of the rounds left.
+  const rounds = Math.max(0, maxCouncilRounds - councilRoundsUsed);
+  const joining = live.capacity.chargedCouncilRoundOpen === true;
+  const councilCapacity = rounds * width + (joining ? free : 0);
+  const laterRounds = joining ? rounds : Math.max(0, rounds - 1);
   function solve(group) {
     if (group.length > allowance) return null;
-    // The last round may still be open. Discovery and dispatch both recheck it.
-    if (group.filter(j => j.role === 'council').length > (rounds > 0 ? rounds * width : free)) return null;
-    return matchModels(group, routes, eligible, request);
+    if (group.filter(j => j.role === 'council').length > councilCapacity) return null;
+    return matchModels(group, routes, (job, route) => candidates.get(job).has(route), request);
   }
   const selected = pending.filter(j => j.required);
   let match = solve(selected);
@@ -165,8 +176,11 @@ export function planWorkflow(request, live, canEscalate = () => false) {
   // the free slots now plus all later waves cannot cover the required seats.
   // Optional seats never delay a required one; unrelated roles can still run.
   const requiredCouncil = ready.filter(r => r.required && r.role === 'council').length;
-  const deferCouncil = requiredCouncil > free + Math.max(0, rounds - 1) * width;
-  const wave = deferCouncil ? ready.filter(r => r.role !== 'council') : ready;
+  const deferCouncil = requiredCouncil > free + laterRounds * width;
+  // An unrelated wave could let the open round close and strand required seats.
+  const mustJoin = joining && requiredCouncil > rounds * width;
+  const wave = mustJoin ? ready.filter(r => r.role === 'council')
+    : deferCouncil ? ready.filter(r => r.role !== 'council') : ready;
   // Never mix a direct consultation with an all-reserved wave.
   const next = wave.filter(r => r.mode === wave[0].mode && r.role === wave[0].role).slice(0, free).map(r => r.id);
   const status = assignments.some(r => r.state === 'blocked') ? 'HOLD' : next.length ? 'READY'

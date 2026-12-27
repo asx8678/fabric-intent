@@ -40,7 +40,14 @@ for (const native of [false, true]) workflowCase('workflow-paging',
     assert.equal(stage.next, 0);
     const child = report => run({ action: 'collect', scope, required: [seat('child')], allowance: 1,
       after: { required, stage: report } });
+    const started = [];
+    f.observe(e => {
+      if (['intent.reserve', 'intent.admit', 'intent.assign'].includes(e.toolName)) started.push(e.toolName);
+    });
+    const { next, ...missing } = stage;
+    assert.equal((await child(missing)).reason, 'Incomplete prerequisite');
     assert.equal((await child(stage)).reason, 'Incomplete prerequisite');
+    assert.deepEqual(started, []);
     assert.equal(f.sent.length, 2);
     const rows = [];
     for (let start = stage.next; start !== null;) {
@@ -56,6 +63,7 @@ for (const native of [false, true]) workflowCase('workflow-paging',
     assert.deepEqual(rows.map(r => r.run), stage.rows.map(r => r.run));
     assert.equal(f.sent.length, 2);
     assert.equal((await child({ ...stage, next: null })).covered, true);
+    assert.deepEqual(started, ['intent.reserve', 'intent.admit', 'intent.assign']);
     assert.deepEqual(f.sent.toSorted(), ['child', 'one', 'two']);
   }, { native, width: 2, limit: 3, answer: id => id === 'child' ? 'done' : id.padEnd(3999, '\u0001') + '.' });
 

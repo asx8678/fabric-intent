@@ -1,6 +1,6 @@
 {
   "name": "fabric-intent",
-  "version": "6.7.5",
+  "version": "6.7.6",
   "type": "module",
   "description": "Explicit Pi Fabric skill for prompts, advice, handoffs and verified changes. Substantive engineering requires local GDP-wired.",
   "license": "MIT",

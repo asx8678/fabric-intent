@@ -1,4 +1,5 @@
 // Local, data-only scoring of a dedicated Pi session. Never replay a tool call.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { posix, win32 } from 'node:path';
 import { version } from '../skills/fabric-intent/pi/version.mjs';
@@ -61,12 +62,32 @@ function continuous(entries) {
   return true;
 }
 
+// Reviewed Pi 1.11.0/1.12.0 and Fabric 0.154.3 prompts, TypeScript and native.
+// Pin all instructions, section order and tool declarations independently of
+// the answers. Only installation paths, cwd, model identity and time can vary.
+const preambleDigests = new Set([
+  '564950d711e86a4313b4a7e084757a68fbd6da4f6e5c59e93b4e9117a9df32a9',
+  'feafdcd7b73e8692cb38aa38833a0c30f1daf26ed527c914406323b81c95b2e2',
+]);
+
+function piPreamble({ content, sections, toolsAdded, timestamp, role, ...extra }, main, cwd) {
+  if (role !== 'system' || content !== '' || !Number.isSafeInteger(timestamp) || Object.keys(extra).length ||
+      !['docs', 'skills', 'model', 'cwd'].every(key => typeof sections?.[key] === 'string') ||
+      (cwd !== undefined && (typeof cwd !== 'string' || sections.cwd !== `<cwd>\n${cwd.replaceAll('\\', '/')}\n</cwd>`)) ||
+      !/^<cwd>\n(?:[A-Za-z]:)?\/[^<>\r\n]*\n<\/cwd>$/.test(sections.cwd)) return false;
+  const model = /^<model>\nYou are powered by the model ([^,<>\r\n]+) \(([^<>\r\n]+)\)\.\n<\/model>$/.exec(sections.model);
+  if (!model || typeof main?.model !== 'string' || typeof main.provider !== 'string' || model[2] !== (model[1] === main.model
+    ? `provider: ${main.provider}` : `id: ${main.model}, provider: ${main.provider}`)) return false;
+  const docs = sections.docs.replace(/^(- (?:Main documentation|Additional docs|Examples): )(?:[A-Za-z]:)?[\\/][^<>\r\n]*?[\\/](README\.md|docs|examples)(?=$| \(extensions,)/gm, '$1$2');
+  const skills = sections.skills.replace(/<location>(?:[A-Za-z]:)?[\\/][^<>\r\n]+[\\/]SKILL\.md<\/location>/g, '<location>SKILL.md</location>');
+  const normalized = JSON.stringify([{ ...sections, model: '', cwd: '', docs, skills }, toolsAdded]);
+  return preambleDigests.has(createHash('sha256').update(normalized).digest('hex'));
+}
+
 export function score(entries) {
   if (!continuous(entries)) return ['invalid trial lineage or changed settings'];
   const messages = entries.filter(e => e.type === 'message').map(e => e.message);
-  // Pi may prepend its own system message. Never filter intervening turns,
-  // tool results, incomplete assistant replies or extra attempts.
-  if (messages[0]?.role === 'system' && typeof text(messages[0]) === 'string') messages.shift();
+  if (messages[0]?.role === 'system' && piPreamble(messages[0], messages[2], entries[0]?.cwd)) messages.shift();
   if (messages.length !== scenarios.length * 2) return ['incomplete or unexpected messages'];
   const failed = [];
   const main = messages[1];

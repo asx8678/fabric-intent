@@ -108,6 +108,30 @@ test('malformed plans fail before binding selection, inspection or live authoriz
   assert.deepEqual(calls, []);
 });
 
+test('GDP step state and flags must be records before any host observation', { tags: ['gdp-declaration'] }, async () => {
+  const zero = { op: 'const', value: 0 }, holds = { op: '=', a: { op: 'var', name: 'n' }, b: zero };
+  const machine = step => ({ name: 'counter', params: [], inputs: [], state: { n: zero }, step });
+  const proof = step => ({ id: 'check', method: 'proveRule', subject: 'counter',
+    statement: JSON.stringify([machine(step), [{ name: 'zero', holds }]]) });
+  const decision = step => ({ id: 'check', method: 'proveDecision', subject: 'counter',
+    statement: JSON.stringify([machine({}), { name: 'zero', hyps: [holds] }, [holds], holds,
+      [machine(step), { name: 'zero', then: holds }]]) });
+  for (const declare of [proof, decision]) {
+    for (const step of [{}, { state: {}, flags: {} }, { state: { n: zero }, flags: { ok: holds } }])
+      assert(validProofs([declare(step)]));
+    const calls = [];
+    const io = { inspect: () => calls.push('inspect'), current: () => calls.push('current'),
+      dispatch: () => calls.push('dispatch') };
+    for (const [field, value] of [['state', zero], ['flags', holds]]) {
+      for (const invalid of [123, false, null, '', [], [value], { invalid: 123 }]) {
+        const pin = JSON.stringify({ ...plan, engineering: true, proofs: [declare({ [field]: invalid })] });
+        assertOutcome(await guarded(pin, io), 'HOLD', 'not_started', 'invalid pin');
+      }
+    }
+    assert.deepEqual(calls, []);
+  }
+});
+
 const identityFields = ['operation', 'contract', 'revision', 'rid', 'source', 'id', 'status'];
 
 test('observations must be dense, complete, distinct and bound to the plan', () => {
@@ -587,6 +611,30 @@ test('GDP: reach a pending trigger and distinguish eventual progress from an exa
       witness: { params: { base }, key: by, trace: [{ by }] } });
     assert.equal(result.status, ok ? 'PROVEN' : 'HOLD');
   }
+});
+
+test('a finalizer refuses an asynchronous current observation even when it carries matching rows', {
+  tags: ['engineering-current'], skip: gdp ? false : 'HOLD: local GDP-wired required',
+}, async () => {
+  const { engineering } = await import('../skills/fabric-intent/pi/engineering.ts');
+  const r = gdp.rule('rows').state({ count: 41 }).step(x => ({ count: x.count.plus(1) }));
+  const step = r.stepLaw('one_row', (x, y) => y.count.eq(x.count.plus(1)));
+  const jobs = [{ id: 'count', method: 'proveSteps', args: [r, [], [step]] }];
+  const live = { revision: plan.revision, rows: [row] }, handlers = {};
+  let current = () => live;
+  engineering(() => ({ plan, jobs, current }), ['finalize'])({
+    on(name, fn) { handlers[name] = fn; }, getActiveTools: () => ['fabric_exec'],
+  });
+  const ctx = { isProjectTrusted: () => true, cwd: process.cwd(), hasPendingMessages: () => false };
+  const finalize = () => handlers.tool_call({ toolName: 'finalize', input: {} }, ctx);
+  assert.equal(await finalize(), undefined);
+  current = async () => { throw Error('private observation failure'); };
+  const failure = await finalize();
+  assert(failure.block);
+  assert.doesNotMatch(failure.reason, /private observation failure/);
+  await new Promise(resolve => setImmediate(resolve));
+  current = () => Object.assign(Promise.resolve(live), live);
+  assert((await finalize()).block);
 });
 
 test('every observation must match, even with an authentic proof and a clear service snapshot', {

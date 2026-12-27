@@ -2,6 +2,14 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.7.6] - 2026-12-27
+
+Update the skill and extension together. The saved reviews program has a new digest. Review and promote it before use.
+
+- Require explicit page completion before dependent reviews. Withhold withdrawn or unverified batch data while keeping current siblings and recovery available. Check question and block content against the original result.
+- Use free seats in a charged, open Council round. Bound reusable workers by both durable task and model limits. Read optional trusted strengths for one exact saved picker revision.
+- Reject malformed proof step fields before host callbacks and refuse asynchronous observations. Tighten dedicated transcript checks and retain all 470 named 6.7.5 cases in the release baseline.
+
 ## [6.7.5] - 2026-12-27
 
 - Bump the package, skill and extension versions. Runtime behavior, dependencies and the saved review program are unchanged from 6.7.4.

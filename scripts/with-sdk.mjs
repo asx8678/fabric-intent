@@ -20,7 +20,7 @@ try {
   symlinkSync(group, join(copy, 'node_modules/@earendil-works'), 'dir');
   symlinkSync(gdp, join(copy, 'node_modules/gdp-wired'), 'dir');
   const child = spawnSync(process.execPath, ['scripts/release.mjs', ...(flag ? [flag] : [])], {
-    cwd: copy, stdio: 'inherit', timeout: flag ? 135_000 : 255_000,
+    cwd: copy, stdio: 'inherit', timeout: flag ? 135_000 : 315_000,
   });
   if (child.error) throw child.error;
   process.exitCode = child.status ?? 1;

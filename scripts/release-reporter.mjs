@@ -1,20 +1,23 @@
 import { readFileSync } from 'node:fs';
 
-// The 6.7.3 named cases, independent of paths, discovery order and the
-// runner's three empty fixture entries. New cases can be added freely.
+// The reviewed 6.7.5 inventory excludes the runner's three empty fixture
+// entries. New tests can pass alongside these 470 independently pinned names.
 export const requiredCases = Object.freeze(readFileSync(new URL('./release-cases.txt', import.meta.url), 'utf8')
   .trim().split(/\r?\n/));
-if (!requiredCases[0] || new Set(requiredCases).size !== requiredCases.length)
-  throw Error('Missing or duplicate release case names.');
+if (requiredCases.length !== 470 || requiredCases.some(name => !name.trim()) || new Set(requiredCases).size !== requiredCases.length)
+  throw Error('Expected 470 distinct release case names from 6.7.5.');
 
 // Only actual passes in every group qualify. Node emits test:pass even on a skip.
 export const behaviorGroups = Object.freeze([
   'behavior-plain', 'behavior-quoted', 'behavior-transcript', 'behavior-join', 'behavior-partial',
   'behavior-width-1', 'behavior-width-2', 'behavior-width-3', 'behavior-width-4',
-  'behavior-ancestor', 'behavior-control', 'gdp-behavior', 'benchmark', 'benchmark-activation', 'benchmark-effects', 'benchmark-order', 'trial-lineage',
+  'behavior-ancestor', 'behavior-control', 'gdp-behavior', 'benchmark', 'benchmark-activation', 'benchmark-effects', 'benchmark-order', 'trial-lineage', 'trial-preamble',
 ]);
 export const requiredGroups = Object.freeze([
   ...behaviorGroups,
+  'gdp-hardening', 'delivery-echo-retry', 'delivery-negotiation', 'brief-binding',
+  'final-projection', 'final-diagnostic', 'role-capabilities', 'planner-capability', 'planner-open-round', 'planner-open-round-host', 'planner-summary-budget',
+  'planner-summary-host', 'gdp-review-676', 'release-confirmation', 'gdp-declaration', 'baseline-current', 'engineering-current',
   'guest-preflight', 'planner-overlap', 'planner-ready-order', 'delivery-order', 'delivery-accounting', 'gdp-review-lifecycle',
   'delivery-confirmation', 'mixed-recovery', 'witness-data', 'literal-editor', 'planner-stable', 'gdp-integrity',
   'worker-continuation', 'program-input', 'program-delivery', 'batch-diagnostics', 'gdp-confirmation',

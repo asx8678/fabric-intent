@@ -296,13 +296,20 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
           const { worker, last } = row;
           // A focused status read is the final check for a direct reply.
           // Manual grants and unreserved runs have no public input checkpoint.
-          if (last && !last.inputId && !last.stale && !row.uncertain && focus?.includes(worker)) {
+          const focused = last && !row.uncertain && focus?.includes(worker);
+          if (focused && !last.inputId && !last.stale) {
             const latest = expected.pool.get(worker);
             if (!latest) return [];
             if (!current || latest.last !== last || latest.active || latest.retiring || latest.uncertain)
-              return [{ worker, status: 'UNAVAILABLE' }];
+              return [{ worker, status: 'UNAVAILABLE', stale: true }];
           }
           const view = workerStatus(worker, row, false, selected);
+          if (focused && !approved(selected, row.model)) {
+            if (approved(expected.choices, row.model)) return [{ worker, status: 'UNAVAILABLE' }];
+            return [{ ...view, status: 'BLOCKED', stale: true, replyIssue: 'superseded' }];
+          }
+          const diagnostic = focused && root.diagnostics?.get(last);
+          if (diagnostic && canDeliver(diagnostic)) view.diagnosticVerified = true;
           if (!inputId || row.active || last?.stale || last?.inputId !== inputId) return [view];
           const slot = current && currentOpinion(root, selected, worker, last.run);
           if (slot) return [{ ...view, recoveryChars: recoveryChars(slot, worker, expected.id) }];
@@ -541,6 +548,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         root.delivering.clear();
         root.handoffs.clear();
         root.confirmations.clear();
+        delete root.diagnostics;
       }
     }
   }
@@ -810,6 +818,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         root.delivering.clear();
         root.handoffs.clear();
         root.confirmations.clear();
+        delete root.diagnostics;
       }
     },
     async close() { await disable(); },
