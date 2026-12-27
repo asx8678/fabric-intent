@@ -63,14 +63,24 @@ function condition(c) {
   }
 }
 
-function validStatement(method, subject, [machine, laws, step, then]) {
-  if (machine?.name !== subject || !record(machine.step) || !record(machine.state) ||
-      ![machine.params, machine.inputs].every(xs => Array.isArray(xs) && xs.every(hasText)) ||
-      !Object.values(machine.state).every(term) || !Object.values(machine.step.state ?? {}).every(term) ||
-      !Object.values(machine.step.flags ?? {}).every(condition) ||
-      ![machine.pre, machine.assume].every(c => c === undefined || condition(c))) return false;
+function optionalRecord(fields, valid) {
+  return fields === undefined || (record(fields) && Object.values(fields).every(valid));
+}
+
+function validMachine(machine, subject) {
+  return machine?.name === subject && record(machine.step) && record(machine.state) &&
+    [machine.params, machine.inputs].every(xs => Array.isArray(xs) && xs.every(hasText)) &&
+    Object.values(machine.state).every(term) && optionalRecord(machine.step.state, term) &&
+    optionalRecord(machine.step.flags, condition) &&
+    [machine.pre, machine.assume].every(c => c === undefined || condition(c));
+}
+
+function validStatement(method, subject, [machine, laws, step, then, decisionSteps]) {
+  if (!validMachine(machine, subject)) return false;
   if (method === 'proveDecision')
-    return hasText(laws?.name) && Array.isArray(laws.hyps) && laws.hyps.length && laws.hyps.every(condition) &&
+    // A quantified decision also supplies a step machine used for the actual audit.
+    return (decisionSteps == null || (Array.isArray(decisionSteps) && validMachine(decisionSteps[0], subject))) &&
+      hasText(laws?.name) && Array.isArray(laws.hyps) && laws.hyps.length && laws.hyps.every(condition) &&
       Array.isArray(step) && step.every(condition) && condition(then);
   if (!Array.isArray(laws) || !laws.every(l => condition(l?.holds))) return false;
   let goals;

@@ -3,6 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs';
 import { isAbsolute, join, parse, resolve, sep } from 'node:path';
+import { discardAsyncObservation } from './dispatch.mjs';
 import { hasText } from './text.mjs';
 
 const snapshots = new WeakMap();
@@ -135,7 +136,7 @@ export function withBaseline(baseline, prepare) {
         const before = checkOracle(ctx.cwd, baseline, plan);
         if (before.status !== 'observed') return { revision: plan.revision, rows: [before] };
         const live = host.current(receipt, source);
-        if (!Array.isArray(live.rows)) throw Error('Invalid host observations.');
+        if (discardAsyncObservation(live) || !Array.isArray(live?.rows)) throw Error('Invalid host observations.');
         return { revision: live.revision, rows: [...live.rows, checkOracle(ctx.cwd, baseline, plan)] };
       },
     };

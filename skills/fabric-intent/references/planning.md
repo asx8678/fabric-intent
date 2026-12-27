@@ -31,10 +31,15 @@ in the [packaged program](workflows.md). A schema rejection or missing plan mean
   entries can rank by model, strengths, `latencyMs`, paired `verified` and
   `passed` counts or `escalationPriority` (0–100). Use independent measurements;
   omit unknowns. Hints cannot grant capabilities, relax constraints or quote
-  a price. Tier including `local` ranks eligible routes, not custom transports.
+  a price. Use `routes[].strengths` from the trusted profile or the matching
+  agent-local `intent-capabilities.json`. On `missing_capability`, keep the
+  requirement and report it blocked. Tier including `local` ranks eligible routes, not custom transports.
 - `allowance` counts remaining permitted attempts, not money or slots. Check
   `capacity.remaining` and `capacity.models[].remaining` for new reservations;
-  held attempts are not fresh capacity. A short required budget starts nothing.
+  held attempts are not fresh capacity. Plan `maxParallel` limits each wave.
+  The profile caps all concurrent seats. An open, charged Council round
+  can still take free seats until the first finish. Council goes first if
+  required seats would otherwise be lost. A short required budget starts nothing.
   Only start `next`. `waiting` needs parents; `BUSY` may protect a Council
   round. `HOLD` can retain independent work. `COMPLETE` is not acceptance.
   Recheck a withdrawn `plan_changed` or `input_changed` proposal from scratch.

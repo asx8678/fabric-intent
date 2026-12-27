@@ -495,3 +495,90 @@ test('GDP: pending routes, ready order, seat validation and immutable delivery',
     }
   }
 });
+
+test('GDP: complete parent, current reports, open Council seats, durable limits and trusted strengths', {
+  tags: ['gdp-review-676'], skip: gdp ? false : 'HOLD: local GDP-wired required',
+}, async t => {
+  const { rule, bool, nat, oneOf, all, any, when, min } = gdp;
+  const check = checker(t, 'review-contract',
+    'Require explicit completion, preserve verified data only, and count live capacity without trusting request hints');
+  for (const broken of [false, true]) {
+    const parent = rule('parent-pages-' + broken).inputs({
+      cursor: oneOf('missing', 'zero', 'end'), covered: bool, live: bool,
+    }).state({ reserve: bool.from(false) }).step(x => ({
+      reserve: all(x.covered, x.live, broken ? x.cursor.is('zero').not() : x.cursor.is('end')),
+    }));
+    await check(parent, [
+      parent.stepLaw('wait for an explicit end', (_, y) => y.reserve.not(), x => x.cursor.is('end').not()),
+      parent.stepLaw('require the live join', (_, y) => y.reserve.not(), x => any(x.covered.not(), x.live.not())),
+      parent.stepLaw('complete parent permits work', (_, y) => y.reserve, x => all(x.cursor.is('end'), x.covered, x.live)),
+    ], ['zero', 'missing', 'end'].map(cursor => ({ cursor, covered: true, live: true }))
+      .concat({ cursor: 'end', covered: true, live: false }, { cursor: 'end', covered: false, live: true }), broken);
+
+    // A result copied before withdrawal is still in the guest. A subsequent
+    // successful lookup is required at the join, even if the call succeeded.
+    const batch = rule('batch-visibility-' + broken).inputs({
+      event: oneOf('copy', 'join', 'reset'), selected: bool, current: bool, checked: bool,
+    }).state({ cached: bool.from(false), expose: bool.from(false) }).step(x => ({
+      cached: any(x.event.is('copy'), all(x.cached, x.event.is('reset').not())),
+      expose: all(x.event.is('join'), x.cached, broken ? gdp.yes : all(x.selected, x.current, x.checked)),
+    }));
+    await check(batch, [
+      batch.stepLaw('no stale accounting or body', (_, y) => y.expose.not(),
+        x => any(x.selected.not(), x.current.not(), x.checked.not(), x.cached.not(), x.event.is('join').not())),
+      batch.stepLaw('preserve current siblings', (_, y) => y.expose,
+        x => all(x.event.is('join'), x.cached, x.selected, x.current, x.checked)),
+    ], ['copy', 'join', 'join', 'join', 'join', 'reset', 'join'].map((event, i) =>
+      ({ event, selected: i !== 2, current: i !== 3, checked: i !== 4 })), broken);
+
+    const diagnostic = rule('diagnostic-copy-' + broken).inputs({
+      statusMatches: bool, bodyMatches: bool, usageMatches: bool, sameRoot: bool,
+    }).state({ keep: bool.from(false) }).step(x => ({
+      keep: all(x.statusMatches, x.sameRoot, broken ? gdp.yes : all(x.bodyMatches, x.usageMatches)),
+    }));
+    await check(diagnostic, [
+      diagnostic.stepLaw('reject a changed question or block', (_, y) => y.keep.not(),
+        x => any(x.statusMatches.not(), x.bodyMatches.not(), x.usageMatches.not(), x.sameRoot.not())),
+      diagnostic.stepLaw('retain the intact diagnostic', (_, y) => y.keep,
+        x => all(x.statusMatches, x.bodyMatches, x.usageMatches, x.sameRoot)),
+    ], [0, 1, 2, 3, 4].map(i => ({ statusMatches: i !== 1, bodyMatches: i !== 2, usageMatches: i !== 3, sameRoot: i !== 4 })), broken);
+
+    // future counts seats in unopened rounds. Free slots in an already
+    // charged round vanish on first finish, independently of future capacity.
+    const council = rule('council-open-' + broken).inputs({
+      chargedOpen: bool, free: nat, future: nat, need: nat,
+    }).state({ fit: bool.from(false) }).step(x => ({
+      fit: x.need.atMost(x.future.plus(when(broken ? all(x.chargedOpen, x.future.eq(0)) : x.chargedOpen, x.free, 0))),
+    }));
+    await check(council, [
+      council.stepLaw('closed rounds add no seats', (x, y) => y.fit.iff(x.need.atMost(x.future)), x => x.chargedOpen.not()),
+      council.stepLaw('use open seats once', (x, y) => y.fit.iff(x.need.atMost(x.future.plus(x.free))), x => x.chargedOpen),
+    ], [[true,1,2,3],[false,1,2,3],[true,1,2,4],[true,1,0,1],[false,2,0,1]]
+      .map(([chargedOpen,free,future,need]) => ({ chargedOpen, free, future, need })), broken);
+
+    const summary = rule('worker-allowance-' + broken).inputs({
+      task: nat, model: nat, allowance: nat, free: bool,
+    }).state({ start: bool.from(false) }).step(x => ({
+      start: all(x.free, x.task.gt(0), x.model.gt(0), (broken ? x.task : min(x.task, x.model)).atMost(x.allowance)),
+    }));
+    await check(summary, [
+      summary.stepLaw('no temporary discount', (_, y) => y.start.not(),
+        x => any(x.free.not(), x.task.eq(0), x.model.eq(0), all(x.task.gt(x.allowance), x.model.gt(x.allowance)))),
+      summary.stepLaw('either durable limit suffices', (_, y) => y.start,
+        x => all(x.free, x.task.gt(0), x.model.gt(0), any(x.task.atMost(x.allowance), x.model.atMost(x.allowance)))),
+    ], [[15,1,1,true],[1,15,1,true],[15,15,1,true],[1,1,1,false],[0,1,1,true],[1,0,1,true]]
+      .map(([task,model,allowance,free]) => ({ task, model, allowance, free })), broken);
+
+    const capability = rule('trusted-strength-' + broken).inputs({
+      allowed: bool, sameProfile: bool, sameRevision: bool, listed: bool, hint: bool,
+    }).state({ eligible: bool.from(false) }).step(x => ({
+      eligible: all(x.allowed, x.sameProfile, x.sameRevision, broken ? any(x.listed, x.hint) : x.listed),
+    }));
+    await check(capability, [
+      capability.stepLaw('hints never qualify a route', (_, y) => y.eligible.not(),
+        x => any(x.allowed.not(), x.sameProfile.not(), x.sameRevision.not(), x.listed.not())),
+      capability.stepLaw('saved strength works without a hint', (_, y) => y.eligible,
+        x => all(x.allowed, x.sameProfile, x.sameRevision, x.listed)),
+    ], [0,1,2,3,4].map(i => ({ allowed:i!==1, sameProfile:i!==2, sameRevision:i!==3, listed:i!==4, hint:i===4 })), broken);
+  }
+});

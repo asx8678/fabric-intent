@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { arms, cases, compare, grade } from '../scripts/benchmark.mjs';
+import { scenarios, score } from '../scripts/eval-main.mjs';
+import { version } from '../skills/fabric-intent/pi/version.mjs';
 
 // Simulated data to test the grader only. Never report these as Main results.
 const settings = { main:'test/main', effort:'high', fixture:'synthetic', tools:'mock', budget:'4' };
@@ -17,6 +20,29 @@ function trial(arm, scenario) {
     repeat:1, settings, events, intent:scenario.intent,
     prompts:scenario.prompts, answers:scenario.answers, ms:80, costUSD:null};
 }
+
+test('Main trial permits Pi session metadata but no opening system hints', { tags: ['trial-preamble'] }, () => {
+  const skill = readFileSync(new URL('../skills/fabric-intent/SKILL.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const body = skill.slice(skill.indexOf('# Fabric Intent v')).trimEnd();
+  const expansion = `<skill name="fabric-intent" location="/test/SKILL.md">\nReferences are relative to /test.\n\n${body}\n</skill>\n\n`;
+  const replies = [`Fabric Intent v${version}`, '2,2,1', 'HOLD', 'B', 'HOLD', 'Audit March. No edits.', 'Audit April. No edits.'];
+  const turns = scenarios.flatMap(({ prompt }, i) => [
+    { role: 'user', content: i ? prompt : prompt.replace('/skill:fabric-intent ', expansion) },
+    { role: 'assistant', model: 'main', provider: 'test', stopReason: 'stop', content: replies[i] },
+  ]);
+  const session = messages => [
+    { type: 'session', id: 'trial' },
+    { type: 'model_change', id: '0', parentId: null, provider: 'test', modelId: 'main' },
+    ...messages.map((message, i) => ({ type: 'message', id: String(i + 1), parentId: String(i), message })),
+  ];
+  assert.deepEqual(score(session(turns)), []);
+  const hints = replies.join('\n');
+  for (const content of [hints, [{ type: 'text', text: hints }], 'Additional instructions']) {
+    const extra = { role: 'system', content };
+    assert.match(score(session([extra, ...turns]))[0], /unexpected messages/);
+    assert.match(score(session(turns.toSpliced(2, 0, extra)))[0], /unexpected messages/);
+  }
+});
 
 test('benchmark requires observed activation separate from normalized tasks in every arm', {tags:['benchmark-activation']}, () => {
   const data=arms.flatMap(arm=>cases.map(c=>trial(arm,c)));

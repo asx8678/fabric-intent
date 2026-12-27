@@ -67,6 +67,25 @@ The spend journal stores only job identity, task, boundary, revision, role and m
 
 The original `{worker, operation, run}` prerequisite requires the child's same model **and** effort. A cross-model or cross-effort link must explicitly add both `model` and `thinking` of the **parent**. The original grant, input, task, revision, boundary, exact live run and every inherited ancestor must still match. The destination independently needs its own authorization. This neither forwards the reply nor delegates the decision to send it.
 
+The plan's `maxParallel` bounds the proposed wave. The profile's `maxParallel` bounds all active and admitted seats together. When `capacity.chargedCouncilRoundOpen` is true, free seats can join that round until its first finish. Dispatch rechecks membership. For a single reusable worker, allow for summaries up to the smaller of the remaining task and model limits. A temporary hold can expire and cannot reduce that upper bound.
+
+## Trusted model strengths
+
+The stock v1 model picker has a fixed row format. Leave `model-roles.json` unchanged. For a hard `capability` requirement, a user can record independently verified strengths in `intent-capabilities.json` beside that file in the Pi agent directory. No file is needed for ordinary routing.
+
+```json
+{
+  "version": 1,
+  "profile": "Default",
+  "revision": "01234567-89ab-4cde-8000-123456789abc",
+  "models": { "provider/model-id": ["review"] }
+}
+```
+
+Copy the exact active profile name and revision from the saved picker file. Each model ID must already belong to that profile. Use 1–32 distinct identifier strings per model. Use a regular file up to 64 KiB. Restart Pi after editing it. A changed strength invalidates an active grant on its next check. A different profile or revision supplies no strengths from this file. Review the mapping again after saving in the picker. Invalid active mappings block the grant.
+
+Check `intent.workers` for `routes[].strengths`. A request hint can rank eligible models but cannot meet a hard requirement. `missing_capability` means no otherwise eligible route supplied the required strength. A strength grants no extra role, scope, effort or budget.
+
 ## Worker controls
 
 See [assignment instructions](../skills/fabric-intent/references/workers.md) for the review protocol.
@@ -89,9 +108,11 @@ Call `intent.reserve` with `{grant, task, revision, boundary, model, thinking, o
 
 Before each wave call `intent.admit` with the same scope and the next proposed operation IDs. The host rechecks capacity after approval and holds slots for the ordered prefix in `admitted`. Launch only that prefix. Leave the rest for the next wave. If nothing fits, hold rather than polling or retrying. `heldSlots` (absent when zero) counts admissions not yet running. Each hold transfers directly to its worker at assignment, or expires with the root or input. Other assignments cannot take those slots. Keep each wave within one reservation. Every admitted wave depends on all previous waves of the same plan, not its own siblings. A direct assignment of a reserved operation without `intent.admit` takes one free slot and forms a wave of one at preparation. Later waves must wait for its exact ready result, even while approval is pending.
 
-For a dependent group on the same scope, use `{version:1, action:"collect", scope, required:children, allowance, after:{required, stage}}` with the original parent list and verified report. It checks the entire join and supplies `requires: [{worker, operation, run}, ...]` on the new reservation. Do not send parent bodies to reservation. Without this link, another group is independent. The host inherits each parent’s exact prerequisites, including earlier waves, and rechecks all of them immediately before spending, even after credential lookup. In A → B → C, retiring A blocks C even if B finished successfully. Reusing A’s name cannot restore it. Dependent results with a lost prerequisite are unavailable for joins, recovery and escalation. This cannot undo an attempt already sent or invalidate unrelated siblings.
+For a dependent group on the same scope, use `{version:1, action:"collect", scope, required:children, allowance, after:{required, stage}}` with the original parent list and verified report. It checks the entire join and supplies `requires: [{worker, operation, run}, ...]` on the new reservation. Do not send parent bodies to reservation. Without this link, another group is independent. The parent report must include `next:null`. If it has `next:0`, read every page, reconcile all runs and unresolved seats, then set `next:null` in the original parent report. Omitting the cursor blocks the child. The host inherits each parent’s exact prerequisites, including earlier waves, and rechecks all of them immediately before spending, even after credential lookup. In A → B → C, retiring A blocks C even if B finished successfully. Reusing A’s name cannot restore it. Dependent results with a lost prerequisite are unavailable for joins, recovery and escalation. This cannot undo an attempt already sent or invalidate unrelated siblings.
 
 An automatic `intent.workers` snapshot supplies `inputId` only to a current root. Match it to every reserved receipt and live worker, including at the final join. A correction or Main compaction changes the ID and withdraws it from status in transit to the guest. The host checks the live scope and exact completed run when delivering status, direct assignments and recovered text. An assignment withdrawn in transit returns a `BLOCKED` supersession notice and accounting receipt instead of the original body. Retiring one worker does not cancel unrelated reviews. Check again after any pause. Old reserved receipts may still be visible for reconciliation but cannot satisfy the new input or justify escalation. The source model and effort must remain in scope even during the target’s credential lookup. The source does not need another unused attempt.
+
+For `QUESTION` and `BLOCKED`, read focused status in the same root. Match the exact current run and require `diagnosticVerified:true` before showing its text or usage. This field verifies that the original event reached the caller unchanged. It never confirms a ready answer. A replaced diagnostic is unverified even if its status stayed the same. Recover a reserved diagnostic without sending again.
 
 ### Confirm a ready review
 
@@ -165,6 +186,7 @@ const live = await fabric.tools.call({ ref:'intent.workers', args:{ focus:['pars
 const current = live.workers?.find(w => w.worker === 'parser-review');
 if (!live.enabled || live.grant !== state.grant || (live.reviewAuthorization && !live.inputId) ||
     !current || current.deliveryPending || current.stale || receipt.stale ||
+    (receipt.status !== 'READY_FOR_REVIEW' && current.diagnosticVerified !== true) ||
     !['run','operation','task','revision','boundary','model','thinking','role','status','replyIssue'].every(k => current[k] === receipt[k]))
   throw Error('Reconcile original operation');
 if (current.supersededForEscalation) receipt.supersededForEscalation = true;
@@ -176,7 +198,7 @@ return receipt;
 
 Use the [recovery reference](../skills/fabric-intent/references/recovery.md) and save the original IDs before reload or shutdown.
 
-A correction during delivery supersedes questions and blocks as well as ready answers. An assignment notice retains local identifiers and one `phase` per attempt. After deselection, delayed assignments, recovery views, worker status and reconciliation never reveal the removed model’s `requestId`, `httpStatus`, `usage`, `requestUsage` or `summaryUsage` to Main. A delayed recovery can fail instead. This does not erase private accounting, human status records or copies already delivered.
+A correction during delivery supersedes questions and blocks as well as ready answers. After withdrawal, the packaged program returns a blocked notice with local identifiers and one `phase` per attempt. An interruption or temporary outage may instead yield `UNVERIFIED` with only the worker and operation. Reconcile these IDs before continuing. After deselection, delayed assignments, recovery views, worker status and reconciliation never reveal the removed model’s `requestId`, `httpStatus`, `usage`, `requestUsage` or `summaryUsage` to Main. A delayed recovery can fail instead. This does not erase private accounting, human status records or copies already delivered.
 
 A newer confirmed review on the same route can make an older review ineligible for escalation while its body is still being delivered. The original review remains usable for its own question. A changed body or replaced result fails confirmation. Each reader receives a separate copy of the accounting fields.
 
@@ -204,4 +226,4 @@ Supply `--behavior` after that directory for just the behavioral controls. The [
 
 The command requires editor, exact-brief, post-send correction, session-switch, independent review, request accounting and GDP checks. It runs the packaged TypeScript and native workflow programs through Pi Fabric with a synthetic automatic profile, including competing reservations, partial failures, interrupted roots, answer recovery and incomplete joins. It runs `/intent-improve`, checks Pi’s interrupt handler and exercises finalizers directly and through Fabric with every worker module removed from the test installation. A separate check verifies disabled status and refused activation when transport and session modules are missing. It checks the versions, copies the skill into a disposable profile and runs the suite with network access denied and writes confined to that profile. It uses synthetic credentials, simulated TUI approval, real Pi sessions and an in-memory receiver. It installs nothing and never needs a live model. A failed, skipped, cancelled or TODO test, missing required test group or incomplete summary blocks release.
 
-The full suite also requires a pass for each of the 355 named 6.7.3 cases in [the baseline](../scripts/release-cases.txt). The three empty fixture modules are excluded. Adding a new case cannot compensate for a missing one. Keep the baseline independent of the candidate test run. Review any intentional renames against the prior suite. Revalidate the profile, wire encodings, lifecycle and transport on version changes.
+The full suite also requires a pass for each of the 470 named 6.7.5 cases in [the baseline](../scripts/release-cases.txt). The three empty fixture modules are excluded. Adding a new case cannot compensate for a missing one. Keep the baseline independent of the candidate test run. Review any intentional renames against the prior suite. Revalidate the profile, wire encodings, lifecycle and transport on version changes.

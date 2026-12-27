@@ -76,6 +76,10 @@ question or blocked replies cannot authorize dependent work. For escalation
 also exclude `supersededForEscalation`. A newer withheld run does not displace
 a delivered one; late recovery cannot outrank a newer delivered completion.
 
+For a question or block, check the same run in focused status in this root.
+Require `diagnosticVerified:true` before using its text or accounting. Otherwise
+reconcile the operation. A diagnostic never satisfies a prerequisite.
+
 If the input or scope changes during confirmation, `confirmed` can be
 `null`. Discard the copied answer. The packaged direct actions recheck the
 exact live run after confirmation and return a supersession notice on

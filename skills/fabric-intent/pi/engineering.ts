@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { ExtensionContext, ExtensionFactory, ToolCallEvent } from '@earendil-works/pi-coding-agent';
+import { discardAsyncObservation } from './dispatch.mjs';
 import { evaluate } from './evidence.mjs';
 import { proofSpec, runProofs } from './gdp.mjs';
 import { isImproveRun } from './improve-runs.mjs';
@@ -51,6 +52,7 @@ export function engineering(
         if (receipt.status !== 'PROVEN') return hold(receipt.reason);
         if (!current()) return stale;
         const live = contract.current(receipt, receipt === prior ? 'reused' : 'fresh');
+        if (discardAsyncObservation(live)) return hold('Host observations must be synchronous.');
         if (live.revision !== target.revision || !current() || (tool && !isDeepStrictEqual(input, tool.input)))
           return stale;
         const verdict = evaluate(target, live.rows, receipt);

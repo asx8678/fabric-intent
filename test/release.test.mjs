@@ -44,6 +44,25 @@ test('release catches a lost case even with every group and an unchanged count',
   assert.equal(await releaseFailure([...passes, tagged[0], summary(passes.length + 1)]), undefined);
 });
 
+test('raw guide checks cannot replace the six saved and native confirmation checks', { tags: ['release-confirmation'] }, async () => {
+  const group = 'confirmation-preflight';
+  const raw = ['current', 'retired', 'legacy'].map(mode =>
+    `the raw worker guide checks the host and final receipt, mode=${mode}`);
+  const packaged = ['saved', 'native'].flatMap(format => ['absent', 'incompatible', 'legacy'].map(mode =>
+    `${format} program rejects ${mode} confirmation before reservation, admission or assignment`));
+  // Keep every other passing case and group. Only the raw examples carry this tag after deletion.
+  const events = passes.filter(e => !e.data.tags.includes(group)).map(e =>
+    raw.includes(e.data.name) || packaged.includes(e.data.name) ? { ...e, data: { ...e.data, tags: [group] } } : e);
+  const check = rows => releaseFailure([...rows, summary(rows.length)]);
+  assert.equal(await check(events), undefined);
+  const remaining = events.filter(e => !packaged.includes(e.data.name));
+  assert.equal(events.length - remaining.length, 6);
+  assert.equal(remaining.filter(e => e.data.tags.includes(group)).length, 3);
+  const failure = await check(remaining);
+  assert.match(failure, /^Missing release cases:/);
+  for (const name of packaged) assert(failure.includes(name), name);
+});
+
 test('candidate publishes coherent version, API, limits, links and benchmark coverage', {tags:['candidate-contract']}, () => {
   const root = new URL('../',import.meta.url);
   const read = file => readFileSync(new URL(file,root),'utf8');

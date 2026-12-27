@@ -86,6 +86,70 @@ test('first finish closes Council membership even when the first seat was unsent
   assert.equal(b.rounds,2);
 });
 
+test('a charged Council round contributes only its free slots until the first finish', {tags:['planner-open-round']}, () => {
+  const jobs = Array.from({length: 9}, (_, i) => make('seat' + i, {role: 'council'}));
+  const routes = [{...route('a'), roles:['council'], maxRequests:null}];
+  for (let width = 2; width <= 4; width++) for (let claimed = 1; claimed < width; claimed++) {
+    const policy = {maxParallel:width, maxRequestsPerTask:15, maxCouncilRounds:2};
+    const budget = requestBudget([], null, policy), pool = new Map();
+    const snapshot = held => ({routes, requestBudget:budget.snapshot(),
+      reviewAuthorization:{...policy, councilRoundsUsed:budget.rounds},
+      capacity:planCapacity(new Map(), {budget, pool}, routes, held)});
+    for (let i = 0; i < claimed; i++) pool.set(i, {active:true, seat:budget.claim('council')});
+    const unsent = snapshot(0);
+    assert.equal(unsent.capacity.chargedCouncilRoundOpen, false);
+    assert.equal(plan(jobs.slice(0, 2 * width + 1), {}, unsent).status, 'HOLD');
+    for (const {seat} of pool.values()) assert(budget.consume('demo/a', null, seat));
+    assert.equal(budget.rounds, 1);
+    for (let held = 0; held <= width - claimed; held++) {
+      const open = snapshot(held);
+      assert.equal(open.capacity.chargedCouncilRoundOpen, true);
+      for (let maxParallel = 1; maxParallel <= width; maxParallel++) for (let n = 1; n <= 2 * width; n++) {
+        const result = plan(jobs.slice(0, n), {maxParallel}, open);
+        // Take the largest possible prefix, then pack the rest into the one fresh round.
+        const prefix = Math.min(width - claimed - held, maxParallel, n);
+        const fits = Math.ceil((n - prefix) / maxParallel) <= 1;
+        assert.deepEqual(result.next, fits ? jobs.slice(0, prefix).map(j => j.id) : []);
+        assert.equal(result.status, !fits ? 'HOLD' : prefix ? 'READY' : 'BUSY');
+      }
+    }
+    budget.finish(pool.get(0).seat);
+    pool.delete(0);
+    const closed = snapshot(0);
+    assert.equal(closed.capacity.chargedCouncilRoundOpen, false);
+    assert.equal(plan(jobs.slice(0, width + 1), {}, closed).status, 'HOLD');
+  }
+});
+
+test('mixed waves join a charged round first only when required seats would be lost', {tags:['planner-open-round']}, () => {
+  const jobs = [make('routine'), ...['b','c','d'].map(id => make(id, {role:'council'}))];
+  const open = { routes:[{...route('a'), roles:['council','secondOpinion']}],
+    capacity:{...live.capacity, freeSlots:1, chargedCouncilRoundOpen:true},
+    reviewAuthorization:{...live.reviewAuthorization, maxParallel:2, councilRoundsUsed:1} };
+  const start = jobs => plan(jobs, {allowance:4}, open).next;
+  assert.deepEqual(start(jobs), ['b']);
+  assert.deepEqual(start(jobs.slice(0, 3)), ['routine']);
+  assert.deepEqual(start(jobs.map(j => j.id === 'd' ? {...j, required:false} : j)), ['routine']);
+  const closed = {...open, capacity:{...open.capacity, freeSlots:2, chargedCouncilRoundOpen:false}};
+  assert.equal(plan(jobs, {allowance:4}, closed).status, 'HOLD');
+  assert.equal(plan(jobs.filter(j => j.id !== 'b'), {allowance:3}, closed).status, 'READY');
+});
+
+test('an uncharged Council claim cannot borrow a closed round charged by a late send', {tags:['planner-open-round']}, () => {
+  const budget = requestBudget([], null, {maxParallel:3, maxRequestsPerTask:5, maxCouncilRounds:1});
+  const first = budget.claim('council'), sibling = budget.claim('council');
+  budget.finish(first);
+  const later = budget.claim('council');
+  assert(budget.consume('a', null, sibling));
+  assert.equal(budget.chargedCouncilRoundOpen, false);
+  assert.throws(() => budget.check('council', new Map()), /round limit/);
+  assert.throws(() => budget.consume('b', null, later), /round limit/);
+  assert.equal(budget.snapshot().used, 1);
+  budget.newTask();
+  assert.equal(budget.chargedCouncilRoundOpen, false);
+  assert.equal(budget.rounds, 0);
+});
+
 test('complete assignment against all ordered distinct 2–4 seat combinations, independent permutation oracle', {tags:['planner-matching']}, () => {
   const numbers=[0,1,2,3];
   const orders=permutations(numbers);
@@ -184,10 +248,13 @@ test('fresh capacity counts unspent primary attempts, model holds and busy slots
   assert.equal(checked,750);
 });
 
-test('request hints rank already approved routes, never supply new capabilities or access',()=>{
+test('request hints rank already approved routes, never supply new capabilities or access',{tags:['planner-capability']},()=>{
   const preferences=[{model:'demo/b',strengths:['memory'],verified:10,passed:10,latencyMs:1}];
   assert.equal(plan([make('a',{prefer:'memory'})],{preferences}).assignments[0].model,'demo/b');
-  assert.equal(plan([make('a',{capability:'memory'})],{preferences}).status,'HOLD');
+  const missing = plan([make('a',{capability:'memory'})],{preferences});
+  assert.equal(missing.status,'HOLD');
+  assert.equal(missing.assignments[0].reason,'missing_capability');
+  assert.equal(plan([make('a',{capability:'memory',thinking:'max'})],{preferences}).assignments[0].reason,'no_eligible_route');
   assert.equal(plan([make('a',{thinking:'off',prefer:'memory'})],{preferences}).assignments[0].model,'demo/a');
   for (const bad of [{passed:1},{verified:2,passed:3},{roles:['worker']},{latencyMs:-1},{escalationPriority:101}])
     assert.throws(()=>plan([make('a')],{preferences:[{model:'demo/b',...bad}]}));
@@ -286,6 +353,41 @@ test('direct proposals respect rounds, summary headroom, role isolation and mode
   assert.equal(plan([worker]).status,'HOLD');
   assert.equal(plan([council,make('x',{dependsOn:['c']})],{},one).status,'HOLD');
   assert.equal(plan([make('a')],{},{routes:[{...flexible,activation:'explicit'}]}).status,'HOLD');
+});
+
+test('reusable worker allowance covers every possible send under both durable caps', {tags:['planner-summary-budget']}, () => {
+  const job = make('w', {role:'worker'}), model = 'demo/a';
+  let feasible = 0;
+  for (let task = 1; task <= 15; task++) for (let cap = 1; cap <= 15; cap++) {
+    const policy = {maxParallel:2, maxRequestsPerTask:task, maxCouncilRounds:2};
+    const budget = requestBudget([], null, policy);
+    const candidate = {...route('a'), roles:['worker'], maxRequests:cap, remaining:cap};
+    const snapshot = {routes:[candidate], requestBudget:budget.snapshot(),
+      capacity:planCapacity(new Map(), {budget, pool:new Map()}, [candidate], 0)};
+    let maximum = 0;
+    while (maximum < 16 && budget.consume(model, cap)) maximum++;
+    assert.equal(maximum, Math.min(task, cap));
+    for (let allowance = 0; allowance <= 15; allowance++) {
+      const p = plan([job], {allowance}, snapshot);
+      if (maximum <= allowance) feasible++;
+      assert.deepEqual(p.next, maximum <= allowance ? ['w'] : [], JSON.stringify({task,cap,allowance}));
+    }
+  }
+  assert.equal(feasible, 2360);
+});
+
+test('a temporary hold never makes a cheaper worker safe for summaries', {tags:['planner-summary-budget']}, () => {
+  const worker = make('worker', {role:'worker'});
+  const cheap = {...route('a'), roles:['worker'], tier:'local', maxRequests:3, remaining:3};
+  const capped = {...route('b'), roles:['worker'], tier:'premium', maxRequests:3, used:2, remaining:1};
+  const capacity = {...live.capacity, remaining:1, models:[cheap, capped].map(r => ({model:r.model, remaining:1}))};
+  const propose = routes => plan([worker], {allowance:1}, {routes, capacity}).assignments[0];
+  assert.equal(propose([cheap]).reason, 'summary_budget');
+  assert.equal(propose([{...cheap, maxRequests:null, remaining:null}]).reason, 'summary_budget');
+  assert.equal(propose([cheap, capped]).model, capped.model);
+  capacity.models[1].remaining = 0;
+  assert.equal(propose([cheap, capped]).state, 'blocked');
+  assert.equal(plan([worker, make('sibling')], {}, {routes:[capped]}).assignments[0].reason, 'summary_budget');
 });
 
 test('preferences only rank legal candidates; model caps and exact escalation survive replanning',()=>{

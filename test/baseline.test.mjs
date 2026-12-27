@@ -47,6 +47,20 @@ test('baseline forwards lazy non-enumerable accounting without reading unrelated
   assert.equal(reads, 1); assert.equal(calls, 1);
 });
 
+test('a baseline refuses asynchronous observations and handles their rejections', { tags: ['baseline-current'] }, async t => {
+  const root = fixture(t), baseline = freezeBaseline(root, files);
+  const live = { revision: original.revision, rows: [] };
+  for (const current of [
+    async () => live,
+    async () => { throw Error('private observation failure'); },
+    () => Object.assign(Promise.resolve(live), live),
+  ]) {
+    const contract = await withBaseline(baseline, () => ({ plan: original, current }))({ cwd: root });
+    assert.throws(() => contract.current(), /Invalid host observations/);
+  }
+  await new Promise(resolve => setImmediate(resolve)); // Allow node:test to catch any unhandled rejection.
+});
+
 test('a passing suite cannot hide removed cases or newly added setup hooks', { tags: ['baseline'] }, async t => {
   const root = fixture(t), baseline = freezeBaseline(root, files);
   const ctx = { cwd: root }, tool = { toolName: 'finalize' };

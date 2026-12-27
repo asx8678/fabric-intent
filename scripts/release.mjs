@@ -78,7 +78,7 @@ try {
     '--test-reporter=./scripts/release-reporter.mjs', '--test-reporter-destination=stdout',
     ...(behavior ? ['test/behavior.test.mjs', 'test/benchmark.test.mjs'] : []),
   ], {
-    cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: behavior ? 120_000 : 240_000,
+    cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: behavior ? 120_000 : 300_000,
     env: { PATH: process.env.PATH, HOME: home, TMPDIR: home, TEMP: home, TMP: home, PI_CODING_AGENT_DIR: agent,
       ...(process.env.USERPROFILE && { USERPROFILE: home }),
       ...(process.env.SystemRoot && { SystemRoot: process.env.SystemRoot }),

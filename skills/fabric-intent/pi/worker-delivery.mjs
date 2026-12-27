@@ -113,7 +113,7 @@ export function deliveryView(result, last, read, project) {
     const snapshot = view.snapshot(state);
     // Fabric builds tool_result.content from the first serialization. Later
     // reads must still reflect withdrawals and the latest escalation status.
-    if (view.handoff && !view.preview && !state.reply.stale) {
+    if (view.fields && !view.preview && !state.reply.stale) {
       view.preview = JSON.stringify(snapshot);
       view.supersededForEscalation = snapshot.supersededForEscalation;
     }
@@ -130,7 +130,7 @@ export function unchangedDelivery(result, content) {
       !isDeepStrictEqual(view.fields, Object.getOwnPropertyDescriptors(result))) return false;
   // A withdrawn recovery no longer permits even reading the body.
   const state = view.read();
-  if (state.reply !== view.last || state.reply.stale || state.reply.replyIssue) return false;
+  if (state.reply !== view.last || state.reply.stale) return false;
   // Compare the live body and receipt to the exact preview. Only the host's
   // escalation flag may advance while another result handler is running.
   const current = view.snapshot(state);
@@ -150,7 +150,14 @@ export function readDirect(result, delivering) {
 
 export function issueHandoff(root, result) {
   const view = views.get(result);
-  if (!view || !completions.has(view.last)) return result;
+  if (!view || view.last.stale) return result;
+  if (!completions.has(view.last)) {
+    // Check the original diagnostic event at the same root's final status
+    // read. Even an intact question or block never gets a handoff.
+    view.fields = Object.getOwnPropertyDescriptors(result);
+    (root.diagnostics ??= new WeakMap()).set(view.last, result);
+    return result;
+  }
   const handoff = randomUUID();
   view.handoff = handoff;
   Object.defineProperty(result, 'handoff', {

@@ -40,6 +40,7 @@ export function requestBudget(limits, previous, automatic) {
     automatic,
     get exhausted() { return limit !== null && used >= limit; },
     get rounds() { return rounds; },
+    get chargedCouncilRoundOpen() { return wave?.charged === true; },
     newTask() {
       if (!automatic) return;
       used = rounds = 0;
@@ -53,7 +54,8 @@ export function requestBudget(limits, previous, automatic) {
     },
     blockers(pool, held) {
       if (!automatic) return {};
-      return { parallel: !this.freeSlots(pool, held), council: !wave && rounds >= automatic.maxCouncilRounds };
+      return { parallel: !this.freeSlots(pool, held),
+        council: !this.chargedCouncilRoundOpen && rounds >= automatic.maxCouncilRounds };
     },
     check(role, pool, held) {
       const blocked = this.blockers(pool, held);

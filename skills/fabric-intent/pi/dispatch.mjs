@@ -6,6 +6,14 @@ export function isThenable(x) {
   return x !== null && (typeof x === "object" || typeof x === "function") && typeof x.then === "function";
 }
 
+// current() must be synchronous. Handle a rejected promise without waiting
+// for it, even if the returned object also exposes plausible evidence.
+export function discardAsyncObservation(live) {
+  if (!isThenable(live)) return false;
+  Promise.resolve(live).catch(() => {});
+  return true;
+}
+
 function matchesEntry(row, key, c) {
   return hasText(key) && hasText(c?.contract) && hasText(c?.revision) &&
     row !== null && typeof row === "object" && row.key === key &&
@@ -40,10 +48,7 @@ export async function guarded(pin, io) {
   if (typeof io.current !== "function") return hold("missing synchronous authority");
   if (io.inspect !== undefined && typeof io.inspect !== "function") return hold("invalid inspection binding");
   const decide = live => {
-    if (isThenable(live)) {
-      Promise.resolve(live).catch(() => {});
-      return "HOLD";
-    }
+    if (discardAsyncObservation(live)) return "HOLD";
     if ((c.engineering || live?.engineering === true) && !proofMatches(live?.receipt, pin)) return "HOLD";
     return live?.pin === pin && live.authorized === true && live.prior === "clear" &&
       (!shared || live.coordinate === true) ? compareRows(c, checks, live.rows) : "HOLD";

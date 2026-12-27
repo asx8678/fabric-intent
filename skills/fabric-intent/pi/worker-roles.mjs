@@ -7,10 +7,35 @@ import { prerequisitesLive } from './worker-batches.mjs';
 import { delivered } from './worker-recovery.mjs';
 import { keyOf, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
 
+// pi-model-roles v1 has a closed row schema. Bind optional, user-verified
+// strengths to one saved profile revision, after comparing the unmodified
+// policy to disk. They never add a model, role, effort or authorization.
+function attachCapabilities(policy, file) {
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) return policy;
+  const invalid = 'Invalid intent-capabilities.json in the Pi agent directory.';
+  requireWorker(stat.isFile() && stat.size <= 65536, invalid);
+  let doc;
+  try { doc = JSON.parse(readFileSync(file, 'utf8')); }
+  catch { requireWorker(false, invalid); }
+  requireWorker(doc?.version === 1 && Object.keys(doc).length === 4 && hasText(doc.profile) && hasText(doc.revision) &&
+    doc.models && typeof doc.models === 'object' && !Array.isArray(doc.models), invalid);
+  if (doc.profile !== policy.profile || doc.revision !== policy.revision) return policy;
+  const rows = new Map(policy.models.map(row => [row.model, row]));
+  for (const [id, strengths] of Object.entries(doc.models)) {
+    const row = rows.get(id);
+    requireWorker(row && row.preferences?.strengths === undefined && validPreferences({ strengths }) &&
+      strengths.length && new Set(strengths).size === strengths.length, invalid);
+    row.preferences = { ...row.preferences, strengths };
+  }
+  return policy;
+}
+
 // Read-only, synchronous v1 bus. A saved policy must never silently turn into
 // unrestricted legacy operation if the optional extension fails to load.
 export function roleReader(pi, agentDir) {
   const file = join(agentDir, 'model-roles.json');
+  const capabilities = join(agentDir, 'intent-capabilities.json');
   return () => {
     const answers = [];
     pi.events.emit('pi-model-roles:query:v1', { version: 1, reply: value => answers.push(structuredClone(value)) });
@@ -28,7 +53,7 @@ export function roleReader(pi, agentDir) {
     requireWorker(doc.version === 1 && doc.revision === policy.revision && doc.active === policy.profile &&
       selected.length === 1 && isDeepStrictEqual(selected[0].models, policy.models) &&
       isDeepStrictEqual(selected[0].reviewAuthorization ?? null, policy.reviewAuthorization ?? null), 'Model role policy is not current.');
-    return policy;
+    return attachCapabilities(policy, capabilities);
   };
 }
 
@@ -111,6 +136,7 @@ export function routeInfo(route, budget) {
   const { roles, activation, tier, maxRequests, maxTokens } = access;
   const used = budget.usedFor(model);
   return { ...info, roles: [...roles], activation, tier, maxTokens, maxRequests, used,
+    ...(access.preferences?.strengths && { strengths: [...access.preferences.strengths] }),
     remaining: maxRequests === null ? null : Math.max(0, maxRequests - used) };
 }
 

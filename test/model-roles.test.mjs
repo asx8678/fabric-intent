@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deep, fixture, neon, response, sdk } from './worker-fixture.mjs';
@@ -36,6 +36,64 @@ integration('v1 bus responds synchronously; missing, ambiguous and invalid saved
   assert.deepEqual(read(), basic());
   events.on('pi-model-roles:query:v1', answer);
   assert.throws(read, /ambiguous/);
+});
+
+test('stock v1 picker rows support revision-bound strengths through planning and checkpoint reuse', {
+  tags: ['role-capabilities'], skip: sdk ? false : 'HOLD: Pi SDK required',
+}, async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'role-capabilities-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'model-roles.json'), strengths = join(dir, 'intent-capabilities.json');
+  // Use only the stock model keys accepted by pi-model-roles 0.2.1.
+  const bus = policy(row(neon, ['main']), row(deep, ['secondOpinion'], { thinking: 'high' }));
+  bus.revision = '01234567-89ab-4cde-8000-123456789abc';
+  bus.reviewAuthorization = { maxParallel: 2, maxRequestsPerTask: 3, maxCouncilRounds: 1 };
+  const saved = JSON.stringify({ version: 1, active: bus.profile, revision: bus.revision,
+    profiles: [{ name: bus.profile, models: bus.models, reviewAuthorization: bus.reviewAuthorization }] });
+  writeFileSync(file, saved);
+  const events = sdk.createEventBus();
+  events.on('pi-model-roles:query:v1', query => query.reply(bus));
+  const read = roleReader({ events }, dir);
+  const doc = { version: 1, profile: bus.profile, revision: bus.revision, models: { [deep]: ['review'] } };
+  const save = patch => writeFileSync(strengths, JSON.stringify({ ...doc, ...patch }));
+  assert.deepEqual(read(), bus);
+  for (const patch of [{ profile: 'Other' }, { revision: 'other' }]) {
+    save(patch);
+    assert.deepEqual(read(), bus);
+  }
+  for (const patch of [{ version: 2 }, { roles: ['worker'] }, { models: { 'other/id': ['review'] } },
+    { models: { [deep]: ['review', 'review'] } }, { models: { [deep]: { roles: ['worker'] } } },
+    { models: { [deep]: ['invalid label'] } }]) {
+    save(patch);
+    assert.throws(read, /intent-capabilities/);
+  }
+  save({});
+  const f = await fixture(t, { readPolicy: read });
+  await f.host.start({}, f.ctx);
+  const { grant, inputId, routes } = await f.status();
+  assert.deepEqual(routes.map(r => [r.model, r.roles, r.strengths]), [[deep, ['secondOpinion'], ['review']]]);
+  routes[0].strengths.push('invented');
+  const scope = { grant, boundary: 'fixture', task: 'job', revision: 'r1' };
+  const route = { ...scope, model: deep, thinking: 'high' };
+  const propose = async (capability, run) => (await f.invoke('workers', { plan: { ...scope, inputId, allowance: 1,
+    jobs: [{ id: 'a', thinking: 'high', capability, ...(run && { run }) }],
+    preferences: [{ model: deep, strengths: ['invented'] }] } })).plan;
+  assert.deepEqual((await propose('review')).next, ['a']);
+  assert.equal((await propose('invented')).assignments[0].reason, 'missing_capability');
+  const call = f.call();
+  const invoke = (name, args) => f.host.provider.invoke(name, f.host.provider.prepareArguments(name, args, call), call);
+  await invoke('reserve', { ...route, workers: ['a'], operations: ['a'] });
+  const reply = await invoke('assign', { ...route, ...consult('secondOpinion', 'a'), operation: 'a' });
+  assert.equal(reply.text, 'OK');
+  await f.host.provider.invocationEnded(call.parentToolCallId);
+  assert.equal((await propose('review', reply.run)).status, 'COMPLETE');
+  assert.equal((await propose('invented', reply.run)).status, 'HOLD');
+  assert.equal(readFileSync(file, 'utf8'), saved);
+  assert(!bus.models[1].preferences);
+  save({ models: { [deep]: ['other'] } });
+  await assert.rejects(f.status(), /roles changed/);
+  assert.equal((await f.status()).enabled, false);
+  assert.equal(f.sent.length, 1);
 });
 
 integration('only granted roles, exact efforts and scoped routes; no implementation, relabel or continuation', async t => {

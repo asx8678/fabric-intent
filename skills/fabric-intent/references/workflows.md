@@ -65,13 +65,14 @@ retries. Recheck current evidence after waiting. `covered` describes the join,
 not independent verification, disclosure authority or permission for a new send.
 Read every page and reconcile unknowns before using any result.
 
-For a covered parent with `next:0`, wait before starting a dependent group.
+A dependent group requires an explicit `next:null` on its covered parent.
+A missing cursor or `next:0` blocks the group.
 Read every page in order. Match every run and operation to the original report
 and stop on any unresolved seat. Once the last page returns `next:null`, pass
 the original compact report with `next:null` in `after.stage`. Keep the original
 `after.required`. A page alone cannot turn an incomplete parent into a covered one.
 
 On an incomplete join, `collect` and `reviewWave` keep text only for rows
-that match live receipts. If a question replaces a recoverable answer, the
-program marks that row `UNVERIFIED`. Follow `next:0` to read the original
-without a new send.
+that match live receipts. Changed diagnostics and uncertain receipts
+are `UNVERIFIED`. Withdrawn replies retain local handles and attempt phases only.
+Follow `next:0` to read the original without a new send.
