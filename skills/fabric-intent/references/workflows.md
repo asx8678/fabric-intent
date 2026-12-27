@@ -4,46 +4,47 @@ Use [planning](planning.md) for multiple routes or dependencies. Bound starts,
 retain siblings and join the required set before dependent steps. A rejected
 parallel call need not stop queued jobs. Stop on cancellation.
 
-## Use the packaged program
+## Quickstart (Happy path)
 
-**Additive TypeScript**: use [reviews.ts](../programs/reviews.ts). Saving writes
-project state. Only with authority, supply the trusted file path as `π.path`:
+**1. Save & promote once** (additive TypeScript; writes project state, requires
+authority; pass trusted file path to [reviews.ts](../programs/reviews.ts) in
+`π.path`):
 
 ```ts
 const code = await pi.read(π.path);
 return await programs.save({name:'intent-reviews-v1',kernel:'typescript',code});
 ```
 
-Keep the **full digest**. Check `programs.get({ref})` against the trusted file,
-status and kernel. After user promotion, in a fresh root pass the digest and
-JSON as string payloads `digest` and `request` (≤64 KiB decoded):
+Keep the **full digest**, verify `programs.get({ref})` against the trusted file,
+status and kernel, and have the user promote it.
+
+**2. Run an action** in a fresh root with string payloads `digest` and `request`
+(≤64 KiB decoded):
 
 ```ts
 return await programs.run({ref:π.digest,requirePromoted:true,input:JSON.parse(π.request)});
 ```
 
-**Native JS**: Fabric 0.154.3 injects TypeScript into saved calls. Only an
-approved host may supply [reviews.native.js](../programs/reviews.native.js)
-verbatim as top-level `fabric_exec` code with `request` JSON in payloads.
+- **Mixed-model / branching:** run `{"version":1,"action":"propose","request":...}`,
+  review the proposal, then run `{"version":1,"action":"reviewWave","request":...,"approved":...,"seats":[...]}`
+  in `approved.next` order.
+- **Single-route batch:** run `{"version":1,"action":"collect","scope":...,"required":[...],"allowance":N}`
+  (add `"after":{"required":[...],"stage":...}` for a dependent group).
+- **Large / interrupted output (`next:0`):** page with `recoverPage` from
+  `start:0` until `next:null` (no resends).
 
 Never paste, eval, switch profiles, bypass policy or dispatch twice. Otherwise
 use [direct calls](workers.md) only if authorized and sufficient, or HOLD.
 Every seat still needs approval.
 
-`propose` is read-only. Other actions check that the live extension supports
-`intent.confirm` and accepts `received` IDs in `intent.workers` before reserving,
-sending or recovering. If the check fails, stop and check the loaded extension.
-A changed saved program needs a new digest and user promotion.
-
 ## Request v1
 
 Include `version:1` and one `action`. A scope is `{grant,task,revision,boundary,
 model,thinking}`. A seat is `{worker,operation,question,prompt}`. Both require
-exactly these fields, all strings. This includes parent and recovery seats.
-For `collect`, put `after` on the command and the route in `scope`. For
-`reviewWave`, put `dependsOn`, `models` and `thinking` on the corresponding
-job in [the request](planning.md). An extra field on any seat rejects the
-whole command before reservation.
+exactly these fields, all strings (including parent and recovery seats). Put
+`after` on `collect` and the route in `scope`; for `reviewWave`, put
+`dependsOn`, `models` and `thinking` on the job in [the request](planning.md).
+Any extra field rejects the whole command before reservation.
 
 Check the assembled brief, live `opinionLimits`, well-formed Unicode and fresh
 IDs **before** reserving. Allow 90 s per wave plus overhead within host limits
@@ -53,25 +54,36 @@ when setting the outer timeout. Keep original inputs.
 |---|---|---|
 | `propose` | `request` | Read-only proposal. |
 | `reviewWave` | unchanged `request`, reviewed `approved`, `seats` in `next` order | One automatic mixed wave. |
-| `collect` | `scope`, all `required` seats, `allowance`, optional `after:{required,stage}` | One exact route. Pass the original parent list and report for dependencies. Omission means independent. |
-| `recoverPage` | `scope`, original `required`, `start` (seat index) | Read and confirm only; see [recovery](recovery.md). For mixed work, group original seats by exact route. |
-| `assign` / `recover` | `args` per [workers](workers.md) | One direct call, confirmation for a ready answer and a final live receipt check. |
+| `collect` | `scope`, all `required` seats, `allowance`, optional `after:{required,stage}` | One exact route. Pass original parent seats and report for dependencies; omit for independent work. |
+| `recoverPage` | `scope`, original `required`, `start` (seat index) | Read and confirm only; see [recovery](recovery.md). Group mixed work by exact route. |
+| `assign` / `recover` | `args` per [workers](workers.md) | One direct call, confirmation for a ready answer, and a final live receipt check. |
 
-`collect` requires room for all attempts up front. Five seats with two slots
-start 2,2,1; four attempts cannot cover five. `intent.reserve` pins IDs, names
-and exact parent runs. `intent.admit` holds the live prefix, not every slot.
-The host inherits prior waves and ancestors, not siblings. The program never
-retries. Recheck current evidence after waiting. `covered` describes the join,
-not independent verification, disclosure authority or permission for a new send.
-Read every page and reconcile unknowns before using any result.
+## Low-level protocol & edge cases
 
-For a covered parent with `next:0`, wait before starting a dependent group.
-Read every page in order. Match every run and operation to the original report
-and stop on any unresolved seat. Once the last page returns `next:null`, pass
-the original compact report with `next:null` in `after.stage`. Keep the original
-`after.required`. A page alone cannot turn an incomplete parent into a covered one.
-
-On an incomplete join, `collect` and `reviewWave` keep text only for rows
-that match live receipts. If a question replaces a recoverable answer, the
-program marks that row `UNVERIFIED`. Follow `next:0` to read the original
-without a new send.
+- **Native JS profile:** Pi Fabric 0.154.x injects TypeScript into saved calls.
+  Only an approved host may supply [reviews.native.js](../programs/reviews.native.js)
+  verbatim as top-level `fabric_exec` code with `request` JSON in payloads.
+- **Pre-spend protocol negotiation:** `propose` is read-only. Other actions
+  verify `intent.confirm`, `intent.workers.received`, and negotiate
+  `deliveryProtocol: 2` before reserving, sending or recovering. If the check
+  fails, stop and reload the matching extension. A changed saved program needs
+  a new digest and user promotion. Pending `delivery` IDs are cleared only after
+  `intent.workers` succeeds.
+- **Canonical brief binding:** the host records a SHA-256 `briefHash` for every
+  completed review. `collect`, `reviewWave`, and `recoverPage` verify each
+  receipt's `briefHash` against the approved seat's `(question, prompt)` and
+  bind `requires[].briefHash` on dependent reservations.
+- **Capacity & joins:** `collect` requires room for all attempts up front (e.g.,
+  5 seats with 2 slots start 2,2,1; 4 attempts cannot cover 5). `intent.reserve`
+  pins IDs, names and exact parent runs; `intent.admit` holds the live prefix.
+  The host inherits prior waves and ancestors, not siblings. The program never
+  retries. `covered` describes the join, not independent verification,
+  disclosure authority or permission for a new send.
+- **Paginated parents (`next:0`):** wait before starting a dependent group. Read
+  every page in order, match every run and operation to the original report, and
+  stop on any unresolved seat. Once the last page returns `next:null`, pass the
+  original compact report with `next:null` in `after.stage` and keep the
+  original `after.required`. A page alone cannot make an incomplete parent covered.
+- **Incomplete joins:** `collect` and `reviewWave` keep text only for rows
+  matching live receipts. If a question replaces a recoverable answer, the row
+  is marked `UNVERIFIED`; follow `next:0` to read the original without resending.

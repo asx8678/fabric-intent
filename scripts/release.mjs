@@ -4,14 +4,14 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, sym
 import { findPackageJSON } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
-import { SUPPORTED_PI_VERSIONS } from '../skills/fabric-intent/pi/worker-policy.mjs';
+import { isCompatibleFabricVersion, SUPPORTED_FABRIC_MIN, SUPPORTED_PI_VERSIONS } from '../skills/fabric-intent/pi/worker-policy.mjs';
 
 const behavior = process.argv[2] === '--behavior';
 if (process.argv.length !== (behavior ? 3 : 2)) throw Error('Usage: node scripts/release.mjs [--behavior]');
 if (behavior) console.log('Behavioral checks only; not a full release verdict.');
 
 const [major, minor] = process.versions.node.split('.').map(Number);
-if (major !== 26 || minor < 2) throw Error('Release tests require Node 26.2+ (26.x) with test tags.');
+if (major < 26 || (major === 26 && minor < 2)) throw Error('Release tests require Node >=26.2.0 with test tags.');
 if (!process.allowedNodeEnvironmentFlags.has('--test-forbid-only'))
   throw Error('This Node build lacks --test-forbid-only. Use a newer 26.x release.');
 const input = process.env.FABRIC_BOOTSTRAP;
@@ -26,7 +26,9 @@ function requireVersion(name, versions, file = findPackageJSON(name, import.meta
   if (pkg.name !== name || !versions.includes(pkg.version)) throw Error(`Release tests require ${name}@${versions.join(' or ')}; found ${pkg.name}@${pkg.version} at ${file}.`);
   return pkg.version;
 }
-requireVersion('pi-fabric', ['0.154.3'], join(fabric, 'package.json'));
+const fabricPkg = JSON.parse(readFileSync(join(fabric, 'package.json'), 'utf8'));
+if (fabricPkg.name !== 'pi-fabric' || !isCompatibleFabricVersion(fabricPkg.version))
+  throw Error(`Release tests require pi-fabric >=${SUPPORTED_FABRIC_MIN} (0.154.x); found ${fabricPkg.name}@${fabricPkg.version}.`);
 const piPackage = findPackageJSON('@earendil-works/pi-coding-agent', import.meta.url);
 const piVersion = requireVersion('@earendil-works/pi-coding-agent', SUPPORTED_PI_VERSIONS, piPackage);
 requireVersion('@earendil-works/pi-ai', [piVersion]);

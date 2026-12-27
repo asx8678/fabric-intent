@@ -353,3 +353,29 @@ test('engineering proof gate ignores forged intent-improve custom messages and r
     }
   } finally { releaseImproveRun('real-run'); }
 });
+
+test('lookup allowlist accepts valid display metadata and rejects malformed display values', { tags: ['improve-lookups'] }, async () => {
+  const f = fixture(), running = f.start('Improve this prompt.');
+  const read = 'return await pi.read({path:π.path,offset:Number(π.offset),limit:160})';
+  const payloads = { path: 'src/index.ts', offset: '1' };
+  const call = (input, id = 'd') => f.emit('tool_call', { toolName: 'fabric_exec', toolCallId: id, input });
+  for (const [i, display] of [
+    { name: 'Read prompt context', description: 'Inspect lines 1-160' },
+    { name: 'Read context' },
+    { description: 'Check constraints' },
+    'Read source file',
+  ].entries()) {
+    const input = { code: read, payloads, display };
+    assert.equal(call(input, 'ok-' + i), undefined, JSON.stringify(display));
+    assert.equal(input.timeout_ms, 30000);
+  }
+  for (const display of [
+    { name: 'ok', extra: 'nope' }, { name: 42 }, { description: null },
+    [], null, 123, true, 'x'.repeat(513), { name: 'bad\ud800surrogate' },
+  ]) {
+    assert.equal(call({ code: read, payloads, display }, 'bad')?.block, true, JSON.stringify(display));
+  }
+  assert.equal(call({ code: read, payloads, agentBudget: 1 })?.block, true);
+  f.answer('Improved prompt.'); f.settle(); await running;
+  assert.deepEqual(f.editor, ['Improved prompt.']);
+});

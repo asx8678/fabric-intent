@@ -5,7 +5,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import test from 'node:test';
 import { differences, diagnostics, sdkLinks } from '../scripts/check-install.mjs';
 import { syncInstall } from '../scripts/sync-install.mjs';
-import { localGDP } from '../skills/fabric-intent/pi/gdp.mjs';
+import { isCompatibleGDPVersion, localGDP } from '../skills/fabric-intent/pi/gdp.mjs';
 
 test('a local GDP manifest cannot borrow a missing entry point from an ancestor', { tags: ['gdp-binding'] }, async t => {
   const base = mkdtempSync(join(tmpdir(), 'intent-binding-'));
@@ -18,6 +18,9 @@ test('a local GDP manifest cannot borrow a missing entry point from an ancestor'
     if (dir === base) writeFileSync(join(pkg, 'index.js'), 'throw Error("ancestor entry executed");');
   }
   await assert.rejects(localGDP(project), /outside the local package/);
+  for (const v of ['0.75.1', '0.75.2', '0.75.10']) assert.equal(isCompatibleGDPVersion(v), true, v);
+  for (const v of ['0.75.0', '0.76.0', '0.74.9', '0.75.1-beta.1', '1.0.0', '', null])
+    assert.equal(isCompatibleGDPVersion(v), false, String(v));
 });
 
 test('same-version drift: deliberate repair preserves old bytes and refuses extra local files', {tags:['install-drift']}, t=>{

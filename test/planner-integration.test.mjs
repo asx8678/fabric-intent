@@ -39,7 +39,7 @@ for(const question of [false,true]) workflowCase('planner-fabric',`mixed-model r
       assert.equal(wave.rows[1].text,'ok');
     }else{
       assert.deepEqual(next.plan.next,['gamma']);assert.equal(next.result.covered,true);
-      assert.deepEqual(plans[2].requires,[{worker:'alpha',operation:'alpha',run:wave.rows[0].run,model:deep,thinking:'high'}]);
+      assert.deepEqual(plans[2].requires,[{worker:'alpha',operation:'alpha',run:wave.rows[0].run,model:deep,thinking:'high',briefHash:wave.rows[0].briefHash}]);
       assert.equal(plans[2].model,neon);assert.equal(sent.at(-1),'gamma');
     }
   },{twoRoutes:true,limit:3,width:2,reply:id=>question&&id==='alpha'?'QUESTION: Which version?':'READY_FOR_REVIEW: ok'});

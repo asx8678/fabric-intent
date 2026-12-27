@@ -154,7 +154,7 @@ for (const question of [false, true]) {
       assert.equal(parent.rows.filter(r => r.status === 'READY_FOR_REVIEW' && r.text === 'ok').length, question ? 7 : 9);
       assert.deepEqual(child.notStarted, question ? operations(ids('child', 2)) : []);
       assert.equal(other.rows.length, 4);
-      const bound = parent.rows.map(({ worker, operation, run }) => ({ worker, operation, run }));
+      const bound = parent.rows.map(({ worker, operation, run, briefHash }) => ({ worker, operation, run, briefHash }));
       assert.deepEqual(plans, [{ names: ids('main', 9), requires: undefined },
         ...(question ? [] : [{ names: ids('child', 2), requires: bound }]), { names: ids('other', 4), requires: undefined }]);
       assert.deepEqual(waves, question ? [4,4,4] : [4,4,1,2,4]);

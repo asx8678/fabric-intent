@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { WORKER_LIMITS, SUPPORTED_PI_VERSIONS } from '../skills/fabric-intent/pi/worker-policy.mjs';
+import { briefHash } from '../skills/fabric-intent/pi/worker-roles.mjs';
 import { nativeGuest } from '../scripts/build-guest.mjs';
 import { cases } from '../scripts/benchmark.mjs';
 import { version } from '../skills/fabric-intent/pi/version.mjs';
@@ -201,4 +202,62 @@ test('packaged native workflow validates commands, defers confirm past page over
   assert.deepEqual(firstConfirmed, []);
   assert.deepEqual(oversized.rows, []);
   assert.deepEqual(oversized.unresolved, ['huge']);
+
+  // Failed intent.workers echo retains delivery IDs for the next status check in the same root,
+  // and pure-JS SHA-256 briefHash matches host node:crypto across multilingual Unicode & emoji.
+  const unicodeSeat = { worker: 'u1', operation: 'u1', question: 'مراجعة 😀 日本語?', prompt: 'Data café 👩🏾‍💻' };
+  const expectedHash = briefHash('secondOpinion', unicodeSeat.question, unicodeSeat.prompt);
+  const echoedBatches = [];
+  let failEchoOnce = true;
+  const retryPage = await runNative({ version: 1, action: 'recoverPage', scope, required: [unicodeSeat, seat('u2')], start: 0 }, ({ ref, args }) => {
+    if (ref === 'intent.workers') {
+      if (args.received?.length) {
+        echoedBatches.push([...args.received]);
+        if (failEchoOnce) { failEchoOnce = false; throw Error('transient echo error'); }
+      }
+      return {
+        enabled: true, availability: 'available', grant: 'g1', roleProfile: 'p', inputId: 'in1',
+        workers: [
+          { worker: 'u1', operation: 'u1', run: 'run-u1', inputId: 'in1', role: 'secondOpinion', ...scope,
+            briefHash: expectedHash, status: 'READY_FOR_REVIEW', recoveryChars: 100, deliveryPending: echoedBatches.length < 2 },
+          { worker: 'u2', operation: 'u2', run: 'run-u2', inputId: 'in1', role: 'secondOpinion', ...scope,
+            briefHash: briefHash('secondOpinion', 'Ok?', 'data'), status: 'READY_FOR_REVIEW', recoveryChars: 100, deliveryPending: true },
+        ],
+        routes: [], requestBudget: { remaining: 5 },
+      };
+    }
+    if (ref === 'intent.recover') {
+      if (args.worker === 'u2') throw Error('transient recover error');
+      return { ...scope, worker: 'u1', operation: 'u1', run: 'run-u1', inputId: 'in1', role: 'secondOpinion',
+        briefHash: expectedHash, status: 'READY_FOR_REVIEW', text: 'ok', handoff: 'h-u1' };
+    }
+    if (ref === 'intent.confirm') return { confirmed: args.run, delivery: 'd-' + args.run };
+    throw Error('unexpected tool ' + ref);
+  });
+  assert.deepEqual(echoedBatches, [['d-run-u1'], ['d-run-u1']]);
+  assert.deepEqual(retryPage.rows.map(r => [r.worker, r.briefHash]), [['u1', expectedHash]]);
+  assert.deepEqual(retryPage.unresolved, ['u2']);
+
+  // Tampered parent brief in collect.after is rejected before intent.reserve.
+  let reserved = false;
+  const tampered = await runNative({
+    version: 1, action: 'collect', scope, required: [seat('child')], allowance: 1,
+    after: {
+      required: [{ ...unicodeSeat, prompt: 'tampered prompt' }],
+      stage: { covered: true, next: null, rows: [{ ...scope, worker: 'u1', operation: 'u1', run: 'run-u1',
+        inputId: 'in1', role: 'secondOpinion', briefHash: expectedHash, status: 'READY_FOR_REVIEW', text: 'ok' }] },
+    },
+  }, ({ ref }) => {
+    if (ref === 'intent.reserve') { reserved = true; throw Error('must not reserve'); }
+    if (ref === 'intent.workers') return {
+      enabled: true, availability: 'available', grant: 'g1', roleProfile: 'p', inputId: 'in1',
+      workers: [{ worker: 'u1', operation: 'u1', run: 'run-u1', inputId: 'in1', role: 'secondOpinion',
+        ...scope, briefHash: expectedHash, status: 'READY_FOR_REVIEW' }],
+      routes: [], requestBudget: { remaining: 5 },
+    };
+    throw Error('unexpected tool ' + ref);
+  });
+  assert.equal(reserved, false);
+  assert.equal(tampered.covered, false);
+  assert.equal(tampered.reason, 'Incomplete prerequisite');
 });

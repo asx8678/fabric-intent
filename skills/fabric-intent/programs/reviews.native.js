@@ -35,8 +35,77 @@ function copySeats(seats        ) {
   });
 }
 
+// Pure-JS FIPS 180-4 SHA-256 over UTF-8, matching host node:crypto createHash('sha256').
+const sha256K = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+function utf8Bytes(text        )           {
+  const out           = [];
+  for (let i = 0; i < text.length; i++) {
+    let cp = text.codePointAt(i) ;
+    if (cp > 0xffff) i++;
+    else if (cp >= 0xd800 && cp <= 0xdfff) cp = 0xfffd;
+    if (cp < 0x80) out.push(cp);
+    else if (cp < 0x800) out.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
+    else if (cp < 0x10000) out.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+    else out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+  }
+  return out;
+}
+function sha256Hex(text        )         {
+  const bytes = utf8Bytes(text);
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while ((bytes.length % 64) !== 56) bytes.push(0);
+  const hi = Math.floor(bitLen / 0x100000000);
+  const lo = bitLen >>> 0;
+  bytes.push((hi >>> 24) & 0xff, (hi >>> 16) & 0xff, (hi >>> 8) & 0xff, hi & 0xff,
+    (lo >>> 24) & 0xff, (lo >>> 16) & 0xff, (lo >>> 8) & 0xff, lo & 0xff);
+  let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+  let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+  const w = new Array        (64);
+  const rotr = (v        , n        ) => (v >>> n) | (v << (32 - n));
+  for (let off = 0; off < bytes.length; off += 64) {
+    for (let i = 0; i < 16; i++) {
+      const j = off + i * 4;
+      w[i] = ((bytes[j] << 24) | (bytes[j + 1] << 16) | (bytes[j + 2] << 8) | bytes[j + 3]) >>> 0;
+    }
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + sha256K[i] + w[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+  }
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map(n => n.toString(16).padStart(8, '0')).join('');
+}
+function briefHash(role        , question         , prompt        )         {
+  const payload = role === 'worker' ? [role, prompt] : [role, question, prompt];
+  return sha256Hex(JSON.stringify(payload));
+}
+
 // Older hosts also advertise plannerVersion 1. Check the live delivery
 // contract after local validation but before booking IDs or spending.
+let deliveryProtocol                    ;
+let protocolNegotiated = false;
 async function requireConfirmation() {
 
   const describe = async (ref        ) => await fabric.tools.describe({ ref }).catch(() => undefined)
@@ -44,13 +113,16 @@ async function requireConfirmation() {
   const action = await describe('intent.confirm');
   const workers = await describe('intent.workers');
   const echo = workers?.inputSchema?.properties?.received;
+  const proto = workers?.inputSchema?.properties?.deliveryProtocol;
   const contract = action?.inputSchema;
   const keys = contract?.required;
   if (action?.ref !== 'intent.confirm' || contract?.type !== 'object' || !Array.isArray(keys) || keys.length !== 3 ||
       !['grant', 'run', 'handoff'].every(key => keys.includes(key) && contract.properties?.[key]?.type === 'string') ||
       workers?.ref !== 'intent.workers' || workers.inputSchema?.type !== 'object' ||
-      echo?.type !== 'array' || echo.items?.type !== 'string' || (echo.maxItems ?? 15) < 15)
+      echo?.type !== 'array' || echo.items?.type !== 'string' || (echo.maxItems ?? 15) < 15 ||
+      (proto !== undefined && proto.type !== 'integer'))
     throw Error('This workflow requires intent.confirm and intent.workers received. Reload the matching Intent worker extension.');
+  deliveryProtocol = proto?.type === 'integer' ? 2 : undefined;
 }
 
 function batchSize(left        , slots        , busy        , task        , model               ) {
@@ -59,13 +131,19 @@ function batchSize(left        , slots        , busy        , task        , mode
 }
 
 // Only the caller that awaited a confirmation may commit it at the next
-// status check. Keep these one-use IDs out of reports and recovery pages.
+// status check. Keep these one-use IDs out of reports and recovery pages,
+// and delete echoed IDs only after intent.workers succeeds.
 const received = new Set        ();
 async function getLive(required                       = []) {
   const focus = required.map(s => s.worker);
-  const ids = [...received];
-  received.clear();
-  return await fabric.tools.call({ ref: 'intent.workers', args: { focus, ...(ids.length && { received: ids }) } })            ;
+  const ids = [...received].slice(0, 15);
+  const snapshot = await fabric.tools.call({
+    ref: 'intent.workers',
+    args: { focus, ...(ids.length && { received: ids }), ...(deliveryProtocol && { deliveryProtocol }) },
+  })            ;
+  if (deliveryProtocol) protocolNegotiated = true;
+  for (const id of ids) received.delete(id);
+  return snapshot;
 }
 
 function workersById(live          ) {
@@ -95,7 +173,11 @@ function currentReceipts(scope       , required        , rows           , live  
   return rows.filter((r, i) => {
     const seat = required[i]; // parallel returns input order, not completion order
     const current = workers.get(seat.worker);
-    const expected = { ...target, inputId: live.inputId, role: 'secondOpinion', worker: seat.worker, operation: seat.operation };
+    const expectedBrief = briefHash('secondOpinion', seat.question, seat.prompt);
+    const expected          = {
+      ...target, inputId: live.inputId, role: 'secondOpinion', worker: seat.worker, operation: seat.operation,
+      ...((typeof r?.briefHash === 'string' || typeof current?.briefHash === 'string') && { briefHash: expectedBrief }),
+    };
     if (r?.grant !== grant || !checkReceipt(r, current, expected) || runs.has(r.run)) return false;
     runs.add(r.run);
     return true;
@@ -147,7 +229,10 @@ function withdrawn(row         )          {
 // Confirm only after the guest has the actual receipt and verified it fits.
 // The challenge is single-use and root-local; never persist or return it.
 async function fetchReceipt(action                      , args                         ) {
-  const value = await fabric.tools.call({ ref: 'intent.' + action, args })           ;
+  const callArgs = deliveryProtocol && !protocolNegotiated && args.deliveryProtocol === undefined
+    ? { ...args, deliveryProtocol } : args;
+  const value = await fabric.tools.call({ ref: 'intent.' + action, args: callArgs })           ;
+  if (deliveryProtocol && !protocolNegotiated) protocolNegotiated = true;
   if (!value || typeof value.text !== 'string' || value.grant !== args.grant || value.worker !== args.worker ||
       value.operation !== args.operation || typeof value.run !== 'string' || !value.run ||
       (action === 'recover' && value.run !== args.replyTo)) throw Error('Missing original receipt');
@@ -183,8 +268,13 @@ async function receive(action                      , args         ) {
   const current = workersById(live).get(worker);
   const reserved = action === 'recover' || row.inputId !== undefined;
   const role = action === 'recover' ? 'secondOpinion' : args.role ?? 'worker';
-  const expected = { worker, operation, task, revision, boundary, model, thinking, role,
-    inputId: reserved ? live.inputId : undefined };
+  const expectedBrief = action === 'assign' && typeof args.prompt === 'string'
+    ? briefHash(String(role), args.question, args.prompt) : undefined;
+  const expected          = {
+    worker, operation, task, revision, boundary, model, thinking, role,
+    inputId: reserved ? live.inputId : undefined,
+    ...(expectedBrief && (typeof row.briefHash === 'string' || typeof current?.briefHash === 'string') && { briefHash: expectedBrief }),
+  };
   if (!live.enabled || live.grant !== grant || (live.reviewAuthorization && !live.inputId) ||
       (reserved && (!live.inputId || typeof current?.recoveryChars !== 'number')) ||
       !checkReceipt(row, current, expected)) return withdrawn(row);
@@ -330,7 +420,10 @@ async function collect(scope       , required        , allowance        , after 
       try {
         const ack = await fabric.tools.call({ ref: 'intent.reserve', args: {
           ...scope, operations: required.map(s => s.operation), workers: required.map(s => s.worker),
-          ...(parent && { requires: parent.stage.rows.map(({ worker, operation, run }) => ({ worker, operation, run })) })
+          ...(parent && { requires: parent.stage.rows.map(({ worker, operation, run, briefHash: rowBrief }, i) => ({
+            worker, operation, run,
+            ...(typeof rowBrief === 'string' && { briefHash: briefHash('secondOpinion', parent.required[i].question, parent.required[i].prompt) }),
+          })) })
         } })                        ;
         if (ack.reserved !== required.length) return hold('Reservation unconfirmed');
       } catch { return hold('Plan not reserved'); }
@@ -391,9 +484,12 @@ async function recoverCompleted(scope       , required        , start = 0) {
         seats.push(seat);
         rows.push(confirmed);
       } catch {
-        // Even the first body can be withdrawn during delivery.
-        const now = await getLive(required);
-        if (now.inputId !== live.inputId || now.grant !== scope.grant) return stopped();
+        // Even the first body can be withdrawn during delivery. Keep queued
+        // delivery IDs for the final status check if this probe fails transiently.
+        try {
+          const now = await getLive(required);
+          if (now.inputId !== live.inputId || now.grant !== scope.grant) return stopped();
+        } catch {}
       }
     }
   }

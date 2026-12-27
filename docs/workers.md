@@ -131,15 +131,17 @@ This example uses the default TypeScript profile and synthetic data. Supply the 
 const confirmation = await fabric.tools.describe({ ref: 'intent.confirm' }).catch(() => undefined) as
   { ref?: string; inputSchema?: { type?: string; required?: string[]; properties?: Record<string, { type?: string }> } } | undefined;
 const workers = await fabric.tools.describe({ ref: 'intent.workers' }).catch(() => undefined) as
-  { ref?: string; inputSchema?: { type?: string; properties?: { received?: { type?: string; items?: { type?: string } } } } } | undefined;
+  { ref?: string; inputSchema?: { type?: string; properties?: { received?: { type?: string; items?: { type?: string } }; deliveryProtocol?: { type?: string } } } } | undefined;
 const echo = workers?.inputSchema?.properties?.received;
+const proto = workers?.inputSchema?.properties?.deliveryProtocol;
 const contract = confirmation?.inputSchema;
 const required = contract?.required;
 if (confirmation?.ref !== 'intent.confirm' || contract?.type !== 'object' || !Array.isArray(required) || required.length !== 3 ||
     !['grant', 'run', 'handoff'].every(k => required.includes(k) && contract.properties?.[k]?.type === 'string') ||
-    workers?.ref !== 'intent.workers' || workers.inputSchema?.type !== 'object' || echo?.type !== 'array' || echo.items?.type !== 'string')
+    workers?.ref !== 'intent.workers' || workers.inputSchema?.type !== 'object' || echo?.type !== 'array' || echo.items?.type !== 'string' ||
+    (proto !== undefined && proto.type !== 'integer'))
   throw Error('Reload the matching Intent worker extension.');
-const state = await fabric.tools.call({ref: 'intent.workers', args: {}}) as {
+const state = await fabric.tools.call({ref: 'intent.workers', args: proto?.type === 'integer' ? { deliveryProtocol: 2 } : {}}) as {
   enabled: boolean, availability: string, grant?: string, task?: string, hint?: string, routes?: {model: string, efforts: string[], roles: string[], activation: string, blocked?: Record<string, string>}[]
 };
 const route = state.routes?.find(r => r.model === π.model && r.efforts.includes(π.thinking) && r.activation === 'auto' && r.roles.includes('worker') && !r.blocked?.worker);

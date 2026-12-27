@@ -8,6 +8,15 @@ export function requireWorker(condition, reason) {
 
 // Expand only after the isolated release suite passes on the exact SDK pair.
 export const SUPPORTED_PI_VERSIONS = Object.freeze(['1.11.0', '1.12.0']);
+// Tested baseline; accept compatible 0.154.x patch releases >= 0.154.3.
+export const SUPPORTED_FABRIC_MIN = '0.154.3';
+export function isCompatibleFabricVersion(version) {
+  if (typeof version !== 'string') return false;
+  const match = /^0\.154\.(\d+)$/.exec(version);
+  return Boolean(match && Number(match[1]) >= 3);
+}
+// Delivery protocol v2 requires two-step handoff confirmation + same-root delivery echo.
+export const DELIVERY_PROTOCOL = 2;
 
 export function checkPiHost(version, ctx, lineage) {
   requireWorker(SUPPORTED_PI_VERSIONS.includes(version),

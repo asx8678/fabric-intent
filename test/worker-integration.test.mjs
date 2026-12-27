@@ -1458,7 +1458,7 @@ test('installed Fabric guards worker scope and stale reviews during Main compact
   assert(fabric, `Found ${session.getActiveToolNames()}`);
   async function execute(key, background = false, query, correct = false) {
     const id = randomUUID();
-    const input = { background, code: query ?? `const v = await fabric.tools.call({ ref: 'intent.workers', args: {} }) as any;
+    const input = { background, code: query ?? `const v = await fabric.tools.call({ ref: 'intent.workers', args: { deliveryProtocol: 2 } }) as any;
       return await fabric.tools.call({ ref: 'intent.assign', args: { grant:v.grant, model:'${key}', thinking:'max',
         worker:'${id}', boundary:'fixture', task:'t', operation:'${id}', revision:'r', prompt:'synthetic' } });` };
     const check = await runner.emitToolCall({ type: 'tool_call', toolName: 'fabric_exec', toolCallId: id, input });

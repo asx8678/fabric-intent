@@ -64,22 +64,28 @@ export function planCapacity(calls, grant, routes, held, root) {
   return { remaining, models, freeSlots: budget.freeSlots(pool, held) };
 }
 
+const validHash = /^[a-f0-9]{64}$/;
+
 // Only exact, live, verified reviews can justify another spend. A full budget
 // or a newer sibling on the same route does not invalidate this evidence.
-export function checkRequired(root, choices, scope, required) {
-  for (const { worker, run, operation, model, thinking } of required) {
+export function checkRequired(root, choices, scope, required, requireBrief = false) {
+  for (const { worker, run, operation, model, thinking, briefHash } of required) {
     const explicit = model !== undefined || thinking !== undefined;
     const slot = currentOpinion(root, choices, worker, run), last = slot?.last;
+    const briefOk = briefHash !== undefined
+      ? validHash.test(briefHash) && last?.briefHash === briefHash && slot?.answer?.briefHash === briefHash
+      : !requireBrief;
     requireWorker(last?.status === 'READY_FOR_REVIEW' && delivered(last) && !last.replyIssue && last.operation === operation &&
       last.task === scope.task && last.revision === scope.revision && slot.boundary === scope.boundary &&
       // Legacy references stay same-route. An explicit pair names the exact registered source,
       // not a wildcard; the child's own route is authorized separately by the host.
-      slot.model === (explicit ? model : scope.model) && slot.thinking === (explicit ? thinking : scope.thinking),
+      slot.model === (explicit ? model : scope.model) && slot.thinking === (explicit ? thinking : scope.thinking) &&
+      briefOk,
       'Required review is no longer current.');
   }
 }
 
-export function checkBatch(args, choices, root, calls, action) {
+export function checkBatch(args, choices, root, calls, action, requireBrief = false) {
   const { budget, task } = root.grant;
   const ids = args.operations;
   requireWorker(budget.automatic && Array.isArray(ids) && ids.length > 0 &&
@@ -110,9 +116,10 @@ export function checkBatch(args, choices, root, calls, action) {
   if (args.requires !== undefined) {
     const refs = args.requires;
     requireWorker(Array.isArray(refs) && refs.length > 0 && refs.length <= budget.automatic.maxRequestsPerTask &&
-      [...refs].every(r => [r?.worker, r?.operation, r?.run].every(v => typeof v === 'string' && validId.test(v))) &&
+      [...refs].every(r => [r?.worker, r?.operation, r?.run].every(v => typeof v === 'string' && validId.test(v)) &&
+        (r.briefHash === undefined || (typeof r.briefHash === 'string' && validHash.test(r.briefHash)))) &&
       new Set(refs.map(r => r.run)).size === refs.length, 'Expected distinct prerequisite runs.');
-    checkRequired(root, choices, args, refs);
+    checkRequired(root, choices, args, refs, requireBrief);
   }
   requireWorker(ids.length <= freeAttempts(calls, budget, args.model, route.access.maxRequests, true),
     'Insufficient uncommitted attempts for the required reviews.');
@@ -135,7 +142,10 @@ export function reserveBatch(root, recovery, args) {
     for (const ref of parent.answer.prior) prior.set(ref.run, {
       model: parent.model, thinking: parent.thinking, ...ref,
     });
-    prior.set(run, { worker, operation, run, model: parent.model, thinking: parent.thinking });
+    prior.set(run, {
+      worker, operation, run, model: parent.model, thinking: parent.thinking,
+      ...(parent.last?.briefHash && { briefHash: parent.last.briefHash }),
+    });
   }
   const plan = { prior: [...prior.values()] };
   for (const [i, op] of args.operations.entries()) {
@@ -195,10 +205,11 @@ export function prepareSeat(root, recovery, args, calls) {
 // An answer only inherits earlier waves and declared parents, never its
 // siblings. Its flattened lineage is bounded by the automatic task cap.
 export function prerequisitesLive(root, choices, slot) {
-  return slot.answer.prior.every(({ worker, operation, run, model, thinking }) => {
+  return slot.answer.prior.every(({ worker, operation, run, model, thinking, briefHash }) => {
     const source = liveCheckpoint(root.grant, choices, worker, run), last = source?.last;
     return last?.status === 'READY_FOR_REVIEW' && delivered(last) && !last.replyIssue && last.operation === operation &&
-      source.model === (model ?? slot.model) && source.thinking === (thinking ?? slot.thinking);
+      source.model === (model ?? slot.model) && source.thinking === (thinking ?? slot.thinking) &&
+      (!briefHash || (last.briefHash === briefHash && source.answer?.briefHash === briefHash));
   });
 }
 

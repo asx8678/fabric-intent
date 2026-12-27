@@ -16,11 +16,19 @@ It checks the pinned package before loading,
 proves a step, refutes an off-by-one variant, checks an independent function
 and measures a fresh versus reused receipt. No network or provisioning.
 Inspect the binding in the **target project**, not just the checkout.
-The portable 0.75.1 adapter accepts `proveRule`, `proveSteps`, `proveDecision`
-and `proveLeadsTo`. For migrations or conflicts use the trusted SDK directly;
+The portable adapter accepts `gdp-wired` `0.75.x` (`>=0.75.1 <0.76.0`; tested baseline `0.75.1`)
+and supports `proveRule`, `proveSteps`, `proveDecision` and `proveLeadsTo`.
+For migrations or conflicts use the trusted SDK directly;
 if unsupported HOLD that claim. Use plain, dense JSON witnesses and SDK-
 supported decimal strings for exact large values, never raw BigInt. A proof
 of a decision does not certify UI fidelity, latency or the deployed code.
+
+## When local GDP-wired is unavailable (HOLD checklist)
+
+1. Mark proof-dependent engineering acceptance `HOLD` (never upgrade to `ACCEPT` on tests or model opinion alone).
+2. Deliver all verified independent findings separately (reproduced defects, source analysis, non-proof tests, reversible diffs).
+3. Do not auto-install, weaken the claim, or search unrelated directories for a solver.
+4. Name the exact unblock requirement (authorized local `gdp-wired` installation/binding) and keep an undo record for any local edits.
 
 ## Choose a law that can expose a real mistake
 

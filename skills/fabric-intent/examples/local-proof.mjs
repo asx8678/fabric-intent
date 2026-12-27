@@ -1,10 +1,10 @@
 // Run only after verifying the current project's local binding. No provisioning.
 import assert from 'node:assert/strict';
-import { localGDP, proofSpec, runProofs } from '../pi/gdp.mjs';
+import { isCompatibleGDPVersion, localGDP, proofSpec, runProofs, SUPPORTED_GDP_MIN } from '../pi/gdp.mjs';
 import { version } from '../pi/version.mjs';
 
 const { pkg, sdk } = await localGDP();
-assert.equal(pkg.name, 'gdp-wired'); assert.equal(pkg.version, '0.75.1');
+assert.equal(pkg.name, 'gdp-wired'); assert(isCompatibleGDPVersion(pkg.version), `Expected gdp-wired >=${SUPPORTED_GDP_MIN} (tested 0.75.1)`);
 const { rule, replayRefutation } = sdk;
 const increment = current => current + 2;
 const executions = new Map();

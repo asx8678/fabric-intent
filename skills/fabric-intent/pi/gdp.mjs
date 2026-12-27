@@ -225,6 +225,14 @@ const reasons = {
   execution_failed: 'GDP execution failed. Check the rule and local SDK.',
 };
 
+// Tested baseline; accept compatible 0.75.x patch releases >= 0.75.1 and verify required exports.
+export const SUPPORTED_GDP_MIN = '0.75.1';
+export function isCompatibleGDPVersion(version) {
+  if (typeof version !== 'string') return false;
+  const match = /^0\.75\.(\d+)$/.exec(version);
+  return Boolean(match && Number(match[1]) >= 1);
+}
+
 // A local manifest alone is insufficient. Node can resolve a missing entry
 // or subpath from a parent project. Check every resolved file before import.
 export async function localGDP(cwd = process.cwd()) {
@@ -233,7 +241,8 @@ export async function localGDP(cwd = process.cwd()) {
   ]);
   const dir = realpathSync(join(cwd, 'node_modules', 'gdp-wired'));
   const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-  if (pkg.name !== 'gdp-wired' || pkg.version !== '0.75.1') throw Error('Expected local gdp-wired 0.75.1.');
+  if (pkg.name !== 'gdp-wired' || !isCompatibleGDPVersion(pkg.version))
+    throw Error(`Expected local gdp-wired >=${SUPPORTED_GDP_MIN} (<0.76.0).`);
   const project = createRequire(join(cwd, 'package.json'));
   const load = name => {
     const file = realpathSync(project.resolve(name));

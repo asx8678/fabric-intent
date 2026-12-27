@@ -139,7 +139,7 @@ export function workflowCase(tag, name, check, {
     assert.deepEqual(errors, []);
     const fabric = session.agent.state.tools.find(tool => tool.name === 'fabric_exec');
     const program = (body, literal = false) => `${example}
-        const get = async () => await fabric.tools.call({ref:'intent.workers', args:{}}) as Snapshot;
+        const get = async () => await fabric.tools.call({ref:'intent.workers', args:{deliveryProtocol:2}}) as Snapshot;
         const scope: Scope = {grant:(await get()).grant,task:'test',revision:'r1',boundary:'fixture',model:'${deep}',thinking:'high'};
         const seats = (prefix:string,n:number) => Array.from({length:n},(_,i)=>({worker:prefix+'-'+i,
           operation:'op-'+prefix+'-'+i,question:'Any issue?',prompt:'fixture:'+prefix+'-'+i}));
