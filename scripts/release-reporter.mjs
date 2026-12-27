@@ -1,5 +1,11 @@
 // Only actual passes in every group qualify. Node emits test:pass even on a skip.
+export const behaviorGroups = Object.freeze([
+  'behavior-plain', 'behavior-quoted', 'behavior-transcript', 'behavior-join', 'behavior-partial',
+  'behavior-width-1', 'behavior-width-2', 'behavior-width-3', 'behavior-width-4',
+  'behavior-ancestor', 'behavior-control', 'gdp-behavior',
+]);
 export const requiredGroups = Object.freeze([
+  ...behaviorGroups,
   'decision', 'dispatch-local', 'dispatch-shared', 'shared-claim', 'reconcile', 'proof-gate', 'gdp-binding', 'gdp-reuse', 'pi-engineering', 'gdp-progress', 'gdp-acceptance',
   'editor', 'gdp-editor', 'improve', 'pi-improve', 'gdp-improve', 'improve-interrupt', 'improve-context', 'improve-lookups',
   'brief', 'gdp-brief', 'post-send', 'gdp-post-send', 'main-compaction', 'gdp-compaction', 'summary-model', 'receipt-scope',
@@ -18,8 +24,8 @@ export const requiredGroups = Object.freeze([
   'pi-finalizers', 'pi-session-revocation', 'worker-budget', 'gdp-budget', 'summary-usage', 'review-isolation', 'worker-isolation',
 ]);
 
-export async function releaseFailure(events) {
-  const missing = new Set(requiredGroups);
+export async function releaseFailure(events, groups = requiredGroups) {
+  const missing = new Set(groups);
   let summary, passed = 0;
   for await (const { type, data } of events) {
     if (type === 'test:summary' && !data.file) summary = data;
@@ -36,7 +42,7 @@ export async function releaseFailure(events) {
 }
 
 export default async function* reporter(events) {
-  const failure = await releaseFailure(events);
+  const failure = await releaseFailure(events, process.env.INTENT_BEHAVIOR_ONLY === '1' ? behaviorGroups : requiredGroups);
   if (failure) {
     process.exitCode = 1;
     yield `Release blocked: ${failure}\n`;

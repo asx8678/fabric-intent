@@ -6,6 +6,10 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { SUPPORTED_PI_VERSIONS } from '../skills/fabric-intent/pi/worker-policy.mjs';
 
+const behavior = process.argv[2] === '--behavior';
+if (process.argv.length !== (behavior ? 3 : 2)) throw Error('Usage: node scripts/release.mjs [--behavior]');
+if (behavior) console.log('Behavioral checks only; not a full release verdict.');
+
 const [major, minor] = process.versions.node.split('.').map(Number);
 if (major !== 26 || minor < 2) throw Error('Release tests require Node 26.2+ (26.x) with test tags.');
 if (!process.allowedNodeEnvironmentFlags.has('--test-forbid-only'))
@@ -52,9 +56,11 @@ try {
     // Keep the machine verdict separate from the human-readable report. File reporters need fsync.
     '--test-reporter=spec', '--test-reporter-destination=stderr',
     '--test-reporter=./scripts/release-reporter.mjs', '--test-reporter-destination=stdout',
+    ...(behavior ? ['test/behavior.test.mjs'] : []),
   ], {
     cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: 120_000,
     env: { PATH: process.env.PATH, HOME: home, TMPDIR: home, PI_CODING_AGENT_DIR: agent,
+      INTENT_BEHAVIOR_ONLY: behavior ? '1' : '0',
       // Node's in-process test runner has no Pi CLI entry. Bind capture to the checked host SDK.
       PI_PACKAGE_DIR: dirname(piPackage), PI_OFFLINE: '1', INTENT_TEST_FABRIC: bootstrap, INTENT_TEST_SKILL: skill, INTENT_TEST_CORE: core },
   });

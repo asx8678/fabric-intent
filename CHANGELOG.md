@@ -2,6 +2,11 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.5.6] - 2026-12-27
+
+- Add offline Pi behavior tests for skill expansion, budget corrections, parallel review waves, partial results and retired prerequisites. Require these checks in the release suite and run them separately with `npm run test:behavior`.
+- Add `npm run eval:main` to print evaluation prompts and score a dedicated Pi session locally without calling a model or replaying tools.
+
 ## [6.5.5] - 2026-12-27
 
 - Reserve worker names with attempts so competing roots cannot take future seats. Operation-only reservations remain supported.

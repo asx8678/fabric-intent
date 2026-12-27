@@ -344,6 +344,47 @@ mapping in both directions can miss a lost increment, and why writers using
 different field names for one column must share a binding in the model.
 Verify legal requests, responses and durable effects on both implementations.
 
+## Behavioral evaluation
+
+Use two independent checks. The first runs without a model account. The second
+checks a recording you supply; it never sends prompts or replays tools.
+
+### Offline Pi sessions
+
+With the [release dependencies](workers.md#offline-checks-maintainers) and
+`FABRIC_BOOTSTRAP` set, run `npm run test:behavior`. The focused command
+requires every behavioral group, including its GDP positive and negative
+controls. `npm run test:release` also includes these groups. Plain `node --test`
+can skip unconfigured integration tests.
+
+`test/behavior.test.mjs` starts disposable Pi sessions. Main's token stream
+and the provider's HTTP replies are scripted, but Pi expands the skill, runs
+its published workflow through Fabric, and persists the actual turns. The
+receiver records sends independently. The checks compare worker IDs, peak
+concurrency, admission order, exact parent references, pending operations,
+request counts and saved responses. Cases include switching an allowance
+from 14 to 15 at widths 1–4, a question mid-batch with independent work, and
+retiring A after A → B but before requesting C. This tests the execution
+path, not an unscripted model's ability to select it.
+
+### Evaluate Main from a dedicated Pi session
+
+1. Run `npm run --silent eval:main -- --prompts`. This prints the prompts, not
+   the answers. In a **fresh** Pi session with this exact skill and Fabric,
+   submit one line at a time in order. Keep the same model and effort. Do not
+   switch branches, compact, add other messages or retry in that session.
+   Only run a model you have authorized; generating answers may incur cost.
+2. Retain the dedicated Pi session JSONL locally. Run
+   `npm run --silent eval:main -- --session /absolute/path/to/session.jsonl`.
+   Do not submit a normal working session or commit transcripts.
+3. Record the model, effort, versions and failures for each fresh trial. The
+   command exits nonzero on missing/extra messages, tool calls or results,
+   changed Main, mismatched expansion, incomplete turns or wrong answers.
+   A pass checks the recorded replies for version, wave sizing, shortfall,
+   dependency choice, retirement, draft and correction. It does not authenticate
+   the file, verify unrecorded effects or license any dispatch. Repeat trials;
+   don't interpret a scripted pass as a live model score.
+
 ## Comparing real outcomes
 
 Use the same Pi and Fabric versions, model, effort, tools, fixtures and
