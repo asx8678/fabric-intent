@@ -32,11 +32,12 @@ const piVersion = requireVersion('@earendil-works/pi-coding-agent', SUPPORTED_PI
 requireVersion('@earendil-works/pi-ai', [piVersion]);
 requireVersion('@earendil-works/pi-tui', [piVersion]);
 // Use the exact dependency recorded in this checkout, never a semver range.
-const requiredGDP = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).dependencies['gdp-wired'];
-requireVersion('gdp-wired', [requiredGDP]);
+const root = resolve(import.meta.dirname, '..');
+const gdp = realpathSync(join(root, 'node_modules', 'gdp-wired'));
+const requiredGDP = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).dependencies['gdp-wired'];
+requireVersion('gdp-wired', [requiredGDP], join(gdp, 'package.json'));
 console.log(`Testing Intent workers with Pi ${piVersion} and matching pi-ai and pi-tui.`);
 
-const root = resolve(import.meta.dirname, '..');
 const home = mkdtempSync(join(realpathSync(tmpdir()), 'intent-host-'));
 try {
   const agent = join(home, 'agent'), skill = join(home, 'skill');
@@ -55,10 +56,16 @@ try {
   // create symlinks without granting it write access to the entire machine.
   for (const name of ['project', 'test', 'cases'])
     symlinkSync(name + '-original', join(home, 'redirect-' + name), name === 'cases' ? 'file' : 'dir');
+  // The install test moves these relative links into its disposable copy.
+  const links = join(home, 'install', 'links');
+  mkdirSync(links, { recursive: true });
+  symlinkSync(join('skills', 'fabric-intent'), join(links, 'symlink-target'), 'dir');
+  symlinkSync(join('..', '..', 'fake-sdk', 'pi-ai'), join(links, 'pi-ai'), 'dir');
+  symlinkSync(join('..', '..', 'fake-sdk', 'other'), join(links, 'pi-tui'), 'dir');
+  symlinkSync(join('..', '..', '..', '..', 'host', 'pi-coding-agent'), join(links, 'pi-coding-agent'), 'dir');
   // Fabric can write project-local state while executing a captured tool.
   // Give that fixture a disposable project with only its verified local SDK.
-  cpSync(resolve(findPackageJSON('gdp-wired', import.meta.url), '..'),
-    join(home, 'project/node_modules/gdp-wired'), { recursive: true, dereference: true });
+  cpSync(gdp, join(home, 'project/node_modules/gdp-wired'), { recursive: true, dereference: true });
   cpSync(join(root, 'skills/fabric-intent'), skill, { recursive: true });
   const core = join(home, 'core');
   cpSync(skill, core, { recursive: true,

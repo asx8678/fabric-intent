@@ -308,6 +308,15 @@ test('improve rejects BiDi/Tag spoofing, lone-surrogate args, editor write throw
   assert.equal(handlers.tool_call({ toolName: 'write', input: {}, toolCallId: 'ours' }, ctx)?.block, true);
   handlers.agent_settled({ aborted: false }, ctx);
   settleIdle(); await pending;
+
+  // A dropped queued command must release its run before waitForIdle returns.
+  const { isImproveRun } = await import('../skills/fabric-intent/pi/improve-runs.mjs');
+  const cancelled = cmd('Cancelled wording', ctx);
+  assert.equal(isImproveRun(queued.details), true);
+  handlers.before_agent_start({ messageType: 'user', message: { role: 'user', content: 'other' } }, ctx);
+  handlers.agent_settled({ aborted: true }, ctx);
+  assert.equal(isImproveRun(queued.details), false);
+  settleIdle(); await cancelled;
 });
 
 test('engineering proof gate ignores forged intent-improve custom messages and resets on intervening custom messages', async () => {
@@ -334,5 +343,13 @@ test('engineering proof gate ignores forged intent-improve custom messages and r
     handlers.message_start({ message: { role: 'custom', customType: 'other', details: {} } });
     const afterCustom = await handlers.message_end({ message: reply }, ctx);
     assert.match(afterCustom.message.content[0].text, /Intent HOLD/);
+    for (const action of ['tree', 'fork', 'switch']) {
+      handlers.before_agent_start({ messageType: 'custom', message: { customType: 'intent-improve', details: 'real-run' } });
+      handlers['session_before_' + action]?.({}, ctx);
+      assert.equal(await handlers.message_end({ message: reply }, ctx), undefined, 'cancelled ' + action);
+      handlers[action === 'tree' ? 'session_tree' : 'session_start']({}, ctx);
+      const afterNavigation = await handlers.message_end({ message: reply }, ctx);
+      assert.match(afterNavigation.message.content[0].text, /Intent HOLD/);
+    }
   } finally { releaseImproveRun('real-run'); }
 });

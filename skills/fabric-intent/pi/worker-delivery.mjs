@@ -6,55 +6,99 @@ import { requireWorker } from './worker-policy.mjs';
 // create evidence. A late recovery keeps the original completion sequence.
 const completions = new WeakMap();
 const superseding = new WeakMap();
+const citations = new WeakMap();
 const views = new WeakMap();
+const acknowledgements = new WeakMap();
 let sequence = 0;
 
-export function recordResult(pool, slot, receipt) {
+export function recordResult(pool, slot, receipt, delivering) {
   slot.last = structuredClone(receipt);
+  if (!receipt.stale) delivering?.add(slot.last);
   if (receipt.status === 'READY_FOR_REVIEW')
-    completions.set(slot.last, { pool, slot, order: ++sequence, confirmed: false, superseded: [] });
+    completions.set(slot.last, { pool, slot, order: ++sequence, confirmed: false, settled: false,
+      superseded: [], owners: new Set(delivering ? [delivering] : []) });
 }
 
 export const delivered = last => !last?.stale && completions.get(last)?.confirmed === true;
 
-function accept(last) {
+function detach(completion, last) {
+  for (const owner of completion.owners) owner.delete(last);
+  completion.owners.clear();
+}
+
+function accept(last, delivering) {
   const completion = completions.get(last);
-  if (!completion || completion.confirmed || last.stale || last.replyIssue) return;
+  if (!completion || completion.settled || last.stale || last.replyIssue) return;
+  // A recovery can beat the original assignment. Once a guest receives the
+  // answer, only roots with a real receipt can make delivery permanent.
+  if (!completion.confirmed) detach(completion, last);
+  if (delivering) {
+    delivering.add(last);
+    completion.owners.add(delivering);
+  }
+  if (completion.confirmed) return;
   completion.confirmed = true;
   // Mark older runs even when they are awaiting recovery. Retirement of the
   // winner must never revive them. An unconfirmed completion displaces nobody.
   const { pool, slot, order } = completion;
   for (const other of pool.values()) {
     if (other.model !== slot.model || other.boundary !== slot.boundary) continue;
-    // A pending continuation can hide a previously delivered citation. Mark
-    // both so retiring a newer sibling cannot bring either one back.
-    for (const prior of new Set([other.last, other.lastConfirmed])) {
+    // A correction can withdraw several continuations in either order. Mark
+    // every citation that might resurface, including the last settled one.
+    const candidates = new Set(citations.get(other));
+    candidates.add(other.last);
+    for (const prior of candidates) {
       if (prior && prior !== last && prior.task === last.task && prior.revision === last.revision &&
           completions.get(prior)?.order < order) {
-        let winners = superseding.get(prior);
-        if (!winners) superseding.set(prior, winners = new Set());
-        winners.add(completion);
+        superseding.set(prior, (superseding.get(prior) ?? 0) + 1);
         completion.superseded.push(prior);
         prior.supersededForEscalation = true;
       }
     }
   }
-  // Keep one receipt, never a body. Only slot.last can be used for replyTo.
-  completion.previousConfirmed = slot.lastConfirmed;
+  // Only slot.last can be used for replyTo. This history holds no bodies.
+  const history = citations.get(slot) ?? [];
+  history.push(last);
+  citations.set(slot, history);
   slot.lastConfirmed = last;
+}
+
+// Once a root ends, its confirmed runs cannot be withdrawn. Keep only the
+// newest settled receipt and any later continuations still being delivered.
+export function settleDelivery(last, delivering) {
+  const completion = completions.get(last);
+  if (!completion || completion.settled) return;
+  if (delivering && !completion.owners.delete(delivering)) return;
+  if (!completion.confirmed) return;
+  // A single completed delivery suffices. Other roots may still be in
+  // result handlers, but a later correction cannot revoke this receipt.
+  completion.settled = true;
+  detach(completion, last);
+  completion.superseded.length = 0;
+  const history = citations.get(completion.slot);
+  const index = history?.indexOf(last);
+  if (index > 0) history.splice(0, index);
 }
 
 // In-flight withdrawal revokes a still-delivering root's confirmation; do not
 // leave an earlier delivered review disqualified by a withdrawn run.
 export function unaccept(last) {
   const completion = completions.get(last);
-  if (!completion) return;
+  if (!completion || completion.settled) return;
+  detach(completion, last);
+  if (!completion.confirmed) return;
   completion.confirmed = false;
-  if (completion.slot.lastConfirmed === last) completion.slot.lastConfirmed = completion.previousConfirmed;
+  const history = citations.get(completion.slot);
+  const index = history.indexOf(last);
+  if (index >= 0) history.splice(index, 1);
+  completion.slot.lastConfirmed = history.at(-1);
   for (const prior of completion.superseded) {
-    const winners = superseding.get(prior);
-    winners?.delete(completion);
-    if (!winners?.size) delete prior.supersededForEscalation;
+    const remaining = superseding.get(prior) - 1;
+    if (remaining) superseding.set(prior, remaining);
+    else {
+      superseding.delete(prior);
+      delete prior.supersededForEscalation;
+    }
   }
   completion.superseded.length = 0;
 }
@@ -78,6 +122,9 @@ export function deliveryView(result, last, read, project) {
 }
 
 export function unchangedDelivery(result, content) {
+  const ack = acknowledgements.get(result);
+  if (ack) return content === ack.preview && Object.getPrototypeOf(result) === Object.prototype &&
+    isDeepStrictEqual(ack.fields, Object.getOwnPropertyDescriptors(result)) && result.confirmed === ack.reply.run;
   const view = views.get(result);
   if (!view?.preview || view.preview !== content || Object.getPrototypeOf(result) !== Object.prototype ||
       !isDeepStrictEqual(view.fields, Object.getOwnPropertyDescriptors(result))) return false;
@@ -93,9 +140,12 @@ export function unchangedDelivery(result, content) {
 
 // Direct, trusted in-process consumers can read a body without a bridge. The
 // JSON snapshot path never calls this, and the Pi adapter always needs confirm.
-export function readDirect(result) {
+export function readDirect(result, delivering) {
   const view = views.get(result);
-  if (view && !view.handoff) accept(view.last);
+  if (!view || view.handoff) return;
+  accept(view.last, delivering);
+  // A trusted reader can consume the reply after invocationEnded.
+  if (!delivering) settleDelivery(view.last);
 }
 
 export function issueHandoff(root, result) {
@@ -114,17 +164,35 @@ export function issueHandoff(root, result) {
 
 // Only an unchanged result supplies this one-use challenge to the guest. It
 // never appears in workers(), the checkpoint, sizing or another recovery.
-export function confirmDelivery(root, { handoff, run }) {
+export function confirmDelivery(root, { handoff, run }, signal) {
   const view = root.handoffs.get(handoff);
   requireWorker(view && view.last.run === run, 'Unknown or expired handoff.');
   root.handoffs.delete(handoff);
   const { reply, accepted } = view.read();
   requireWorker(reply === view.last && !reply.stale && !reply.replyIssue && accepted(), 'Review not delivered unchanged.');
-  accept(reply);
-  // The confirmation itself can pause in tool_result. Recheck the original
-  // view at transmission, including unreserved workers on a manual grant.
-  return { get confirmed() {
+  // Reading a preview inside a result hook must not authorize another root.
+  // The original guest receipt and the acknowledgement must both stay live.
+  const result = { get confirmed() {
     const current = view.read();
-    return current.reply === reply && delivered(reply) && current.accepted() ? run : null;
+    return !signal?.aborted && current.reply === reply && !reply.stale && current.accepted() ? run : null;
   } };
+  // A concurrent status check cannot know this value until the guest has
+  // received the acknowledgement. Never expose it in the worker snapshot.
+  const delivery = randomUUID();
+  Object.defineProperty(result, 'delivery', { value: delivery, enumerable: true });
+  acknowledgements.set(result, { reply, preview: JSON.stringify({ confirmed: run, delivery }),
+    fields: Object.getOwnPropertyDescriptors(result) });
+  root.confirmations.set(delivery, result);
+  return result;
+}
+
+// Only the guest's same-root echo establishes receipt. Teardown can also
+// follow cancellation or interruption while a result hook is still pending.
+export function settleConfirmations(root, canDeliver, received) {
+  for (const delivery of received) {
+    const result = root.confirmations.get(delivery);
+    if (!result || !canDeliver?.(result)) continue;
+    accept(acknowledgements.get(result).reply, root.delivering);
+    root.confirmations.delete(delivery);
+  }
 }

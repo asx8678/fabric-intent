@@ -6,7 +6,7 @@ import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { getAgentDir, VERSION } from '@earendil-works/pi-coding-agent';
 import { authorized, capture, checkAssignment, checkPiHost, identifier, liveChoices, Refusal, requestBudget, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
-import { confirmDelivery, delivered, issueHandoff, recordResult } from './worker-delivery.mjs';
+import { confirmDelivery, delivered, issueHandoff, recordResult, settleConfirmations, settleDelivery } from './worker-delivery.mjs';
 import { pinBrief, takeBrief } from './worker-preparation.mjs';
 import { accounting, approved, createRecovery, reviewReceipt, statusRows, superseded, withdraw, workerStatus } from './worker-recovery.mjs';
 import { admitWave, checkBatch, checkRequired, currentOpinion, freeAttempts, heldSlots, planCapacity, plannerSeats, recoverAnswer, recoveryChars, reserveBatch } from './worker-batches.mjs';
@@ -21,9 +21,10 @@ const batch = { ...scope, operations: { type: 'array', items: token, minItems: 1
 const prerequisite = { type: 'object', additionalProperties: false, required: ['worker', 'operation', 'run'],
   properties: { worker: token, operation: token, run: token, model: scope.model, thinking: scope.thinking } };
 const actions = [
-  ['workers', 'List live grant, routes and workers. Optional focus filters old receipts. Optional plan proposes a bounded workflow without reserving or sending.', {
+  ['workers', 'List live grant, routes and workers. Optional focus filters old receipts. Echo delivery IDs from confirmed replies in received. Optional plan proposes a bounded workflow without reserving or sending.', {
     plan: planSchema,
     focus: { type: 'array', items: token, maxItems: 15, uniqueItems: true },
+    received: { type: 'array', items: token, maxItems: 15, uniqueItems: true },
   }],
   ['assign', 'Tool-free review. Default role worker; for an allowed secondOpinion or council use a new worker, question and prompt (evidence only). Escalation needs another model’s latest matching delivered READY_FOR_REVIEW run in escalateFrom. Check disclosure and task limits. Use a new operation ID.', {
     ...scope, worker: token, operation: token, replyTo: token,
@@ -38,11 +39,11 @@ const actions = [
   ['recover', 'Read a reserved reply in the current input and grant without sending. Check status and replyIssue; questions and blocks are not evidence.', {
     ...scope, worker: token, operation: token, replyTo: token,
   }],
-  ['confirm', 'Acknowledge one unchanged READY_FOR_REVIEW assignment or recovery in this root. Use the returned handoff and exact run. Does not send.', { grant: token, run: token, handoff: token }],
+  ['confirm', 'Acknowledge one unchanged READY_FOR_REVIEW assignment or recovery with its handoff and exact run. Echo the returned delivery ID in intent.workers received in this root. Does not send.', { grant: token, run: token, handoff: token }],
 ].map(([name, description, properties]) => ({
   name, description, risk: 'agent', effect: { kind: 'emission', ordering: 'ordered' },
   inputSchema: { type: 'object', properties, additionalProperties: false,
-    required: Object.keys(properties).filter(k => !['focus', 'workers', 'requires', 'plan'].includes(k) &&
+    required: Object.keys(properties).filter(k => !['focus', 'received', 'workers', 'requires', 'plan'].includes(k) &&
       (name !== 'assign' || !['replyTo', 'role', 'question', 'escalateFrom'].includes(k))) },
 }));
 
@@ -250,7 +251,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const choices = visibleChoices(ctx, root.grant);
     const inFlight = calls.get(call.parentToolCallId) === root;
     return { choices, selected: approved(choices, model), current: sameInput(root, ctx, inputId),
-      inFlight, bridged: Boolean(canDeliver),
+      delivering: inFlight ? root.delivering : undefined, bridged: Boolean(canDeliver),
       accepted: () => !canDeliver || (inFlight && canDeliver(result)) };
   }
 
@@ -269,13 +270,13 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       roleProfile: grant.policy.profile,
       ...(held && { heldSlots: held }),
       ...(grant.budget.automatic && { capacity, plannerVersion: 1, reviewAuthorization: { ...grant.budget.automatic, councilRoundsUsed: grant.budget.rounds } }),
-      limits: { ...WORKER_LIMITS }, requestBudget: grant.budget.snapshot() };
+      limits: { ...WORKER_LIMITS }, opinionLimits: { ...opinionLimits }, requestBudget: grant.budget.snapshot() };
     if (human) return { ...snapshot, ...history, workers: rows.map(row => workerStatus(row.worker, row, true)) };
     const expected = grant, originalInput = grant.inputId;
     const inputId = expected.budget.automatic && !inputChanged(root, ctx) ? originalInput : undefined;
     const live = () => visibleChoices(ctx, expected);
     return {
-      ...snapshot, opinionLimits: { ...opinionLimits },
+      ...snapshot,
       get inputId() {
         return inputId && sameInput(root, ctx, inputId) ? inputId : undefined;
       },
@@ -515,7 +516,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     if (event.toolName !== 'fabric_exec' || event.parentToolCallId || !event.toolCallId) return;
     if (!grant) calls.set(event.toolCallId, null);
     else if (ctx.sessionManager !== grant.owner || ctx.sessionManager.getSessionId() !== grant.root) void revoke();
-    else calls.set(event.toolCallId, { grant, pending: new Map(), delivering: [], handoffs: new Map(),
+    else calls.set(event.toolCallId, { grant, pending: new Map(), delivering: new Set(), handoffs: new Map(), confirmations: new Map(),
       briefs: awaitingMain || ctx.hasPendingMessages?.() ? null : new Map() });
   }
 
@@ -534,8 +535,9 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         // A hook can pause or serialize an assignment before the guest sees it.
         // Close the escalation window immediately, even before its next getter.
         for (const last of root.delivering) withdraw(last);
-        root.delivering.length = 0;
+        root.delivering.clear();
         root.handoffs.clear();
+        root.confirmations.clear();
       }
     }
   }
@@ -697,17 +699,16 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         ...(stale ? { stale: true } : {}), ...(turn.reserved && !stale && { inputId: expected.inputId }),
         requests: turn.requests, ...metrics };
       participant.settle({ status: 'completed', summary: stale ? 'BLOCKED: superseded' : status });
-      recordResult(expected.pool, slot, receipt);
+      recordResult(expected.pool, slot, receipt, root.delivering);
       // Save diagnostics for paging too, unless the input has changed.
       if (turn.reserved && !stale) slot.answer = { text, prior: turn.prior, escapedChars: JSON.stringify(text).length - 2 };
       const { inputId } = expected, { last } = slot;
-      if (!stale) root.delivering.push(last);
       return reviewReceipt(slot, worker, expected.id, () => text, result => {
         const state = deliveryState(root, call, inputId, model, result);
         if (!state.current) {
           // A queued correction can precede the input event. Re-reading an
           // already delivered reply later must not revoke legitimate history.
-          if (!delivered(last) || state.inFlight) withdraw(last);
+          if (!delivered(last) || state.delivering?.has(last)) withdraw(last);
         } else {
           const live = state.choices;
           state.current = turn.reserved ? currentOpinion(root, live, worker, run) === slot :
@@ -772,8 +773,15 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
           }
         }
         const target = preflight(name, args, call);
-        if (name === 'confirm') return confirmDelivery(target, args);
-        if (name === 'workers') return discovery(call.extensionContext, target, calls.get(call.parentToolCallId), args);
+        if (name === 'confirm') return confirmDelivery(target, args, call.signal);
+        if (name === 'workers') {
+          const root = calls.get(call.parentToolCallId);
+          if (root && args.received) {
+            requireWorker(!args.plan && Array.isArray(args.received) && args.received.length <= 15, 'Check received deliveries separately from planning.');
+            settleConfirmations(root, canDeliver, args.received);
+          }
+          return discovery(call.extensionContext, target, root, args);
+        }
         const { pool } = grant, slot = pool.get(args.worker);
         slot.retiring = true;
         requireWorker(await stop(slot), 'Stop unconfirmed. Reconcile before retiring.');
@@ -783,8 +791,13 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     },
     async invocationEnded(id) {
       const root = calls.get(id);
-      root?.handoffs.clear();
       calls.delete(id);
+      if (root) {
+        for (const last of root.delivering) settleDelivery(last, root.delivering);
+        root.delivering.clear();
+        root.handoffs.clear();
+        root.confirmations.clear();
+      }
     },
     async close() { await disable(); },
   };

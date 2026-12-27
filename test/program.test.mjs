@@ -1,5 +1,63 @@
 import assert from 'node:assert/strict';
-import { workflowCase } from './workflow-fixture.mjs';
+import { readFileSync } from 'node:fs';
+import { deep } from './worker-fixture.mjs';
+import { reviewProgram, workflowCase } from './workflow-fixture.mjs';
+
+for (const mode of ['current', 'retired', 'legacy']) workflowCase('confirmation-preflight',
+  `the raw worker guide checks the host and final receipt, mode=${mode}`, async f => {
+    const doc = readFileSync(new URL('../docs/workers.md', import.meta.url), 'utf8');
+    const marker = '// Older extensions can support planning';
+    const example = marker + doc.split(marker)[1].split('```')[0];
+    // Add the synthetic transport's request label to the example prompt.
+    const code = example.replace('Synthetic CSV row:', 'fixture:example Synthetic CSV row:');
+    let checked = false;
+    f.observe(async event => {
+      if (event.toolName !== 'intent.workers' || !event.input.focus?.includes('parser-review')) return;
+      assert.equal(event.input.received.length, 1);
+      checked = true;
+      if (mode === 'retired') {
+        const { run } = event.details.result.workers[0];
+        await f.execute("return await fabric.tools.call({ref:'intent.retire',args:{grant:scope.grant,worker:'parser-review',replyTo:π.run}});",
+          { payloads: { run } });
+      }
+    });
+    const result = f.execute(code, { payloads: { model: deep, thinking: 'high' } });
+    if (mode === 'legacy') await assert.rejects(result, /Reload the matching Intent/);
+    else if (mode === 'retired') await assert.rejects(result, /Reconcile original operation/);
+    else assert.equal((await result).text, 'checked');
+    assert.equal(checked, mode !== 'legacy');
+    assert.deepEqual(f.sent, mode === 'legacy' ? [] : ['example']);
+  }, { width: 1, twoRoutes: true, escalation: true, deliveryContract: mode === 'legacy' ? 'legacy' : 'current',
+    expectedPeak: mode === 'legacy' ? 0 : 1 });
+
+for (const native of [false, true]) workflowCase('workflow-paging',
+  `${native ? 'native' : 'saved'} dependent review waits for the complete paged parent report`, async f => {
+    const { scope, run } = await reviewProgram(f);
+    const seat = id => ({ worker: id, operation: id, question: 'Check?', prompt: 'fixture:' + id });
+    const required = [seat('one'), seat('two')];
+    const stage = await run({ action: 'collect', scope, required, allowance: 2 });
+    assert.equal(stage.covered, true);
+    assert.equal(stage.next, 0);
+    const child = report => run({ action: 'collect', scope, required: [seat('child')], allowance: 1,
+      after: { required, stage: report } });
+    assert.equal((await child(stage)).reason, 'Incomplete prerequisite');
+    assert.equal(f.sent.length, 2);
+    const rows = [];
+    for (let start = stage.next; start !== null;) {
+      const page = await run({ action: 'recoverPage', scope, required, start });
+      assert.deepEqual(page.unresolved, []);
+      assert.equal(page.rows.length, 1);
+      assert.equal(page.rows[0].text.length, 4000);
+      assert(!('delivery' in page.rows[0]) && !('handoff' in page.rows[0]));
+      rows.push(...page.rows);
+      assert(page.next === null || page.next > start);
+      start = page.next;
+    }
+    assert.deepEqual(rows.map(r => r.run), stage.rows.map(r => r.run));
+    assert.equal(f.sent.length, 2);
+    assert.equal((await child({ ...stage, next: null })).covered, true);
+    assert.deepEqual(f.sent.toSorted(), ['child', 'one', 'two']);
+  }, { native, width: 2, limit: 3, answer: id => id === 'child' ? 'done' : id.padEnd(3999, '\u0001') + '.' });
 
 workflowCase('packaged-native', 'native profile can run one packaged, confirmed review without copying TypeScript',
   async ({ execute, sent }) => {

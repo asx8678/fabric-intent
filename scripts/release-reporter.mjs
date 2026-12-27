@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-// The 6.7.2 named cases, independent of paths, discovery order and the
+// The 6.7.3 named cases, independent of paths, discovery order and the
 // runner's three empty fixture entries. New cases can be added freely.
 export const requiredCases = Object.freeze(readFileSync(new URL('./release-cases.txt', import.meta.url), 'utf8')
   .trim().split(/\r?\n/));
@@ -18,7 +18,7 @@ export const requiredGroups = Object.freeze([
   'guest-preflight', 'planner-overlap', 'planner-ready-order', 'delivery-order', 'delivery-accounting', 'gdp-review-lifecycle',
   'delivery-confirmation', 'mixed-recovery', 'witness-data', 'literal-editor', 'planner-stable', 'gdp-integrity',
   'worker-continuation', 'program-input', 'program-delivery', 'batch-diagnostics', 'gdp-confirmation',
-  'confirmation-preflight', 'delivery-continuation', 'delivery-retention', 'gdp-confirmed-reviews',
+  'confirmation-preflight', 'confirmation-result', 'delivery-continuation', 'delivery-retention', 'gdp-confirmed-reviews', 'gdp-confirmation-result',
   'route-wire-matrix', 'route-ceiling', 'spent-seats', 'editor-readback', 'packaged-workflow', 'packaged-native', 'candidate-contract',
   'decision', 'dispatch-local', 'dispatch-shared', 'shared-claim', 'reconcile', 'proof-gate', 'gdp-binding', 'gdp-reuse', 'pi-engineering', 'gdp-progress', 'gdp-acceptance',
   'editor', 'gdp-editor', 'improve', 'pi-improve', 'gdp-improve', 'improve-interrupt', 'improve-context', 'improve-lookups',

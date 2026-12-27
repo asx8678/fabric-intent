@@ -55,11 +55,11 @@ export function reviewReceipt({ last, boundary, model, thinking }, worker, grant
       get truncated() { return source().reply.replyIssue === 'truncated'; },
       get stale() { return source().reply.stale; },
       get text() {
-        const { reply, bridged } = source();
+        const { reply, bridged, delivering } = source();
         if (recovering) requireWorker(!reply.stale, 'Review changed before delivery.');
         if (reply.stale) return superseded.text;
         const text = readText();
-        if (direct && !bridged && access) readDirect(result);
+        if (direct && !bridged && access) readDirect(result, delivering);
         return text;
       },
     };

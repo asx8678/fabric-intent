@@ -76,7 +76,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.7.3`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte; pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
+For this checkout the reply should be exactly `Fabric Intent v6.7.4`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte. Pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -130,7 +130,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.7.3 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.7.4 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -337,7 +337,9 @@ Worker grants leave Main’s system prompt unchanged. Main checks the live grant
 
 A provider `output_limit` needs **reconciliation**, even if some text was generated. It is not the same as a completed response clipped locally (`replyIssue: truncated`). Don't resend or change effort to work around it.
 
-**Upgrading to 6.7.3** — The packaged review program has changed. Review the updated source and promote its new digest before using it. Each seat accepts only `worker`, `operation`, `question` and `prompt`. Keep prerequisites on `collect.after` or on the corresponding planning job.
+**Upgrading to 6.7.4** — Update the skill and reload the matching worker extension together. If you use a saved review program, review the [updated source](skills/fabric-intent/programs/reviews.ts) and promote its new digest. The program checks both confirmation steps before reserving or sending. [Raw callers](docs/workers.md) must pass the `delivery` ID from `intent.confirm` to `intent.workers` in the same root. A pending reply cannot authorize more work. Recover a reserved reply without resending it.
+
+When upgrading from 6.7.2 or earlier, keep prerequisites on `collect.after` or on the corresponding planning job. Each seat accepts only `worker`, `operation`, `question` and `prompt`.
 
 **6.7.2 migration:** [Structured reviews](skills/fabric-intent/references/workflows.md) use a shipped program, not copied Markdown. In the default additive profile, setup is opt-in and promotion is user-only. Native JavaScript needs an approved host to supply the generated top-level body; Pi Fabric 0.154.3 cannot run it as a saved program. Raw `intent.assign` and `intent.recover` callers must confirm an unchanged ready body via `intent.confirm` in the same root before relying on delivery. Older clients fail closed. A worker is not a fallback for an unavailable route.
 
@@ -444,7 +446,9 @@ npx skills update fabric-intent -g
 
 You can use `bunx` instead of `npx` for the `skills` commands. For a manual install, copy the **entire** [fabric-intent folder](skills/fabric-intent/) to `~/.agents/skills/fabric-intent/`, not just `SKILL.md`. Back up any local changes first.
 
-For an **existing manual copy**, run `npm run check:install` from the trusted checkout. Review the differences and save recovery IDs. Stop Pi sessions using that copy before running `npm run sync:install -- --apply`. It stages the complete folder, verifies bytes and keeps the previous installation under `~/.agents/.fabric-intent-update-*/previous`, outside skill discovery. Existing `pi/node_modules/@earendil-works` SDK links are preserved without dereferencing them and are excluded from the source comparison. Other extra files and links block repair. To roll back with Pi stopped, move the new folder aside and put the printed `previous` directory back at `~/.agents/skills/fabric-intent`. These commands don't register extensions or modify model roles.
+For an **existing manual copy**, run `npm run check:install` from the trusted checkout. Review the differences and save recovery IDs. Stop Pi sessions using that copy before running `npm run sync:install -- --apply`. It stages the complete folder, verifies bytes and keeps the previous installation under `~/.agents/.fabric-intent-update-*/previous`, outside skill discovery.
+
+The installer checks package names in linked SDK manifests under `pi/node_modules/@earendil-works`. It preserves valid absolute and relative links to `pi-ai`, `pi-coding-agent` and `pi-tui` without copying the linked packages. Other extra files and links block repair. To roll back with Pi stopped, move the new folder aside and put the printed `previous` directory back at `~/.agents/skills/fabric-intent`. These commands don't register extensions or modify model roles.
 
 Updating the skill won’t replace extensions installed from a separate copy. Remove old `pi/draft.ts` startup flags and disable any old draft extension in `pi config`. To keep only `/intent-workers`, load `pi/workers.ts` from the same release and leave `pi/improve.ts` disabled.
 

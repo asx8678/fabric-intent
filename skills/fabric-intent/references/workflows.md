@@ -30,10 +30,10 @@ Never paste, eval, switch profiles, bypass policy or dispatch twice. Otherwise
 use [direct calls](workers.md) only if authorized and sufficient, or HOLD.
 Every seat still needs approval.
 
-`propose` is read-only. After validating the request, other actions check the
-live `intent.confirm` contract before reserving, sending or recovering. A planner
-alone does not imply delivery support. If the check fails, stop. Check the loaded extension, not just
-files on disk. A changed saved program needs a new digest and user promotion.
+`propose` is read-only. Other actions check that the live extension supports
+`intent.confirm` and accepts `received` IDs in `intent.workers` before reserving,
+sending or recovering. If the check fails, stop and check the loaded extension.
+A changed saved program needs a new digest and user promotion.
 
 ## Request v1
 
@@ -64,6 +64,12 @@ The host inherits prior waves and ancestors, not siblings. The program never
 retries. Recheck current evidence after waiting. `covered` describes the join,
 not independent verification, disclosure authority or permission for a new send.
 Read every page and reconcile unknowns before using any result.
+
+For a covered parent with `next:0`, wait before starting a dependent group.
+Read every page in order. Match every run and operation to the original report
+and stop on any unresolved seat. Once the last page returns `next:null`, pass
+the original compact report with `next:null` in `after.stage`. Keep the original
+`after.required`. A page alone cannot turn an incomplete parent into a covered one.
 
 On an incomplete join, `collect` and `reviewWave` keep text only for rows
 that match live receipts. If a question replaces a recoverable answer, the

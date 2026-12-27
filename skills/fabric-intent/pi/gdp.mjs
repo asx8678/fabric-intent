@@ -225,6 +225,26 @@ const reasons = {
   execution_failed: 'GDP execution failed. Check the rule and local SDK.',
 };
 
+// A local manifest alone is insufficient. Node can resolve a missing entry
+// or subpath from a parent project. Check every resolved file before import.
+export async function localGDP(cwd = process.cwd()) {
+  const [{ readFileSync, realpathSync }, { createRequire }, { join, relative, isAbsolute, sep }, { pathToFileURL }] = await Promise.all([
+    import('node:fs'), import('node:module'), import('node:path'), import('node:url'),
+  ]);
+  const dir = realpathSync(join(cwd, 'node_modules', 'gdp-wired'));
+  const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+  if (pkg.name !== 'gdp-wired' || pkg.version !== '0.75.1') throw Error('Expected local gdp-wired 0.75.1.');
+  const project = createRequire(join(cwd, 'package.json'));
+  const load = name => {
+    const file = realpathSync(project.resolve(name));
+    const path = relative(dir, file);
+    if (!path || path === '..' || path.startsWith('..' + sep) || isAbsolute(path))
+      throw Error('GDP entry resolved outside the local package.');
+    return import(pathToFileURL(file).href);
+  };
+  return { pkg, load, sdk: await load('gdp-wired') };
+}
+
 /** @param {unknown} [prior] Original local receipt explicitly reaffirmed by the host. */
 export async function runProofs(pin, jobs, prior) {
   const executions = [];
@@ -236,18 +256,9 @@ export async function runProofs(pin, jobs, prior) {
         !validProofs(plan.proofs) || jobs.length !== plan.proofs.length ||
         ![plan.operation, plan.contract, plan.revision].every(hasText)) return hold('invalid_plan');
     jobs = Array.from(jobs, ({ id, method, args, witness }) => ({ id, method, args: [...args], witness }));
-    // Resolve only from this project's own node_modules, never ancestor trees.
     const cwd = process.cwd();
-    const [{ readFileSync }, { createRequire }, { join }, { pathToFileURL }] = await Promise.all([
-      import('node:fs'), import('node:module'), import('node:path'), import('node:url'),
-    ]);
     failure = 'dependency_unavailable';
-    const pkgPath = join(cwd, 'node_modules', 'gdp-wired', 'package.json');
-    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
-    if (pkg.name !== 'gdp-wired' || pkg.version !== '0.75.1') return hold('dependency_unavailable');
-    const project = createRequire(join(cwd, 'package.json'));
-    const load = name => import(pathToFileURL(project.resolve(name)).href);
-    const sdk = await load('gdp-wired');
+    const { pkg, load, sdk } = await localGDP(cwd);
     if (typeof sdk.auditRule !== 'function') return hold('unsupported');
     failure = 'execution_failed';
     // Pin each declaration once. Compare freshly compiled jobs before and after execution.

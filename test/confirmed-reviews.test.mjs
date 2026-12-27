@@ -4,6 +4,115 @@ import { reviewProgram, workflowCase } from './workflow-fixture.mjs';
 
 const reusable = { width: 1, twoRoutes: true, escalation: true };
 
+for (const echo of ['missing', 'handoff', 'delivery']) workflowCase('confirmation-result',
+  `only the same-root delivery ID confirms a raw reply, echo=${echo}`, async f => {
+    let other, id;
+    f.observe(async event => {
+      if (event.toolName === 'intent.confirm') id = event.details.result.delivery;
+      if (event.toolName === 'intent.workers' && event.input.focus?.[0] === 'barrier') {
+        other = await f.execute("return await fabric.tools.call({ref:'intent.workers', args:{received:[π.delivery]}});",
+          { payloads: { delivery: id } });
+      }
+    });
+    const result = await f.execute(`
+      const r = await fabric.tools.call({ref:'intent.assign',
+        args:{...scope, ...seats('raw',1)[0], role:'secondOpinion'}}) as any;
+      const ack = await fabric.tools.call({ref:'intent.confirm',
+        args:{grant:scope.grant, run:r.run, handoff:r.handoff}}) as any;
+      const plain = await getLive([{worker:'barrier'}]);
+      const now = await fabric.tools.call({ref:'intent.workers',
+        args:{received:[${echo === 'delivery' ? 'ack.delivery' : echo === 'handoff' ? 'r.handoff' : ''}]}}) as any;
+      return {ok:ack.confirmed === r.run, plain, now};`);
+    f.observe(undefined);
+    assert(result.ok && id);
+    assert.equal(other.workers[0].deliveryPending, true);
+    assert.equal(result.plain.workers[0].deliveryPending, true);
+    assert.equal(Boolean(result.now.workers[0].deliveryPending), echo !== 'delivery');
+    const final = await f.execute("return await fabric.tools.call({ref:'intent.workers', args:{received:[π.delivery]}});",
+      { payloads: { delivery: id } });
+    assert.equal(Boolean(final.workers[0].deliveryPending), echo !== 'delivery');
+    assert(!JSON.stringify([other, result, final]).includes(id));
+    assert.deepEqual(f.sent, ['raw-0']);
+  }, { width: 1 });
+
+for (const hookOrder of ['before', 'after']) workflowCase('confirmation-result',
+  `parallel discovery cannot confirm a paused reply in its own root, hook ${hookOrder} Intent`, async f => {
+    const paused = Promise.withResolvers(), release = Promise.withResolvers();
+    f.observe(async event => {
+      if (event.toolName === 'intent.confirm') {
+        JSON.stringify(event.details.result);
+        paused.resolve();
+        await release.promise;
+        return { isError: true };
+      }
+      if (event.toolName === 'intent.workers') {
+        if (event.input.focus?.[0] === 'barrier') await paused.promise;
+        if (event.input.focus?.[0] === 'release') release.resolve();
+      }
+    });
+    try {
+      const during = await f.execute(`
+        const args = {...scope, ...seats('raw', 1)[0], role:'secondOpinion'};
+        const r = await fabric.tools.call({ref:'intent.assign', args}) as any;
+        const pending = fabric.tools.call({ref:'intent.confirm', args:{grant:scope.grant, run:r.run, handoff:r.handoff}})
+          .then(() => true, () => false);
+        await getLive([{worker:'barrier'}]);
+        const read = await getLive([{worker:r.worker}]);
+        await getLive([{worker:'release'}]);
+        return {ok: await pending, workers:read.workers};`);
+      assert.equal(during.ok, false);
+      assert.equal(during.workers[0].deliveryPending, true);
+      const final = await f.execute('return await get();');
+      assert.equal(final.workers[0].deliveryPending, true);
+      assert.deepEqual(f.sent, ['raw-0']);
+    } finally {
+      paused.resolve();
+      release.resolve();
+    }
+  }, { width: 1, hookOrder });
+
+for (const hookOrder of ['before', 'after']) for (const change of ['pause', 'error', 'outage', 'replacement']) {
+  workflowCase('confirmation-result', `confirmation ${change} ${hookOrder} Intent keeps the earlier review until delivery`, async f => {
+    const collect = id => f.execute(`return await collect(scope, seats('${id}', 1), 1);`);
+    const status = () => f.execute('return await get();');
+    assert.equal((await collect('prior')).covered, true);
+    let during, acknowledgement;
+    f.observe(async event => {
+      if (event.toolName !== 'intent.confirm') return;
+      // Force a preview, then inspect the private delivery state from a second root.
+      JSON.stringify(event.details.result);
+      during = await status();
+      if (change === 'error') return { isError: true };
+      if (change === 'replacement') return { details: { ...event.details, result: { confirmed: 'wrong' } } };
+      if (change === 'outage') {
+        const registry = f.runner.createContext().modelRegistry, auth = registry.getProviderAuthStatus;
+        registry.getProviderAuthStatus = () => ({ configured: false });
+        try { acknowledgement = event.details.result.confirmed; }
+        finally { registry.getProviderAuthStatus = auth; }
+      }
+    });
+    const stage = await collect('later');
+    f.observe(undefined);
+    const pending = snapshot => {
+      assert.equal(snapshot.workers[0].supersededForEscalation, undefined);
+      assert.equal(snapshot.workers[1].deliveryPending, true);
+    };
+    pending(during);
+    assert.equal(stage.covered, change === 'pause');
+    if (change === 'outage') assert.equal(acknowledgement, null);
+    if (change !== 'pause') {
+      pending(await status());
+      assert.equal(stage.next, 0);
+      const page = await f.execute("return await recoverCompleted(scope, seats('later', 1));");
+      assert.equal(page.rows[0].text, 'checked');
+    }
+    const final = await status();
+    assert.equal(final.workers[0].supersededForEscalation, true);
+    assert.equal(final.workers[1].deliveryPending, undefined);
+    assert.deepEqual(f.sent, ['prior-0', 'later-0']);
+  }, { width: 1, hookOrder });
+}
+
 async function continued(f, withhold = true) {
   const { scope, run, status } = await reviewProgram(f);
   const assign = (operation, args = {}) => run({ action: 'assign', args: {
@@ -60,7 +169,7 @@ workflowCase('delivery-retention', 'a newer confirmed sibling supersedes the ret
   assert.equal(f.sent.length, 3);
 }, reusable);
 
-for (const native of [false, true]) for (const deliveryContract of ['absent', 'incompatible']) {
+for (const native of [false, true]) for (const deliveryContract of ['absent', 'incompatible', 'legacy']) {
   workflowCase('confirmation-preflight',
     `${native ? 'native' : 'saved'} program rejects ${deliveryContract} confirmation before reservation, admission or assignment`,
     async f => {
@@ -85,3 +194,89 @@ for (const native of [false, true]) for (const deliveryContract of ['absent', 'i
       assert.deepEqual((await run({ action: 'propose', request })).next, ['one']);
     }, { native, deliveryContract, width: 1, expectedPeak: 0 });
 }
+
+for (const pending of [true, false]) workflowCase('confirmation-result',
+  `a correction during recovery rolls back only a first delivery, pending=${pending}`, async f => {
+    const prior = await f.execute(`return await receive('assign', {
+      ...scope, worker:'prior', operation:'prior', prompt:'fixture:prior'});`);
+    assert.equal(prior.status, 'READY_FOR_REVIEW');
+    if (pending) f.observe(event => {
+      if (event.toolName === 'intent.confirm') return { isError: true };
+    });
+    const stage = await f.execute("return await collect(scope, seats('later', 1), 1);");
+    assert.equal(stage.covered, !pending);
+    let corrected = false;
+    f.observe(async event => {
+      if (event.toolName !== 'intent.workers' || !event.input.received?.length) return;
+      const before = event.details.result.workers;
+      assert.equal(before[0].supersededForEscalation, true);
+      assert.equal(before[1].deliveryPending, undefined);
+      corrected = true;
+      await f.runner.emitInput('New input', undefined, 'interactive', 'steer');
+    });
+    await f.execute("return await recoverCompleted(scope, seats('later', 1));");
+    f.observe(undefined);
+    assert(corrected);
+    const live = await f.execute('return await get();');
+    assert.equal(live.workers[0].supersededForEscalation, pending ? undefined : true);
+    assert.equal(live.routes.find(r => r.activation === 'escalation').blocked?.council, pending ? undefined : 'prior_required');
+    assert.deepEqual(f.sent, ['prior', 'later-0']);
+  }, { width: 1, twoRoutes: true, escalation: true });
+
+workflowCase('confirmation-result', 'a late assignment cannot undo an earlier completed recovery of the same run', async f => {
+  const prior = await f.execute(`return await receive('assign', {
+    ...scope, worker:'prior', operation:'prior', prompt:'fixture:prior'});`);
+  assert.equal(prior.status, 'READY_FOR_REVIEW');
+  let recovered;
+  f.observe(async event => {
+    if (event.toolName !== 'intent.assign') return;
+    const page = await f.execute("return await recoverCompleted(scope, seats('later', 1));");
+    recovered = page.rows[0];
+    assert.equal(recovered.text, 'checked');
+    assert.equal(recovered.run, event.details.result.run);
+    await f.runner.emitInput('New input', undefined, 'interactive', 'steer');
+  });
+  const stage = await f.execute("return await collect(scope, seats('later', 1), 1);");
+  assert.equal(stage.covered, false);
+  assert(recovered?.run);
+  const live = await f.execute('return await get();');
+  assert.equal(live.workers[0].supersededForEscalation, true);
+  assert.equal(live.workers[1].stale, undefined);
+  assert.equal(live.workers[1].run, recovered.run);
+  assert.equal(live.routes.find(r => r.activation === 'escalation').blocked?.council, 'prior_required');
+  assert.deepEqual(f.sent, ['prior', 'later-0']);
+}, { width: 1, twoRoutes: true, escalation: true });
+
+for (const first of ['assignment', 'recovery']) for (const echo of [true, false]) workflowCase('confirmation-result',
+  `a completed parallel recovery protects a pending ${first} only after receipt, echo=${echo}`, async f => {
+    await f.execute(`return await receive('assign', {
+      ...scope, worker:'prior', operation:'prior', prompt:'fixture:prior'});`);
+    const collect = () => f.execute("return await collect(scope, seats('later', 1), 1);");
+    const recover = () => f.execute("return await recoverCompleted(scope, seats('later', 1));");
+    if (first === 'recovery') {
+      f.observe(event => { if (event.toolName === 'intent.confirm') return { isError: true }; });
+      assert.equal((await collect()).next, 0);
+    }
+    let second;
+    f.observe(async event => {
+      if (event.toolName !== 'intent.workers' || !event.input.received?.length || second) return;
+      second = 'started';
+      // Let another root finish while the first is still in its status hook.
+      second = echo ? (await recover()).rows[0] : await f.execute(`
+        const w = (await get()).workers[1];
+        const r = await fabric.tools.call({ref:'intent.recover',args:{...scope, worker:w.worker,
+          operation:w.operation,replyTo:w.run}}) as any;
+        const ack = await fabric.tools.call({ref:'intent.confirm',args:{grant:scope.grant,run:r.run,handoff:r.handoff}}) as any;
+        return {run:ack.confirmed};`);
+      await f.runner.emitInput('New input', undefined, 'interactive', 'steer');
+    });
+    const result = await (first === 'assignment' ? collect() : recover());
+    assert.equal(result.covered, false);
+    assert(second?.run);
+    const live = await f.execute('return await get();');
+    assert.equal(live.workers[1].run, second.run);
+    assert.equal(live.workers[0].supersededForEscalation, echo ? true : undefined);
+    assert.equal(live.workers[1].stale, echo ? undefined : true);
+    assert.equal(live.routes.find(r => r.activation === 'escalation').blocked?.council, echo ? 'prior_required' : undefined);
+    assert.deepEqual(f.sent, ['prior', 'later-0']);
+  }, { width: 1, twoRoutes: true, escalation: true });

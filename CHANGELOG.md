@@ -2,13 +2,16 @@
 
 All notable changes to Fabric Intent are documented here.
 
-## [Unreleased]
+## [6.7.4] - 2026-12-27
 
-- Check the loaded `intent.confirm` contract before reserving or sending in either packaged workflow. Read-only planning remains available on older hosts.
-- Require confirmed delivery before continuing from a ready reply. Keep same-task clarification available for questions and blocks.
-- Preserve the last confirmed escalation citation when a reusable worker’s next answer is withheld. Report current escalation eligibility in direct, batch and recovered results.
-- Recheck direct assignments and recoveries before returning text. Withhold withdrawn answers and retain local attempt counts.
-- Withhold mismatched diagnostics on incomplete joins while preserving verified siblings and the recovery cursor.
+Update the skill and worker extension together. If you use a saved review program, review and promote its new digest. [Raw callers](docs/workers.md) must pass the `delivery` ID from `intent.confirm` to `intent.workers` in the same root and check that the run is current and no longer pending.
+
+- Check both confirmation steps before reserving or sending. An error, replacement, outage or parallel status read during confirmation cannot authorize another request. Read-only planning and same-task clarification remain available.
+- Restore the last eligible escalation citation when a correction withdraws several follow-ups or interrupts a first delivery during recovery. A newer confirmed sibling keeps precedence even if it retires.
+- Recheck direct assignments and recoveries before returning text. Keep verified siblings and the recovery cursor when a batch is incomplete. Confirm only replies that fit on the current page, and require a complete parent report before starting dependent work.
+- Keep review limits consistent across status views, enforce the approved generation cap on outgoing requests and include final stream usage in accounting.
+- Preserve the read-only rewrite guard through cancelled navigation. Discard interrupted rewrites and reject invisible or misleading editor text.
+- Verify the project-local GDP-wired entry point and installed SDK package names. Preserve relative SDK links during manual upgrades. Align the Node engine requirement with the lockfile and require all 355 named checks from the 6.7.3 merge.
 
 ## [6.7.3] - 2026-12-27
 

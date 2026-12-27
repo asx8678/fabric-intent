@@ -62,13 +62,16 @@ and cannot exceed 4,096. Parsed reply body ≤4,000 UTF-16 units.
 
 ## Delivery and verification
 
-The packaged program checks `intent.confirm` before dispatch and confirms
-ready receipts. **Raw callers**: check that the live action requires exactly
-three strings (`grant`, `run`, `handoff`) before reserving or sending. Only after
+The packaged program checks both confirmation steps before dispatch.
+**Raw callers** must check that `intent.confirm` requires exactly three strings
+(`grant`, `run`, `handoff`) and that `intent.workers` accepts an array of strings
+in `received` before reserving or sending. Only after
 receiving the original body, call `intent.confirm` in that same root with
-`{grant,run,handoff}` from the receipt. Require `confirmed === run`. Never copy
-or replay the one-use handoff. No status read, serialization or middleware
-preview confirms delivery. Pending, superseded, retired, clipped, unverified,
+`{grant,run,handoff}` from the receipt. Require `confirmed === run`. Echo the
+returned `delivery` ID once via `intent.workers` with `{focus:[worker],received:[delivery]}`
+in that root. Check that the exact run is current and no longer pending.
+Never persist either ID. A plain status read or middleware preview cannot
+confirm delivery. Pending, superseded, retired, clipped, unverified,
 question or blocked replies cannot authorize dependent work. For escalation
 also exclude `supersededForEscalation`. A newer withheld run does not displace
 a delivered one; late recovery cannot outrank a newer delivered completion.

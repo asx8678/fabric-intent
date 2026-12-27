@@ -5,6 +5,7 @@ import { basename, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { sdk, deep, neon, root, response, fixture, manualProfile } from './worker-fixture.mjs';
+import { opinionLimits } from '../skills/fabric-intent/pi/worker-roles.mjs';
 
 const integration = (name, fn) => test(name, { tags: ['pi-sdk'], skip: sdk ? false : 'HOLD: local Pi SDK required' }, fn);
 const release = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
@@ -176,6 +177,7 @@ integration('availability tracks every route transition without granting or rest
     await f.control('status');
     assert.deepEqual(JSON.parse(f.notices.at(-1)), JSON.parse(JSON.stringify(info)));
     assert.equal(info.enabled, true);
+    assert.deepEqual(info.opinionLimits, opinionLimits);
     assert.equal(info.availability, availability);
     assert.deepEqual(info.routes.map(r => r.model), availability === 'available' ? [deep] : []);
     if (availability === 'reapproval_required') assert.match(info.hint, /\/intent-workers refresh/);
@@ -1102,12 +1104,17 @@ integration('one-shot transport denies rewrites, hidden retries, redirects and u
   const { registry } = await root(t);
   const route = catalog({ modelRegistry: registry }).find(r => r.key === deep);
   const user = text => ({ role: 'user', content: [{ type: 'text', text }] });
+  const limitField = route.model.compat?.maxTokensField ?? 'max_completion_tokens';
+  const maxTokens = 4096;
   const body = { stream: true, model: route.model.id, thinking: { type: 'enabled' }, reasoning_effort: 'max',
-    messages: [user('approved')] };
+    [limitField]: maxTokens, messages: [user('approved')] };
   const options = changes => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, ...changes }) });
-  const turn = { registry, thinking: 'max', requests: [], prompt: 'approved', check() {}, signal: new AbortController().signal };
+  const turn = { registry, thinking: 'max', maxTokens, requests: [], prompt: 'approved', check() {}, signal: new AbortController().signal };
   const seen = [];
   const create = () => sender(turn, route, req => seen.push(req));
+  for (const limit of [undefined, 0, 1.5, maxTokens + 1])
+    await assert.rejects(create()(route.endpoint, options({ [limitField]: limit })), /generation limit/);
+  await assert.rejects(create()(route.endpoint, options({ max_output_tokens: 1 })), /generation limit/);
   for (const mutation of [{ messages: [] }, { messages: [user('approved'), user('changed')] },
     { messages: [{ role: 'assistant', content: user('approved').content }] },
     { messages: [{ role: 'user', content: [...user('approved').content, ...user('extra').content] }] },
@@ -1121,6 +1128,7 @@ integration('one-shot transport denies rewrites, hidden retries, redirects and u
   await assert.rejects(valid(route.endpoint, options()), /retry/);
   assert.equal(seen.length, 1);
   assert.equal(seen[0].redirect, 'error');
+  assert.equal((await seen[0].json())[limitField], maxTokens);
   assert.deepEqual(turn.requests, [{ phase: 'primary' }]);
 });
 

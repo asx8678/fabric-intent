@@ -49,7 +49,9 @@ test('candidate publishes coherent version, API, limits, links and benchmark cov
   const read = file => readFileSync(new URL(file,root),'utf8');
   const lock=JSON.parse(read('package-lock.json'));
   assert.equal(lock.version, version); assert.equal(lock.packages[''].version, version);
-  const gdpVersion = JSON.parse(read('package.json')).dependencies['gdp-wired'];
+  const pkg = JSON.parse(read('package.json'));
+  assert.deepEqual(lock.packages[''].engines, pkg.engines);
+  const gdpVersion = pkg.dependencies['gdp-wired'];
   assert.equal(lock.packages['node_modules/gdp-wired'].version, gdpVersion);
   assert(read('bun.lock').includes(`"gdp-wired@${gdpVersion}"`), 'Check bun.lock gdp-wired pin');
   for (const name of ['pi/gdp.mjs', 'examples/local-proof.mjs', 'references/gdp-wired.md'])
@@ -93,6 +95,10 @@ test('candidate publishes coherent version, API, limits, links and benchmark cov
 test('the package, installed skill and optional commands agree on the release', () => {
   const read = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
   assert.equal(JSON.parse(read('package.json')).version, version);
+  // Keep an optional Unreleased section available while working on the next patch.
+  const latest = read('CHANGELOG.md').match(/^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$/m);
+  assert.equal(latest?.[1], version, 'Latest dated changelog entry must match the package');
+  assert(read('README.md').includes(`**Upgrading to ${version}**`));
   const skill = read('skills/fabric-intent/SKILL.md');
   assert(skill.includes(`  version: "${version}"`));
   assert(skill.includes(`# Fabric Intent v${version}\n`));
@@ -107,9 +113,13 @@ test('packaged native workflow validates commands, defers confirm past page over
     inputSchema: { type: 'object', required: ['grant', 'run', 'handoff'],
       properties: { grant: { type: 'string' }, run: { type: 'string' }, handoff: { type: 'string' } } },
   };
+  const workersSchema = {
+    ref: 'intent.workers',
+    inputSchema: { type: 'object', properties: { received: { type: 'array', items: { type: 'string' }, maxItems: 15 } } },
+  };
   const runNative = (command, call) => new AsyncFunction('π', 'fabric', 'workflow', src)(
     { request: JSON.stringify(command) },
-    { tools: { call, describe: async ({ ref }) => ref === 'intent.confirm' ? confirmSchema : undefined } },
+    { tools: { call, describe: async ({ ref }) => ref === 'intent.confirm' ? confirmSchema : ref === 'intent.workers' ? workersSchema : undefined } },
     { parallel: (fns) => Promise.all(fns.map(fn => fn())) },
   );
   const scope = { grant: 'g1', task: 't1', revision: 'r1', boundary: 'b1', model: 'm/1', thinking: 'high' };
@@ -136,18 +146,21 @@ test('packaged native workflow validates commands, defers confirm past page over
   assert.equal(paged.reason, 'Incomplete prerequisite');
 
   // Global parallel_limit reports 'Insufficient slots or attempts', not 'Check grant'.
-  const busy = await runNative({ version: 1, action: 'collect', scope, required: [seat('a')], allowance: 1 }, ({ ref }) => {
+  const blocked = (availability, reason) => runNative({ version: 1, action: 'collect', scope, required: [seat('a')], allowance: 1 }, ({ ref }) => {
     assert.equal(ref, 'intent.workers');
     return {
-      enabled: true, availability: 'unavailable', grant: 'g1', roleProfile: 'p', inputId: 'in1',
+      enabled: true, availability, grant: 'g1', roleProfile: 'p', inputId: 'in1',
       reviewAuthorization: { maxParallel: 1 }, requestBudget: { remaining: 5 },
       opinionLimits: { questionUtf16: 1000, combinedUtf16: 31811 },
       workers: [{ worker: 'busy', status: 'RUNNING' }],
-      routes: [{ model: 'm/1', activation: 'auto', roles: ['secondOpinion'], efforts: ['high'], blocked: { secondOpinion: 'parallel_limit' }, remaining: 5 }],
+      routes: [{ model: 'm/1', activation: 'auto', roles: ['secondOpinion'], efforts: ['high'], blocked: { secondOpinion: reason }, remaining: 5 }],
     };
   });
+  const busy = await blocked('unavailable', 'parallel_limit');
   assert.equal(busy.covered, false);
   assert.equal(busy.reason, 'Insufficient slots or attempts');
+  assert.equal((await blocked('unavailable', 'request_limit')).reason, 'Check grant');
+  assert.equal((await blocked('available', 'request_limit')).reason, 'Route unavailable');
 
   // recoverPage must NOT call intent.confirm for a row dropped due to pageChars overflow.
   const confirmed = [];
@@ -165,7 +178,7 @@ test('packaged native workflow validates commands, defers confirm past page over
       return { ...scope, worker: args.worker, operation: args.operation, run: args.replyTo, inputId: 'in1', role: 'secondOpinion',
         status: 'READY_FOR_REVIEW', text: big, handoff: 'h-' + args.replyTo };
     }
-    if (ref === 'intent.confirm') { confirmed.push(args.run); return { confirmed: args.run }; }
+    if (ref === 'intent.confirm') { confirmed.push(args.run); return { confirmed: args.run, delivery: 'd-' + args.run }; }
     throw Error('unexpected tool ' + ref);
   });
   assert.deepEqual(confirmed, ['run-1']);
@@ -182,7 +195,7 @@ test('packaged native workflow validates commands, defers confirm past page over
     };
     if (ref === 'intent.recover') return { ...scope, worker: 'huge', operation: 'huge', run: 'run-huge', inputId: 'in1', role: 'secondOpinion',
       status: 'READY_FOR_REVIEW', text: 'x'.repeat(31000), handoff: 'h-huge' };
-    if (ref === 'intent.confirm') { firstConfirmed.push(args.run); return { confirmed: args.run }; }
+    if (ref === 'intent.confirm') { firstConfirmed.push(args.run); return { confirmed: args.run, delivery: 'd-' + args.run }; }
     throw Error('unexpected tool ' + ref);
   });
   assert.deepEqual(firstConfirmed, []);

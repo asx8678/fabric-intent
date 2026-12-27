@@ -1,14 +1,36 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import test from 'node:test';
 import { differences, diagnostics, sdkLinks } from '../scripts/check-install.mjs';
 import { syncInstall } from '../scripts/sync-install.mjs';
+import { localGDP } from '../skills/fabric-intent/pi/gdp.mjs';
+
+test('a local GDP manifest cannot borrow a missing entry point from an ancestor', { tags: ['gdp-binding'] }, async t => {
+  const base = mkdtempSync(join(tmpdir(), 'intent-binding-'));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const project = join(base, 'child');
+  for (const dir of [base, project]) {
+    const pkg = join(dir, 'node_modules', 'gdp-wired');
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'gdp-wired', version: '0.75.1' }));
+    if (dir === base) writeFileSync(join(pkg, 'index.js'), 'throw Error("ancestor entry executed");');
+  }
+  await assert.rejects(localGDP(project), /outside the local package/);
+});
 
 test('same-version drift: deliberate repair preserves old bytes and refuses extra local files', {tags:['install-drift']}, t=>{
   const base=mkdtempSync(join(tmpdir(),'intent-drift-'));
   t.after(()=>rmSync(base,{recursive:true,force:true}));
+  function linkDirectory(from, to) {
+    if (process.env.INTENT_TEST_CORE) {
+      assert.equal(tmpdir(), process.env.HOME);
+      assert.match(basename(tmpdir()), /^intent-host-/);
+      renameSync(join(tmpdir(), 'install', 'links', basename(to)), to);
+    } else symlinkSync(relative(dirname(to), from), to, 'dir');
+    assert.equal(realpathSync(to), realpathSync(from));
+  }
   mkdirSync(join(base,'skills'));
   const source=resolve('skills/fabric-intent'), target=join(base,'skills/fabric-intent');
   assert.throws(()=>syncInstall(base),/Expected an existing/);
@@ -33,15 +55,27 @@ test('same-version drift: deliberate repair preserves old bytes and refuses extr
   rmSync(join(target,'programs.bak'));
   // CRLF SKILL.md should be recognized as an existing installation for repair.
   writeFileSync(join(target,'SKILL.md'), readFileSync(join(source,'SKILL.md'),'utf8').replace(/\n/g,'\r\n'));
+  // This link is valid at the install location but not under the staging directory.
+  const sdk = join(base, 'skills/host/pi-coding-agent');
+  const link = 'pi/node_modules/@earendil-works/pi-coding-agent';
+  mkdirSync(sdk, { recursive: true });
+  writeFileSync(join(sdk, 'package.json'), JSON.stringify({ name: '@earendil-works/pi-coding-agent' }));
+  mkdirSync(dirname(join(target, link)), { recursive: true });
+  linkDirectory(sdk, join(target, link));
+  const sdkPath = readlinkSync(join(target, link));
   const crlfBackup=syncInstall(base);
   assert(crlfBackup);
+  assert.equal(readlinkSync(join(crlfBackup, link)), sdkPath);
+  assert.equal(readlinkSync(join(target, link)), sdkPath);
+  assert.equal(realpathSync(join(target, link)), realpathSync(sdk));
+  assert.equal(syncInstall(base), undefined);
   assert.deepEqual(differences(source,target),[]);
   // Top-level file targets and symlinks must be reported as different, not followed or throwing ENOTDIR.
   const fileTarget=join(base,'not-a-dir');
   writeFileSync(fileTarget,'plain');
   assert.deepEqual(differences(source,fileTarget),['different: .']);
   const linkTarget=join(base,'symlink-target');
-  symlinkSync(source,linkTarget,'dir');
+  linkDirectory(target,linkTarget);
   assert.deepEqual(differences(source,linkTarget),['different: .']);
   // sdkLinks requires valid package.json matching @earendil-works/<pkg> (not dangling or spoofed).
   const fakeSdk=join(base,'fake-sdk'), goodPkg=join(fakeSdk,'pi-ai'), badPkg=join(fakeSdk,'other');
@@ -50,8 +84,16 @@ test('same-version drift: deliberate repair preserves old bytes and refuses extr
   writeFileSync(join(badPkg,'package.json'),JSON.stringify({name:'spoofed'}));
   const modDir=join(base,'mod'), scopeDir=join(modDir,'@earendil-works');
   mkdirSync(scopeDir,{recursive:true});
-  symlinkSync(goodPkg,join(scopeDir,'pi-ai'),'dir');
+  linkDirectory(goodPkg,join(scopeDir,'pi-ai'));
   assert.equal(sdkLinks(modDir),true);
-  symlinkSync(badPkg,join(scopeDir,'pi-tui'),'dir');
+  const manifest = join(goodPkg, 'package.json');
+  const original = readFileSync(manifest);
+  writeFileSync(manifest, original + ' '.repeat(2_000_000));
+  assert.equal(sdkLinks(modDir),false);
+  rmSync(manifest);
+  assert.equal(sdkLinks(modDir),false);
+  writeFileSync(manifest, original);
+  assert.equal(sdkLinks(modDir),true);
+  linkDirectory(badPkg,join(scopeDir,'pi-tui'));
   assert.equal(sdkLinks(modDir),false);
 });

@@ -4,6 +4,7 @@ import { matchModels } from '../skills/fabric-intent/pi/model-matching.mjs';
 import { planCapacity } from '../skills/fabric-intent/pi/worker-batches.mjs';
 import { requestBudget } from '../skills/fabric-intent/pi/worker-policy.mjs';
 import { planWorkflow } from '../skills/fabric-intent/pi/workflow-planner.mjs';
+import { workflowGraph } from '../skills/fabric-intent/pi/workflow-graph.mjs';
 
 const scope = { grant:'g', inputId:'i', task:'t', revision:'r', boundary:'b' };
 const make = (id, extra = {}) => ({ id, thinking:'high', ...extra });
@@ -14,6 +15,7 @@ const live = { ...scope, enabled:true, roleProfile:'mock', routes, workers:[], r
   reviewAuthorization:{ maxParallel:4, maxCouncilRounds:2, councilRoundsUsed:0 },
   capacity:{ freeSlots:2, remaining:10, models:routes.map(r=>({model:r.model,remaining:10})) } };
 const plan = (jobs, args={}, snapshot={}, escalation) => planWorkflow({ ...scope, jobs, allowance:10, ...args }, { ...live, ...snapshot }, escalation);
+const permutations = xs => xs.length ? xs.flatMap(n => permutations(xs.filter(i => i !== n)).map(ys => [n, ...ys])) : [[]];
 
 test('optional capacity and pinned plan are independent of dependency list order', {tags:['planner-stable']}, () => {
   const choose = dependsOn => plan([make('child',{dependsOn}),make('early'),make('late')]
@@ -39,6 +41,36 @@ test('ready ties follow input order after binding a later parent, including the 
   assert.deepEqual(choose(false,true).next,['sibling']);
 });
 
+test('checkpoint priority matches legal permutations for every four-job graph', { tags: ['planner-ready-order'] }, () => {
+  const ids = ['a', 'b', 'c', 'd'];
+  const edges = ids.flatMap(child => ids.filter(id => id !== child).map(parent => [parent, child]));
+  const orders = permutations(ids);
+  let graphs = 0, checkpoints = 0;
+  for (let mask = 0; mask < 2 ** edges.length; mask++) {
+    const deps = edges.filter((_, i) => mask & (1 << i));
+    const jobs = ids.map(id => make(id, { dependsOn: deps.filter(([, child]) => child === id).map(([parent]) => parent) }));
+    const legal = orders.filter(order => deps.every(([a, b]) => order.indexOf(a) < order.indexOf(b)));
+    if (!legal.length) {
+      assert.throws(() => workflowGraph(jobs), /cyclic/);
+      continue;
+    }
+    graphs++;
+    const graph = workflowGraph(jobs);
+    // Any prefix of a legal ordering can already be complete. The first
+    // legal suffix in input order must win regardless of that prefix's order.
+    for (let subset = 0; subset < 2 ** ids.length; subset++) {
+      const done = new Set(ids.filter((_, i) => subset & (1 << i)));
+      const suffixes = legal.filter(order => order.slice(0, done.size).every(id => done.has(id)))
+        .map(order => order.slice(done.size).join(''));
+      if (!suffixes.length) continue;
+      const actual = graph.remaining(done).map(job => job.id).join('');
+      assert.equal(actual, suffixes.sort()[0], `edges ${mask}, completed ${[...done]}`);
+      checkpoints++;
+    }
+  }
+  assert.deepEqual([graphs, checkpoints], [543, 3550]);
+});
+
 test('first finish closes Council membership even when the first seat was unsent', {tags:['planner-rounds']}, () => {
   const b = requestBudget([], undefined, {maxParallel:3,maxRequestsPerTask:5,maxCouncilRounds:2});
   const denied = b.claim('council'), overlap = b.claim('council');
@@ -56,7 +88,6 @@ test('first finish closes Council membership even when the first seat was unsent
 
 test('complete assignment against all ordered distinct 2–4 seat combinations, independent permutation oracle', {tags:['planner-matching']}, () => {
   const numbers=[0,1,2,3];
-  const permutations = xs => xs.length ? xs.flatMap(n=>permutations(xs.filter(i=>i!==n)).map(ys=>[n,...ys])) : [[]];
   const orders=permutations(numbers);
   function cases(choices) {
     let total=0, possible=0;
@@ -168,11 +199,10 @@ test('request hints rank already approved routes, never supply new capabilities 
 });
 
 test('distinct models across two waves: every allowlist pair and tier order, direct and reserved', {tags:['planner-distinct-waves']}, t=>{
-  const orders=xs=>xs.length?xs.flatMap(x=>orders(xs.filter(y=>y!==x)).map(rest=>[x,...rest])):[[]];
   const lists=Array.from({length:15},(_,i)=>routes.filter((_,k)=>(i+1)&(1<<k)).map(r=>r.model));
   for(const role of ['secondOpinion','council']) {
     let initial=0, feasible=0, repeats=0;
-    for(const tiers of orders(['local','economy','standard','premium'])) {
+    for(const tiers of permutations(['local','economy','standard','premium'])) {
       const candidates=routes.map((r,i)=>({...r,tier:tiers[i],roles:[role]}));
       const options={distinctModels:true,maxParallel:1,allowance:2};
       for(const left of lists) for(const right of lists) {

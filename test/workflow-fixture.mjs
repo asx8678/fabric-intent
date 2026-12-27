@@ -103,6 +103,12 @@ export function workflowCase(tag, name, check, {
       // Keep the real planner and dispatcher. Simulate a missing action (6.6.2)
       // or one with the same required keys but an incompatible handoff.
       const adapt = action => {
+        if (deliveryContract === 'legacy') {
+          if (action?.name !== 'workers') return action;
+          const copy = structuredClone(action);
+          delete copy.inputSchema.properties.received;
+          return copy;
+        }
         if (action?.name !== 'confirm') return action;
         if (deliveryContract === 'absent') return undefined;
         const copy = structuredClone(action);

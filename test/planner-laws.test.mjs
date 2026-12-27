@@ -163,6 +163,56 @@ test('GDP: confirmation races, partial batch text and whole-group validation', {
   }
 });
 
+test('GDP: previews and parallel status reads leave a pending confirmation undelivered', {
+  tags: ['gdp-confirmation-result'], skip: gdp ? false : 'HOLD: local GDP-wired required',
+}, async t => {
+  const { rule, bool, oneOf, all, any, no, yes } = gdp;
+  const check = checker(t, 'confirm-result', 'A live unchanged acknowledgement must reach its own guest before the root ends');
+  for (const broken of [false, true]) {
+    // One root and one pending acknowledgement. "received" denotes an exact
+    // one-use ID in that root. Other status reads carry no matching ID.
+    const r = rule('confirmation-result-' + broken)
+      .inputs({ event: oneOf('preview', 'status', 'received', 'finish', 'withdraw'), unchanged: bool })
+      .state({ live: bool.from(true), delivered: bool.from(false) })
+      .step(x => {
+        const live = all(x.live, x.event.is('withdraw').not(), any(x.event.is('finish').not(), x.delivered));
+        const signal = any(x.event.is('received'), broken ? x.event.is('status') : no);
+        return { live, delivered: all(live, any(x.delivered, all(signal, x.unchanged))) };
+      });
+    await check(r, [
+      r.stepLaw('withdrawal blocks delivery', (_, y) => y.delivered.not(), x => any(x.live.not(), x.event.is('withdraw'))),
+      r.stepLaw('reads and root exit never confirm', (_, y) => y.delivered.not(), x =>
+        all(x.delivered.not(), any(x.event.is('preview'), x.event.is('status'), x.event.is('finish'), x.unchanged.not()))),
+      r.stepLaw('root exit expires a pending confirmation', (_, y) => y.live.not(), x =>
+        all(x.delivered.not(), x.event.is('finish'))),
+      r.stepLaw('accept the unchanged receipt', (_, y) => y.delivered, x =>
+        all(x.live, x.unchanged, x.event.is('received'))),
+    ], ['preview', 'status', 'received', 'withdraw', 'finish', 'received'].map(event => ({ event, unchanged: true })), broken);
+  }
+
+  // One reserved answer. A concurrent recovery settles it only when that
+  // guest also returned a matching delivery ID and completed its root.
+  for (const fault of ['none', 'premature', 'ignored']) {
+    const recovery = rule('recovery-rollback-' + fault)
+      .inputs({ event: oneOf('finish', 'recover', 'reread', 'peer', 'correct') })
+      .state({ delivered: bool.from(false), settled: bool.from(false) })
+      .step(x => ({
+        delivered: any(x.event.is('recover'), x.event.is('peer'), all(x.delivered, any(x.settled, x.event.is('correct').not()))),
+        settled: any(x.settled, all(x.event.is('finish'), fault === 'premature' ? yes : x.delivered),
+          fault === 'ignored' ? no : x.event.is('peer')),
+      }));
+    await check(recovery, [
+      recovery.stepLaw('finish settles only a confirmed delivery', (x, y) => y.settled.iff(any(x.settled, x.delivered)),
+        x => x.event.is('finish')),
+      recovery.stepLaw('a reread cannot settle another call', (x, y) => y.settled.iff(x.settled), x => x.event.is('reread')),
+      recovery.stepLaw('a completed peer settles delivery', (_, y) => all(y.delivered, y.settled), x => x.event.is('peer')),
+      recovery.stepLaw('only a settled answer survives correction', (x, y) => y.delivered.iff(all(x.delivered, x.settled)),
+        x => x.event.is('correct')),
+      recovery.stepLaw('successful recovery delivers the answer', (_, y) => y.delivered, x => x.event.is('recover')),
+    ], ['finish', 'recover', 'reread', 'peer', 'correct'].map(event => ({ event })), fault !== 'none');
+  }
+});
+
 test('GDP: in-flight corrections, delayed receipt visibility and execution counts', {
   tags: ['gdp-delivery-accounting'], skip: gdp ? false : 'HOLD: local GDP-wired required',
 }, async t => {

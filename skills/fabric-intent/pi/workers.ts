@@ -14,7 +14,7 @@ export default function workers(pi: ExtensionAPI) {
   const host = createWorkerHost({ profile: fabricProfile(pi), readPolicy: roleReader(pi, getAgentDir()),
     canDeliver: (row: object) => forwarded.get(row)?.() === true });
   pi.on('tool_result', event => {
-    if (event.isError || (event.toolName !== 'intent.assign' && event.toolName !== 'intent.recover')) return;
+    if (event.isError || !['intent.assign', 'intent.recover', 'intent.confirm'].includes(event.toolName)) return;
     const { toolName, details, content } = event;
     const row = (details as { result?: object } | undefined)?.result;
     if (!row || typeof row !== 'object' || !Array.isArray(content) || content.length !== 1) return;

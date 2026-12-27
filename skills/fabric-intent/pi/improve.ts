@@ -246,7 +246,12 @@ export default function improve(pi: ExtensionAPI) {
   });
   pi.on('agent_settled', (event, ctx) => {
     const run = active;
-    if (!run || run.phase === 'pending') return;
+    if (!run) return;
+    if (run.phase === 'pending') {
+      // An abort can discard queued follow-ups before their turn starts.
+      if (!sameSession(run, ctx) || (event.aborted && !ctx.hasPendingMessages())) clear();
+      return;
+    }
     clear();
     if (!sameSession(run, ctx)) return;
     if (run.phase !== 'running' || run.discarded || event.aborted || !run.answer) {

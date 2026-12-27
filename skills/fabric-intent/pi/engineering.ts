@@ -92,9 +92,9 @@ export function engineering(
       if (message.role === 'user' || message.role === 'custom') clearEditor();
     });
     pi.on('agent_settled', clearEditor);
-    pi.on('session_before_tree', clearEditor);
-    pi.on('session_before_fork', clearEditor);
-    pi.on('session_before_switch', clearEditor);
+    // A cancelled navigation leaves the read-only rewrite in progress.
+    pi.on('session_tree', clearEditor);
+    pi.on('session_start', clearEditor);
     pi.on('session_shutdown', clearEditor);
     pi.on('message_end', async ({ message }, ctx) => {
       if (editor || message.role !== 'assistant') return;

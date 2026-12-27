@@ -31,6 +31,7 @@ GDP: only a fresh completed reply can enter an idle editor; stale fallback is re
 GDP: only the matching, uninterrupted rewrite can fill the editor on settlement
 GDP: only the new trusted Pi host gains access; release SDK versions must match
 GDP: outages preserve occupancy, direct claims bind later waves and JSON snapshots recheck
+GDP: pending routes, ready order, seat validation and immutable delivery
 GDP: post-send corrections withhold stale evidence without losing receipts
 GDP: proper subset, cancellation on observation and operation identity
 GDP: reach a pending trigger and distinguish eventual progress from an exact step
@@ -86,6 +87,8 @@ a missing earlier run cannot be replaced by a new run with the same worker name
 a mixed parent is pinned to both its original model and effort through the final spend
 a multilingual surrogate in a review cannot be silently repaired at the join
 a newer completion updates escalation metadata while a review is in flight
+a newer review during a pause after Intent preserves the older body only
+a newer review during a pause before Intent preserves the older body only
 a paired surrogate in a review cannot be silently repaired at the join
 a passing suite cannot hide removed cases or newly added setup hooks
 a prepared brief is exact, single-use, root-bound and invalidated by corrections
@@ -136,6 +139,8 @@ clipped reply and withdrawal: delivery
 clipped reply and withdrawal: none
 clipped reply and withdrawal: outage
 clipped reply and withdrawal: send
+collect checks the scope and parent structure before trusting a prerequisite
+collect rejects misplaced constraints and malformed seats before any tool call
 complete assignment against all ordered distinct 2–4 seat combinations, independent permutation oracle
 completion order wins over start order across concurrent source handles
 conditional planning uses only the latest eligible source on a different model
@@ -246,6 +251,8 @@ only the initial hidden Fabric proxy reminder preserves a rewrite
 only the latest verified completion per source model can escalate; retirement cannot revive a prior
 only the parsed reply body counts toward the UTF-16 limit
 optional capacity and pinned plan are independent of dependency list order
+overlapping council plans exclude held models before the first send
+overlapping secondOpinion plans exclude held models before the first send
 ownsClaim requires a complete, matching claim and nonempty expected identities
 page delivery: retire
 page delivery: scope
@@ -266,10 +273,14 @@ raw assignment during delivery: retire
 raw assignment during delivery: scope
 raw assignment during delivery: unreserved
 read-only proposal, pending competitor and diagnostic report do not consume attempts
+ready ties follow input order after binding a later parent, including the last optional attempt
 real GDP receipts bind all law bodies to the exact revision and every dispatch boundary
 real Pi histories: question, resumption, independent review, no silent model switches or duplicate sends
+receipt edits after Intent cannot change confirmed or recovered accounting
+receipt edits before Intent cannot change confirmed or recovered accounting
 receipt visibility follows approved model choices even without a command model limit
 reconciliation survives loss of authority in the same root only
+recoverPage rejects misplaced constraints and malformed seats before any tool call
 recovery preserves blocked and clipped diagnostics but never a superseded body
 recovery sizing encodes each live receipt version once, never an authorization decision
 recovery waits for in-flight cancellation and never retries the interrupted operation
@@ -282,6 +293,7 @@ reject lossy editor replies while preserving complete Unicode above a draft
 reject split pairs before preparing a seat; size the exact current recovery without publishing its body
 reject unpaired UTF-16 in review bodies without rejecting valid pairs
 rejects symlinks at the root, parent or leaf even with identical content
+release catches a lost case even with every group and an unchanged count
 release requires every check group and a complete successful run
 request hints rank already approved routes, never supply new capabilities or access
 reservation admission rechecks both caps after approval, protects held attempts, and releases unused capacity
@@ -294,6 +306,7 @@ response mismatches and unrecognized credentials never turn into a successful re
 retired direct worker occupies its model for this input, not across corrections
 retirement and reapproval do not grant access to another task’s receipts
 returned worker receipts and status cannot mutate stored accounting
+reviewWave rejects misplaced constraints and malformed seats before any tool call
 revocation and corrections during worker startup prevent consent and dispatch
 same-version drift: deliberate repair preserves old bytes and refuses extra local files
 save activates a matching revision; disable and stop during startup win over automatic activation
@@ -319,6 +332,7 @@ the repeat delivery case distinguishes progress from atomic admission
 the typo guard applies only to interactive TUI commands
 transitive ancestry survives shared parents and earlier waves, not retirement and name reuse
 transitive escalation source loses eligibility when an earlier required wave retires
+unused holds end on rejection, root teardown or changed input without spending
 v1 bus responds synchronously; missing, ambiguous and invalid saved profiles fail closed
 verified reply issues stay local to the latest run and permit a same-task correction
 wave admit: retire required run before spend

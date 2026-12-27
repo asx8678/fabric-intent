@@ -47,14 +47,20 @@ function copySeats(seats: Seat[]) {
 // Older hosts also advertise plannerVersion 1. Check the live delivery
 // contract after local validation but before booking IDs or spending.
 async function requireConfirmation() {
-  type Contract = { type?: string; required?: string[]; properties?: Record<string, { type?: string }> };
-  const action = await fabric.tools.describe({ ref: 'intent.confirm' }).catch(() => undefined) as
+  type Field = { type?: string; items?: { type?: string }; maxItems?: number };
+  type Contract = { type?: string; required?: string[]; properties?: Record<string, Field> };
+  const describe = async (ref: string) => await fabric.tools.describe({ ref }).catch(() => undefined) as
     { ref?: string; inputSchema?: Contract } | undefined;
+  const action = await describe('intent.confirm');
+  const workers = await describe('intent.workers');
+  const echo = workers?.inputSchema?.properties?.received;
   const contract = action?.inputSchema;
   const keys = contract?.required;
   if (action?.ref !== 'intent.confirm' || contract?.type !== 'object' || !Array.isArray(keys) || keys.length !== 3 ||
-      !['grant', 'run', 'handoff'].every(key => keys.includes(key) && contract.properties?.[key]?.type === 'string'))
-    throw Error('This workflow requires intent.confirm. Reload the matching Intent worker extension.');
+      !['grant', 'run', 'handoff'].every(key => keys.includes(key) && contract.properties?.[key]?.type === 'string') ||
+      workers?.ref !== 'intent.workers' || workers.inputSchema?.type !== 'object' ||
+      echo?.type !== 'array' || echo.items?.type !== 'string' || (echo.maxItems ?? 15) < 15)
+    throw Error('This workflow requires intent.confirm and intent.workers received. Reload the matching Intent worker extension.');
 }
 
 function batchSize(left: number, slots: number, busy: number, task: number, model: number | null) {
@@ -62,9 +68,14 @@ function batchSize(left: number, slots: number, busy: number, task: number, mode
   return Math.max(0, Math.min(left, slots - busy));
 }
 
+// Only the caller that awaited a confirmation may commit it at the next
+// status check. Keep these one-use IDs out of reports and recovery pages.
+const received = new Set<string>();
 async function getLive(required: { worker: string }[] = []) {
   const focus = required.map(s => s.worker);
-  return await fabric.tools.call({ ref: 'intent.workers', args: { focus } }) as Snapshot;
+  const ids = [...received];
+  received.clear();
+  return await fabric.tools.call({ ref: 'intent.workers', args: { focus, ...(ids.length && { received: ids }) } }) as Snapshot;
 }
 
 function workersById(live: Snapshot) {
@@ -82,6 +93,7 @@ function checkReceipt(row: Receipt, current: Receipt | undefined, expected: Rece
   }
   // A newer confirmed sibling changes escalation eligibility, not this body.
   if (current.supersededForEscalation) row.supersededForEscalation = true;
+  else delete row.supersededForEscalation;
   return true;
 }
 
@@ -159,22 +171,23 @@ async function confirmReceipt(row: Receipt, handoff: unknown): Promise<Receipt> 
     if (typeof handoff !== 'string' || row.stale || row.replyIssue) throw Error('Unconfirmed reply');
     const ack = await fabric.tools.call({ ref: 'intent.confirm', args: { grant: row.grant, run: row.run, handoff } }) as Receipt;
     if (ack.confirmed === null) return withdrawn(row);
-    if (ack.confirmed !== row.run) throw Error('Unconfirmed reply');
+    if (ack.confirmed !== row.run || typeof ack.delivery !== 'string' || !ack.delivery) throw Error('Unconfirmed reply');
+    received.add(ack.delivery);
   }
   return row;
 }
 
-async function receive(action: 'assign' | 'recover', args: Record<string, unknown>): Promise<Receipt> {
+async function pendingReceipt(action: 'assign' | 'recover', args: Record<string, unknown>): Promise<Receipt> {
   const { row, handoff } = await fetchReceipt(action, args);
   return await confirmReceipt(row, handoff);
 }
 
 // Unlike a wave, a direct call has no subsequent join. Validate the exact
 // checkpoint here even if middleware copied the acknowledgement before a pause.
-async function directReview(action: 'assign' | 'recover', args: Receipt) {
+async function receive(action: 'assign' | 'recover', args: Receipt) {
   await requireConfirmation();
-  const row = await receive(action, args);
-  if (row.stale) return withdrawn(row);
+  const row = await pendingReceipt(action, args);
+  if (row.stale) return row;
   const { grant, worker, operation, task, revision, boundary, model, thinking } = args;
   if (typeof worker !== 'string') throw Error('Missing worker');
   const live = await getLive([{ worker }]);
@@ -211,7 +224,7 @@ function joined(stage: Parameters<typeof report>[0], live: Snapshot, verified: R
 function sendWave(wave: { scope: Scope; seat: Seat }[]) {
   return workflow.parallel(wave.map(({ scope, seat }) => async (): Promise<Receipt> => {
     try {
-      return await receive('assign', { ...scope, ...seat, role: 'secondOpinion' });
+      return await pendingReceipt('assign', { ...scope, ...seat, role: 'secondOpinion' });
     } catch { return { worker: seat.worker, operation: seat.operation, status: 'UNVERIFIED' }; }
   }), { concurrency: wave.length });
 }
@@ -319,10 +332,9 @@ async function collect(scope: Scope, required: Seat[], allowance: number, after?
     if (!live.roleProfile || !live.reviewAuthorization || (live.task && live.task !== scope.task)) return hold('Check grant');
     const route = live.routes.find(r => r.model === scope.model && r.activation === 'auto' &&
       r.roles.includes('secondOpinion') && r.efforts.includes(scope.thinking));
-    if (!route) return hold(live.availability === 'available' ? 'Route unavailable' : 'Check grant');
-    if (route.blocked?.secondOpinion)
-      return hold(route.blocked.secondOpinion === 'parallel_limit' ? 'Insufficient slots or attempts' : 'Route unavailable');
+    if (route?.blocked?.secondOpinion === 'parallel_limit') return hold('Insufficient slots or attempts');
     if (live.availability !== 'available') return hold('Check grant');
+    if (!route || route.blocked?.secondOpinion) return hold('Route unavailable');
     const busy = live.workers.filter(w => w.status === 'RUNNING').length + (live.heldSlots ?? 0);
     const n = batchSize(required.length - submitted, live.reviewAuthorization.maxParallel,
       busy, live.requestBudget.remaining, route.remaining);
@@ -434,6 +446,11 @@ switch (command.action) {
   case 'reviewWave': return await reviewWave(command.request, command.approved, command.seats);
   case 'collect': return await collect(command.scope, command.required, command.allowance, command.after);
   case 'recoverPage': return await recoverCompleted(command.scope, command.required, command.start);
-  case 'assign': case 'recover': return await directReview(command.action, command.args);
+  case 'assign': case 'recover': {
+    const row = await receive(command.action, command.args);
+    // Preserve the original host receipt internally, but return only local
+    // attempt phases for a withdrawn reply at the public program boundary.
+    return row.stale ? withdrawn(row) : row;
+  }
   default: throw Error('Unknown Intent reviews action');
 }

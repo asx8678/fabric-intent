@@ -1,10 +1,10 @@
 // Compare bytes, not the displayed release number. Never rewrite a live extension.
-import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
+import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 // A manual Pi installation can have local bindings to the pre-existing host
-// SDK. Only these named links are outside the release tree. Never follow them.
+// SDK. Read only the linked package manifests to check the package names.
 export function sdkLinks(dir) {
   if (!lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return false;
   const group = join(dir, '@earendil-works');
@@ -15,7 +15,10 @@ export function sdkLinks(dir) {
     const link = join(group, n);
     if (!lstatSync(link).isSymbolicLink()) return false;
     try {
-      const pkg = JSON.parse(readFileSync(join(link, 'package.json'), 'utf8'));
+      const manifest = join(link, 'package.json');
+      const stat = lstatSync(manifest);
+      if (!stat.isFile() || stat.size > 2_000_000) return false;
+      const pkg = JSON.parse(readFileSync(manifest, 'utf8'));
       return pkg?.name === `@earendil-works/${n}`;
     } catch { return false; }
   });

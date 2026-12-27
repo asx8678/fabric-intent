@@ -93,11 +93,18 @@ For a dependent group on the same scope, use `{version:1, action:"collect", scop
 
 An automatic `intent.workers` snapshot supplies `inputId` only to a current root. Match it to every reserved receipt and live worker, including at the final join. A correction or Main compaction changes the ID and withdraws it from status in transit to the guest. The host checks the live scope and exact completed run when delivering status, direct assignments and recovered text. An assignment withdrawn in transit returns a `BLOCKED` supersession notice and accounting receipt instead of the original body. Retiring one worker does not cancel unrelated reviews. Check again after any pause. Old reserved receipts may still be visible for reconciliation but cannot satisfy the new input or justify escalation. The source model and effort must remain in scope even during the target’s credential lookup. The source does not need another unused attempt.
 
-`READY_FOR_REVIEW` describes the provider result. `deliveryPending:true` means no confirmed handoff. After the guest receives the unchanged ready body from `intent.assign` or `intent.recover`, call `intent.confirm` with its `{grant,run,handoff}` in the **same** root. Require `confirmed === run`. Each challenge is single-use, bound to the original view, and absent from status and later recoveries. The host rechecks live scope, input, and the original middleware result. Status, serialization, a rejected or replaced result and restored availability alone never confirm delivery. No extra provider attempt is charged. A lost confirmation requires rediscovery and reconciliation; never retry a send. A confirmed body still needs independent review. This is a guest receipt, not proof of human reading, transcript persistence or acceptance by an external service. Only use a trusted host and trusted extensions.
+### Confirm a ready review
 
-Confirmation can itself pause in a result handler. If the original view is withdrawn, `confirmed` becomes `null`. Discard any copied answer. The packaged `assign` and `recover` actions also compare the exact run to live status before returning text. Use `focus:[worker]` for this check so the host can detect a retirement or continuation during status delivery, including on manual grants.
+`READY_FOR_REVIEW` describes the provider result. A run with `deliveryPending:true` cannot authorize more work. The packaged program handles delivery automatically. Raw callers must complete both steps in the **same root** as `intent.assign` or `intent.recover`. Check for both capabilities before reserving or sending.
+
+1. After receiving the unchanged ready body, call `intent.confirm` with its `{grant,run,handoff}`. Require `confirmed === run` and a nonempty `delivery` ID. If the view was withdrawn, `confirmed` becomes `null`. Discard any copied answer.
+2. Pass the returned ID to `intent.workers` with `{received:[delivery], focus:[worker]}`. A batch can pass up to 15 IDs. Match the exact live run and scope and check that delivery is no longer pending. Focus lets the host detect retirement or continuation during this check, including on manual grants.
+
+Both IDs are single-use and expire at root exit. Keep them out of reports and plans. A plain status read, a preview, or restored availability alone cannot confirm a reply. If either acknowledgement is lost, check status and [recover or reconcile](#recovering-a-failed-review) without resending. Neither step spends a provider attempt. The guest receipt still requires independent review. Only use a trusted host and trusted extensions.
 
 A newer confirmed sibling can set `supersededForEscalation` during delivery. That flag leaves the original answer usable for its own review in either handler order. Direct replies, batch reports and recovery pages refresh the flag from live status. Each page allows room for the flag to appear between the size estimate and the final check.
+
+When a correction interrupts delivery, escalation falls back to the most recent confirmed review that still qualifies. If two calls receive the same answer, either can complete delivery. A later correction to the other call cannot undo that completed receipt. A newer confirmed sibling on the same model, task, revision and boundary still takes precedence. This history is only for escalation. A continuation must always name the latest run on its worker.
 
 Size the outer `timeout_ms` for all waves, not just one. If a root times out, use `recoverPage` in the packaged program in a fresh root before new input or compaction. `intent.recover` takes the same scope plus `worker`, `operation` and `replyTo` (full run ID). It retrieves a reserved reply without sending, even at the request cap. Questions, blocks and clipped diagnostics keep their original status and cannot satisfy a prerequisite. Answers stay in the live worker slot only, never in status or the recovery journal. Retirement and grant loss also discard them. Missing answers require reconciliation, not a retry.
 
@@ -113,17 +120,24 @@ Worker history compaction is separate. If the provider reports a different model
 
 Use `fabric.tools.call` in both TypeScript profiles. In Python use
 `await tools.call(ref="intent.workers", args={})` and
-`await tools.call(ref="intent.assign", args=brief)`. Confirm exact ready receipts with `await tools.call(ref="intent.confirm", args=confirmation)` before relying on delivery.
+`await tools.call(ref="intent.assign", args=brief)`. For ready receipts, use
+`ack = await tools.call(ref="intent.confirm", args=confirmation)`, verify the run and delivery ID, then check
+`await tools.call(ref="intent.workers", args={"focus":[worker], "received":[ack["delivery"]]})`.
+
 This example uses the default TypeScript profile and synthetic data. Supply the explicitly selected model and effort in string payloads named `model` and `thinking`.
 
 ```ts
 // Older extensions can support planning but not delivery. Check before any spend.
 const confirmation = await fabric.tools.describe({ ref: 'intent.confirm' }).catch(() => undefined) as
   { ref?: string; inputSchema?: { type?: string; required?: string[]; properties?: Record<string, { type?: string }> } } | undefined;
+const workers = await fabric.tools.describe({ ref: 'intent.workers' }).catch(() => undefined) as
+  { ref?: string; inputSchema?: { type?: string; properties?: { received?: { type?: string; items?: { type?: string } } } } } | undefined;
+const echo = workers?.inputSchema?.properties?.received;
 const contract = confirmation?.inputSchema;
 const required = contract?.required;
 if (confirmation?.ref !== 'intent.confirm' || contract?.type !== 'object' || !Array.isArray(required) || required.length !== 3 ||
-    !['grant', 'run', 'handoff'].every(k => required.includes(k) && contract.properties?.[k]?.type === 'string'))
+    !['grant', 'run', 'handoff'].every(k => required.includes(k) && contract.properties?.[k]?.type === 'string') ||
+    workers?.ref !== 'intent.workers' || workers.inputSchema?.type !== 'object' || echo?.type !== 'array' || echo.items?.type !== 'string')
   throw Error('Reload the matching Intent worker extension.');
 const state = await fabric.tools.call({ref: 'intent.workers', args: {}}) as {
   enabled: boolean, availability: string, grant?: string, task?: string, hint?: string, routes?: {model: string, efforts: string[], roles: string[], activation: string, blocked?: Record<string, string>}[]
@@ -138,12 +152,14 @@ const result = await fabric.tools.call({ref: 'intent.assign', args: {
   prompt: 'Synthetic CSV row: 7,"red,blue". Commas in double quotes are literal. Which fields should the parser return?'
 }}) as Record<string,unknown>;
 const {handoff, ...receipt} = result;
+const received: string[] = [];
 if (receipt.status === 'READY_FOR_REVIEW') {
   if (typeof receipt.text !== 'string' || typeof handoff !== 'string') throw Error('Unconfirmed review');
-  const ack = await fabric.tools.call({ref:'intent.confirm',args:{grant:state.grant,run:receipt.run,handoff}}) as {confirmed:string|null};
-  if (ack.confirmed !== receipt.run) throw Error('Reconcile original operation');
+  const ack = await fabric.tools.call({ref:'intent.confirm',args:{grant:state.grant,run:receipt.run,handoff}}) as {confirmed:string|null, delivery?:string};
+  if (ack.confirmed !== receipt.run || typeof ack.delivery !== 'string' || !ack.delivery) throw Error('Reconcile original operation');
+  received.push(ack.delivery);
 }
-const live = await fabric.tools.call({ ref:'intent.workers', args:{ focus:['parser-review'] } }) as {
+const live = await fabric.tools.call({ ref:'intent.workers', args:{ focus:['parser-review'], ...(received.length && { received }) } }) as {
   enabled: boolean, grant?: string, reviewAuthorization?: unknown, inputId?: string, workers?: Record<string,unknown>[]
 };
 const current = live.workers?.find(w => w.worker === 'parser-review');
@@ -152,6 +168,7 @@ if (!live.enabled || live.grant !== state.grant || (live.reviewAuthorization && 
     !['run','operation','task','revision','boundary','model','thinking','role','status','replyIssue'].every(k => current[k] === receipt[k]))
   throw Error('Reconcile original operation');
 if (current.supersededForEscalation) receipt.supersededForEscalation = true;
+else delete receipt.supersededForEscalation;
 return receipt;
 ```
 
@@ -185,4 +202,6 @@ FABRIC_BOOTSTRAP=/absolute/path/to/pi-fabric/dist/extension-bootstrap.js npm run
 
 Supply `--behavior` after that directory for just the behavioral controls. The [behavioral suite](verification.md#behavioral-evaluation) can also run alone using the same environment with `npm run test:behavior`. It is not a substitute for the full release matrix. For an embedded host, ensure that the stock Fabric bootstrap can resolve the matching Pi SDK from its own directory, not just from the checkout.
 
-The command requires editor, exact-brief, post-send correction, session-switch, independent review, request accounting and GDP checks. It runs the packaged TypeScript and native workflow programs through Pi Fabric with a synthetic automatic profile, including competing reservations, partial failures, interrupted roots, answer recovery and incomplete joins. It runs `/intent-improve`, checks Pi’s interrupt handler and exercises finalizers directly and through Fabric with every worker module removed from the test installation. A separate check verifies disabled status and refused activation when transport and session modules are missing. It checks the versions, copies the skill into a disposable profile and runs the suite with network access denied and writes confined to that profile. It uses synthetic credentials, simulated TUI approval, real Pi sessions and an in-memory receiver. It installs nothing and never needs a live model. A failed, skipped, cancelled or TODO test, missing required test group or incomplete summary blocks release. The full suite also requires a pass for every named 6.7.2 case in [the baseline](../scripts/release-cases.txt). The three empty fixture modules are excluded. Adding a new case cannot compensate for a missing one. Keep the baseline independent of the candidate test run. Review any intentional renames against the prior suite. Revalidate the profile, wire encodings, lifecycle and transport on version changes.
+The command requires editor, exact-brief, post-send correction, session-switch, independent review, request accounting and GDP checks. It runs the packaged TypeScript and native workflow programs through Pi Fabric with a synthetic automatic profile, including competing reservations, partial failures, interrupted roots, answer recovery and incomplete joins. It runs `/intent-improve`, checks Pi’s interrupt handler and exercises finalizers directly and through Fabric with every worker module removed from the test installation. A separate check verifies disabled status and refused activation when transport and session modules are missing. It checks the versions, copies the skill into a disposable profile and runs the suite with network access denied and writes confined to that profile. It uses synthetic credentials, simulated TUI approval, real Pi sessions and an in-memory receiver. It installs nothing and never needs a live model. A failed, skipped, cancelled or TODO test, missing required test group or incomplete summary blocks release.
+
+The full suite also requires a pass for each of the 355 named 6.7.3 cases in [the baseline](../scripts/release-cases.txt). The three empty fixture modules are excluded. Adding a new case cannot compensate for a missing one. Keep the baseline independent of the candidate test run. Review any intentional renames against the prior suite. Revalidate the profile, wire encodings, lifecycle and transport on version changes.

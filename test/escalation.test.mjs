@@ -98,6 +98,27 @@ review('status, sizing and failed or unread recovery cannot deliver a reserved a
   assert.equal(f.sent.length,2);
 });
 
+review('a trusted direct recovery can settle while the original assignment is still in flight', async t => {
+  const f = await setup(t), call = f.call(), provider = f.host.provider;
+  const run = (name, args) => provider.invoke(name, provider.prepareArguments(name, args, call), call);
+  const scope = { grant: (await f.status()).grant, task: 'job', revision: 'r1', boundary: 'fixture', model: neon, thinking: 'xhigh' };
+  const seat = { ...scope, worker: 'one', operation: 'one' };
+  await run('reserve', { ...scope, operations: [seat.operation] });
+  const first = await run('assign', { ...seat, role: 'secondOpinion', question: 'Review?', prompt: 'fixture' });
+  assert(!('handoff' in first));
+  assert.equal(first.text, 'OK');
+  const second = await f.invoke('recover', { ...seat, replyTo: first.run });
+  assert(!('handoff' in second));
+  assert.equal(second.text, 'OK');
+  f.host.invalidateBriefs();
+  await provider.invocationEnded(call.parentToolCallId);
+  const [row] = (await f.status()).workers;
+  assert.equal(row.status, 'READY_FOR_REVIEW');
+  assert.equal(row.deliveryPending, undefined);
+  assert.equal(row.recoveryChars, undefined);
+  assert.equal(f.sent.length, 1);
+});
+
 review('delivery withdrawal binds the exact run, not prior history or a replacement worker', async t => {
   const f = await setup(t);
   const prior = await f.ask(source('delivered', { revision: 'r0' }));
@@ -139,6 +160,30 @@ review('transitive escalation source loses eligibility when an earlier required 
   await assert.rejects(f.ask(seat('escalate', b.run)), /Escalation/);
   assert.equal(f.sent.length, 2);
 });
+
+for (const count of [1, 2, 3]) for (const sibling of [false, true]) review(
+  `withdraw ${count} continuations and keep the latest settled citation, sibling=${sibling}`, async t => {
+    const f = await setup(t), provider = f.host.provider;
+    const settled = await f.ask(source('A'));
+    const root = f.call();
+    let replyTo = settled.run;
+    for (let i = 0; i < count; i++) {
+      const args = await f.args(source('A', { replyTo }));
+      const pin = provider.prepareArguments('assign', args, root);
+      const reply = await provider.invoke('assign', pin, root);
+      assert.equal(reply.text, 'OK');
+      replyTo = reply.run;
+    }
+    const winner = sibling ? await f.ask(source('B')) : settled;
+    f.host.invalidateBriefs();
+    await provider.invocationEnded(root.parentToolCallId);
+    const live = await f.status();
+    assert.equal(live.workers.find(w => w.worker === 'A').stale, true);
+    await assert.rejects(f.ask(seat('withdrawn', replyTo)), /Escalation/);
+    if (sibling) await assert.rejects(f.ask(seat('displaced', settled.run)), /Escalation/);
+    assert.equal((await f.ask(seat('current', winner.run))).status, 'READY_FOR_REVIEW');
+    assert.equal(f.sent.length, 2 + count + Number(sibling));
+  });
 
 review('only the latest verified completion per source model can escalate; retirement cannot revive a prior', async t => {
   const f = await setup(t);

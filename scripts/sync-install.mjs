@@ -1,7 +1,8 @@
 // Explicit, offline maintenance only. Never run from activation, the host or a test hook.
-import { cpSync, lstatSync, mkdtempSync, readdirSync, readFileSync, renameSync } from 'node:fs';
+import { cpSync, lstatSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { differences, sdkLinks } from './check-install.mjs';
 
 const source = resolve(import.meta.dirname, '../skills/fabric-intent');
@@ -25,8 +26,17 @@ export function syncInstall(base) {
   const staging = mkdtempSync(join(base, '.fabric-intent-update-'));
   const old = join(staging, 'previous'), next = join(staging, 'next');
   cpSync(source, next, { recursive:true, errorOnExist:true, force:false });
-  if (linked) cpSync(modules, join(next,'pi/node_modules'), {recursive:true, verbatimSymlinks:true});
   if (differences(source, next).length) throw Error(`Staging verification failed: ${staging}`);
+  if (linked) {
+    // A relative SDK link can resolve differently outside skills/. Verify
+    // the link text here and the package names at the actual install path.
+    const before = join(modules, '@earendil-works');
+    const after = join(next, 'pi/node_modules/@earendil-works');
+    const targets = dir => readdirSync(dir).sort().map(name => [name, readlinkSync(join(dir, name))]);
+    const expected = targets(before);
+    cpSync(before, after, { recursive: true, verbatimSymlinks: true });
+    if (!isDeepStrictEqual(expected, targets(after))) throw Error(`SDK links changed during staging: ${staging}`);
+  }
   renameSync(target, old);
   try { renameSync(next, target); }
   catch (error) {

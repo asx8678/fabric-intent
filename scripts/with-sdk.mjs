@@ -2,9 +2,8 @@
 // which dependencies the user's project or active Pi process resolves.
 import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { findPackageJSON } from 'node:module';
 import { tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, isAbsolute, join, resolve } from 'node:path';
 
 const [modules, flag] = process.argv.slice(2);
 if (!modules || !isAbsolute(modules) || (flag && flag !== '--behavior') || process.argv.length > 4)
@@ -12,12 +11,10 @@ if (!modules || !isAbsolute(modules) || (flag && flag !== '--behavior') || proce
 const root = resolve(import.meta.dirname, '..');
 const group = realpathSync(join(modules, '@earendil-works'));
 for (const pkg of ['pi-ai', 'pi-tui', 'pi-coding-agent']) realpathSync(join(group, pkg, 'package.json'));
-const gdpPkg = findPackageJSON('gdp-wired', import.meta.url);
-if (!gdpPkg) throw Error('Missing local gdp-wired dependency.');
-const gdp = dirname(gdpPkg);
+const gdp = realpathSync(join(root, 'node_modules', 'gdp-wired'));
 const copy = mkdtempSync(join(realpathSync(tmpdir()), 'intent-sdk-'));
 try {
-  for (const path of ['package.json', 'package-lock.json', 'bun.lock', 'README.md', 'docs', 'examples', 'pi', 'test', 'scripts', 'skills'])
+  for (const path of ['package.json', 'package-lock.json', 'bun.lock', 'README.md', 'CHANGELOG.md', 'docs', 'examples', 'pi', 'test', 'scripts', 'skills'])
     cpSync(join(root, path), join(copy, path), { recursive: true, filter: p => basename(p) !== 'node_modules' });
   mkdirSync(join(copy, 'node_modules'));
   symlinkSync(group, join(copy, 'node_modules/@earendil-works'), 'dir');
