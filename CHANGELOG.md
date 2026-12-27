@@ -2,6 +2,10 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.7.5] - 2026-12-27
+
+- Bump the package, skill and extension versions. Runtime behavior, dependencies and the saved review program are unchanged from 6.7.4.
+
 ## [6.7.4] - 2026-12-27
 
 Update the skill and worker extension together. If you use a saved review program, review and promote its new digest. [Raw callers](docs/workers.md) must pass the `delivery` ID from `intent.confirm` to `intent.workers` in the same root and check that the run is current and no longer pending.
