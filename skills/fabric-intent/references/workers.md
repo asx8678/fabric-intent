@@ -17,7 +17,7 @@ If unavailable keep optional work on Main and report required coverage blocked.
    tools). Prompt ≤32,000 UTF-16 units; route `maxTokens` ≤4,096; parsed reply
    body ≤4,000 UTF-16 units.
 4. **Dispatch via the packaged program** in [workflows](workflows.md) (it
-   handles `deliveryProtocol: 2` negotiation, two-step receipt confirmation,
+   handles `deliveryProtocol: 3` negotiation, two-step receipt confirmation,
    `briefHash` prerequisite binding, and pagination automatically).
 5. **Verify independently on Main:** treat worker replies as advisory input;
    Main verifies evidence, edits code, and reports results.

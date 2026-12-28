@@ -124,7 +124,9 @@ async function requireConfirmation() {
       (proto !== undefined && (proto.type !== 'integer' || pages?.type !== 'array' ||
         pages.items?.type !== 'string' || (pages.maxItems ?? 15) < 15)))
     throw Error('This workflow requires intent.confirm and compatible intent.workers delivery and paging. Reload the matching Intent worker extension.');
-  deliveryProtocol = proto?.type === 'integer' ? 2 : undefined;
+  // 6.9.0 advertises the same fields but accepts only v2. Require the
+  // completed-turn protocol before booking a seat with a versioned host.
+  deliveryProtocol = proto?.type === 'integer' ? 3 : undefined;
 }
 
 function batchSize(left        , slots        , busy        , task        , model               ) {
@@ -259,7 +261,7 @@ function withheld(row         , current          ) {
 // Confirm only after the guest has the actual receipt and verified it fits.
 // The challenge is single-use and root-local; never persist or return it.
 async function fetchReceipt(action                      , args                         ) {
-  const callArgs = deliveryProtocol && !protocolNegotiated && args.deliveryProtocol === undefined
+  const callArgs = deliveryProtocol && !protocolNegotiated
     ? { ...args, deliveryProtocol } : args;
   const value = await fabric.tools.call({ ref: 'intent.' + action, args: callArgs })           ;
   if (deliveryProtocol && !protocolNegotiated) protocolNegotiated = true;

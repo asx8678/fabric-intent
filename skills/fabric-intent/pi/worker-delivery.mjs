@@ -205,7 +205,8 @@ export function settleConfirmations(root, canDeliver, received, presented) {
     const { reply } = acknowledgements.get(result);
     const completion = completions.get(reply);
     // A later assignment echo cannot undo a successful concurrent recovery.
-    if (!completion.confirmed || presented === undefined) completion.pagePending = presented !== undefined;
+    const needsPage = presented !== undefined || (root.deliveryProtocol === 3 && Boolean(reply.inputId));
+    if (!completion.confirmed || !needsPage) completion.pagePending = needsPage;
     accept(reply, root.delivering);
     // Settlement is irreversible, but a later root may acknowledge a page of
     // this same checkpoint. Never add a settled run back to delivering.

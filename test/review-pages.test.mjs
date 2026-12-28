@@ -64,6 +64,10 @@ test('a fresh root can present a settled page only after its own acknowledgement
     f.end();
     settleConfirmations(page, undefined, [], ['run1']);
     assert.throws(f.reserve, /page first/);
+    // Missing presentation on a v3 reserved receipt cannot act as a raw v2 acknowledgement.
+    const missing = { ...f.root(), deliveryProtocol: 3 };
+    f.echo(missing);
+    assert.throws(f.reserve, /page first/);
     if (mode === 'split') {
       f.echo(page, []);
       settleConfirmations(f.root(), undefined, [], ['run1']);

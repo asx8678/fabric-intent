@@ -6,7 +6,7 @@ All notable changes to Fabric Intent are documented here.
 
 - Bind GDP-wired proofs to implicit state laws, normalize quantified helper facts and hold unresolved assumptions. Local GDP-wired remains mandatory for substantive engineering.
 - Plan required escalations through completion, preserve Council capacity and release inherited priority on withdrawn dependencies.
-- Require the packaged report to reach Main before releasing dependent reviews. Keep free recovery, compare proposal objects structurally and trim focused worker history.
+- Negotiate delivery protocol 3 for completed reports and keep version 2 for direct clients. Require the packaged report to reach Main before releasing dependent reviews. Keep free recovery, compare proposal objects structurally and trim focused worker history.
 - Handle repeated lookup IDs on successive turns, keep shared budgets and select final answers before copying drafts or parsing worker status.
 - Grade admitted lookups, concrete model changes and blind quality separately. Restart Pi after upgrading and promote the matching review program again.
 

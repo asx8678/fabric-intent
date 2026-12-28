@@ -53,7 +53,7 @@ for (const native of [false, true]) {
         let before;
         f.observe(async e => {
           if (e.toolName !== 'intent.workers' || !e.input.received) return;
-          assert.equal(e.input.deliveryProtocol, 2);
+          assert.equal(e.input.deliveryProtocol, 3);
           before = e.details.result.workers.find(w => w.worker === 'left');
           assert.equal(before.status, 'READY_FOR_REVIEW');
           assert.match(before.briefHash, /^[a-f0-9]{64}$/);

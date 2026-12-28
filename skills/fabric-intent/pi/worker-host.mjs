@@ -27,7 +27,7 @@ const batch = { ...scope, operations: { type: 'array', items: token, minItems: 1
 const prerequisite = { type: 'object', additionalProperties: false, required: ['worker', 'operation', 'run'],
   properties: { worker: token, operation: token, run: token, model: scope.model, thinking: scope.thinking, briefHash: digest } };
 const actions = [
-  ['workers', 'List live grant, routes and workers. Optional focus filters old receipts. Echo delivery IDs in received. For paged batches, include only inline run IDs in presented. Pass deliveryProtocol: 2 before reserving or sending. Optional plan proposes a bounded workflow without reserving or sending.', {
+  ['workers', 'List live grant, routes and workers. Optional focus filters old receipts. Echo delivery IDs in received. For paged batches, include only inline run IDs in presented. Pass deliveryProtocol: 3 for completed reports or 2 for direct receipts before reserving or sending. Optional plan proposes a bounded workflow without reserving or sending.', {
     plan: planSchema,
     focus: { type: 'array', items: token, maxItems: 15, uniqueItems: true },
     received: { type: 'array', items: token, maxItems: 15, uniqueItems: true },
@@ -281,7 +281,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       ? { availability: 'exhausted', hint: 'All eligible model request limits exhausted.' } : availability(grant, routes);
     const rows = statusRows(grant, focus);
     const snapshot = { enabled: true, ...state, grant: grant.id, task: grant.task, routes,
-      roleProfile: grant.policy.profile, deliveryProtocol: DELIVERY_PROTOCOL,
+      roleProfile: grant.policy.profile, deliveryProtocol: root?.deliveryProtocol ?? DELIVERY_PROTOCOL,
       ...(held && { heldSlots: held }),
       ...(grant.budget.automatic && { capacity, plannerVersion: 1, reviewAuthorization: { ...grant.budget.automatic, councilRoundsUsed: grant.budget.rounds } }),
       limits: { ...WORKER_LIMITS }, opinionLimits: { ...opinionLimits }, requestBudget: grant.budget.snapshot() };
@@ -589,15 +589,15 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const root = calls.get(call.parentToolCallId);
     call.signal?.throwIfAborted();
     if (args?.deliveryProtocol !== undefined) {
-      requireWorker(args.deliveryProtocol === DELIVERY_PROTOCOL,
-        `Unsupported deliveryProtocol; expected ${DELIVERY_PROTOCOL}. Reload the matching Intent skill and workflow program.`);
+      requireWorker(args.deliveryProtocol === DELIVERY_PROTOCOL || args.deliveryProtocol === 2,
+        `Unsupported deliveryProtocol; expected 2 or ${DELIVERY_PROTOCOL}. Reload the matching Intent skill and workflow program.`);
     }
     if (!grant && root === null && name === 'workers' && call.participants) return;
     const expected = root?.grant;
     requireWorker(call.participants && expected && grant === expected, 'Use a new root fabric_exec call after enabling workers.');
     const ctx = call.extensionContext;
     const choices = verify(ctx, expected);
-    if (args?.deliveryProtocol === DELIVERY_PROTOCOL) root.deliveryProtocol = DELIVERY_PROTOCOL;
+    if (args?.deliveryProtocol) root.deliveryProtocol = Math.max(root.deliveryProtocol ?? 0, args.deliveryProtocol);
     if (name === 'workers') return choices;
     requireWorker(args.grant === expected.id, 'Stale worker request.');
     if (name === 'confirm') {
@@ -616,8 +616,8 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     }
     currentInput(root, ctx);
     if (canDeliver) {
-      requireWorker(root.deliveryProtocol === DELIVERY_PROTOCOL,
-        `Negotiate deliveryProtocol ${DELIVERY_PROTOCOL} before reserving or sending. Reload the matching Intent skill and workflow program.`);
+      requireWorker(root.deliveryProtocol,
+        `Negotiate deliveryProtocol 2 or ${DELIVERY_PROTOCOL} before reserving or sending. Reload the matching Intent skill and workflow program.`);
     }
     if (name === 'reserve' || name === 'admit') {
       checkBatch(args, choices, root, calls, name, Boolean(canDeliver));

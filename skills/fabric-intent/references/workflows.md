@@ -70,7 +70,7 @@ turn may add two summaries to the primary. Keep original inputs.
   verbatim as top-level `fabric_exec` code with `request` JSON in payloads.
 - **Pre-spend protocol negotiation:** `propose` is read-only. Other actions
   verify `intent.confirm`, `intent.workers.received`, `presented`, and negotiate
-  `deliveryProtocol: 2` before reserving, sending or recovering. If the check
+  `deliveryProtocol: 3` before reserving, sending or recovering. If the check
   fails, stop and reload the matching extension. A changed saved program needs
   a new digest and user promotion. Pending `delivery` IDs are cleared only after
   `intent.workers` succeeds.
