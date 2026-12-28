@@ -2,6 +2,13 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [7.0.0] - Unreleased
+
+- Focus the explicit `/skill:fabric-intent` command on reasoning, counterexamples and independent checks. Pi Fabric and Main handle execution and delegation.
+- Replace the engineering reading list with one self-contained skill. Remove runtime dependencies, automatic skill selection and mandatory solver work where no proof is required and no law would affect the decision.
+- **Breaking change.** Retire the 6.x editor, workers, review programs, JavaScript gate, Pi hooks and install scripts from this package. Deployments that depend on them must pin 6.9.1 until those integrations have been replaced and checked. See the [migration notes](README.md#moving-from-6x).
+- Test command expansion, idle prompts, package discovery and a real Fabric read using an offline provider on Pi 1.11 and 1.12.
+
 ## [6.9.1] - 2026-12-28
 
 - Bind GDP-wired proofs to implicit state laws, normalize quantified helper facts and hold unresolved assumptions. Local GDP-wired remains mandatory for substantive engineering.

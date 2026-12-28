@@ -1,7 +1,7 @@
 interface:
   display_name: "Fabric Intent"
-  short_description: "Pi Fabric prompts, advice, handoffs and verified changes"
-  default_prompt: "Use $fabric-intent with Pi Fabric. Respect my scope and use local GDP-wired for substantive engineering."
+  short_description: "Check engineering decisions and catch errors that tests miss"
+  default_prompt: "Use $fabric-intent with Pi Fabric to check my result against the request and challenge it with an independent example."
   icon_small: "./assets/icon.svg"
   icon_large: "./assets/icon.svg"
 policy:

@@ -1,28 +1,16 @@
 {
   "name": "fabric-intent",
-  "version": "6.9.1",
-  "type": "module",
-  "description": "Explicit Pi Fabric skill for prompts, advice, handoffs and verified changes. Substantive engineering requires local GDP-wired.",
-  "license": "MIT",
+  "version": "7.0.0",
   "private": true,
-  "engines": {
-    "node": ">=26.2.0"
+  "description": "An explicit reasoning and verification skill for Pi Fabric.",
+  "license": "MIT",
+  "type": "module",
+  "files": ["skills/fabric-intent", "assets/intent-loom.svg", "EVALUATION.md", "CHANGELOG.md"],
+  "pi": {
+    "skills": ["./skills/fabric-intent"]
   },
   "scripts": {
-    "test": "npm run test:core",
-    "build:guest": "node scripts/build-guest.mjs",
-    "proof:example": "node --permission --allow-fs-read=* examples/local-proof.mjs",
-    "test:core": "node scripts/run-core.mjs",
-    "test:behavior": "node scripts/release.mjs --behavior",
-    "eval:main": "node scripts/eval-main.mjs",
-    "eval:benchmark": "node scripts/benchmark.mjs",
-    "eval:rewrites": "node scripts/eval-rewrites.mjs",
-    "check:install": "node scripts/check-install.mjs",
-    "sync:install": "node scripts/sync-install.mjs",
-    "test:sdk": "node scripts/with-sdk.mjs",
-    "test:release": "node scripts/release.mjs"
-  },
-  "dependencies": {
-    "gdp-wired": "0.75.1"
+    "test": "node --test test/package.test.mjs",
+    "test:sdk": "node test/pi.mjs"
   }
 }
