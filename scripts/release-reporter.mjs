@@ -1,14 +1,15 @@
 import { readFileSync } from 'node:fs';
 
-// Independent of the candidate run: retain the 6.7.6 baseline and the 44
-// additional real tests from 6.8.0 (ab63b0a), excluding empty fixture modules.
+// Freeze prior cases and the new release contract independently of the run.
+// Exclude the three empty fixture modules reported by Node as tests.
 function manifest(file, count) {
   const names = readFileSync(new URL(file, import.meta.url), 'utf8').trim().split(/\r?\n/);
   if (names.length !== count || names.some(name => !name.trim())) throw Error(`Invalid release manifest: ${file}`);
   return Object.freeze(names);
 }
 export const baselineCases = manifest('./release-cases.txt', 518);
-export const requiredCases = Object.freeze([...baselineCases, ...manifest('./release-cases-6.8.0.txt', 44)]);
+export const requiredCases = Object.freeze([...baselineCases, ...manifest('./release-cases-6.8.0.txt', 44),
+  ...manifest('./release-cases-6.8.1.txt', 11), ...manifest('./release-cases-6.9.0.txt', 14)]);
 if (new Set(requiredCases).size !== requiredCases.length) throw Error('Duplicate release case.');
 
 // Only actual passes in every group qualify. Node emits test:pass even on a skip.
@@ -20,6 +21,8 @@ export const behaviorGroups = Object.freeze([
 ]);
 export const requiredGroups = Object.freeze([
   ...behaviorGroups,
+  'rewrite-modes', 'rewrite-grounding', 'rewrite-budget', 'rewrite-progress', 'pi-rewrite-modes',
+  'rewrite-evaluation', 'recipient-brief', 'gdp-rewrite',
   'release-current', 'presentation-required', 'settled-pages', 'planner-safe-wave', 'plan-binding',
   'plan-preflight', 'evidence-text', 'grounded-coverage', 'gdp-remediation',
   'planner-escalation-source', 'planner-escalation-source-host', 'recovery-saved', 'recovery-native', 'mixed-pages-saved', 'mixed-pages-native',

@@ -1,4 +1,7 @@
 import { version } from './version.mjs';
+import { completions, parseImprove, policies } from './improve-policy.mjs';
+import { progress } from './improve-progress.mjs';
+import { research, windowMs } from './improve-research.mjs';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
@@ -42,12 +45,13 @@ function lookupsFor(pi: ExtensionAPI): Record<string, string> {
     : description?.startsWith('Python async function body') ? python : {};
 }
 
-function request(args: string, lookups: Record<string, string>) {
+function request(args: string, lookups: Record<string, string>, policy: { instruction: string; limit: number }) {
   const guide = readFileSync(new URL('../references/prompts.md', import.meta.url), 'utf8');
   const programs = Object.values(lookups).join('\n');
   return `As Main, rewrite for the editor. Output only the editable prompt.
 ${guide}
-${programs ? `For necessary authorized lookups only, use fabric_exec with one of the following exact code strings and separate string payloads for path, pattern or offset (1-based) as needed. No other tools or programs.
+${policy.instruction}
+${programs ? `At most ${policy.limit} lookup attempts within ${windowMs / 1000} seconds of the first. Failures count. Stop at the limit. For necessary authorized lookups only, use fabric_exec with one of the following exact code strings and separate string payloads for path, pattern or offset (1-based) as needed. No other tools or programs.
 ${programs}` : 'No lookups are available. Improve wording only using existing context. Do not call any tools.'}
 ${args ? `Draft as a JSON string: ${JSON.stringify(args)}` : `Improve the current user request on this branch, including all corrections. Do not pick an unrelated older task. If none is identifiable, return exactly: ${missing}`}`;
 }
@@ -117,25 +121,11 @@ function copyRewrite(ctx: ExtensionContext, expectedId: string, skipText?: strin
   return refuse('Could not verify the editor. Check your draft and copy the reply from the conversation.');
 }
 
-function progress(ctx: ExtensionContext) {
-  const start = performance.now();
-  let stage = 'Checking request';
-  const render = () => ctx.ui.setStatus(name,
-    `Intent: ${stage} · ${Math.floor((performance.now() - start) / 1000)}s`);
-  render();
-  const timer = setInterval(render, 1000);
-  timer.unref();
-  return {
-    show(next: string) { if (next !== stage) { stage = next; render(); } },
-    clear() { clearInterval(timer); ctx.ui.setStatus(name, undefined); },
-  };
-}
-
 export default function improve(pi: ExtensionAPI) {
   type Run = {
     id: string; session: string; owner: ExtensionContext['sessionManager']; status: ReturnType<typeof progress>;
     implicit: boolean; phase: 'pending' | 'request' | 'startup' | 'running';
-    discarded?: boolean; answer?: string; reads: Map<string, string>; lookups: Record<string, string>;
+    discarded?: boolean; answer?: string; grounded: boolean; research: ReturnType<typeof research>; lookups: Record<string, string>;
   };
   let active: Run | undefined;
   const sameSession = (run: Run, ctx: ExtensionContext) =>
@@ -159,11 +149,15 @@ export default function improve(pi: ExtensionAPI) {
 
   pi.registerCommand(name, {
     description: `Intent ${version} · Improve a prompt or the current request on Main and put it in the editor without sending it`,
+    getArgumentCompletions: completions,
     async handler(args, ctx) {
       const refuse = (why: string) => ctx.ui.notify(why, 'warning');
       if (ctx.mode !== 'tui' || !ctx.hasUI) return refuse('/intent-improve requires the interactive terminal.');
       if (active || !ctx.isIdle() || ctx.hasPendingMessages()) return refuse('Wait until the conversation is idle.');
       if (!ctx.model) return refuse('Select a model first.');
+      const parsed = parseImprove(args);
+      if (parsed.error) return refuse(parsed.error);
+      args = parsed.draft;
       if (!args.trim()) {
         args = '';
         if (!ctx.sessionManager.buildSessionProjection().messages.some(m => m.role === 'user' ||
@@ -171,11 +165,16 @@ export default function improve(pi: ExtensionAPI) {
           return refuse('No current request. Use /intent-improve <prompt>.');
         }
       } else if (!visibleText(args) || !args.isWellFormed()) return refuse('Give a prompt with visible text.');
-      const lookups = lookupsFor(pi);
-      if (!Object.keys(lookups).length) ctx.ui.notify('Fabric lookups unavailable. Wording only, using existing context.', 'info');
-      const content = request(args, lookups);
+      const lookups = parsed.mode === 'wording' ? {} : lookupsFor(pi);
+      const grounded = parsed.mode === 'grounded';
+      const available = Object.keys(lookups).length > 0;
+      if (grounded && !available) return refuse('Grounded mode needs read-only Fabric lookups. Enable Fabric or choose --mode=wording.');
+      if (!available && parsed.mode !== 'wording') ctx.ui.notify('Fabric lookups unavailable. Wording only, using existing context.', 'info');
+      const policy = available ? policies[parsed.mode] : policies.wording;
+      const content = request(args, lookups, policy);
+      const ledger = research(policy.limit);
       const run: Run = { id: randomUUID(), owner: ctx.sessionManager, session: ctx.sessionManager.getSessionId(),
-        implicit: !args, phase: 'pending', reads: new Map(), lookups, status: progress(ctx) };
+        implicit: !args, phase: 'pending', grounded, research: ledger, lookups, status: progress(ctx.ui, name, ledger) };
       registerImproveRun(run.id);
       active = run;
       try {
@@ -230,19 +229,25 @@ export default function improve(pi: ExtensionAPI) {
   pi.on('tool_call', event => {
     if (!active || active.phase === 'pending') return;
     if (active.discarded) return { block: true, reason: 'The rewrite is no longer current. Stop without further lookups.' };
-    if (event.parentToolCallId && active.reads.get(event.parentToolCallId) === event.toolName) return;
+    const ledger = active.research;
+    if (event.parentToolCallId !== undefined) {
+      if (ledger.child(event)) return;
+      return { block: true, reason: 'Only the requested nested read-only Fabric lookup may run.' };
+    }
     const input = event.input as Record<string, unknown>;
-    const tool = !event.parentToolCallId && event.toolName === 'fabric_exec' && reader(input, active.lookups);
+    const tool = event.toolName === 'fabric_exec' && reader(input, active.lookups);
     if (!tool) return { block: true, reason: 'Prompt improvement allows only the exact read-only Fabric lookups in the request.' };
-    const timeout = input.timeout_ms === undefined ? 30_000 : input.timeout_ms;
-    if (typeof timeout !== 'number' || !Number.isInteger(timeout) || timeout < 1)
-      return { block: true, reason: 'Use a positive whole number of milliseconds for the lookup timeout.' };
-    input.timeout_ms = Math.min(30_000, timeout);
-    active.reads.set(event.toolCallId, tool);
+    const reason = ledger.admit(event.toolCallId, tool, input);
+    if (reason) {
+      const counts = ledger.snapshot();
+      if (counts.limited) active.status.show(counts.active ? 'Reading sources' : 'Checking constraints');
+      return { block: true, reason };
+    }
     active.status.show('Reading sources');
   });
   pi.on('tool_execution_end', event => {
-    if (active?.reads.delete(event.toolCallId) && !active.discarded && !active.reads.size) active.status.show('Checking constraints');
+    if (!active || active.discarded || !active.research.finish(event)) return;
+    active.status.show(active.research.snapshot().active ? 'Reading sources' : 'Checking constraints');
   });
   pi.on('message_update', event => {
     if (active && active.phase !== 'pending' && !active.discarded && event.assistantMessageEvent.type === 'text_delta')
@@ -265,6 +270,11 @@ export default function improve(pi: ExtensionAPI) {
     if (run.phase !== 'running' || run.discarded || event.aborted || !run.answer) {
       return ctx.ui.notify('No current, completed rewrite. Editor unchanged.', 'info');
     }
+    const evidence = run.research.snapshot();
+    if (run.grounded && !evidence.source)
+      return ctx.ui.notify('No successful nonblank text read confirmed. Grounded draft not copied. Check the source or use --mode=wording.', 'warning');
+    if (evidence.failed || evidence.unknown || evidence.active || evidence.limited)
+      ctx.ui.notify('Research incomplete. Review the draft against the original sources.', 'warning');
     copyRewrite(ctx, run.answer, run.implicit ? missing : undefined);
   });
   pi.on('session_before_tree', invalidate);

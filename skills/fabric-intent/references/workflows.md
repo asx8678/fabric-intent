@@ -6,6 +6,10 @@ parallel call need not stop queued jobs. Stop on cancellation.
 
 ## Quickstart (Happy path)
 
+Before reserving any group, [check every recipient's final brief](workers.md#check-the-assembled-brief)
+against the available evidence, disclosure authority and live combined limits.
+Do not auto-forward a parent's text or repair briefs inside a prepared call.
+
 **1. Save & promote once** (additive TypeScript; writes project state, requires
 authority; pass trusted file path to [reviews.ts](../programs/reviews.ts) in
 `π.path`):

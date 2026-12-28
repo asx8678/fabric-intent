@@ -1,0 +1,14 @@
+rewrite modes parse only explicit selectors, with literal escape and no history reparse
+wording disables all tools on a compatible host and does not change later runs
+malformed options, absent grounding support and empty literal drafts never start a turn
+grounded transfer requires an observed nonblank read and matching successful parent
+lookup slots are charged before completion, never refunded or multiplied by children
+a read diagnostic, image or truncation notice alone is not a grounding source
+a failed or mismatched nested result never confers credit on another root
+research clock starts on admission, clips timeouts and is not extended by completion
+elapsed time advances while idle and rendering stops on settlement
+progress counts roots in completion order, ignores unrelated events and cleans up every exit
+GDP: rewrite budgets, single accounting and grounded transfer reject reachable defects
+recipient checks precede preparation; an amended brief cannot use the original approval
+rewrite comparison is blind and rejects missing trials, altered inputs and incomplete reviews
+a perfect score cannot hide scope changes, wording lookups, false grounding or effects

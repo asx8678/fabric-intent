@@ -76,7 +76,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.8.1`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte. Pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
+For this checkout the reply should be exactly `Fabric Intent v6.9.0`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte. Pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -103,6 +103,9 @@ A rewrite is a request for text only. In chat the skill instructs Main to stay r
 | Get a rewrite in chat | `/skill:fabric-intent Improve this prompt: …` | None |
 | Generate an editable prompt | [`/intent-improve …`](#improve-a-prompt-in-the-editor) | `pi/improve.ts` |
 | Rewrite the current request with its corrections | `/intent-improve` with no arguments | `pi/improve.ts` |
+| Require a source read | `/intent-improve --mode=grounded …` | `pi/improve.ts` |
+| Improve wording with tools disabled | `/intent-improve --mode=wording …` | `pi/improve.ts` |
+| Treat a leading selector as draft text | `/intent-improve -- --mode=grounded` | `pi/improve.ts` |
 | Stop a rewrite without copying it | Pi’s interrupt key (default: **Esc**) | None |
 
 ### Get a rewrite in chat
@@ -119,18 +122,20 @@ A possible reply:
 
 That’s a draft. Intent hasn’t run a benchmark or changed your code. If you only want an investigation, include **“No edits”** in the original request. Intent keeps that restriction in the rewrite.
 
-Intent considers four questions without making you answer a questionnaire:
+Intent considers these questions without making you answer a questionnaire:
 
 1. What would a specialist notice that changes the result?
 2. Which original evidence would settle it?
 3. Which method and available tools fit the job?
 4. What independent check would expose a mistake?
+5. What must stay unchanged?
+6. Where must the work stop?
 
 A sufficient prompt comes back unchanged. For a teammate without this conversation, ask for a [self-contained handoff](skills/fabric-intent/references/handoff.md) instead.
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.8.1 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.9.0 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -152,6 +157,20 @@ For a request you’ve already discussed, run this instead:
 
 For example, if you asked about March, then corrected it to April, the draft should say **April** and keep **No edits**. This uses the conversation on the current branch, not unsent text in the editor. In a new session, supply the prompt explicitly.
 
+**Choose how much research to do.** Type a space after `/intent-improve` to see argument suggestions. Use one leading selector followed by a literal space and the draft, or omit the draft to use the current request. A `-- ` separator protects the remaining text from option parsing. The flags are for the editor extension, not chat.
+
+```text
+/intent-improve --mode=grounded Review our export test. No edits.
+/intent-improve --mode=wording Please checks the March report.
+/intent-improve --mode=adaptive Make search faster.
+```
+
+- **Adaptive** (default): use existing context when sufficient. Allow up to four authorized lookups where original evidence matters. If Fabric lookups are unavailable, use wording only.
+- **Wording**: no tools, even with Fabric available. Use this for a mechanical restriction; a natural-language instruction alone is guidance to Main.
+- **Grounded**: allow up to eight lookups. If Fabric lookups are unavailable, no turn starts. The editor requires at least one nonblank text `read` with a matching successful nested call and parent. Listings and searches alone do not qualify. A source read is not proof of relevance or accuracy. If the read cannot be confirmed, no draft is copied. Use wording mode explicitly if that is what you want.
+
+A 60-second research window starts at the first admitted lookup. Failed attempts still count. The timeout is the shortest of the requested timeout, 30 seconds and the remaining window. This limits research, not model response time. A single lookup stays in the footer. A temporary row shows counts from the second lookup onward. Unconfirmed results lack a complete outcome; a partial research warning means you should check the original sources. The counters do not display paths or file contents. Pi still retains ordinary session and tool history.
+
 **2. Watch or cancel.** The footer shows the current stage and elapsed time. Use Pi’s interrupt key (**Esc** by default) to stop without inserting the rewrite. You can type notes while you wait. **Sending** a new message prevents the old result from being inserted. Once Pi is idle, run `/intent-improve` again to include your correction.
 
 **3. Review before sending.** The completed rewrite appears above anything you typed while waiting. Check dates, exclusions, corrections and the stopping point yourself. The extension checks which reply is current but cannot guarantee its meaning. Edit it or discard it. Press Enter only if you want to send the **entire editor contents**.
@@ -160,7 +179,11 @@ Pi normally expands tabs and normalizes carriage returns. Intent refuses that tr
 
 The rewrite uses your current model and stays in session history. You can cancel the running rewrite even after a correction makes its result stale. Fabric’s hidden startup reminder won’t discard a valid draft.
 
-With a recognized TypeScript or Python kernel in Fabric’s `full-code` or `enforce` mode, the rewrite allows only read-only lookups (`read`, `grep`, `find`, `ls`) with a 30-second limit per lookup. If the kernel is unknown or Fabric is absent, the standalone editor command announces wording-only mode and blocks all tools. The skill itself still requires Fabric. It can’t run shell commands, write files, start background jobs or delegate. This restriction doesn’t sandbox other extensions or prevent access to sensitive files. Keep secrets out of prompts.
+With a recognized TypeScript or Python kernel in Fabric’s `full-code` or `enforce` mode, the rewrite allows only read-only lookups (`read`, `grep`, `find`, `ls`) with a 30-second limit per lookup. If the kernel is unknown or Fabric is absent, adaptive mode announces a wording-only fallback and blocks all tools. Grounded mode refuses to start. The skill itself still requires Fabric. It can’t run shell commands, write files, start background jobs or delegate. This restriction doesn’t sandbox other extensions or prevent access to sensitive files. Keep secrets out of prompts.
+
+### Evaluate rewrite quality offline
+
+`npm run eval:rewrites -- --cases` prints the synthetic project and 24 evaluation scenarios. See [matched rewrite evaluation](docs/rewrites.md) for blind review and scoring. The scorer never starts a helper, submits a prompt or calls a model.
 
 ## Review and fix code
 
@@ -340,7 +363,7 @@ Worker grants leave Main’s system prompt unchanged. Main checks the live grant
 
 A provider `output_limit` needs **reconciliation**, even if some text was generated. It is not the same as a completed response clipped locally (`replyIssue: truncated`). Don't resend or change effort to work around it.
 
-**Upgrading to 6.8.1** — Update the skill and reload the matching extensions together. Verification plans must be plain JSON, evidence must include visible text, and proof receipts are project-specific. To require [ground truth checks](docs/verification.md#ground-truth-checks), enable `requireGroundTruth` in the trusted host. The [review program](skills/fabric-intent/programs/reviews.ts) is unchanged from 6.7.7. If you already promoted that version, its digest remains valid.
+**Upgrading to 6.9.0** — Update the skill and reload the matching extensions together. If a draft starts with a mode selector, put `-- ` before the literal text. No worker profile or saved-program migration is needed. Verification plans must be plain JSON, evidence must include visible text, and proof receipts are project-specific. To require [ground truth checks](docs/verification.md#ground-truth-checks), enable `requireGroundTruth` in the trusted host. The [review program](skills/fabric-intent/programs/reviews.ts) is unchanged from 6.7.7. If you already promoted that version, its digest remains valid.
 
 If you use a saved review program from 6.7.6 or earlier, review and promote the updated program. The host tracks which paginated results have been returned before allowing dependent reviews. [Raw callers](docs/workers.md) must echo ready deliveries in the same root and check diagnostic replies against focused status.
 

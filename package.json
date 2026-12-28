@@ -1,6 +1,6 @@
 {
   "name": "fabric-intent",
-  "version": "6.8.1",
+  "version": "6.9.0",
   "type": "module",
   "description": "Explicit Pi Fabric skill for prompts, advice, handoffs and verified changes. Substantive engineering requires local GDP-wired.",
   "license": "MIT",
@@ -16,6 +16,7 @@
     "test:behavior": "node scripts/release.mjs --behavior",
     "eval:main": "node scripts/eval-main.mjs",
     "eval:benchmark": "node scripts/benchmark.mjs",
+    "eval:rewrites": "node scripts/eval-rewrites.mjs",
     "check:install": "node scripts/check-install.mjs",
     "sync:install": "node scripts/sync-install.mjs",
     "test:sdk": "node scripts/with-sdk.mjs",

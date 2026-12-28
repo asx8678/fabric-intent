@@ -9,6 +9,13 @@ stopping point and success checks. Pass on mandatory local GDP-wired proofs
 for substantive engineering and independent consumer checks. Distinguish
 completed verification from checks still needed.
 
+Check from the recipient's point of view, not Main's. A developer with a
+fresh checkout can inspect relative paths, but cannot see this conversation.
+Supply the starting directory, decisions and original references. A tool-free
+reviewer cannot even open those files: supply only authorized excerpts, the
+question and a concrete completion check. If necessary evidence cannot be
+shared, flag the gap rather than inventing context or expanding disclosure.
+
 Read the final text from the recipient's working directory. Resolve references
 such as “option B”. Verify substitutions, prerequisites, paths, symbols and
 commands without side effects. Preserve intended literals, previous decisions,

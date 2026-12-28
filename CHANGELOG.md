@@ -2,6 +2,13 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.9.0] - 2026-12-28
+
+- `/intent-improve` adapts to missing information. Choose `--mode=wording` to block tools or `--mode=grounded` to require an observed text read. Use `--` before literal option text.
+- Bound research by attempts and elapsed time, report actual lookup outcomes without exposing paths, and keep the current editor protections.
+- Check what a tool-free reviewer or a developer with a fresh checkout can see before preparing a brief. Worker protocol and approvals are unchanged.
+- Add a separate offline, blinded rewrite evaluation and preserve the 6.8.1 regression cases.
+
 ## [6.8.1] - 2026-12-28
 
 - Run CI and local SDK checks only on the newest supported Pi version. Runtime compatibility is unchanged.

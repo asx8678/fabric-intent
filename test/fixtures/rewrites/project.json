@@ -1,0 +1,11 @@
+{
+  "src/export.ts": "export const exportIds = rows => rows.map(row => row.id);\nexport const inMarch = iso => iso.startsWith('2025-03');\n",
+  "src/search.ts": "export const search = (items, q) => items.filter(s => s.toLowerCase().includes(q.toLowerCase()));\n",
+  "src/errors.ts": "export const missingFile = name => `File not found: ${name}`;\n",
+  "test/export.test.ts": "assert.equal(exportIds(rows).length, rows.length);\n",
+  "test/search.test.ts": "assert.deepEqual(search(['Pear', 'APPLE'], 'app'), ['APPLE']);\n",
+  "docs/report.md": "The report counts orders by New York calendar month. The API sends ISO UTC timestamps.\n",
+  "docs/search.md": "Search requires an exact match.\n",
+  "data/orders.csv": "id,utc\n12,2025-03-02T12:00Z\n31,2025-04-01T03:30Z\n44,2025-03-25T04:00Z\n",
+  "data/export.csv": "id\n12\n12\n44\n"
+}

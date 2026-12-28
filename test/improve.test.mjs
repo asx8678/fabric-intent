@@ -179,9 +179,10 @@ test('only exact bounded programs for the active Fabric kernel are available', {
     const running = f.start(), content = f.requests[0].content;
     const allow = profile === 'TypeScript' ? ts : ['Monty', 'CPython', 'structured'].includes(profile) ? py : [];
     const payloads = { path: 'src', offset: '1', pattern: 'test' };
+    let sequence = 0;
     function blocked(code, data = payloads) {
       const input = { code, payloads: data };
-      const result = f.emit('tool_call', { toolName: 'fabric_exec', toolCallId: 'r', input });
+      const result = f.emit('tool_call', { toolName: 'fabric_exec', toolCallId: 'r' + sequence++, input });
       if (!result?.block) assert.equal(input.timeout_ms, 30000);
       return !!result?.block;
     }

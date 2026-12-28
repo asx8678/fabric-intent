@@ -1,0 +1,11 @@
+a benchmark needs exactly one recorded answer per turn, including corrections
+proof consumption requires the original plain plan and project
+ordinary contracts validate before proof execution and report only safe phases
+evidence needs well-formed visible text and preserves exact multilingual values
+grounded checks may cover a requirement but cannot replace a declared observation
+installer entry points require a supported Node runtime
+GDP: settled pages, escalation evidence, safe rematching and complete inputs
+rematch a complete escalation group when cheaper assignments protect each other
+the current ground-truth regression cannot disappear behind another passing case
+compact reviews do not qualify for route discovery or escalation until presented
+a fresh root can present a settled page only after its own acknowledgement

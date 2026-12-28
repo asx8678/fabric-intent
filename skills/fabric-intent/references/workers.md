@@ -51,10 +51,21 @@ when exclusions are unclear. Discovery, status and planning never grant access.
 
 ## Check the assembled brief
 
-Send only authorized text: workers have no files, tools or project context.
-Check the final question, excerpts, corrections and exclusions. Paths and
-`{previous}` stay literal. Preserve sufficient wording. Restate essential
-facts after summaries. Changing a revision does not change the brief.
+Before planning a reservation or preparing a send, read the final question
+and material as a tool-free recipient with no repository or Main transcript.
+Supply only authorized text. Resolve chat-only decisions (e.g. “option B”)
+with the actual rule and evidence; a path alone cannot supply a missing fact.
+Include relevant corrections, exclusions, a bounded question and what would
+settle it. Distinguish observations from proposed checks. Restate essential
+facts after summaries. Paths and `{previous}` stay literal. Preserve an
+already sufficient brief. This is a Main check, not a second model request.
+
+If indispensable material is absent or not authorized, hold that assignment;
+continue independent work. Recheck the final assembled size against the live
+limits below. Remove irrelevant detail, never truncate required evidence.
+Finish changes **before** preparation. Never rewrite an approved payload;
+if the request changes, reconcile the old operation and follow the fresh
+input and approval rules. Changing a revision does not change the brief.
 
 Use [workflows](workflows.md) for batches or the packaged `assign` action.
 IDs: 1–64 ASCII letters, digits, dots, hyphens or underscores, first

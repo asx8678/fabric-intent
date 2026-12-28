@@ -1344,7 +1344,7 @@ test('Pi discovers disabled workers without transport or session code and refuse
 // Opt in explicitly. Run with isolated HOME/cwd, a disposable agent directory, and
 // node --permission without network access. See docs/workers.md.
 test('installed Pi runs /intent-improve on Main, reads through Fabric, and returns one editable prompt', {
-  tags: ['pi-improve'], skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: needs isolated offline Pi', timeout: 30000,
+  tags: ['pi-improve', 'pi-rewrite-modes'], skip: process.env.INTENT_TEST_FABRIC ? false : 'HOLD: needs isolated offline Pi', timeout: 30000,
 }, async t => {
   assert(process.permission && !process.permission.has('net'));
   const { createAssistantMessageEventStream } = await import('@earendil-works/pi-ai');
@@ -1415,7 +1415,7 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
   sdk.initTheme('dark', false);
   const footer = new sdk.FooterComponent(session, { getGitBranch: () => null, getAvailableProviderCount: () => 1,
     getExtensionStatuses: () => new Map([['intent-improve', statuses[0]]]) });
-  for (const width of [36, 80, 120]) {
+  for (const width of [36, 50, 80, 120, 200]) {
     const row = footer.render(width).at(-1);
     assert(visibleWidth(row) <= width); assert.match(row, /Intent:/);
     assert.doesNotMatch(row, /\/intent-/);
@@ -1466,6 +1466,22 @@ test('installed Pi runs /intent-improve on Main, reads through Fabric, and retur
   assert.match(JSON.stringify(requests.at(-1).messages), /A literal string\./);
   assert.equal(writes.length, 4);
   assert.equal(writes.at(-1), (prompt + '\n\n').repeat(4) + '  my draft\n');
+
+  // Use the real host's parent/child events rather than synthesizing evidence.
+  const source = ['return await pi.read({path:π.path,offset:Number(π.offset),limit:160})',
+    { path: `${skill}/SKILL.md`, offset: '1' }];
+  calls.push(source);
+  await session.prompt('/intent-improve --mode=grounded Audit March.');
+  assert.equal(writes.length, 5, notices.slice(-3).join('; '));
+  assert.equal(writes.at(-1), (prompt + '\n\n').repeat(5) + '  my draft\n');
+  calls.push([source[0], { path: `${skill}/missing.txt`, offset: '1' }]);
+  await session.prompt('/intent-improve --mode=grounded Missing source.');
+  assert.equal(writes.length, 5); assert.match(notices.at(-1), /not copied/);
+  calls.push(source);
+  await session.prompt('/intent-improve --mode=wording Audit March.');
+  const blocked = session.messages.filter(m => m.role === 'toolResult').at(-1);
+  assert.equal(blocked.isError, true);
+  assert.equal(writes.length, 6); assert.equal(statuses.at(-1), undefined);
   assert.deepEqual(errors, []);
 });
 

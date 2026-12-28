@@ -4,7 +4,7 @@ import improve from '../skills/fabric-intent/pi/improve.ts';
 export const text = text => ({ type: 'text', text });
 export function fixture() {
   const events = {}, requests = [], status = [], editor = [], notices = [];
-  let handler;
+  let handler, complete;
   const state = { active: ['fabric_exec'], messages: [], draft: '', busy: false,
     description: 'TypeScript function body. Top-level await and return are supported.',
     placement: { version: 1, mode: 'full-code', tools: {} } };
@@ -21,6 +21,7 @@ export function fixture() {
       assert.equal(name, 'intent-improve');
       assert.equal(handler, undefined);
       handler = command.handler;
+      complete = command.getArgumentCompletions;
     },
     on: (name, handler) => { events[name] = handler; }, getActiveTools: () => state.active,
     getAllTools: () => [{ name: 'fabric_exec', parameters: { properties: { code: { description: state.description } } } }],
@@ -45,5 +46,5 @@ export function fixture() {
   function settle(aborted = false) {
     state.busy = false; emit('agent_settled', { aborted }); state.done.resolve();
   }
-  return { start, answer, settle, emit, ctx, state, requests, status, editor, notices };
+  return { start, answer, settle, emit, ctx, state, requests, status, editor, notices, complete };
 }

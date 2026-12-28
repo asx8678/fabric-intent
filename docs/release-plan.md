@@ -1,6 +1,6 @@
-# Fabric Intent 6.8.1 release plan
+# Fabric Intent 6.9.0 release plan
 
-This patch builds on 6.8.0 (`ab63b0a`). Keep the 518 named tests from 6.7.6 (`4416774`) and the 44 additional cases from 6.8.0.
+This release builds on 6.8.1 (`f22cdd9`). Keep the 518 named tests from 6.7.6 (`4416774`), 44 additional cases from 6.8.0 (`ab63b0a`) and 11 more from 6.8.1.
 The four stages below record the original 6.7.2 verification checkpoints
 (**not** separate published releases), followed by the current verification
 record. Never update an active installation, publish, start model trials or
@@ -12,6 +12,10 @@ spend review budget implicitly.
 | 6.6.4 — planning and data | FI-07/08: test every advertised SDK effort offline and enforce effective ceilings. FI-09/10: stable graph order, direct occupancy, first-finish Council rule. FI-11/12: real editor readback and lossless proof witnesses. Check `compatibility`, `planner`, `decision` and `improve` suites. |
 | 6.7.0 — workflow migration | FI-13: ship the digest-pinned [guest](../skills/fabric-intent/programs/reviews.ts); preserve per-seat checks, never double-dispatch. Run `npm run build:guest` after source changes. The native-profile artifact is generated and checked byte-for-byte. Pi Fabric 0.154.3 injects TypeScript into saved calls even in native mode. Use only the separately approved top-level native integration there; see [profile selection](../skills/fabric-intent/references/workflows.md). FI-14: isolate delivery and preparation. FI-15: shorten references and use a recovery table. Check `program`, `workflow-races`, `workflows` and the installed skill. |
 | 6.7.2 — assurance | FI-16: [local proof example](../examples/local-proof.mjs) and checked controls. FI-17: [matched evaluation](verification.md#matched-workflow-benchmark). FI-18: dev/release split, compatibility pins, drift and contract checks. |
+
+## 6.9.0 checks
+
+Require all 587 named cases, including the [14 new cases](../scripts/release-cases-6.9.0.txt), and the mode, progress, research, recipient, evaluation and GDP groups in the full SDK run. Verify a real nested source read and refusal with the optional worker modules absent. Use [rewrite review](rewrites.md) separately from the exact-answer benchmark. No quality ranking follows from the synthetic controls. Roll back by loading the previous skill and matching extensions together; no workflow or profile migration.
 
 ## 6.8.1 checks
 
