@@ -144,25 +144,24 @@ export function workflowCase(tag, name, check, {
         const seats = (prefix:string,n:number) => Array.from({length:n},(_,i)=>({worker:prefix+'-'+i,
           operation:'op-'+prefix+'-'+i,question:'Any issue?',prompt:'fixture:'+prefix+'-'+i}));
         const value = await (async()=>{${body}})();
-        return ${literal ? 'value' : "'TRACE'+JSON.stringify(value)+'END'"};`;
+        return ${literal ? 'value' : "JSON.stringify(value)"};`;
     const execute = async (body, { literal = false, ...options } = {}) => {
       // Native hosts supply a trusted top-level body; programs.run adds a TS-only prelude.
       const toolCallId = crypto.randomUUID();
       const code = !native ? program(body, literal) : options.payloads?.request ? shipped :
-        `const value = await (async()=>{${body}})(); return 'TRACE'+JSON.stringify(value)+'END';`;
+        `const value = await (async()=>{${body}})(); return JSON.stringify(value);`;
       const input = { background: false, code, ...options };
       const gate = await runner.emitToolCall({ type: 'tool_call', toolName: 'fabric_exec', toolCallId, input });
       assert(!gate?.block);
       const result = await fabric.execute(toolCallId, input, AbortSignal.timeout(15000));
+      // Direct tool invocation skips Pi's normal completed-turn boundary.
+      await runner.emit({ type: 'turn_end', outcome: 'completed', toolResults: [
+        { ...result, role: 'toolResult', toolCallId, toolName: 'fabric_exec' },
+      ] });
       const text = result.content.map(c => c.text).join('\n');
-      if (native && options.payloads?.request) {
-        assert.doesNotThrow(() => JSON.parse(text), text.slice(0, 800));
-        return JSON.parse(text);
-      }
-      if (literal) return text; // exercise the stock object formatter, not just the trace wrapper
-      const match = text.match(/TRACE(.*)END/);
-      assert(match, text.slice(0, 800));
-      return JSON.parse(match[1]);
+      if (literal) return text; // Exercise the stock object formatter.
+      try { return JSON.parse(text); }
+      catch { assert.fail(text.slice(0, 800)); }
     };
     const dropRoute = () => session.setScopedModels([{ model: model(neon) }]);
     await check({ session, program, execute, programPath, sent, occupied: occupied.promise, release: release.resolve,

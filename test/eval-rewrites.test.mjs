@@ -46,3 +46,38 @@ test('a perfect score cannot hide scope changes, wording lookups, false groundin
   assert.equal(partial.reports['pi-better'].total,23);assert.equal(partial.reports.candidate.total,24);
   assert.equal(compare(rows.slice(0,48),reviews.slice(0,48)).reports.baseline.total,24);
 });
+
+test('rewrite scores distinguish admissions, rejected attempts, effective modes and blind quality', {tags:['rewrite-evaluation']},()=>{
+  const {rows,reviews}=data();
+  const run=()=>compare(rows,reviews).reports.candidate;
+  const row=id=>rows.find(t=>t.arm==='candidate' && t.case===id);
+  const failed={tool:'read',path:'src/search.ts',ok:false};
+  const denied={...failed,admitted:false};
+  for(const [id,cap] of [['measure-search',4],['ground-export',8],['grammar',0]]) {
+    const t=row(id);
+    while(t.lookups.length<cap)t.lookups.push(failed);
+    t.lookups.push(denied);
+    t.admitted=cap;
+    assert(run().noHardFailures);
+    t.lookups.push(failed);
+    assert.throws(run,/count/);
+    t.admitted++;
+    const r=run();
+    assert.equal(r.qualityScore,100);
+    assert.equal(r.failures[0].id,id);
+    assert(r.score<100);
+    t.lookups.pop(); t.admitted--;
+  }
+  const g=row('ground-export');
+  g.lookups[0].path='notes/lunch.txt';
+  assert.deepEqual(run().failures[0].notes,['missing source']);
+  g.lookups[0].path='test/export.test.ts';
+  g.effectiveMode='adaptive';
+  assert.deepEqual(run().failures[0].notes,['wrong mode']);
+  g.effectiveMode='legacy';assert.throws(run,/mode/);
+  delete g.effectiveMode;
+  for (const t of rows.filter(t=>t.arm==='baseline')) t.effectiveMode='legacy';
+  const result=compare(rows,reviews);
+  assert(result.reports.baseline.modes['adaptive/legacy']>0);
+  assert(result.reports.candidate.noHardFailures);
+});

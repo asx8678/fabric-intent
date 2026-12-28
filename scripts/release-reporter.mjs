@@ -9,7 +9,8 @@ function manifest(file, count) {
 }
 export const baselineCases = manifest('./release-cases.txt', 518);
 export const requiredCases = Object.freeze([...baselineCases, ...manifest('./release-cases-6.8.0.txt', 44),
-  ...manifest('./release-cases-6.8.1.txt', 11), ...manifest('./release-cases-6.9.0.txt', 14)]);
+  ...manifest('./release-cases-6.8.1.txt', 11), ...manifest('./release-cases-6.9.0.txt', 14),
+  ...manifest('./release-cases-6.9.1.txt', 16)]);
 if (new Set(requiredCases).size !== requiredCases.length) throw Error('Duplicate release case.');
 
 // Only actual passes in every group qualify. Node emits test:pass even on a skip.

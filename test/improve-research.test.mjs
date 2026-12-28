@@ -82,3 +82,25 @@ test('a failed or mismatched nested result never confers credit on another root'
   finish(f,'b','missing'); finish(f,'a','outer-error');
   f.answer('Audit.');f.settle();await work;assert.deepEqual(f.editor,[]);
 });
+
+test('new assistant turns can reuse completed lookup IDs without refreshing budgets', {tags:['rewrite-budget']},async()=>{
+  const f=fixture(), work=f.start('--mode=grounded Review the report.');
+  for(let i=0;i<8;i++){
+    f.emit('turn_start');
+    assert.equal(begin(f,'toolcall0',i?read:list),undefined);
+    finish(f,'toolcall0',i?'ok':'listing');
+    assert(begin(f,'toolcall0')?.block);
+    f.emit('turn_end',{outcome:'completed',message:{role:'assistant',stopReason:'toolUse'}});
+  }
+  f.emit('turn_start');
+  assert.match(begin(f,'toolcall0').reason,/limit/);
+  f.answer('Review the report.');f.settle();await work;
+  assert.deepEqual(f.editor,['Review the report.']);
+  const g=fixture(), next=g.start('--mode=grounded Review.');
+  assert.equal(begin(g,'still-active'),undefined);
+  g.emit('turn_start');
+  assert(begin(g,'still-active')?.block);
+  assert(g.emit('tool_call',{toolName:'read',parentToolCallId:'still-active',toolCallId:'late'})?.block);
+  g.answer('Draft'); g.settle(); await next;
+  assert.deepEqual(g.editor,[]);
+});

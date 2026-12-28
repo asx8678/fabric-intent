@@ -98,7 +98,9 @@ export function statusRows(grant, focus) {
   for (const [worker, slot] of grant.pool) {
     const { model, boundary, thinking, role, last, active, uncertain } = slot;
     if (names && !names.has(worker) && !active && !uncertain && !slot.retiring &&
-        last?.inputId && last.inputId !== grant.inputId && last.status === 'READY_FOR_REVIEW') continue;
+        last?.status === 'READY_FOR_REVIEW' && (last.inputId
+          ? last.inputId !== grant.inputId
+          : slot.completedInput && slot.completedInput !== grant.inputId && delivered(last) && !last.replyIssue)) continue;
     const running = active && { run: active.run, operation: active.operation, task: active.task, revision: active.revision };
     // An idle worker is no longer usable once closing starts, even while
     // waiting for the session to confirm disposal.

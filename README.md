@@ -76,7 +76,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.9.0`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte. Pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
+For this checkout the reply should be exactly `Fabric Intent v6.9.1`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte. Pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -135,7 +135,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.9.0 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.9.1 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -190,6 +190,8 @@ With a recognized TypeScript or Python kernel in Fabric’s `full-code` or `enfo
 Intent [grounds consequential claims](skills/fabric-intent/references/ground-truth.md) in the request and applicable sources before judging the result. If the policy says New York time, matching a report that uses UTC is not enough. A trusted host can [require source-derived checks](docs/verification.md#ground-truth-checks) with `requireGroundTruth: true`. Existing contracts without grounding still check only what they declare.
 
 For engineering work, including reviews and debugging, you need [GDP-wired](https://github.com/monotykamary/gdp-wired) locally. Intent won’t install it. Simple lookups and wording changes don’t need a solver. A handoff passes the checks to the recipient.
+
+Run `node examples/verified-export.mjs` in a checkout with the pinned local dependency. This [self-contained example](examples/verified-export.mjs) tests a March export across the New York clock change. It checks exact IDs, stale policy and missing proof before a mock dispatch.
 
 **For automatic enforcement**, load a [trusted Pi project contract](docs/verification.md#pi-engineering-sessions). Pi requires a valid local proof and fresh consumer evidence even when Main skips verification. Named finalization tools always run fresh proofs. For unchanged work the host can [reuse a local proof](docs/verification.md#reuse-a-local-proof) on the reply. A skill-only installation gives Main the mandatory instructions but cannot install host hooks.
 
@@ -363,9 +365,9 @@ Worker grants leave Main’s system prompt unchanged. Main checks the live grant
 
 A provider `output_limit` needs **reconciliation**, even if some text was generated. It is not the same as a completed response clipped locally (`replyIssue: truncated`). Don't resend or change effort to work around it.
 
-**Upgrading to 6.9.0** — Update the skill and reload the matching extensions together. If a draft starts with a mode selector, put `-- ` before the literal text. No worker profile or saved-program migration is needed. Verification plans must be plain JSON, evidence must include visible text, and proof receipts are project-specific. To require [ground truth checks](docs/verification.md#ground-truth-checks), enable `requireGroundTruth` in the trusted host. The [review program](skills/fabric-intent/programs/reviews.ts) is unchanged from 6.7.7. If you already promoted that version, its digest remains valid.
+**Upgrading to 6.9.1** — Save any recovery IDs, stop Pi, update the skill and matching extensions together, then restart Pi. A reload can retain earlier JavaScript modules. Existing worker profiles still work. Review and promote the [updated review program](skills/fabric-intent/programs/reviews.ts) again and pin its new digest. Update native callers to the matching generated body. Keep the returned report intact so a dependent review can use it. If the report was interrupted, recover it without resending.
 
-If you use a saved review program from 6.7.6 or earlier, review and promote the updated program. The host tracks which paginated results have been returned before allowing dependent reviews. [Raw callers](docs/workers.md) must echo ready deliveries in the same root and check diagnostic replies against focused status.
+Rebuild GDP plans and discard previous receipts. Local GDP-wired is mandatory for substantive engineering. The host rejects unresolved helper facts and binds proofs to implicit state invariants. Enable `requireGroundTruth` for checks against a separate authority. [Raw callers](docs/workers.md) still confirm ready deliveries in the same root and check diagnostic replies against focused status. Use `-- ` before literal mode selectors in a draft.
 
 The standard model picker still works without extra configuration. To require a verified strength such as `review` on a planning job, see [trusted model strengths](docs/workers.md#trusted-model-strengths).
 
@@ -402,7 +404,7 @@ Use `/intent-workers disable` for immediate revocation in this session. To keep 
 
 | Symptom | Check |
 | --- | --- |
-| Pi doesn’t recognize the skill or reports an older version | Use `/skill:fabric-intent version`, not `/intent` (which can refer to a different skill). Check Pi’s startup diagnostics for duplicate copies, then `/reload` or [try the checkout](#try-the-checkout). |
+| Pi doesn’t recognize the skill or reports an older version | Use `/skill:fabric-intent version`, not `/intent` (which can refer to a different skill). Check Pi’s startup diagnostics for duplicate copies, then restart Pi or [try the checkout](#try-the-checkout). |
 | The version works but `fabric_exec` is missing | Install or enable Pi Fabric, reload and repeat the [sample comparison](#try-it-in-pi). Intent requires Fabric and won’t fall back to other host tools. |
 | A review or fix is on `HOLD` | Ask “Which check is missing, and what would settle it?” If a proof is missing, check the local GDP-wired binding in the target project. A passing test alone doesn’t replace the proof. |
 | `/intent-improve` is missing | The skill alone doesn’t register the editor command. [Start interactive Pi with `-e` pointing to `pi/improve.ts`](#try-the-checkout). |
@@ -484,12 +486,12 @@ The installer checks package names in linked SDK manifests under `pi/node_module
 
 Updating the skill won’t replace extensions installed from a separate copy. Remove old `pi/draft.ts` startup flags and disable any old draft extension in `pi config`. To keep only `/intent-workers`, load `pi/workers.ts` from the same release and leave `pi/improve.ts` disabled.
 
-Save any [recovery IDs](#change-or-stop-workers), run `/reload` in Pi and repeat the [skill and Fabric checks](#try-it-in-pi). Confirm worker access again only if needed.
+Save any [recovery IDs](#change-or-stop-workers), restart Pi and repeat the [skill and Fabric checks](#try-it-in-pi). Confirm worker access again only if needed.
 
 Run `npm test` (alias `npm run test:core`) for the **development** suite with local GDP-wired and Node 26.2+ (26.x). This includes baseline and install fixtures. No Pi SDK or workers are required. `npm run proof:example` demonstrates a fresh proof, bad control and measured reuse. Neither is release acceptance. See the [staged release plan](docs/release-plan.md) for the latest supported Pi SDK test target, migration and rollback.
 
 For [behavioral evaluation](docs/verification.md#behavioral-evaluation), run `npm run test:behavior` with the release prerequisites. Use `npm run --silent eval:main -- --prompts` to prepare a separate, human-run assessment of Main's decisions. Neither command calls a live model. To compare recorded Main-only, baseline and candidate trials, use the [matched benchmark](docs/verification.md#matched-workflow-benchmark).
 
-For release verification, use [`npm run test:release`](docs/workers.md#offline-checks-maintainers) once for each supported Pi version with matching local SDK packages and `FABRIC_BOOTSTRAP`. Unlike `node --test`, it rejects skipped or missing checks.
+For release verification, use [`npm run test:release`](docs/workers.md#offline-checks-maintainers) on the latest supported Pi version (`node scripts/release-sdk.mjs`) with matching local SDK packages and `FABRIC_BOOTSTRAP`. Unlike `node --test`, it rejects skipped or missing checks.
 
 [Skill](skills/fabric-intent/SKILL.md) · [Verification](skills/fabric-intent/references/verification.md) · [Worker guide](docs/workers.md) · [Tests](test/) · [Evaluation guide](docs/verification.md#comparing-real-outcomes) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

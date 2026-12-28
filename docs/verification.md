@@ -64,6 +64,13 @@ example, the owner specifies New York dates for March 2025. The approved
 fixture has orders just outside and just inside both boundaries and one in
 the middle. A matching count alone cannot establish which orders belong.
 
+Run `node examples/verified-export.mjs` from the checkout with its local GDP-wired
+dependency. This [strict example](../examples/verified-export.mjs) proves the
+March interval across the daylight saving change and separately observes an
+`Intl` calendar implementation. Correct IDs reach one mock dispatch. Switching
+to UTC keeps the count but changes the IDs, producing REVISE. A changed
+policy or missing proof produces HOLD. No data leaves the process.
+
 ```js
 // The host reads this from the agreed source, not from the CSV or its filter.
 const groundTruth = {
@@ -343,9 +350,12 @@ Changing the proof ID or search budget alone adds no coverage. Renaming a
 decision law, including its compiled step law, cannot add coverage either.
 For `proveRule` and `proveSteps`, repeating the same compiled predicate under
 a new label is rejected within a list or an otherwise identical job. Bound
-keys receive stable names within each quantifier. Free variable names, key
-order, premises and witness terms still matter. Rebuild older declarations
-that use quantified keys. This check cannot establish logical equivalence.
+keys receive stable names within each quantifier, including helper facts.
+Free variable names, key order, premises and witness terms still matter.
+Rebuild saved declarations on upgrade to 6.9.1. The proof identity now
+includes the SDK's implicit state and collection invariants (`kindLaws`).
+Changing a domain invalidates reuse even when the initial state and step
+are unchanged. This check cannot establish logical equivalence.
 Treat evidence provenance as a host responsibility,
 even though the gate rejects common spelling and punctuation variants of
 the reserved proof source.
@@ -354,6 +364,13 @@ Recheck after a revision change. A proof alone cannot replace missing rows.
 The adapter supports JSON-compatible compiled obligations for `proveDecision`,
 `proveRule`, `proveSteps` and `proveLeadsTo`. It checks reported vacuity,
 rejects outstanding proof assumptions and incomplete translations, and requires checked proofs.
+The gate also checks GDP's `machineAssumptions` ledger before execution.
+An unproved helper fact or a rule-supplied `.facts()` premise leaves the
+job on HOLD, even if the rule attaches that premise to a built-in helper.
+Use independently verified SDK helpers such as `divBy`, or remove the
+assumed fact and prove the property from the implementation. A host-supplied
+label cannot discharge a premise. [Regression checks](../test/gdp-applicability.test.mjs)
+cover these cases and a changed state domain.
 Independently check reachability and the connection to real consumers. For
 other methods use the trusted local GDP binding and its verified contract.
 Never substitute an easier law. Each adapter invocation records actual proof
@@ -370,6 +387,7 @@ independent investigation before reporting a defect in the implementation.
 | --- | --- |
 | `invalid_plan`, `stale` | Rebuild the exact plan and check for duplicate declarations. |
 | `dependency_unavailable`, `unsupported` | Check the local installation, SDK capabilities and translation. |
+| `unproved_facts` | Inspect `machineAssumptions(rule.machine).unprovedFnFacts` and rule-level `.facts()`. |
 | `premise_unconfirmed`, `trigger_unconfirmed`, `invalid_witness` | Check premises and replay the full legal trace. |
 | `refuted` | Replay the counterexample and compare with the consumer. |
 | `inconclusive`, `execution_failed` | Inspect the proof obligations and local SDK diagnostics. |
@@ -472,6 +490,8 @@ invalidates the trial. Keep the original session file intact.
    the answers. In a **fresh** Pi session with this exact skill and Fabric,
    submit one line at a time in order. Keep the same model and effort. Do not
    switch branches, compact, add other messages or retry in that session.
+   A change in the concrete `responseModel` within a trial fails the comparison.
+   A consistently reported dated model may differ from the configured alias.
    Only run a model you have authorized; generating answers may incur cost.
 2. Retain the dedicated Pi session JSONL locally. Run
    `npm run --silent eval:main -- --session /absolute/path/to/session.jsonl`.

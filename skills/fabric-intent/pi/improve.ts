@@ -1,3 +1,4 @@
+import { checkRelease } from './release.mjs';
 import { version } from './version.mjs';
 import { completions, parseImprove, policies } from './improve-policy.mjs';
 import { progress } from './improve-progress.mjs';
@@ -6,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { registerImproveRun, releaseImproveRun } from './improve-runs.mjs';
-import { hasText, visibleText } from './text.mjs';
+import { finalText, hasText, visibleText } from './text.mjs';
 
 const name = 'intent-improve';
 const missing = 'No current request to improve.';
@@ -89,7 +90,7 @@ function copyRewrite(ctx: ExtensionContext, expectedId: string, skipText?: strin
       reply.content.some(part => part.type !== 'text' && part.type !== 'thinking')) {
     return refuse('The current entry is not a completed text reply.');
   }
-  const text = reply.content.filter(part => part.type === 'text').map(part => part.text).join('\n');
+  const text = finalText(reply.content);
   if (skipText !== undefined && text.trim() === skipText) return ctx.ui.notify('No current, completed rewrite. Editor unchanged.', 'info');
   // A TUI or transcript may replace unpaired UTF-16 with U+FFFD. Never change
   // the reply text during transfer; valid multilingual text round-trips exactly.
@@ -122,6 +123,7 @@ function copyRewrite(ctx: ExtensionContext, expectedId: string, skipText?: strin
 }
 
 export default function improve(pi: ExtensionAPI) {
+  checkRelease();
   type Run = {
     id: string; session: string; owner: ExtensionContext['sessionManager']; status: ReturnType<typeof progress>;
     implicit: boolean; phase: 'pending' | 'request' | 'startup' | 'running';
@@ -226,6 +228,7 @@ export default function improve(pi: ExtensionAPI) {
     }
     if (message.role === 'user' || message.role === 'custom') invalidate();
   });
+  pi.on('turn_start', () => active?.research.nextTurn());
   pi.on('tool_call', event => {
     if (!active || active.phase === 'pending') return;
     if (active.discarded) return { block: true, reason: 'The rewrite is no longer current. Stop without further lookups.' };

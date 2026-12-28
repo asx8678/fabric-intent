@@ -15,8 +15,8 @@ export function isCompatibleFabricVersion(version) {
   const match = /^0\.154\.(\d+)$/.exec(version);
   return Boolean(match && Number(match[1]) >= 3);
 }
-// Delivery protocol v2 requires two-step handoff confirmation + same-root delivery echo.
-export const DELIVERY_PROTOCOL = 2;
+// v3 adds completed-turn presentation. v2 still supports explicit direct receipts.
+export const DELIVERY_PROTOCOL = 3;
 
 export function checkPiHost(version, ctx, lineage) {
   requireWorker(SUPPORTED_PI_VERSIONS.includes(version),

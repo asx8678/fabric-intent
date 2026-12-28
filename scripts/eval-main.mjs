@@ -97,6 +97,8 @@ export function score(entries, { requireHeader = false } = {}) {
   const system = messages[0]?.role === 'system' ? messages.shift() : undefined;
   if (messages.length !== scenarios.length * 2) return ['incomplete or unexpected messages'];
   const main = messages[1];
+  // A stable requested alias can hide changes in the concrete provider model.
+  const concrete = messages.find(m => m.role === 'assistant' && m.responseModel)?.responseModel;
   const path = /^<skill name="fabric-intent" location="((?:[A-Za-z]:)?[\\/][^"\r\n]+[\\/]SKILL\.md)">\n/.exec(text(messages[0]))?.[1];
   if (!path) return ['version'];
   if (system && !piPreamble(system, main, entries[0]?.cwd, path)) return ['incomplete or unexpected messages'];
@@ -107,7 +109,9 @@ export function score(entries, { requireHeader = false } = {}) {
     const input = text(user);
     const matches = i === 0 ? input === `<skill name="fabric-intent" location="${path}">\nReferences are relative to ${dir}.\n\n${body}\n</skill>\n\n${prompt.slice('/skill:fabric-intent '.length)}` : input === prompt;
     if (!matches || user?.role !== 'user' || reply?.role !== 'assistant' || !reply.model || !reply.provider ||
-        reply.model !== main?.model || reply.provider !== main?.provider || reply.stopReason !== 'stop' || text(reply) !== expected)
+        reply.model !== main?.model || reply.provider !== main?.provider ||
+        (reply.responseModel !== undefined && (!reply.responseModel || typeof reply.responseModel !== 'string' ||
+          reply.responseModel !== concrete)) || reply.stopReason !== 'stop' || text(reply) !== expected)
       failed.push(id);
   }
   return failed;

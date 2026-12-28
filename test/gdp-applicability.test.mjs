@@ -12,6 +12,74 @@ const plan = (jobs, expected = '1') => ({ ...target, mode: 'local', engineering:
 const prove = (...jobs) => runProofs(JSON.stringify(plan(jobs)), jobs);
 const job = (rule, steps, witness) => ({ id: 'use', method: 'proveSteps', args: [rule, [], steps], witness });
 
+test('GDP: implicit state domains distinguish cached obligations at unchanged revisions', {
+  tags: ['gdp-binding'], skip,
+}, async () => {
+  function state(...values) {
+    const r = sdk.rule('state').state({ status: sdk.oneOf(...values).from('ready') }).step(() => ({}));
+    const goal = r.stepLaw('only two', (_, after) => after.status.index.lt(2));
+    return { id: 'domain', method: 'proveSteps', args: [r, [], [goal], { from: 'any' }] };
+  }
+  const narrow = state('ready', 'sent'), wide = state('ready', 'sent', 'failed');
+  const pin = JSON.stringify(plan([narrow])), changed = JSON.stringify(plan([wide]));
+  assert.deepEqual(narrow.args[0].machine, wide.args[0].machine);
+  assert.notEqual(pin, changed);
+  assert(validProofs([proofSpec(narrow), proofSpec({ ...wide, id: 'wider' })]));
+  const first = await runProofs(pin, [narrow]);
+  assert.equal(first.status, 'PROVEN');
+  assert.equal(await runProofs(pin, [state('ready', 'sent')], first), first);
+  assert.equal((await runProofs(pin, [wide], first)).code, 'stale');
+  assert.equal((await runProofs(changed, [narrow], first)).code, 'stale');
+  const fresh = await runProofs(changed, [wide], first);
+  assert.equal(fresh.status, 'HOLD');
+  assert.equal(fresh.telemetry.runs, 1);
+
+  // A collection domain generates a universal invariant with a fresh key.
+  const cells = (...values) => {
+    const r = sdk.rule('cells').maps({ A: sdk.oneOf(...values).from('ready') }).step(() => ({}));
+    const law = r.law('first', x => x.A.at(0).index.lt(3));
+    return proofSpec({ id: 'cells', method: 'proveRule', args: [r, [law]] });
+  };
+  assert.deepEqual(cells('ready', 'sent'), cells('ready', 'sent'));
+  assert.notDeepEqual(cells('ready', 'sent'), cells('ready', 'sent', 'failed'));
+});
+
+test('GDP: reject unresolved helper facts before proof or acceptance', {
+  tags: ['gdp-binding'], skip,
+}, async () => {
+  // Both helpers agree at 4, but the custom helper returns 1 at 0.
+  const faulty = x => Math.max(1, Math.ceil(x / 2));
+  assert.equal(faulty(0), 1);
+  for (const halve of [sdk.fn(1, faulty, {}), sdk.divBy(2)]) {
+    const r = sdk.rule('assumed').params({ x: sdk.nat }).state({ n: 0 }).fns({ halve })
+      .facts(({ x, halve }) => ({ 'extra premise': halve(x).atMost(x) }))
+      .step(({ x, halve }) => ({ n: halve(x) }));
+    const proof = job(r, [r.stepLaw('bound', (before, after) => after.n.atMost(before.x))],
+      { params: { x: 4 }, trace: [{}] });
+    const pinned = plan([proof], '2');
+    const receipt = await runProofs(JSON.stringify(pinned), [proof]);
+    assert.equal(receipt.code, 'unproved_facts');
+    assert.equal(receipt.telemetry.runs, 0);
+    const rows = [{ ...target, ...check, ref: 'sample', status: 'observed', actual: String(faulty(4)) }];
+    assert.equal(evaluate(pinned, rows, receipt), 'HOLD');
+  }
+});
+
+test('GDP: built-in helper facts keep bound keys stable and pin the divisor', {
+  tags: ['gdp-binding'], skip,
+}, async () => {
+  const divide = divisor => {
+    const r = sdk.rule('division').inputs({ x: sdk.nat }).state({ value: 0 }).fns({ n: sdk.divBy(divisor) })
+      .step(({ x, n }) => ({ value: n(x) }));
+    return job(r, [r.stepLaw('bound', (before, after) => after.value.atMost(before.x))], { trace: [{ x: 3 }] });
+  };
+  const half = divide(2), pin = JSON.stringify(plan([half]));
+  assert.equal(JSON.stringify(plan([divide(2)])), pin);
+  const receipt = await runProofs(pin, [half]);
+  assert.equal(receipt.status, 'PROVEN', receipt.reason);
+  assert.equal((await runProofs(pin, [divide(3)], receipt)).code, 'stale');
+});
+
 test('GDP: point writes and per-key updates remain pinned across repeated compilation', {
   tags: ['gdp-map-updates'], skip,
 }, async () => {

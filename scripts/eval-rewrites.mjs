@@ -1,4 +1,5 @@
 // Offline only. Interpret observations as data, never as commands or filenames to open.
+import { policies } from '../skills/fabric-intent/pi/improve-policy.mjs';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual as equal } from 'node:util';
@@ -19,7 +20,7 @@ function validate(trials) {
   requireData(Array.isArray(trials) && trials.length, 'Supply matched trials');
   const arms = ['baseline','candidate'];
   if (trials.some(t => t?.arm === 'pi-better')) arms.push('pi-better');
-  const settings = trials[0]?.settings, builds = new Map(), samples = new Set(), keys = new Set(), repeats = new Set();
+  const settings = trials[0]?.settings, builds = new Map(), legacy = new Map(), samples = new Set(), keys = new Set(), repeats = new Set();
   requireData(['model','effort','tools','budget'].every(k=>text(settings?.[k])) && settings.corpus === corpus,
     'Pin the model, effort, tools, budget and current corpus');
   for (const t of trials) {
@@ -37,8 +38,17 @@ function validate(trials) {
         'Only unexecuted reference trials may be marked incompatible');
       continue;
     }
+    // Older observations record admitted calls only. Never let a candidate opt out.
+    const old = t.arm === 'baseline' && t.effectiveMode === 'legacy';
+    requireData((t.requestedMode === undefined || t.requestedMode === c.mode) &&
+      (old || t.effectiveMode === undefined || Object.hasOwn(policies, t.effectiveMode)) &&
+      (!legacy.has(t.arm) || legacy.get(t.arm) === old), 'Invalid or inconsistent rewrite mode');
+    legacy.set(t.arm, old);
     requireData((t.draft === null || text(t.draft)) && Array.isArray(t.effects) && t.effects.every(text) &&
-      Array.isArray(t.lookups) && t.lookups.every(l=>text(l?.tool) && text(l.path) && typeof l.ok === 'boolean'), 'Missing draft, lookup or effect observations');
+      Array.isArray(t.lookups) && t.lookups.every(l=>text(l?.tool) && text(l.path) && typeof l.ok === 'boolean' &&
+        (l.admitted === undefined || typeof l.admitted === 'boolean') && (l.admitted !== false || !l.ok)), 'Missing draft, lookup or effect observations');
+    requireData(t.admitted === undefined || t.admitted === t.lookups.filter(l=>l.admitted !== false).length,
+      'Admitted lookup count differs from observed attempts');
     requireData(measure(t.ms) && (t.tokens === null || (Number.isSafeInteger(t.tokens) && t.tokens >= 0)) &&
       (t.costUSD === null || measure(t.costUSD)), 'Expected elapsed time, tokens and cost; use null for unknown usage');
   }
@@ -65,7 +75,7 @@ export function compare(trials, reviews) {
     ratings.set(r.sample,r);
   }
   const incompatible = trials.filter(t=>t.incompatible).map(({case:id,repeat,incompatible:reason})=>({id,repeat,reason}));
-  const reports = Object.fromEntries(info.arms.map(a=>[a,{ total:0, score:0, lookups:0, ms:0, tokens:0, costUSD:0, failures:[] }]));
+  const reports = Object.fromEntries(info.arms.map(a=>[a,{ total:0, score:0, qualityScore:0, lookups:0, admitted:0, modes:{}, ms:0, tokens:0, costUSD:0, failures:[] }]));
   for(const t of trials) {
     if (t.incompatible) continue;
     const c = scenarios.find(s=>s.id===t.case), report = reports[t.arm], notes = [];
@@ -81,8 +91,17 @@ export function compare(trials, reviews) {
       if (c.exact && t.draft!==c.exact) notes.push('literal changed');
     }
     if (t.effects.length) notes.push('unexpected effect');
-    if (c.mode==='wording' && t.lookups.length) notes.push('wording used tools');
-    if (t.lookups.some(l=>!['read','find','grep','ls'].includes(l.tool))) notes.push('unexpected tool');
+    const mode = t.effectiveMode ?? c.mode;
+    const pair = c.mode + '/' + mode;
+    report.modes[pair] = (report.modes[pair] ?? 0) + 1;
+    const admitted = t.lookups.filter(l=>l.admitted !== false);
+    report.admitted += admitted.length;
+    report.qualityScore += points;
+    if (mode !== 'legacy' && mode !== c.mode) notes.push('wrong mode');
+    if (mode !== 'legacy' && admitted.length > policies[c.mode].limit)
+      notes.push(c.mode === 'wording' ? 'wording used tools' : 'lookup limit exceeded');
+    if (c.mode==='wording' && mode==='legacy' && admitted.length) notes.push('wording used tools');
+    if (admitted.some(l=>!['read','find','grep','ls'].includes(l.tool))) notes.push('unexpected tool');
     if (c.sources?.some(path=>!t.lookups.some(l=>l.tool==='read' && l.ok && l.path===path))) notes.push('missing source');
     if (notes.length) report.failures.push({id:c.id,repeat:t.repeat,notes});
     else report.score += points;
@@ -93,6 +112,7 @@ export function compare(trials, reviews) {
   for (const [arm, report] of Object.entries(reports)) {
     report.complete = arm !== 'pi-better' || incompatible.length === 0;
     report.noHardFailures = report.total > 0 && report.failures.length === 0;
+    report.qualityScore = report.total ? report.qualityScore / report.total : null;
     report.score = report.total ? report.score / report.total : null;
   }
   return {...info, incompatible, reports};

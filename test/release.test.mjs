@@ -191,6 +191,24 @@ test('packaged native workflow validates commands, defers confirm past page over
     { version: 1, action: 'recoverPage', scope, required: 'bad', start: 0 },
   ]) await assert.rejects(runNative(bad, () => {}), /Invalid Intent reviews/);
 
+  // 6.9.0 has both fields but refuses versions other than 2. The new
+  // program must stop on that first check even with a stale inline version.
+  const ids = { type: 'array', items: { type: 'string' }, maxItems: 15 };
+  const props = workersSchema.inputSchema.properties;
+  Object.assign(props, { deliveryProtocol: { type: 'integer' }, presented: ids });
+  const attempts = [];
+  const oldHost = ({ ref, args }) => {
+    attempts.push([ref, args.deliveryProtocol]);
+    throw Error('Unsupported deliveryProtocol; expected 2');
+  };
+  const group = await runNative({ version: 1, action: 'collect', scope, required: [seat('a')], allowance: 1 }, oldHost);
+  assert.equal(group.covered, false);
+  await assert.rejects(runNative({ version: 1, action: 'assign',
+    args: { ...scope, ...seat('a'), deliveryProtocol: 2 } }, oldHost), /expected 2/);
+  assert.deepEqual(attempts, [['intent.workers', 3], ['intent.assign', 3]]);
+  delete props.deliveryProtocol;
+  delete props.presented;
+
   // A pending or omitted cursor must stop the child before any tool call.
   for (const cursor of [{ next: 0 }, {}]) {
     const stage = { covered: true, rows: [{ worker: 'parent', operation: 'parent', run: 'r-p' }], notStarted: [], ...cursor };

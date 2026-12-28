@@ -105,3 +105,21 @@ test('same-version drift: deliberate repair preserves old bytes and refuses extr
   linkDirectory(badPkg,join(scopeDir,'pi-tui'));
   assert.equal(sdkLinks(modDir),false);
 });
+
+test('an in-place upgrade refuses mixed cached and installed skill versions', {tags:['install-drift']}, async t => {
+  const root = mkdtempSync(join(tmpdir(), 'release-check-'));
+  t.after(() => rmSync(root, {recursive:true,force:true}));
+  const source = new URL('../skills/fabric-intent/',import.meta.url);
+  for(const name of ['SKILL.md','pi/version.mjs','pi/release.mjs'])
+    cpSync(new URL(name,source),join(root,name));
+  const {pathToFileURL} = await import('node:url');
+  const {checkRelease} = await import(pathToFileURL(join(root,'pi/release.mjs')));
+  checkRelease();
+  const file = join(root,'SKILL.md'), original=readFileSync(file,'utf8');
+  writeFileSync(file,original.replace('# Fabric Intent v','# Fabric Intent vold-'));
+  assert.throws(checkRelease,/Restart Pi/);
+  writeFileSync(file,original.replace(/\r?\n/g,'\r\n'));
+  checkRelease();
+  rmSync(file);
+  checkRelease(); // Standalone extension, no installed skill to compare.
+});

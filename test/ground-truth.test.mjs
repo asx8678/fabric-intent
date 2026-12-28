@@ -4,6 +4,14 @@ import { evaluate, guarded, proofSpec, runProofs } from '../pi/decision.mjs';
 import { engineering } from '../skills/fabric-intent/pi/engineering.ts';
 import { freezeBaseline, withBaseline } from '../skills/fabric-intent/pi/baseline.mjs';
 import { all, bool, replayRefutation, rule, yes } from 'gdp-wired';
+import { verifiedExport } from '../examples/verified-export.mjs';
+
+test('verified March export requires matching IDs, current policy and a local proof', { tags: ['ground-truth'] }, async () => {
+  const { telemetry, ...result } = await verifiedExport();
+  assert.deepEqual(result, { correct: 'ACCEPT', wrongIds: 'REVISE', stalePolicy: 'HOLD', missingProof: 'HOLD', dispatches: 1 });
+  assert.equal(telemetry.runs, 1);
+  assert.equal(telemetry.executions[0].outcome, 'proved');
+});
 
 const target = { operation: 'export', contract: 'march-2025', revision: 'exporter-1' };
 const count = { rid: 'orders', id: 'count', source: 'csv', expected: '3' };

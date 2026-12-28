@@ -1,6 +1,6 @@
-# Fabric Intent 6.9.0 release plan
+# Fabric Intent 6.9.1 release plan
 
-This release builds on 6.8.1 (`f22cdd9`). Keep the 518 named tests from 6.7.6 (`4416774`), 44 additional cases from 6.8.0 (`ab63b0a`) and 11 more from 6.8.1.
+This release builds on 6.9.0 (`c80c724`). Preserve all 587 named cases through that release.
 The four stages below record the original 6.7.2 verification checkpoints
 (**not** separate published releases), followed by the current verification
 record. Never update an active installation, publish, start model trials or
@@ -13,13 +13,19 @@ spend review budget implicitly.
 | 6.7.0 — workflow migration | FI-13: ship the digest-pinned [guest](../skills/fabric-intent/programs/reviews.ts); preserve per-seat checks, never double-dispatch. Run `npm run build:guest` after source changes. The native-profile artifact is generated and checked byte-for-byte. Pi Fabric 0.154.3 injects TypeScript into saved calls even in native mode. Use only the separately approved top-level native integration there; see [profile selection](../skills/fabric-intent/references/workflows.md). FI-14: isolate delivery and preparation. FI-15: shorten references and use a recovery table. Check `program`, `workflow-races`, `workflows` and the installed skill. |
 | 6.7.2 — assurance | FI-16: [local proof example](../examples/local-proof.mjs) and checked controls. FI-17: [matched evaluation](verification.md#matched-workflow-benchmark). FI-18: dev/release split, compatibility pins, drift and contract checks. |
 
-## 6.9.0 checks
+## 6.9.1 checks
+
+Require all 603 named cases, including the [16 additions](../scripts/release-cases-6.9.1.txt). Run `node examples/verified-export.mjs` against the project-local GDP dependency. Check changed state domains, unproved facts, built-in division, all 378 small escalation graphs, withdrawn dependants, and interruption between receipt and presentation. Exercise both native and saved guests, the editor, and grading controls.
+
+Restart Pi after in-place upgrades. Promote the new saved program and pin its digest with the matching host. Rebuild proof plans to include implicit state laws. Roll back the guest, skill and extensions together, after settling or reconciling pending work.
+
+## 6.9.0 historical checks
 
 Require all 587 named cases, including the [14 new cases](../scripts/release-cases-6.9.0.txt), and the mode, progress, research, recipient, evaluation and GDP groups in the full SDK run. Verify a real nested source read and refusal with the optional worker modules absent. Use [rewrite review](rewrites.md) separately from the exact-answer benchmark. No quality ranking follows from the synthetic controls. Roll back by loading the previous skill and matching extensions together; no workflow or profile migration.
 
 ## 6.8.1 checks
 
-Run the gates below on the latest supported Pi SDK only. Verify settled page recovery, escalation after presentation, safe rematching, project-bound proof reuse, contract preflight, Unicode evidence and complete trial records. Require the `gdp-remediation` controls and all prior named cases. Check both the skill and any separately installed extensions against the same release. The saved review program has not changed.
+Run the gates below on the latest supported Pi SDK only. Verify settled page recovery, escalation after presentation, safe rematching, project-bound proof reuse, contract preflight, Unicode evidence and complete trial records. Require the `gdp-remediation` controls and all prior named cases. Check both the skill and any separately installed extensions against the same release. The saved review program was unchanged in 6.8.1.
 
 ## 6.8.0 checks
 

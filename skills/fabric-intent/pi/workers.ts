@@ -1,3 +1,4 @@
+import { checkRelease } from './release.mjs';
 import { version } from './version.mjs';
 import { getAgentDir, type ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { unchangedDelivery } from './worker-delivery.mjs';
@@ -7,6 +8,7 @@ import { createWorkerHost, fabricProfile } from './worker-host.mjs';
 // Public pi-fabric/protocol v1 event names. A skill-folder installation does not
 // necessarily have pi-fabric on its own Node module resolution path.
 export default function workers(pi: ExtensionAPI) {
+  checkRelease();
   // Fabric 0.154.3 serializes while comparing replacement content. Neither
   // that preview nor this hook is a delivery acknowledgement. Retain only a
   // predicate on the original event; the guest must confirm in the same root.
@@ -57,6 +59,7 @@ export default function workers(pi: ExtensionAPI) {
     if (message.role === 'user' || message.role === 'assistant') awaitingMain = false;
   });
   pi.on('tool_call', (event, ctx) => host.begin(event, ctx, awaitingMain));
+  pi.on('turn_end', host.turnEnd);
   pi.on('session_start', host.start);
   pi.on('model_select', host.revalidate);
   pi.on('session_before_tree', host.revoke);

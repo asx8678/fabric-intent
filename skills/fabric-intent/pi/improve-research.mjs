@@ -20,7 +20,15 @@ function hasSource(result) {
 // One ledger per foreground rewrite. Store IDs and outcomes, not paths, queries
 // or source material. There are at most eight entries, including finished ones.
 export function research(limit, now = () => performance.now()) {
-  const roots = new Map();
+  const roots = new Map(), attempts = [];
+  // Some providers restart call IDs on each turn. Only retire terminal IDs.
+  // An unfinished call stays blocked, including any delayed child events.
+  function nextTurn() {
+    for (const [id, row] of roots) {
+      if (row.outcome === 'active') row.expired = true;
+      else roots.delete(id);
+    }
+  }
   let deadline, limited = false;
   function admit(id, tool, input) {
     const wanted = input.timeout_ms === undefined ? perLookupMs : input.timeout_ms;
@@ -28,18 +36,20 @@ export function research(limit, now = () => performance.now()) {
     if (!id || roots.has(id)) return 'Expected a new lookup ID.';
     const at = now();
     const left = deadline === undefined ? windowMs : Math.floor(deadline - at);
-    if (roots.size >= limit || left < 1) {
+    if (attempts.length >= limit || left < 1) {
       limited = true;
       return 'Research limit reached. Stop lookups and use only the available evidence.';
     }
     // Reserve synchronously, before another tool can race this attempt. No refunds.
     input.timeout_ms = Math.min(perLookupMs, wanted, left);
     deadline ??= at + windowMs;
-    roots.set(id, { tool, expiresAt: at + input.timeout_ms, outcome: 'active' });
+    const row = { tool, expiresAt: at + input.timeout_ms, outcome: 'active' };
+    attempts.push(row);
+    roots.set(id, row);
   }
   function child({ parentToolCallId, toolCallId, toolName }) {
     const root = roots.get(parentToolCallId);
-    if (!root || root.outcome !== 'active' || !toolCallId || root.child || root.tool !== toolName) return false;
+    if (!root || root.expired || root.outcome !== 'active' || !toolCallId || root.child || root.tool !== toolName) return false;
     // A delayed child must not start after its parent's shorter timeout.
     const at = now();
     if (at >= deadline) { limited = true; return false; }
@@ -50,7 +60,7 @@ export function research(limit, now = () => performance.now()) {
   function finish(event) {
     const { parentToolCallId, toolCallId, toolName, isError } = event;
     const row = roots.get(parentToolCallId ?? toolCallId);
-    if (!row || row.outcome !== 'active') return false;
+    if (!row || row.expired || row.outcome !== 'active') return false;
     if (parentToolCallId !== undefined) {
       if (!row.child || row.child !== toolCallId || row.tool !== toolName || row.inner) return false;
       row.inner = isError === true ? 'failed' : isError === false ? 'completed' : 'unknown';
@@ -63,12 +73,12 @@ export function research(limit, now = () => performance.now()) {
     return true;
   }
   function snapshot() {
-    const counts = { limit, used: roots.size, active: 0, completed: 0, failed: 0, unknown: 0, source: false, limited };
-    for (const row of roots.values()) {
+    const counts = { limit, used: attempts.length, active: 0, completed: 0, failed: 0, unknown: 0, source: false, limited };
+    for (const row of attempts) {
       counts[row.outcome]++;
       if (row.outcome === 'completed' && row.source) counts.source = true;
     }
     return counts;
   }
-  return { admit, child, finish, snapshot };
+  return { admit, child, finish, snapshot, nextTurn };
 }

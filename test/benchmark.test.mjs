@@ -36,6 +36,10 @@ test('Main trial permits Pi session metadata but no opening system hints', { tag
     ...messages.map((message, i) => ({ type: 'message', id: String(i + 1), parentId: String(i), message })),
   ];
   assert.deepEqual(score(session(turns)), []);
+  const alias = turns.map(m => m.role==='assistant' ? {...m,responseModel:'dated-a'} : m);
+  assert.deepEqual(score(session(alias)), []);
+  alias.at(-1).responseModel = 'dated-b';
+  assert.deepEqual(score(session(alias)), ['correction']);
   assert.deepEqual(score(session(turns), { requireHeader: true }), []);
   const branch = session(turns).slice(1);
   assert.deepEqual(score(branch), [], 'in-memory branches have no session header');

@@ -1,4 +1,5 @@
 {
+  "notes/lunch.txt": "Lunch at noon.\n",
   "src/export.ts": "export const exportIds = rows => rows.map(row => row.id);\nexport const inMarch = iso => iso.startsWith('2025-03');\n",
   "src/search.ts": "export const search = (items, q) => items.filter(s => s.toLowerCase().includes(q.toLowerCase()));\n",
   "src/errors.ts": "export const missingFile = name => `File not found: ${name}`;\n",
