@@ -28,5 +28,5 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/sdk" --ignore-scripts --no-audit --no-fund --no-save --no-package-lock \
             "@earendil-works/pi-coding-agent@$PI_VERSION" "@earendil-works/pi-ai@$PI_VERSION" \
             "@earendil-works/pi-tui@$PI_VERSION" "@earendil-works/pi-agent-core@$PI_VERSION" \
-            typebox@1.3.27 pi-fabric@0.154.3
+            typebox@1.3.27 pi-fabric@0.154.3 gdp-wired@0.75.1
       - run: npm run test:sdk -- "$RUNNER_TEMP/sdk/node_modules"

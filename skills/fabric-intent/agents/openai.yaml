@@ -1,7 +1,7 @@
 interface:
   display_name: "Fabric Intent"
   short_description: "Check engineering decisions and catch errors that tests miss"
-  default_prompt: "Use $fabric-intent with Pi Fabric to check my result against the request and challenge it with an independent example."
+  default_prompt: "Use $fabric-intent with Pi Fabric to challenge my conclusion with independent evidence and verify material, expressible rules with local GDP-wired."
   icon_small: "./assets/icon.svg"
   icon_large: "./assets/icon.svg"
 policy:
