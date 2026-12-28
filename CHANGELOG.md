@@ -2,6 +2,13 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [7.1.0] - Unreleased
+
+- Ask Main to distinguish competing explanations, seek counterexamples and use Pi Fabric's active kernel. Allow authorized, turn-scoped reasoning increases inside existing bounds.
+- Require local GDP-wired for material rules that can be modeled faithfully. Keep unsupported or unverified required claims on HOLD and report the evidence available.
+- Add an optional deny-only Fabric policy for dedicated Schema sessions. Require the project's trusted `intent-gdp` postcondition on each commit. Leave default installs and Pi Fabric untouched.
+- Exercise both kernels, effort limits, missing checks, rollback and a real checked GDP-wired transition law in an isolated fixture.
+
 ## [7.0.0] - Unreleased
 
 - Focus the explicit `/skill:fabric-intent` command on reasoning, counterexamples and independent checks. Pi Fabric and Main handle execution and delegation.

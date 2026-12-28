@@ -1,11 +1,11 @@
 {
   "name": "fabric-intent",
-  "version": "7.0.0",
+  "version": "7.1.0",
   "private": true,
   "description": "An explicit reasoning and verification skill for Pi Fabric.",
   "license": "MIT",
   "type": "module",
-  "files": ["skills/fabric-intent", "assets/intent-loom.svg", "EVALUATION.md", "CHANGELOG.md"],
+  "files": ["skills/fabric-intent", "assets/intent-loom.svg", "EVALUATION.md", "CHANGELOG.md", "integrations"],
   "pi": {
     "skills": ["./skills/fabric-intent"]
   },

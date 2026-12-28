@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
+import { requireGdp } from '../integrations/require-gdp.mjs'
 
 const read = path => readFileSync(path, 'utf8')
 const pkg = JSON.parse(read('package.json'))
@@ -50,11 +51,28 @@ test('agent metadata, license and documentation links resolve', () => {
     if (!path.startsWith('https://')) assert.ok(existsSync(path), path)
 })
 
-test('the distributable excludes fixtures, CI and all legacy runtime code', () => {
+test('only the skill, metadata, documentation and two opt-in integration files ship', () => {
   const [pack] = JSON.parse(execFileSync('npm', ['pack', '--offline', '--ignore-scripts', '--dry-run', '--json']))
   assert.equal(pack.version, pkg.version)
   assert.deepEqual(pack.files.map(f => f.path).sort(), [
     'CHANGELOG.md', 'EVALUATION.md', 'LICENSE', 'README.md', 'assets/intent-loom.svg', 'package.json',
+    'integrations/README.md', 'integrations/require-gdp.mjs', 'integrations/quota-example.mjs',
     dir + '/LICENSE', dir + '/SKILL.md', dir + '/agents/openai.yaml', dir + '/assets/icon.svg'
   ].sort())
+})
+
+test('the opt-in policy only denies Schema commits that lack the exact trusted check', () => {
+  const check = {kind: 'trusted_command', name: 'intent-gdp'}
+  for (const risk of ['write', 'execute']) {
+    const action = {ref: 'schema.commit', risk}
+    const evaluate = postconditions => requireGdp({action, args: {evidence: [check], postconditions}})
+    for (const missing of [undefined, [], [null], [{kind: 'file_exists', name: 'intent-gdp'}],
+      [{...check, name: 'another-check'}], [JSON.stringify(check)]]) {
+      assert.equal(evaluate(missing).decision, 'deny')
+    }
+    assert.equal(evaluate([{kind:'file_exists', path:'config'}, check]), undefined)
+  }
+  for (const ref of ['schema.verify', 'pi.read', 'thinking.status', 'schema.status']) {
+    assert.equal(requireGdp({action:{ref}, args:{}}), undefined)
+  }
 })
