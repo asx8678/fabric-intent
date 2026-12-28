@@ -7,7 +7,11 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        pi: ['1.11.0', '1.12.0']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -17,14 +21,12 @@ jobs:
           node-version: '26.15.0'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
-      - name: Prepare isolated, version-matched SDK fixture
+      - name: Prepare a separate Pi fixture
+        env:
+          PI_VERSION: ${{ matrix.pi }}
         run: |
-          PI_VERSION="$(node scripts/release-sdk.mjs)"
           npm install --prefix "$RUNNER_TEMP/sdk" --ignore-scripts --no-audit --no-fund --no-save --no-package-lock \
             "@earendil-works/pi-coding-agent@$PI_VERSION" "@earendil-works/pi-ai@$PI_VERSION" \
             "@earendil-works/pi-tui@$PI_VERSION" "@earendil-works/pi-agent-core@$PI_VERSION" \
             typebox@1.3.27 pi-fabric@0.154.3
-      - name: Run offline tests on the latest supported Pi SDK
-        run: |
-          export FABRIC_BOOTSTRAP="$RUNNER_TEMP/sdk/node_modules/pi-fabric/dist/extension-bootstrap.js"
-          npm run test:sdk -- "$RUNNER_TEMP/sdk/node_modules"
+      - run: npm run test:sdk -- "$RUNNER_TEMP/sdk/node_modules"
