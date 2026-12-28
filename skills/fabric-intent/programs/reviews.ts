@@ -145,10 +145,10 @@ function batchSize(left: number, slots: number, busy: number, task: number, mode
 // Only the caller that awaited a confirmation may commit it at the next
 // status check. Keep these one-use IDs out of reports and recovery pages,
 // and delete echoed IDs only after intent.workers succeeds.
-const received = new Set<string>();
+const received = new Map<string, string | undefined>();
 async function getLive(required: { worker: string }[] = [], batch = false, presented?: string[]): Promise<Snapshot> {
   const focus = required.map(s => s.worker);
-  const ids = [...received].slice(0, 15);
+  const ids = [...received.keys()].slice(0, 15);
   const args = { focus, ...(deliveryProtocol && { deliveryProtocol }) };
   const read = async (extra: Record<string, unknown> = {}) => {
     const snapshot = await fabric.tools.call({ ref: 'intent.workers', args: { ...args, ...extra } }) as Snapshot;
@@ -160,7 +160,8 @@ async function getLive(required: { worker: string }[] = [], batch = false, prese
   if (!ids.length) return await read(presented ? { presented } : {});
   const echo: Record<string, unknown> = { received: ids };
   // Keep each batch private until the terminal report is sized and checked.
-  if (batch && deliveryProtocol) echo.presented = [];
+  const pages = ids.flatMap(id => received.get(id) ?? []);
+  if (deliveryProtocol && (batch || pages.length)) echo.presented = batch ? [] : pages;
   const snapshot = await read(echo);
   for (const id of ids) received.delete(id);
   // A result hook can detach the echo snapshot before withdrawing a route.
@@ -286,7 +287,7 @@ async function confirmReceipt(row: Receipt, handoff: unknown): Promise<Receipt> 
     const ack = await fabric.tools.call({ ref: 'intent.confirm', args: { grant: row.grant, run: row.run, handoff } }) as Receipt;
     if (ack.confirmed === null) return withdrawn(row);
     if (ack.confirmed !== row.run || typeof ack.delivery !== 'string' || !ack.delivery) throw Error('Unconfirmed reply');
-    received.add(ack.delivery);
+    received.set(ack.delivery, row.inputId ? String(row.run) : undefined);
   }
   return row;
 }
@@ -383,14 +384,20 @@ async function propose(plan: RequestPlan) {
   if (!result.plan) throw Error('Planner unavailable');
   return result.plan;
 }
+// Compare the complete JSON value. Object key order carries no meaning,
+// while seat order and every value are part of the reviewed proposal.
+function proposalKey(value: Proposal) {
+  return JSON.stringify(value, (_, v) => v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.keys(v).sort().map(k => [k, v[k]])) : v);
+}
 async function reviewWave(request:RequestPlan, approved:Proposal, seats:Seat[]) {
   seats = copySeats(seats);
   const input:RequestPlan = JSON.parse(JSON.stringify(request));
-  const pin = JSON.stringify(approved);
+  const pin = proposalKey(approved);
   const stop = (reason:string) => report({covered:false,reason,rows:[],notStarted:seats.map(s=>s.operation)});
   await requireConfirmation();
   const plan = await propose(input);
-  if (JSON.stringify(plan)!==pin || !seats.length || seats.length!==plan.next.length ||
+  if (proposalKey(plan)!==pin || !seats.length || seats.length!==plan.next.length ||
       !seats.every((s,i)=>s.worker===plan.next[i] && s.operation===s.worker)) return stop('Recheck proposal');
   const {grant,task,revision,boundary,inputId}=plan;
   const before=await getLive(seats);

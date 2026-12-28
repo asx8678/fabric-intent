@@ -16,9 +16,8 @@ async function turn(session, prompt, actions, answer) {
     inputs.push(last);
     if (last.role === 'toolResult') {
       const text = last.content.map(c => c.text).join('\n');
-      const trace = text.match(/TRACE(.*)END/);
-      assert(!last.isError && trace, text.slice(0, 500));
-      results.push(JSON.parse(trace[1]));
+      assert(!last.isError, text.slice(0, 500));
+      results.push(JSON.parse(text));
     }
     const next = actions[inputs.length - 1];
     const part = next ? { type: 'toolCall', id: randomUUID(), name: 'fabric_exec', arguments: next(results) }

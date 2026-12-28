@@ -245,3 +245,68 @@ for (const native of [false, true]) {
     assert.deepEqual(f.sent, ['earlier', 'ask-1']);
   }, { native, width: 1, limit: 3 });
 }
+
+for (const native of [false, true]) {
+  const profile = native ? 'native' : 'saved';
+  workflowCase('presentation-required', `${profile} lost final status cannot release an unseen parent or recovery page`, async f => {
+    const program = await reviewProgram(f);
+    const { base, scope, run, state, status } = program;
+    for (const action of ['collect', 'reviewWave']) {
+      const parent = seat(action.toLowerCase());
+      const request = await command(program, action, [parent]);
+      let lost = false;
+      f.observe(e => {
+        if (e.toolName === 'intent.workers' && e.input.presented?.length) {
+          lost = true;
+          return { isError: true, content: [{ type: 'text', text: 'Final status unavailable' }] };
+        }
+      });
+      const result = await run(request);
+      f.observe(undefined);
+      assert(lost);
+      assert.deepEqual(result.rows, [unverified(parent.worker)]);
+      const { run: id, briefHash } = (await status()).workers.find(w => w.worker === parent.worker);
+      const plan = async () => (await run({ action: 'propose', request: { ...base, inputId: state.inputId,
+        allowance: 1, jobs: [{ id: parent.worker, thinking: 'high', run: id, briefHash },
+          { id: 'child', thinking: 'high', dependsOn: [parent.worker] }] } })).next;
+      assert.deepEqual(await plan(), []);
+
+      const page = () => run({ action: 'recoverPage', scope, required: [parent], start: 0 });
+      const registry = f.runner.createContext().modelRegistry, auth = registry.getProviderAuthStatus;
+      let echo = false;
+      f.observe(e => {
+        if (e.toolName !== 'intent.workers') return;
+        if (e.input.received) echo = true;
+        else if (echo) registry.getProviderAuthStatus = id => id === 'deepseek' ? { configured: false } : auth.call(registry, id);
+      });
+      try {
+        const unseen = await page();
+        assert.deepEqual(unseen.rows, []);
+        assert.deepEqual(unseen.unresolved, [parent.operation]);
+      } finally { f.observe(undefined); registry.getProviderAuthStatus = auth; }
+      assert.deepEqual(await plan(), []);
+      assert.equal((await page()).rows[0].text, 'checked');
+      assert.deepEqual(await plan(), ['child']);
+    }
+    assert.deepEqual(f.sent, ['collect', 'reviewwave']);
+  }, { native, width: 1, twoRoutes: true });
+}
+
+for (const json of [false, true]) {
+  const format = json ? 'logged JSON' : 'default Fabric formatting';
+  workflowCase('presentation-required', `${format} releases a completed multiline review without an extra call`, async f => {
+    const text = await f.execute(`${json ? 'console.log("progress");' : ''}
+      return await collect(scope,[{worker:'first',operation:'first',question:'What?',prompt:'fixture:first'}],1);`,
+      json ? { literal: true, resultFormat: 'json' } : { literal: true });
+    if (json) assert(text.includes('progress'));
+    assert(text.includes(json ? 'One\\nTwo' : 'One\nTwo'));
+    const plan = await f.execute(`const live = await get();
+      const row = live.workers[0];
+      return await propose({ grant: scope.grant, task: scope.task, revision: scope.revision, boundary: scope.boundary,
+        inputId: live.inputId!, allowance: 1, jobs: [
+          { id: 'first', run: row.run, briefHash: row.briefHash, thinking:'high' },
+          { id: 'next', dependsOn:['first'], thinking:'high' }] });`);
+    assert.deepEqual(plan.next, ['next']);
+    assert.deepEqual(f.sent, ['first']);
+  }, { width: 1, answer: () => 'One\nTwo' });
+}

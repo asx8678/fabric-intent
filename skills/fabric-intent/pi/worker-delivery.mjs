@@ -213,11 +213,54 @@ export function settleConfirmations(root, canDeliver, received, presented) {
       (root.pages ??= new Map()).set(reply.run, reply);
     root.confirmations.delete(delivery);
   }
-  // A run ID by itself is not evidence of a handoff in this root.
+  // Candidate runs can still be dropped by the final status hook, guest,
+  // or outer tool. Only Pi's completed turn can establish presentation.
   for (const run of presented ?? []) {
     const last = root.pages?.get(run);
-    if (last && delivered(last)) completions.get(last).pagePending = false;
+    if (last && delivered(last)) (root.report ??= new Map()).set(run, last);
     root.pages?.delete(run);
+  }
+}
+
+// Inspect only a completed root with pending pages. Require the original
+// checkpoint and its entire body in the tool result that reached Main.
+export function presentReport(report, grant, result, parseYaml) {
+  if (!report?.size || result.toolName !== 'fabric_exec' || result.role !== 'toolResult' ||
+      result.isError || result.content?.length !== 1 || result.content[0]?.type !== 'text') return;
+  const text = result.content[0].text;
+  if (typeof text !== 'string') return;
+  const details = result.details;
+  let value;
+  try {
+    // Fabric can place progress logs and repeat notices outside the value.
+    const start = details?.outputFormatStartLine ?? 0;
+    const formatted = ['yaml', 'json'].includes(details?.outputFormat) && Number.isInteger(details.outputFormatLines)
+      ? text.split('\n').slice(start, start + details.outputFormatLines).join('\n') : text;
+    value = details?.outputFormat === 'yaml' ? parseYaml(formatted) : JSON.parse(formatted);
+  } catch { return; } // Missing, clipped or ambiguous report. Recovery remains free.
+  const stack = [value];
+  while (stack.length) {
+    const row = stack.pop();
+    if (!row || typeof row !== 'object') continue;
+    const last = report.get(row.run);
+    if (!last) {
+      for (const child of Object.values(row)) if (child && typeof child === 'object') stack.push(child);
+      continue;
+    }
+    const slot = grant.pool.get(row.worker);
+    if (!delivered(last) || !slot?.answer || slot.last !== last || last.inputId !== grant.inputId ||
+        row.grant !== grant.id || row.stale || row.truncated || row.replyIssue ||
+        !['status','inputId','operation','task','revision','briefHash','role'].every(k => row[k] === last[k]) ||
+        !['model','boundary','thinking'].every(k => row[k] === slot[k])) continue;
+    const body = slot.answer.text;
+    if (row.text !== body) {
+      const section = details?.outputFormat === 'yaml' && typeof row.text === 'string' &&
+        /^<multi-line string, see section: (.+)>$/.exec(row.text);
+      if (!section || !body.includes('\n')) continue;
+      const block = '\n--- ' + section[1] + ' (' + body.length + ' chars) ---\n' + body;
+      if (!text.endsWith(block) && !text.includes(block + '\n\n--- ')) continue;
+    }
+    completions.get(last).pagePending = false;
   }
 }
 
@@ -227,5 +270,6 @@ export function clearDeliveryRoot(root) {
   root.handoffs.clear();
   root.confirmations.clear();
   delete root.pages;
+  delete root.report;
   delete root.diagnostics;
 }

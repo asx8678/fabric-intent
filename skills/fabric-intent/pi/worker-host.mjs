@@ -1,17 +1,21 @@
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { planSchema, planWorkflow } from './workflow-planner.mjs';
 import { explainRoutes } from './route-diagnostics.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { getAgentDir, VERSION } from '@earendil-works/pi-coding-agent';
+import { getAgentDir, getPackageDir, VERSION } from '@earendil-works/pi-coding-agent';
 import { authorized, capture, checkAssignment, checkPiHost, DELIVERY_PROTOCOL, identifier, isCompatibleFabricVersion, liveChoices, Refusal, requestBudget, requireWorker, SUPPORTED_FABRIC_MIN, WORKER_LIMITS } from './worker-policy.mjs';
-import { clearDeliveryRoot, confirmDelivery, delivered, issueHandoff, pagePending, recordResult, settleConfirmations, settleDelivery } from './worker-delivery.mjs';
+import { clearDeliveryRoot, confirmDelivery, delivered, issueHandoff, pagePending, presentReport, recordResult, settleConfirmations, settleDelivery } from './worker-delivery.mjs';
 import { pinBrief, takeBrief } from './worker-preparation.mjs';
 import { accounting, approved, createRecovery, reviewReceipt, statusRows, superseded, withdraw, workerStatus } from './worker-recovery.mjs';
 import { admitWave, checkBatch, checkRequired, currentOpinion, freeAttempts, heldSlots, planCapacity, plannerSeats, recoverAnswer, recoveryChars, reserveBatch } from './worker-batches.mjs';
 import { allowsMain, briefHash, checkEscalation, delegationRoles, grantLine, readProfile, readRoles,
   opinionLimits, reviewBrief, routeInfo, scopedCatalog, verifyRoles, workerRoutes } from './worker-roles.mjs';
+
+// Both supported Pi SDKs ship this parser. Keep it off the JSON path.
+const parseYaml = text => createRequire(realpathSync(join(getPackageDir(), 'package.json')))('yaml').parse(text, { maxAliasCount: 0 });
 
 const token = { type: 'string', pattern: identifier };
 const digest = { type: 'string', pattern: '^[a-f0-9]{64}$' };
@@ -171,6 +175,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
   canDeliver } = {}) {
   let grant, suspended, generation = 0, closing = Promise.resolve(true);
   const calls = new Map(); // Top-level fabric_exec calls. A null root can only discover disabled status.
+  const reports = new Map(); // Completed roots awaiting Pi’s final tool result.
   const recovery = createRecovery();
   const priorReady = new WeakMap();
 
@@ -212,6 +217,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const old = grant;
     grant = undefined;
     calls.clear();
+    reports.clear();
     if (!old) return closing;
     clearInterval(old.watch);
     // A simultaneous disable/refresh cannot skip an older shutdown still in progress.
@@ -542,6 +548,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
 
   function begin(event, ctx, awaitingMain = false) {
     if (event.toolName !== 'fabric_exec' || event.parentToolCallId || !event.toolCallId) return;
+    reports.delete(event.toolCallId);
     if (!grant) calls.set(event.toolCallId, null);
     else if (ctx.sessionManager !== grant.owner || ctx.sessionManager.getSessionId() !== grant.root) void revoke();
     else calls.set(event.toolCallId, { grant, pending: new Map(), delivering: new Set(), handoffs: new Map(), confirmations: new Map(),
@@ -551,6 +558,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
   // A correction can be queued while an approval or credential lookup is pending.
   // Invalidate unsent work, not the human grant or a provider receipt already owed.
   function invalidateBriefs() {
+    reports.clear();
     if (grant) {
       grant.inputId = randomUUID();
       grant.usedSeats.clear();
@@ -741,6 +749,8 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         requests: turn.requests, ...metrics };
       participant.settle({ status: 'completed', summary: stale ? 'BLOCKED: superseded' : status });
       recordResult(expected.pool, slot, receipt, root.delivering);
+      // Keep direct receipts discoverable by name without making them checkpoints.
+      slot.completedInput = expected.inputId;
       // Save diagnostics for paging too, unless the input has changed.
       if (turn.reserved && !stale) slot.answer = { text, prior: turn.prior, briefHash: turn.briefHash, escapedChars: JSON.stringify(text).length - 2 };
       const { inputId } = expected, { last } = slot;
@@ -840,6 +850,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       const root = calls.get(id);
       calls.delete(id);
       if (root) {
+        if (root.report && grant === root.grant) reports.set(id, root.report);
         for (const last of root.delivering) settleDelivery(last, root.delivering);
         clearDeliveryRoot(root);
       }
@@ -848,6 +859,13 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
   };
   return {
     command, provider, begin, invalidateBriefs, revoke: provider.close, enabled: () => Boolean(grant),
+    turnEnd({ outcome, toolResults = [] }) {
+      if (!reports.size) return;
+      try {
+        if (grant && outcome === 'completed')
+          for (const result of toolResults) presentReport(reports.get(result.toolCallId), grant, result, parseYaml);
+      } finally { reports.clear(); }
+    },
     async start(_event, ctx) {
       profile.start?.(ctx);
       automaticContext = ctx;

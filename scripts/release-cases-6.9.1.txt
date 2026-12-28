@@ -1,0 +1,16 @@
+GDP: implicit state domains distinguish cached obligations at unchanged revisions
+GDP: reject unresolved helper facts before proof or acceptance
+GDP: built-in helper facts keep bound keys stable and pin the divisor
+verified March export requires matching IDs, current policy and a local proof
+required escalations preserve a full schedule across all three-job allowlists and Council rounds
+withdrawn children do not promote optional ancestors ahead of live jobs
+a proposed page stays pending until the matching final tool result contains the intact body
+saved lost final status cannot release an unseen parent or recovery page
+native lost final status cannot release an unseen parent or recovery page
+default Fabric formatting releases a completed multiline review without an extra call
+rewrite scores distinguish admissions, rejected attempts, effective modes and blind quality
+new assistant turns can reuse completed lookup IDs without refreshing budgets
+editor and workers use labelled final answers and preserve literal fragments
+an in-place upgrade refuses mixed cached and installed skill versions
+focused status trims settled direct history while retaining collisions and pending replies
+logged JSON releases a completed multiline review without an extra call

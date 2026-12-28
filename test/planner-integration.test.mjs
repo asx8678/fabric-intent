@@ -26,7 +26,12 @@ for(const question of [false,true]) workflowCase('planner-fabric',`mixed-model r
     const rewired=await run(`const jobs=initial.jobs.map(j=>j.id==='gamma'?{...j,dependsOn:['beta']}:j);
       return await reviewWave({...initial,jobs},JSON.parse(π.approved),[brief('alpha'),brief('beta')]);`,{approved:JSON.stringify(approved)});
     assert(!rewired.covered);assert.deepEqual(plans,[]);assert.deepEqual(sent,[]);
-    const wave=await run(`return await reviewWave(initial,JSON.parse(π.approved),[brief('alpha'),brief('beta')]);`,{approved:JSON.stringify(approved)});
+    const waveInput = `return await reviewWave(initial,JSON.parse(π.approved),[brief('alpha'),brief('beta')]);`;
+    const reordered = await run(waveInput,{approved:JSON.stringify({...approved,next:approved.next.toReversed()})});
+    assert(!reordered.covered);assert.deepEqual(plans,[]);assert.deepEqual(sent,[]);
+    const sorted=JSON.stringify(approved,(_,v)=>v && typeof v==='object' && !Array.isArray(v) ?
+      Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])) : v);
+    const wave=await run(waveInput,{approved:sorted});
     assert.equal(wave.covered,!question);
     assert.deepEqual([...sent].sort(),['alpha','beta']);
     const next=await run(`

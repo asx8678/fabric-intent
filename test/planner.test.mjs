@@ -487,3 +487,66 @@ test('preferences only rank legal candidates; model caps and exact escalation su
   assert.deepEqual(plan([esc],{}, {routes:[high]},j=>j.escalateFrom==='wrong').next,[]);
   assert.deepEqual(plan([esc],{}, {routes:[high]},(j,r)=>j.escalateFrom==='original'&&r.model===b.model).next,['escalated']);
 });
+
+test('required escalations preserve a full schedule across all three-job allowlists and Council rounds',
+  {tags:['planner-safe-wave']}, () => {
+  const workers = ['a','b','c'].map(id => ({model:'demo/'+id,run:'from-'+id}));
+  const escalate = routes.slice(1).map(r => ({...r, activation:'escalation', roles:['secondOpinion','council']}));
+  // Independent exhaustive oracle. Only d is initially usable. Every distinct
+  // delivery releases at most one new model, so even Council is serial here.
+  function feasible(jobs, used, rounds, open) {
+    if (!jobs.length) return true;
+    for (const j of jobs) for (const model of j.models) {
+      if (used.includes(model) || jobs.some(k => 'demo/'+k.id === model)) continue;
+      const left = rounds - Number(j.role === 'council' && !open);
+      if (left >= 0 && feasible(jobs.filter(k => k !== j), [...used, model], left, false)) return true;
+    }
+    return false;
+  }
+  let checked = 0, completed = 0;
+  for (const a of ['b','c','d','bc','bd','cd','bcd'])
+    for (const b of ['c','d','cd']) for (const c of ['b','d','bd'])
+      for (const order of permutations(['a','b','c'])) for (const mask of [0,1,3,7]) {
+        const group = order.map((id,i) => make(id, {escalateFrom:'from-'+id,
+          models:[...({a,b,c})[id]].map(m => 'demo/'+m), role:mask & (1<<i) ? 'council' : 'secondOpinion'}));
+        for (let open of mask ? [false,true] : [false]) {
+          let rounds = open ? 1 : 2, remaining = group;
+          const possible = feasible(group, [], rounds, open);
+          const used = [];
+          if (!mask) checked++;
+          while (remaining.length) {
+            const p = plan(remaining,{distinctModels:true, maxParallel:mask ? 2 : 1}, {
+              workers, routes:escalate.filter(r=>!used.includes(r.model)),
+              capacity:{...live.capacity, chargedCouncilRoundOpen:open, freeSlots:open?1:2},
+              reviewAuthorization:{...live.reviewAuthorization, councilRoundsUsed:2-rounds},
+            }, () => true);
+            if (!possible) { assert.deepEqual(p.next,[]); break; }
+            assert.equal(p.next.length,1);
+            const result = p.assignments.find(row => row.id === p.next[0]);
+            assert(!used.includes(result.model) && !remaining.some(k=>'demo/'+k.id === result.model));
+            assert(remaining.find(j=>j.id===result.id).models.includes(result.model));
+            used.push(result.model);
+            if (result.role === 'council' && !open) assert(--rounds >= 0);
+            remaining = remaining.filter(j=>j.id!==result.id);
+            open = false;
+          }
+          if (!mask && !remaining.length) completed++;
+        }
+      }
+  assert.deepEqual([checked,completed],[378,180]);
+});
+
+test('withdrawn children do not promote optional ancestors ahead of live jobs', {tags:['planner-graph']}, () => {
+  const prep = make('prep',{required:false}), child = make('child',{dependsOn:['prep'],cancelled:true});
+  const jobs = [prep, child, make('solo')];
+  for (const allowance of [1,2]) {
+    const p = plan(jobs,{allowance,maxParallel:1});
+    assert.equal(p.status,'HOLD');
+    assert.equal(p.assignments[0].required,false);
+    assert.deepEqual(p.next,['solo']);
+  }
+  const shared = plan([...jobs,make('live',{dependsOn:['prep']})],{allowance:3,maxParallel:1});
+  assert.equal(shared.assignments[0].required,true);
+  assert.deepEqual(shared.next,['prep']);
+  assert.deepEqual(plan([...jobs,make('live',{dependsOn:['prep']})],{allowance:2}).next,[]);
+});

@@ -29,7 +29,7 @@ export function workflowGraph(jobs) {
   const order = topological(jobsInOrder);
   for (const job of order.toReversed()) {
     job.dependsOn = jobsInOrder.filter(j => job.dependsOn.includes(j.id)).map(j => j.id);
-    if (job.required) for (const parent of job.dependsOn) byId.get(parent).required = true;
+    if (job.required && !job.cancelled) for (const parent of job.dependsOn) byId.get(parent).required = true;
   }
   // Once checkpoints are bound, an earlier child can already be ready.
   // Keep the original order for validation and the returned assignments.

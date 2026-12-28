@@ -1,3 +1,4 @@
+import { checkRelease } from './release.mjs';
 import { isDeepStrictEqual } from 'node:util';
 import type { ExtensionContext, ExtensionFactory, ToolCallEvent } from '@earendil-works/pi-coding-agent';
 import { discardAsyncObservation } from './dispatch.mjs';
@@ -31,6 +32,7 @@ export function engineering(
   { requireGroundTruth = false }: { requireGroundTruth?: boolean } = {},
 ): ExtensionFactory {
   return pi => {
+    checkRelease();
     const hold = (reason: string) => ({ verdict: 'HOLD', reason });
     const stale = hold('The project, request or target is no longer current.');
     async function verify(ctx: ExtensionContext, tool?: ToolCallEvent) {

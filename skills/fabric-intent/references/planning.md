@@ -23,8 +23,10 @@ in the [packaged program](workflows.md). A schema rejection or missing plan mean
   restricts choices; a singleton pins one. `role` defaults to `secondOpinion`.
   `escalateFrom` targets an escalation route and cannot combine with
   `dependsOn` or be depended upon by children. `minTokens` (effective generation
-  ceiling), `minContext` and `capability` are hard constraints. A required job
-  makes its ancestors required too. Set `required:false` only for optional work.
+  ceiling), `minContext` and `capability` are hard constraints. A live required
+  job makes its ancestors required too. Cancelling a job removes its inherited
+  priority from optional parents unless another live required job needs them.
+  Set `required:false` only for optional work.
   Ties among ready jobs follow original job order, not dependency-list order.
 - `distinctModels` requires different IDs across the graph; `diversify` only
   prefers this. `prefer` favors a verified strength. Optional `preferences`
@@ -41,8 +43,11 @@ in the [packaged program](workflows.md). A schema rejection or missing plan mean
   can still take free seats until the first finish. Council goes first if
   required seats would otherwise be lost. When that round is essential, the
   planner chooses seats that preserve required escalation sources or holds
-  the group. If protected routes stall the cheapest assignment, the planner
-  rematches the full group for safe progress. A short required budget starts nothing.
+  the group. The planner checks that all required escalations can finish
+  in a safe order, including across Council rounds. If it cannot confirm
+  an order within 256 rematches, `escalation_order_unconfirmed` stops the
+  group. Recheck the required sources, routes and round limits before trying
+  again. A short required budget starts nothing.
   Only start `next`. `waiting` needs parents; `BUSY` may protect a Council
   round. `HOLD` can retain independent work. `COMPLETE` is not acceptance.
   Recheck a withdrawn `plan_changed` or `input_changed` proposal from scratch.
@@ -60,8 +65,7 @@ or one reusable worker with its entire possible spend covered. Never mix these
 into a reserved wave. Only verified, delivered reserved opinions can be parents.
 Read pages and reconcile interruptions. Replan with the original graph and
 remaining allowance; bind each verified opinion by its `run` and original `briefHash`.
-Keep failed and
-retired jobs visible; mark withdrawn jobs `cancelled:true`, without a run.
+Keep failed and retired jobs visible; mark withdrawn jobs `cancelled:true`, without a run.
 For the same grant and input, a reserved or pending seat holds its model
 until released or sent. A sent seat keeps its model even after retirement.
 Neither a hold nor a spend counts as evidence.

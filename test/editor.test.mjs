@@ -95,3 +95,24 @@ test('GDP: only a fresh completed reply can enter an idle editor; stale fallback
     } else assert(!verdict.proven && refuted, defect);
   }
 });
+
+test('editor and workers use labelled final answers and preserve literal fragments', {tags:['editor']},async()=>{
+  const { finalText }=await import('../skills/fabric-intent/pi/text.mjs');
+  const { outcome }=await import('../skills/fabric-intent/pi/worker-policy.mjs');
+  const part=(phase,value)=>({...text(value),textSignature:JSON.stringify({v:1,id:'msg_'+phase,phase})});
+  const note=part('commentary','READY_FOR_REVIEW: Looking.');
+  const final=value=>part('final_answer',value);
+  assert.equal(outcome(finalText([note,final('BLOCKED: Missing file.')])).status,'BLOCKED');
+  assert.equal(outcome(finalText([part('commentary','Checking.'),final('READY_FOR_REVIEW: OK')])).status,'READY_FOR_REVIEW');
+  for(const [content,want] of [
+    [[note,final('Review.')],['Review.']],
+    [[note,final('No current request to improve.')],[]],
+    [[note],[]], [[note,final('/command')],[]],
+    [[text('Review run-'),text('2026.md')],['Review run-2026.md']],
+    [[{...text('Draft.'),textSignature:'{opaque'}],['Draft.']],
+  ]){
+    const f=fixture();f.state.messages=[{role:'user',content:'Hello'}];
+    const work=f.start('');f.answer('');f.state.leaf.message.content=content;
+    f.settle();await work;assert.deepEqual(f.editor,want);
+  }
+});

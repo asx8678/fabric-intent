@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { checkBatch, recoverAnswer } from '../skills/fabric-intent/pi/worker-batches.mjs';
-import { confirmDelivery, delivered, issueHandoff, pagePending, recordResult, settleConfirmations,
+import { confirmDelivery, delivered, issueHandoff, pagePending, presentReport, recordResult, settleConfirmations,
   settleDelivery, unchangedDelivery } from '../skills/fabric-intent/pi/worker-delivery.mjs';
 import { briefHash, checkEscalation, workerRoutes } from '../skills/fabric-intent/pi/worker-roles.mjs';
 
@@ -36,7 +36,11 @@ function fixture() {
   const escalate = () => checkEscalation(choices[1], { ...scope, model: choices[1].key, escalateFrom: 'run1' }, root(), choices);
   const blocked = () => workerRoutes(choices, root(), 0)[1].blocked?.secondOpinion;
   const end = () => settleDelivery(slot.last, original.delivering);
-  return { root, original, echo, end, reserve, escalate, blocked, last: slot.last };
+  const row = { ...scope, ...slot.last, worker: 'first', text: slot.answer.text };
+  const show = (r, shown = row, changes = {}) => presentReport(r.report, grant, {
+    role: 'toolResult', toolName: 'fabric_exec', content: [{ type: 'text', text: JSON.stringify({ rows: [shown] }) }], ...changes,
+  });
+  return { root, original, echo, end, reserve, escalate, blocked, last: slot.last, row, show };
 }
 
 test('compact reviews do not qualify for route discovery or escalation until presented', { tags: ['presentation-required'] }, () => {
@@ -45,6 +49,8 @@ test('compact reviews do not qualify for route discovery or escalation until pre
   assert.throws(f.escalate, /Escalation needs/);
   assert.equal(f.blocked(), 'prior_required');
   settleConfirmations(f.original, undefined, [], ['run1']);
+  assert.equal(f.blocked(), 'prior_required');
+  f.show(f.original);
   assert.equal(f.blocked(), undefined);
   f.reserve(); f.escalate();
   f.last.supersededForEscalation = true;
@@ -65,9 +71,30 @@ test('a fresh root can present a settled page only after its own acknowledgement
       assert.throws(f.reserve, /page first/);
       settleConfirmations(page, undefined, [], ['run1']);
     } else f.echo(page, mode === 'explicit' ? ['run1'] : undefined);
+    if (mode !== 'full') {
+      assert.throws(f.reserve, /page first/);
+      f.show(page);
+    }
     assert.equal(page.delivering.size, 0, 'do not reopen settlement');
     f.echo(f.root(), []);
     assert.equal(pagePending(f.last), false, mode);
     f.reserve(); f.escalate();
   }
+});
+
+test('a proposed page stays pending until the matching final tool result contains the intact body', { tags: ['presentation-required'] }, () => {
+  const f = fixture();
+  settleConfirmations(f.original, undefined, [], ['run1']);
+  f.show(f.root());
+  f.show(f.original, f.row, { isError: true });
+  for (const text of ['{"rows":[', JSON.stringify(f.row) + ' [OUTPUT TRUNCATED]', JSON.stringify({ rows: [{...f.row, text: 'cut'}] })])
+    f.show(f.original, f.row, { content: [{ type: 'text', text }] });
+  for (const change of [{ status: 'UNVERIFIED' }, { text: undefined }, { text: 'changed' }, { run: 'other' },
+    { worker: 'other' }, { inputId: 'other' }, { grant: 'other' }, { stale: true }, { briefHash: 'other' }]) {
+    f.show(f.original, { ...f.row, ...change });
+    assert.throws(f.reserve, /page first/);
+    assert.throws(f.escalate, /Escalation needs/);
+  }
+  f.show(f.original);
+  f.reserve(); f.escalate();
 });

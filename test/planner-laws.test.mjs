@@ -750,22 +750,25 @@ test('GDP: settled pages, escalation evidence, safe rematching and complete inpu
   const check = checker(t, 'review-repairs', 'Preserve current evidence and make safe progress under the original constraints');
   // Start with an already confirmed, settled compact receipt. Each input is
   // relative to this one run, after the host validates the current handoff.
-  for (const fault of ['settled', 'foreign', null]) {
-    const r = rule('settled-page-' + fault).inputs({ event: oneOf('compact','inline','full','show','end') })
-      .state({ pending: bool.from(true), local: bool.from(false) }).step(x => {
+  for (const fault of ['settled', 'foreign', 'early', null]) {
+    const r = rule('settled-page-' + fault).inputs({ event: oneOf('compact','inline','full','show','end','visible') })
+      .state({ pending: bool.from(true), local: bool.from(false), offered: bool.from(false) }).step(x => {
         const owned = any(x.local, x.event.is('compact'), x.event.is('inline'), x.event.is('full'));
-        const explicit = all(fault === 'settled' ? no : yes, fault === 'foreign' ? yes : owned,
-          any(x.event.is('inline'), x.event.is('show')));
-        return { local: all(owned, x.event.is('end').not()), pending: all(x.pending, x.event.is('full').not(), explicit.not()) };
+        const offer = all(fault === 'foreign' ? yes : owned, any(x.event.is('inline'), x.event.is('show')));
+        const release = all(fault === 'settled' ? no : yes, fault === 'early' ? offer : all(x.offered, x.event.is('visible')));
+        return { local: all(owned, x.event.is('end').not()), offered: all(any(x.offered, offer), x.event.is('end').not()),
+          pending: all(x.pending, x.event.is('full').not(), release.not()) };
       });
     await check(r, [
-      r.stepLaw('root teardown discards presentation rights', (_, y) => y.local.not(), x => x.event.is('end')),
+      r.stepLaw('root teardown discards presentation rights', (_, y) => all(y.local.not(), y.offered.not()), x => x.event.is('end')),
+      r.stepLaw('unrelated roots cannot offer a page', (_, y) => y.offered.not(), x =>
+        all(x.event.is('show'), x.local.not(), x.offered.not())),
       r.stepLaw('a confirmed current page releases the run', (_, y) => y.pending.not(), x =>
-        any(x.event.is('inline'), x.event.is('full'), all(x.event.is('show'), x.local))),
-      r.stepLaw('no release on compact or unrelated echoes', (x, y) => x.pending.iff(y.pending), x =>
-        any(x.event.is('compact'), x.event.is('end'), all(x.event.is('show'), x.local.not()))),
+        any(x.event.is('full'), all(x.event.is('visible'), x.offered))),
+      r.stepLaw('an offer alone or a lost report releases nothing', (x, y) => x.pending.iff(y.pending), x =>
+        all(x.event.is('full').not(), all(x.event.is('visible'), x.offered).not())),
       r.stepLaw('later echoes cannot reopen a presented run', (_, y) => y.pending.not(), x => x.pending.not()),
-    ], ['compact','end','show','compact','show','end','inline','full','compact'].map(event => ({ event })), !!fault);
+    ], ['compact','end','show','compact','show','end','inline','visible','full','compact'].map(event => ({ event })), !!fault);
   }
   for (const broken of [false, true]) {
     // Two required cross-eligible jobs cite B and C. Both cheaper routes are
@@ -784,6 +787,23 @@ test('GDP: settled pages, escalation evidence, safe rematching and complete inpu
         all(y.startB, y.startC).not())),
     ], [[2,2,true,true,true],[2,1,false,true,true],[1,2,true,true,false],[2,0,true,true,false],[2,1,false,false,true]]
       .map(([allowance,free,forB,forC,cheaperCross]) => ({ allowance,free,forB,forC,cheaperCross })), broken);
+  }
+  // Three distinct destinations B, C, D. A, B, C are still cited, so only
+  // D can start. Spending D on A strands the B↔C cycle. The two legal chains
+  // are B→D, C→B, A→C and C→D, B→C, A→B. The planner test checks all orders.
+  for (const broken of [false,true]) {
+    const r = rule('safe-suffix-' + broken).inputs({ab:bool, ac:bool, ad:bool, bc:bool, bd:bool, cb:bool, cd:bool})
+      .state({a:bool.from(false), b:bool.from(false), c:bool.from(false)}).step(x => {
+        const a = broken ? all(x.ad,x.bc,x.cb) : no;
+        const b = all(a.not(),x.bd,x.cb,x.ac);
+        return {a,b,c:all(a.not(),b.not(),x.cd,x.bc,x.ab)};
+      });
+    await check(r, [
+      r.stepLaw('leave a complete suffix', (x,y) => all(y.a.not(),y.b.implies(all(x.bd,x.cb,x.ac)),
+        y.c.implies(all(x.cd,x.bc,x.ab)),all(y.b,y.c).not())),
+      r.stepLaw('start a feasible chain', (_,y) => any(y.b,y.c), x => any(all(x.bd,x.cb,x.ac),all(x.cd,x.bc,x.ab))),
+    ], [[false,true,true,true,true,true,false],[true,false,false,true,false,false,true],[false,false,true,true,false,true,false]]
+      .map(([ab,ac,ad,bc,bd,cb,cd]) => ({ab,ac,ad,bc,bd,cb,cd})), broken);
   }
   // Independent witness for each missing condition, plus the positive path.
   for (const [decision, keys] of Object.entries({

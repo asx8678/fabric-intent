@@ -80,6 +80,8 @@ function mapUpdate(write) {
 function validMachine(machine, subject) {
   return machine?.name === subject && record(machine.step) && record(machine.state) &&
     [machine.params, machine.inputs].every(xs => Array.isArray(xs) && xs.every(hasText)) &&
+    [machine.kindLaws, machine.facts].every(xs => xs === undefined || (Array.isArray(xs) &&
+      xs.every(law => hasText(law?.name) && condition(law.holds)))) &&
     Object.values(machine.state).every(term) && optionalRecord(machine.step.state, term) &&
     optionalRecord(machine.maps, Number.isSafeInteger) && optionalRecord(machine.step.maps, mapUpdate) &&
     optionalRecord(machine.step.flags, condition) &&
@@ -148,7 +150,7 @@ export function validProofs(proofs) {
   } catch { return false; }
 }
 
-// Reading Rule.machine may allocate fresh everyKey and map.each names on every access.
+// Recompiling a rule may allocate fresh everyKey, map.each and forall names.
 // Alpha-normalize only bound keys and their references in the serialized
 // declaration. Never rewrite free variables, rule names or solver options.
 function pinStatement(parts, method) {
@@ -157,7 +159,7 @@ function pinStatement(parts, method) {
   const raw = JSON.stringify(parts, (_, v) => {
     if (typeof v === 'function' || typeof v === 'bigint' || typeof v === 'number' && !Number.isFinite(v))
       throw Error('GDP obligations must be serializable');
-    if (v?.op === 'all' || typeof v?.each === 'string') quantified = true;
+    if (v?.op === 'all' || typeof v?.each === 'string' || typeof v?.forall === 'string') quantified = true;
     if (v?.op === 'var' && typeof v.name === 'string') names.add(v.name);
     return v;
   });
@@ -170,7 +172,8 @@ function pinStatement(parts, method) {
   function visit(node, env) {
     if (!node || typeof node !== 'object') return;
     if (node.op === 'var' && env.has(node.name)) node.name = env.get(node.name);
-    if (node.op === 'all' || eachWrites.has(node)) {
+    const law = typeof node.forall === 'string' && (node.holds || node.then);
+    if (node.op === 'all' || eachWrites.has(node) || law) {
       const local = new Map(env);
       const bind = name => {
         if (!hasText(name) || local.has(name)) throw Error('Invalid quantified key');
@@ -178,7 +181,11 @@ function pinStatement(parts, method) {
         local.set(name, label);
         return label;
       };
-      if (eachWrites.has(node)) {
+      if (law) {
+        node.forall = bind(node.forall);
+        if (node.keys !== undefined) node.keys = node.keys.map(bind);
+        for (const value of Object.values(node)) visit(value, local);
+      } else if (eachWrites.has(node)) {
         node.each = bind(node.each);
         visit(node.value, local);
       } else {
@@ -195,15 +202,31 @@ function pinStatement(parts, method) {
   return JSON.stringify(data);
 }
 
-function describe({ id, method, args, witness }) {
+// GDP's verdict.assumes and the helper fact ledger cover separate premises.
+// The ledger groups facts by helper. A rule can add an unproved fact even
+// about a discharged built-in. Only the helper's own facts qualify.
+const unresolved = Symbol('unproved helper facts');
+function declaration(rule, sdk) {
+  const machine = rule.machine;
+  if (sdk && machine.facts?.length) {
+    const ledger = sdk.machineAssumptions(machine);
+    if (ledger.noHiddenHypotheses !== true || ledger.unprovedFnFacts?.length !== 0) throw unresolved;
+    const helpers = sdk.rule('helpers').fns(Object.fromEntries(rule.parts.fns));
+    if (machine.facts.length !== helpers.machine.facts?.length) throw unresolved;
+  }
+  // GDP adds these invariants to the explicit obligations at proof time.
+  return { ...machine, kindLaws: rule.kindLaws() };
+}
+
+function describe({ id, method, args, witness }, sdk) {
   if (!Array.isArray(args)) throw Error('Expected GDP arguments');
   const [rule] = args;
   const decision = method === 'proveDecision';
   const subject = decision ? rule.rule.name : rule.name;
   // Include compiled predicates and premises, not merely a user-selected law name.
-  const statement = pinStatement(decision ? [rule.rule.machine, rule.goal, rule.given, rule.then,
-    rule.steps && [rule.steps.rule.machine, rule.steps.law], ...args.slice(1)]
-    : [rule.machine, ...args.slice(1)], method);
+  const statement = pinStatement(decision ? [declaration(rule.rule, sdk), rule.goal, rule.given, rule.then,
+    rule.steps && [declaration(rule.steps.rule, sdk), rule.steps.law], ...args.slice(1)]
+    : [declaration(rule, sdk), ...args.slice(1)], method);
   const spec = { id, method, subject, statement };
   if (witness !== undefined) {
     if (!validWitness(method, witness)) throw Error('Invalid GDP witness: expected lossless JSON data');
@@ -288,6 +311,7 @@ const reasons = {
   unsupported: 'Required GDP-wired capability or translation unavailable.',
   stale: 'GDP declarations changed. Rebuild the plan.',
   premise_unconfirmed: 'GDP premises may be unsatisfiable.',
+  unproved_facts: 'GDP helper facts need independent proof. Remove assumed facts or use a verified helper.',
   trigger_unconfirmed: 'GDP applicability unconfirmed. Supply a legal trace covering the full window.',
   invalid_witness: 'Cannot replay GDP witness. Check inputs, helpers and SDK capabilities.',
   refuted: 'GDP found a counterexample. Inspect the failing case.',
@@ -338,11 +362,11 @@ export async function runProofs(pin, jobs, prior) {
     const cwd = process.cwd();
     failure = 'dependency_unavailable';
     const { pkg, load, sdk } = await localGDP(cwd);
-    if (typeof sdk.auditRule !== 'function') return hold('unsupported');
+    if (typeof sdk.auditRule !== 'function' || typeof sdk.machineAssumptions !== 'function') return hold('unsupported');
     failure = 'execution_failed';
     // Pin each declaration once. Compare freshly compiled jobs before and after execution.
     const expected = plan.proofs.map(spec => JSON.stringify(spec));
-    const matches = (job, i) => JSON.stringify(describe(job)) === expected[i];
+    const matches = (job, i) => JSON.stringify(describe(job, sdk)) === expected[i];
     const last = verified.get(prior);
     if (last?.pin === pin && last.cwd === cwd && last.sdk === sdk && last.version === pkg.version &&
         jobs.every(plainJob) && jobs.every(matches)) return last.receipt;
@@ -382,7 +406,7 @@ export async function runProofs(pin, jobs, prior) {
     }) });
     verified.set(receipt, { pin, receipt, cwd, sdk: jobs.every(plainJob) ? sdk : undefined, version: pkg.version });
     return receipt;
-  } catch {
-    return hold(failure);
+  } catch (error) {
+    return hold(error === unresolved ? 'unproved_facts' : failure);
   }
 }

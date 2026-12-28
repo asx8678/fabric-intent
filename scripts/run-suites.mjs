@@ -3,6 +3,9 @@ import { mkdirSync, realpathSync, symlinkSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
+// Allow the complete serial SDK suite to run on slower hosts. Per-case
+// deadlines and the release reporter's coverage requirements still apply.
+export const releaseTimeout = 16 * 60_000;
 
 export function prepareLinks(home) {
   // The sandbox may move these fixture links within its temp tree but cannot
@@ -32,7 +35,7 @@ export function runTests(home, suite, files, bindings = {}) {
     '--test-reporter=spec', '--test-reporter-destination=stderr',
     '--test-reporter=./scripts/release-reporter.mjs', '--test-reporter-destination=stdout', ...files,
   ], {
-    cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: suite === 'release' ? 420_000 : 120_000,
+    cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: suite === 'release' ? releaseTimeout : 120_000,
     env: { PATH: process.env.PATH, HOME: home, TMPDIR: home, TEMP: home, TMP: home,
       ...(process.env.USERPROFILE && { USERPROFILE: home }),
       ...(process.env.SystemRoot && { SystemRoot: process.env.SystemRoot }),

@@ -1,6 +1,7 @@
 // Test against an explicitly supplied, already provisioned SDK, without changing
 // which dependencies the user's project or active Pi process resolves.
 import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { releaseTimeout } from './run-suites.mjs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join, resolve } from 'node:path';
@@ -21,7 +22,7 @@ try {
   symlinkSync(gdp, join(copy, 'node_modules/gdp-wired'), 'dir');
   const child = spawnSync(process.execPath, ['scripts/release.mjs', ...(flag ? [flag] : [])], {
     // Keep the 15-second cleanup allowance outside the release runner.
-    cwd: copy, stdio: 'inherit', timeout: flag ? 135_000 : 435_000,
+    cwd: copy, stdio: 'inherit', timeout: flag ? 135_000 : releaseTimeout + 15_000,
   });
   if (child.error) throw child.error;
   process.exitCode = child.status ?? 1;

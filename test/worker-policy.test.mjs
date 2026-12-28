@@ -678,3 +678,28 @@ test('GDP: a summary spends the same grant as a primary and refresh never replen
     assert.equal(grant.snapshot().remaining, 0);
   }
 });
+
+test('focused status trims settled direct history while retaining collisions and pending replies', {tags:['workflow-focus']}, async()=>{
+  const {statusRows}=await import('../skills/fabric-intent/pi/worker-recovery.mjs');
+  const grant={inputId:'first',pool:new Map()};
+  function add(worker,ready=true) {
+    const slot={model:'demo/model',boundary:'test',role:'council',thinking:'high',completedInput:grant.inputId};
+    grant.pool.set(worker,slot);
+    recordResult(grant.pool,slot,{run:worker,operation:worker,task:worker,revision:'r1',status:'READY_FOR_REVIEW',requests:[]});
+    if(ready) {
+      const view=reviewReceipt(slot,worker,'grant',()=> 'ok',()=>({current:true,selected:true}));
+      assert.equal(view.text,'ok');assert(delivered(slot.last));
+    }
+    return slot;
+  }
+  for(let i=0;i<300;i++) add('old-'+i);
+  add('uncertain').uncertain=true;
+  add('pending',false);
+  assert.equal(statusRows(grant,[]).length,302);
+  grant.inputId='next';
+  add('new');
+  assert.deepEqual(statusRows(grant,[]).map(r=>r.worker),['uncertain','pending','new']);
+  assert.equal(statusRows(grant,['old-2'])[0].worker,'old-2');
+  assert.equal(statusRows(grant).length,303);
+  assert.equal(grant.pool.get('old-2').last.inputId,undefined);
+});

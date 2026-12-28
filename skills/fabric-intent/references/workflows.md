@@ -74,6 +74,11 @@ turn may add two summaries to the primary. Keep original inputs.
   fails, stop and reload the matching extension. A changed saved program needs
   a new digest and user promotion. Pending `delivery` IDs are cleared only after
   `intent.workers` succeeds.
+- **Report delivery:** use matching program and host versions. Return the whole
+  report, preferably with `resultFormat:"json"`. Pi must finish the turn with
+  each matching run and full body before that result can support new work.
+  Start dependent work in the next turn. If a report is lost, clipped or
+  altered, use `recoverPage` in a fresh root without another provider request.
 - **Canonical brief binding:** the host records a SHA-256 `briefHash` for every
   completed review. `collect`, `reviewWave`, and `recoverPage` verify each
   receipt's `briefHash` against the approved seat's `(question, prompt)` and
