@@ -1,6 +1,6 @@
-# Fabric Intent 6.7.7 release plan
+# Fabric Intent 6.7.8 release plan
 
-The 6.7.7 candidate builds on `9f6402d` and retains the 6.7.6 release baseline at `4416774`.
+This version-only update builds on 6.7.7 (`dea0fcc`) and retains the 6.7.6 release baseline at `4416774`.
 The four stages below record the original 6.7.2 verification checkpoints
 (**not** separate published releases), followed by the current verification
 record. Never update an active installation, publish, start model trials or
@@ -13,7 +13,7 @@ spend review budget implicitly.
 | 6.7.0 — workflow migration | FI-13: ship the digest-pinned [guest](../skills/fabric-intent/programs/reviews.ts); preserve per-seat checks, never double-dispatch. Run `npm run build:guest` after source changes. The native-profile artifact is generated and checked byte-for-byte. Pi Fabric 0.154.3 injects TypeScript into saved calls even in native mode. Use only the separately approved top-level native integration there; see [profile selection](../skills/fabric-intent/references/workflows.md). FI-14: isolate delivery and preparation. FI-15: shorten references and use a recovery table. Check `program`, `workflow-races`, `workflows` and the installed skill. |
 | 6.7.2 — assurance | FI-16: [local proof example](../examples/local-proof.mjs) and checked controls. FI-17: [matched evaluation](verification.md#matched-workflow-benchmark). FI-18: dev/release split, compatibility pins, drift and contract checks. |
 
-## 6.7.7 checks
+## 6.7.7 and 6.7.8 checks
 
 Run the [full suite](workers.md#offline-checks-maintainers) on both supported Pi versions.
 Keep all 518 named cases from `4416774` and check saved and native profiles separately.

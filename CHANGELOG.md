@@ -2,6 +2,10 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.7.8] - 2026-12-28
+
+- Bump the package, skill and extension versions. Runtime behavior, dependencies and the saved review program are unchanged from 6.7.7.
+
 ## [6.7.7] - 2026-12-27
 
 Update the skill and worker extension together. Review and promote the changed saved reviews program before use.
