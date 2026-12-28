@@ -1,21 +1,27 @@
 import { readFileSync } from 'node:fs';
 
-// Both 6.7.6 SDK runs had the same 470 earlier cases and 48 additions.
-// Exclude the three empty fixture modules and allow additional passing cases.
-export const requiredCases = Object.freeze(readFileSync(new URL('./release-cases.txt', import.meta.url), 'utf8')
-  .trim().split(/\r?\n/));
-if (requiredCases.length !== 518 || requiredCases.some(name => !name.trim()) || new Set(requiredCases).size !== requiredCases.length)
-  throw Error('Expected 518 distinct release case names from 6.7.6.');
+// Independent of the candidate run: retain the 6.7.6 baseline and the 44
+// additional real tests from 6.8.0 (ab63b0a), excluding empty fixture modules.
+function manifest(file, count) {
+  const names = readFileSync(new URL(file, import.meta.url), 'utf8').trim().split(/\r?\n/);
+  if (names.length !== count || names.some(name => !name.trim())) throw Error(`Invalid release manifest: ${file}`);
+  return Object.freeze(names);
+}
+export const baselineCases = manifest('./release-cases.txt', 518);
+export const requiredCases = Object.freeze([...baselineCases, ...manifest('./release-cases-6.8.0.txt', 44)]);
+if (new Set(requiredCases).size !== requiredCases.length) throw Error('Duplicate release case.');
 
 // Only actual passes in every group qualify. Node emits test:pass even on a skip.
 export const behaviorGroups = Object.freeze([
   'behavior-plain', 'behavior-quoted', 'behavior-transcript', 'behavior-join', 'behavior-partial',
   'behavior-width-1', 'behavior-width-2', 'behavior-width-3', 'behavior-width-4',
   'behavior-ancestor', 'behavior-control', 'gdp-behavior', 'benchmark', 'benchmark-activation', 'benchmark-effects', 'benchmark-order', 'benchmark-grounding', 'trial-lineage', 'trial-preamble',
-  'trial-location-saved', 'trial-location-native',
+  'trial-location-saved', 'trial-location-native', 'benchmark-turns',
 ]);
 export const requiredGroups = Object.freeze([
   ...behaviorGroups,
+  'release-current', 'presentation-required', 'settled-pages', 'planner-safe-wave', 'plan-binding',
+  'plan-preflight', 'evidence-text', 'grounded-coverage', 'gdp-remediation',
   'planner-escalation-source', 'planner-escalation-source-host', 'recovery-saved', 'recovery-native', 'mixed-pages-saved', 'mixed-pages-native',
   'status-copy-saved', 'status-copy-native', 'gdp-review-677', 'gdp-map-updates', 'gdp-decision-law', 'release-final-saved', 'release-final-native',
   'gdp-hardening', 'delivery-echo-retry', 'delivery-negotiation', 'brief-binding',
@@ -70,8 +76,9 @@ export async function releaseFailure(events, groups = requiredGroups, names = re
 }
 
 export default async function* reporter(events) {
-  const failure = process.env.INTENT_BEHAVIOR_ONLY === '1'
-    ? await releaseFailure(events, behaviorGroups, [])
+  const mode = process.env.INTENT_TEST_SUITE;
+  const failure = mode === 'unit' || mode === 'fixtures' ? await releaseFailure(events, [], [])
+    : mode === 'behavior' ? await releaseFailure(events, behaviorGroups, [])
     : await releaseFailure(events);
   if (failure) {
     process.exitCode = 1;

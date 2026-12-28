@@ -176,6 +176,30 @@ test('Council protects the cited model only while a required escalation needs it
   assert.deepEqual(split.assignments.map(r => r.model), [a,a,c,b]);
 });
 
+test('rematch a complete escalation group when cheaper assignments protect each other', { tags: ['planner-safe-wave'] }, () => {
+  const [,b,c,d] = routes.map(r => r.model);
+  const workers = [{ model:b, run:'from-b' }, { model:c, run:'from-c' }];
+  const escalations = routes.slice(1).map(r => ({...r, activation:'escalation', tier:r.model === d ? 'premium' : 'standard'}));
+  const snapshot = { workers, routes:escalations };
+  const eligible = (job, route) => workers.find(w => w.run === job.escalateFrom).model !== route.model;
+  const jobs = workers.map(w => make('ask-'+w.run, {escalateFrom:w.run}));
+  const choose = (group, changes={}, limits={}) => plan(group, {distinctModels:true, ...limits}, {...snapshot,...changes}, eligible);
+  for (const group of permutations(jobs)) {
+    const result = choose(group);
+    assert.equal(result.status, 'READY');
+    assert.deepEqual(result.next, [group[0].id]);
+    assert.equal(result.assignments[0].model, d);
+    assert.equal(result.assignments[1].model, workers.find(w => w.run === group[0].escalateFrom).model);
+    const pinned = [{...group[0],models:[b,c]},group[1]];
+    assert.deepEqual(choose(pinned).next, [group[1].id]);
+    assert.deepEqual(choose(group, {routes:escalations.slice(0,2)}).next, []);
+    assert.equal(choose(group, {capacity:{...live.capacity,freeSlots:0}}).status, 'BUSY');
+    assert.equal(choose(group, {}, {allowance:1}).status, 'HOLD');
+    const optional = make('extra',{required:false,models:[d],escalateFrom:group[0].escalateFrom});
+    assert.deepEqual(choose([...group,optional]).next, [group[0].id], 'no optional seat may consume the only safe route');
+  }
+});
+
 test('an uncharged Council claim cannot borrow a closed round charged by a late send', {tags:['planner-open-round']}, () => {
   const budget = requestBudget([], null, {maxParallel:3, maxRequestsPerTask:5, maxCouncilRounds:1});
   const first = budget.claim('council'), sibling = budget.claim('council');

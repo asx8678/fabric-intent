@@ -742,3 +742,62 @@ test('GDP: recovery before confirmation, complete mixed parents and protected es
       .map(([open, needsA, spareC]) => ({ open, needsA, spareC })), broken);
   }
 });
+
+test('GDP: settled pages, escalation evidence, safe rematching and complete inputs', {
+  tags: ['gdp-remediation'], skip: gdp ? false : 'HOLD: local GDP-wired required',
+}, async t => {
+  const { rule, bool, oneOf, nat, all, any, yes, no } = gdp;
+  const check = checker(t, 'review-repairs', 'Preserve current evidence and make safe progress under the original constraints');
+  // Start with an already confirmed, settled compact receipt. Each input is
+  // relative to this one run, after the host validates the current handoff.
+  for (const fault of ['settled', 'foreign', null]) {
+    const r = rule('settled-page-' + fault).inputs({ event: oneOf('compact','inline','full','show','end') })
+      .state({ pending: bool.from(true), local: bool.from(false) }).step(x => {
+        const owned = any(x.local, x.event.is('compact'), x.event.is('inline'), x.event.is('full'));
+        const explicit = all(fault === 'settled' ? no : yes, fault === 'foreign' ? yes : owned,
+          any(x.event.is('inline'), x.event.is('show')));
+        return { local: all(owned, x.event.is('end').not()), pending: all(x.pending, x.event.is('full').not(), explicit.not()) };
+      });
+    await check(r, [
+      r.stepLaw('root teardown discards presentation rights', (_, y) => y.local.not(), x => x.event.is('end')),
+      r.stepLaw('a confirmed current page releases the run', (_, y) => y.pending.not(), x =>
+        any(x.event.is('inline'), x.event.is('full'), all(x.event.is('show'), x.local))),
+      r.stepLaw('no release on compact or unrelated echoes', (x, y) => x.pending.iff(y.pending), x =>
+        any(x.event.is('compact'), x.event.is('end'), all(x.event.is('show'), x.local.not()))),
+      r.stepLaw('later echoes cannot reopen a presented run', (_, y) => y.pending.not(), x => x.pending.not()),
+    ], ['compact','end','show','compact','show','end','inline','full','compact'].map(event => ({ event })), !!fault);
+  }
+  for (const broken of [false, true]) {
+    // Two required cross-eligible jobs cite B and C. Both cheaper routes are
+    // protected. D, when compatible, has one slot; no Council jobs here.
+    const r = rule('safe-wave-' + broken).inputs({ allowance: nat, free: nat, forB: bool, forC: bool, cheaperCross: bool })
+      .state({ startB: bool.from(false), startC: bool.from(false) }).step(x => {
+        const fit = all(x.allowance.atLeast(2), x.free.atLeast(1), broken ? x.cheaperCross.not() : yes);
+        return { startB: all(fit, x.forB), startC: all(fit, x.forB.not(), x.forC) };
+      });
+    await check(r, [
+      r.stepLaw('start a safe job if the whole group fits', (_, y) => any(y.startB, y.startC), x =>
+        all(x.allowance.atLeast(2), x.free.atLeast(1), any(x.forB, x.forC))),
+      r.stepLaw('no starts without capacity', (_, y) => all(y.startB.not(), y.startC.not()), x =>
+        any(x.allowance.lt(2), x.free.eq(0))),
+      r.stepLaw('only one compatible job', (x, y) => all(y.startB.implies(x.forB), y.startC.implies(x.forC),
+        all(y.startB, y.startC).not())),
+    ], [[2,2,true,true,true],[2,1,false,true,true],[1,2,true,true,false],[2,0,true,true,false],[2,1,false,false,true]]
+      .map(([allowance,free,forB,forC,cheaperCross]) => ({ allowance,free,forB,forC,cheaperCross })), broken);
+  }
+  // Independent witness for each missing condition, plus the positive path.
+  for (const [decision, keys] of Object.entries({
+    escalate: ['current','confirmed','presented','latest','differentModel'],
+    preflight: ['lossless','consumerCoverage','validProofs'],
+    consume: ['samePlan','sameProject','visible','wellFormed','observed'],
+    release: ['summary','historical','current','groups'],
+  })) {
+    const fields = Object.fromEntries(keys.map(k => [k, bool]));
+    const trace = [null, ...keys].map(missing => Object.fromEntries(keys.map(k => [k, k !== missing])));
+    for (const omit of [null, ...keys]) {
+      const r = rule(`${decision}-${omit}`).inputs(fields).state({ allow: bool.from(false) })
+        .step(x => ({ allow: all(...keys.filter(k => k !== omit).map(k => x[k])) }));
+      await check(r, [r.stepLaw('accept exactly complete evidence', (x, y) => y.allow.iff(all(...keys.map(k => x[k]))))], trace, !!omit);
+    }
+  }
+});

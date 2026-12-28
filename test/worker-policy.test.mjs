@@ -5,6 +5,7 @@ import { confirmDelivery, delivered, issueHandoff, recordResult, settleConfirmat
 import { reviewReceipt, withdraw, workerStatus } from '../skills/fabric-intent/pi/worker-recovery.mjs';
 import { opinionLimits, reviewBrief } from '../skills/fabric-intent/pi/worker-roles.mjs';
 import { fixture, response, sdk as pi } from './worker-fixture.mjs';
+import { RELEASE_PI_VERSION as version } from '../scripts/release-sdk.mjs';
 
 test('an interrupted send needs reconciliation even while its session is closing', () => {
   const active = { run: 'new', operation: 'op', task: 'report', revision: 'r2', prompt: 'private' };
@@ -105,17 +106,16 @@ test('delivery views detect forged getters and field edits; in-flight withdrawal
 
 test('workers require an exact supported Pi version and a trusted main TUI', { tags: ['pi-profile'] }, () => {
   const root = { mode: 'tui', hasUI: true, isProjectTrusted: () => true };
-  for (const version of ['1.11.0', '1.12.0']) {
-    assert.doesNotThrow(() => checkPiHost(version, root));
-    for (const mode of ['rpc', 'json', 'print']) {
-      assert.throws(() => checkPiHost(version, { ...root, mode }), /TUI/);
-    }
-    assert.throws(() => checkPiHost(version, { ...root, hasUI: false }), /TUI/);
-    assert.throws(() => checkPiHost(version, root, 'child'), /main Pi session/);
-    assert.throws(() => checkPiHost(version, { ...root, isProjectTrusted: () => false }), /trusted project/);
+  assert.doesNotThrow(() => checkPiHost(version, root));
+  for (const mode of ['rpc', 'json', 'print']) {
+    assert.throws(() => checkPiHost(version, { ...root, mode }), /TUI/);
   }
-  for (const version of ['1.10.0', '1.11.1', '1.12.0-rc.1', '1.12.1', '1.13.0']) {
-    assert.throws(() => checkPiHost(version, root), { message: `Intent workers require Pi 1.11.0 or 1.12.0; found ${version}.` });
+  assert.throws(() => checkPiHost(version, { ...root, hasUI: false }), /TUI/);
+  assert.throws(() => checkPiHost(version, root, 'child'), /main Pi session/);
+  assert.throws(() => checkPiHost(version, { ...root, isProjectTrusted: () => false }), /trusted project/);
+  for (const invalid of [`${version}-rc.1`, `${version}.1`, 'unknown']) {
+    assert.throws(() => checkPiHost(invalid, root), e =>
+      e.message.startsWith('Intent workers require Pi ') && e.message.endsWith(`; found ${invalid}.`));
   }
   for (const v of ['0.154.3', '0.154.4', '0.154.12']) assert.equal(isCompatibleFabricVersion(v), true, v);
   for (const v of ['0.154.2', '0.155.0', '0.154.3-rc.1', '1.0.0', '', undefined]) assert.equal(isCompatibleFabricVersion(v), false, String(v));

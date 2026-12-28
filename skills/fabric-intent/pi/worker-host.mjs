@@ -6,7 +6,7 @@ import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { getAgentDir, VERSION } from '@earendil-works/pi-coding-agent';
 import { authorized, capture, checkAssignment, checkPiHost, DELIVERY_PROTOCOL, identifier, isCompatibleFabricVersion, liveChoices, Refusal, requestBudget, requireWorker, SUPPORTED_FABRIC_MIN, WORKER_LIMITS } from './worker-policy.mjs';
-import { confirmDelivery, delivered, issueHandoff, pagePending, recordResult, settleConfirmations, settleDelivery } from './worker-delivery.mjs';
+import { clearDeliveryRoot, confirmDelivery, delivered, issueHandoff, pagePending, recordResult, settleConfirmations, settleDelivery } from './worker-delivery.mjs';
 import { pinBrief, takeBrief } from './worker-preparation.mjs';
 import { accounting, approved, createRecovery, reviewReceipt, statusRows, superseded, withdraw, workerStatus } from './worker-recovery.mjs';
 import { admitWave, checkBatch, checkRequired, currentOpinion, freeAttempts, heldSlots, planCapacity, plannerSeats, recoverAnswer, recoveryChars, reserveBatch } from './worker-batches.mjs';
@@ -563,10 +563,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         // A hook can pause or serialize an assignment before the guest sees it.
         // Close the escalation window immediately, even before its next getter.
         for (const last of root.delivering) withdraw(last);
-        root.delivering.clear();
-        root.handoffs.clear();
-        root.confirmations.clear();
-        delete root.diagnostics;
+        clearDeliveryRoot(root);
       }
     }
   }
@@ -844,10 +841,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       calls.delete(id);
       if (root) {
         for (const last of root.delivering) settleDelivery(last, root.delivering);
-        root.delivering.clear();
-        root.handoffs.clear();
-        root.confirmations.clear();
-        delete root.diagnostics;
+        clearDeliveryRoot(root);
       }
     },
     async close() { await disable(); },

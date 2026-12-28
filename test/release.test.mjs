@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { WORKER_LIMITS, SUPPORTED_PI_VERSIONS } from '../skills/fabric-intent/pi/worker-policy.mjs';
+import { RELEASE_PI_VERSION } from '../scripts/release-sdk.mjs';
 import { briefHash } from '../skills/fabric-intent/pi/worker-roles.mjs';
 import { nativeGuest } from '../scripts/build-guest.mjs';
 import { cases } from '../scripts/benchmark.mjs';
 import { version } from '../skills/fabric-intent/pi/version.mjs';
-import reporter, { releaseFailure, requiredGroups, requiredCases } from '../scripts/release-reporter.mjs';
+import reporter, { releaseFailure, requiredGroups, requiredCases, baselineCases } from '../scripts/release-reporter.mjs';
 
 const tagged = requiredGroups.map(tag => ({
   type: 'test:pass', data: { tags: [tag], details: { type: 'test' } },
@@ -36,6 +37,15 @@ test('release requires every check group and a complete successful run', async (
   }
 });
 
+test('the current ground-truth regression cannot disappear behind another passing case', { tags: ['release-current'] }, async () => {
+  const name = 'invalid or stripped ground truth blocks before any resource callback';
+  const index = passes.findIndex(e => e.data.name === name);
+  assert(index >= 0 && !baselineCases.includes(name));
+  const replacement = passes.find(e => baselineCases.includes(e.data.name));
+  const failure = await releaseFailure([...passes.with(index, replacement), summary(passes.length)]);
+  assert.equal(failure, `Missing release cases: ${name}.`);
+});
+
 test('release catches a lost case even with every group and an unchanged count', async () => {
   const name = 'serializing a result without guest confirmation never delivers it';
   const index = passes.findIndex(e => e.data.name === name);
@@ -48,7 +58,7 @@ test('release catches a lost case even with every group and an unchanged count',
 for (const profile of ['saved', 'native']) test(`release requires all 13 ${profile} final-result cases even with identical tags and totals`,
   { tags: [`release-final-${profile}`] }, async () => {
     const other = profile === 'saved' ? 'native' : 'saved';
-    const names = requiredCases.filter(name => name.startsWith(profile + ' ') &&
+    const names = baselineCases.filter(name => name.startsWith(profile + ' ') &&
       /direct assignment and recovery distinguish|rechecks copied rows at final status|verifies same-status questions/.test(name));
     assert.equal(names.length, 13);
     // Replace one profile's results with duplicates from the other. No group
@@ -128,7 +138,9 @@ test('candidate publishes coherent version, API, limits, links and benchmark cov
   const verification=read('docs/verification.md');
   assert(verification.includes(`prints ${cases.length} task IDs`));
   const workersDoc = read('docs/workers.md');
-  for (const v of SUPPORTED_PI_VERSIONS) assert(workersDoc.includes(v));
+  const latest = SUPPORTED_PI_VERSIONS.toSorted((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1);
+  assert.equal(RELEASE_PI_VERSION, latest);
+  assert(workersDoc.includes(RELEASE_PI_VERSION));
   assert(workersDoc.includes('intent.confirm'));
   assert(!workersDoc.includes('timeoutMs'));
   for (const method of ['proveDecision','proveSteps','proveRule','proveLeadsTo']) assert(verification.includes(method));

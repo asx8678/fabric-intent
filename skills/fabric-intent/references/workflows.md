@@ -47,8 +47,9 @@ exactly these fields, all strings (including parent and recovery seats). Put
 Any extra field rejects the whole command before reservation.
 
 Check the assembled brief, live `opinionLimits`, well-formed Unicode and fresh
-IDs **before** reserving. Allow 90 s per wave plus overhead within host limits
-when setting the outer timeout. Keep original inputs.
+IDs **before** reserving. Allow 90 s per one-shot wave plus overhead within
+host limits. For reusable workers, budget separately for each stream: a split
+turn may add two summaries to the primary. Keep original inputs.
 
 | action | Other fields | Result |
 |---|---|---|

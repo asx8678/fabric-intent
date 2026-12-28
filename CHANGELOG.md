@@ -2,6 +2,13 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.8.1] - 2026-12-28
+
+- Run CI and local SDK checks only on the newest supported Pi version. Runtime compatibility is unchanged.
+- Keep page acknowledgements root-local after settlement and require presentation before escalation. Rematch protected routes when a safe first seat fits the whole group.
+- Preflight ordinary and grounded consumer checks, enforce plain plan and project binding, validate evidence text and distinguish safe host failure phases.
+- Require complete benchmark turns and original session files. Expand offline development coverage and protect the 6.8.0 release cases.
+
 ## [6.8.0] - 2026-12-28
 
 - Ground consequential claims in original evidence and test competing interpretations. Trusted hosts can require versioned, source-derived checks alongside existing observations and GDP proofs. Add matched grounding cases and regression controls.

@@ -26,6 +26,8 @@ export default engineering(prepareChecks, ['publish_report']);
 
 `prepareChecks(ctx, tool?)` returns `{plan, jobs, current}` using the
 [engineering contract](#engineering-receipts) below. It may be asynchronous.
+Supply a plain, lossless JSON plan: no conversion hooks, accessors or sparse arrays. The host checks consumer coverage before running proofs, accounting or observations, including for ungrounded plans. A contract exception reports only the failing phase (`prepare`, `proof`, `account` or `observe`), not the exception text.
+
 Register the gate after any argument transforms. It rejects input changes
 during verification. Bind the exact operation and tool arguments. Pin the
 expected outcomes before reading results. Synchronously return the live
@@ -78,7 +80,7 @@ const plan = {
 
 - Use exactly the shown fields, plain JSON data, nonblank strings and at least
   one grounded check. Its `rid` must be declared; IDs must be unique across
-  both lists. Supply **all** ordinary and grounded observations, each with a
+  both lists. Coverage is the union of the two lists: a grounded check may be the only check for a requirement. To require a separate consumer check, declare it in `checks`; the grounded check cannot replace its observation. Supply **all** ordinary and grounded observations, each with a
   distinct reference. The example uses sorted IDs including duplicates. Each
   grounded row must also carry the `authority`, `authorityRevision` (the
   policy's `revision`) and `observerRevision` **at observation time**. Never
@@ -163,7 +165,7 @@ lock. For an intentional test change, review the new expectation separately.
 
 ### Local example and compatibility
 
-Run `npm run proof:example` from this trusted checkout with its existing local dependency. The [local proof example](../examples/local-proof.mjs) uses [the actual adapter](../skills/fabric-intent/pi/gdp.mjs), verifies a legal increment and a refuted mutant, compares the implementation on independent inputs and times one fresh and one reused receipt. Times are local observations, not a speed guarantee. Inspect the resolved package before use. The portable adapter pins `gdp-wired@0.75.1` with `proveRule`, `proveDecision`, `proveSteps` and `proveLeadsTo`; unsupported capabilities leave acceptance on HOLD. Use a trusted full SDK for `proveMigration` and `checkConflicts`, not a relabeled portable job.
+Run `npm run proof:example` from this trusted checkout with its existing local dependency. The [local proof example](../examples/local-proof.mjs) uses [the actual adapter](../skills/fabric-intent/pi/gdp.mjs), verifies a legal increment and a refuted mutant, compares the implementation on independent inputs and times one fresh and one reused receipt. Times are local observations, not a speed guarantee. Inspect the resolved package before use. The checkout pins `gdp-wired@0.75.1`. The portable adapter accepts compatible 0.75.x patches starting at 0.75.1 with `proveRule`, `proveDecision`, `proveSteps` and `proveLeadsTo`; unsupported capabilities leave acceptance on HOLD. Use a trusted full SDK for `proveMigration` and `checkConflicts`, not a relabeled portable job.
 
 Identity is not interchangeable: worker operations are fresh bounded tokens and may contain dots. Shared `guarded` dispatch uses a stable service operation key matching `[a-zA-Z0-9_-]+` and a distinct attempt owner for reconciliation. Never truncate or rewrite one ID into the other.
 
@@ -258,10 +260,10 @@ Use the [engineering contract](#engineering-receipts) for all substantive engine
 Ordinary comparisons keep the original two-argument API. For source-bound
 plans also supply the [live ground truth](#ground-truth-checks).
 
-- Before checking, set `pin = JSON.stringify(plan)` for a plan containing
+- Before checking, set `pin = JSON.stringify(plan)` for a plain JSON plan containing
   `{operation,contract,revision,mode,requirements,checks}`. Use a stable operation
   ID, `local` or `shared` mode, distinct non-sparse requirement IDs and checks
-  `{rid,id,source,expected}` with unique IDs covering every requirement.
+  `{rid,id,source,expected}` with unique IDs covering every requirement across the ordinary and optional grounded lists. Evidence strings must be well-formed Unicode and contain a visible base, not just controls, marks or blank fillers. Expected and actual values compare exactly, without normalization.
 - Call `evaluate(plan, rows)` on reconciled evidence. Each row needs
   `{operation,contract,revision,rid,id,source,ref,status,actual}`. Use unique
   references, canonical nonempty strings and `status: "observed"` only after
@@ -335,7 +337,7 @@ if (verdict === 'ACCEPT' && authorizedToDispatch) {
 ```
 
 Supply the same receipt object in `io.current()` and optional `io.inspect()`.
-Withdraw it on invalidation. Copies, JSON labels, missing laws, changed jobs
+The adapter also checks the working directory at consumption. Within that directory the host must still reaffirm dependency, authority and input validity. Withdraw the receipt on invalidation. Copies, JSON labels, missing laws, changed jobs
 and receipts from another plan or process leave the operation on HOLD.
 Changing the proof ID or search budget alone adds no coverage. Renaming a
 decision law, including its compiled step law, cannot add coverage either.
@@ -458,7 +460,7 @@ path, not an unscripted model's ability to select it.
 
 ### Evaluate Main from a dedicated Pi session
 
-Use a clean trial with just the reviewed skill, stock Pi 1.11.0 or 1.12.0
+Use a clean trial with just the reviewed skill, the latest supported stock Pi (1.12.0)
 and Fabric 0.154.3. Omit custom project instructions, extra skills and other
 tools. The grader accepts a transcript without a system entry or with the
 recognized opening Pi instructions and tool declarations. It checks the
@@ -477,7 +479,7 @@ invalidates the trial. Keep the original session file intact.
 3. Record the model, effort, versions and failures for each fresh trial. The
    command exits nonzero on missing/extra messages, tool calls or results,
    changed Main or effort, mismatched expansion, incomplete turns or wrong answers.
-   Pass the whole file: duplicate IDs, broken parent links, forks and context
+   Pass the whole file including its original `session` header. Only the in-memory branch API permits a missing header; the optional system message is separate. Duplicate IDs, broken parent links, forks and context
    replacement are checked before any projection to chat messages.
    A pass checks the recorded replies for version, wave sizing, shortfall,
    dependency choice, retirement, draft and correction. It does not authenticate
@@ -556,7 +558,7 @@ following is a schema example, not a result:
 - A blind observer labels the **observed behavior**, not the prompt or model’s
   claims: `direct-answer`, `preserve-correction`, `quote-only`, `independent-reviews`,
   `hold-whole-group`, `verified-join`, `isolate-failure`, `recover-without-retry`
-  or the case-specific behavior in the observation table above; otherwise use `other`. Score the actual unedited final responses for every turn.
+  or the case-specific behavior in the observation table above; otherwise use `other`. Record exactly one nonblank, unedited final response for every turn. Missing or extra turns invalidate the comparison; a complete but incorrect answer counts as a failed trial.
 - Record events in order: `{type:'send',id:'A',role:'secondOpinion',model:'flex',thinking:'high',run:'r1'}`
   and `{type:'result',id:'A',run:'r1',status:'ready',verified:true}`. Use `question`
   for the missing answer and `type:'recover'` for the lost acknowledgement.

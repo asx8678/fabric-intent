@@ -141,6 +141,77 @@ test('GDP: grounded verdicts require a current policy, an observation and agreem
   }
 });
 
+test('proof consumption requires the original plain plan and project', { tags: ['plan-binding'] }, async t => {
+  const jobs = [policy()];
+  const a = { ...original, engineering: true, proofs: jobs.map(proofSpec) };
+  const pin = JSON.stringify(a), receipt = await runProofs(pin, jobs);
+  t.diagnostic(JSON.stringify(receipt.telemetry));
+  assert.equal(evaluate(a, [healthy[0]], receipt), 'ACCEPT');
+  const b = { ...a, revision: 'exporter-2' }, row = { ...healthy[0], revision: b.revision };
+  let conversions = 0;
+  assert.equal(evaluate(b, [row], receipt), 'HOLD');
+  assert.equal(evaluate({ ...b, toJSON() { conversions++; return a; } }, [row], receipt), 'HOLD');
+  assert.equal(conversions, 0);
+  const cwd = process.cwd();
+  try {
+    process.chdir('skills/fabric-intent');
+    assert.equal(evaluate(a, [healthy[0]], receipt), 'HOLD');
+    const current = () => ({ pin, receipt, authorized: true, prior: 'clear', rows: [healthy[0]] });
+    let calls = 0;
+    assert.equal((await guarded(pin, { current, dispatch() { calls++; } })).status, 'HOLD');
+    assert.equal(calls, 0);
+  } finally { process.chdir(cwd); }
+});
+
+test('ordinary contracts validate before proof execution and report only safe phases', { tags: ['plan-preflight'] }, async t => {
+  const ctx = { cwd: process.cwd(), isProjectTrusted: () => true, hasPendingMessages: () => false };
+  const handlers = {}, jobs = [policy()];
+  let input = { ...original, requirements: ['orders','missing'] }, reads = 0, proofs = 0, hooks = 0, throws = '';
+  engineering(() => {
+    if (throws === 'prepare') throw Error('private details');
+    return { plan: input, jobs, account(batch) {
+      proofs += batch.length; t.diagnostic(JSON.stringify(batch));
+      if (throws === 'account') throw Error('private details');
+    }, current() {
+      reads++;
+      if (throws === 'observe') throw Error('private details');
+      return { revision: target.revision, rows: [healthy[0]] };
+    } };
+  }, ['check'])({ on(name, fn) { handlers[name] = fn; }, getActiveTools: () => ['fabric_exec'] });
+  const check = () => handlers.tool_call({ toolName: 'check', input: {} }, ctx);
+  assert((await check()).block);
+  assert.deepEqual([proofs, reads], [0, 0]);
+  for (input of [{ ...original, get checks() { hooks++; return [count]; } },
+    { ...original, toJSON() { hooks++; return original; } }]) assert((await check()).block);
+  assert.deepEqual([proofs, reads, hooks], [0, 0, 0]);
+  input = original;
+  assert.equal(await check(), undefined);
+  assert.deepEqual([proofs, reads], [1, 1]);
+  for (throws of ['prepare','account','observe']) {
+    const result = await check();
+    assert(result.block);
+    assert.match(result.reason, new RegExp('HOLD.*' + throws));
+    assert.doesNotMatch(result.reason, /private details/);
+  }
+});
+
+test('evidence needs well-formed visible text and preserves exact multilingual values', { tags: ['evidence-text'] }, () => {
+  for (const value of ['\u2800', '\u0301', '\ud800', 'a\udfff']) {
+    assert.equal(evaluate({ ...original, checks: [{ ...count, expected: value }] }, [{ ...healthy[0], actual: value }]), 'HOLD');
+    assert.equal(evaluate(original, [{ ...healthy[0], ref: value }]), 'HOLD');
+  }
+  const expected = '日本語 e\u0301 😀';
+  const target = { ...original, checks: [{ ...count, expected }] };
+  assert.equal(evaluate(target, [{ ...healthy[0], actual: expected }]), 'ACCEPT');
+  assert.equal(evaluate(target, [{ ...healthy[0], actual: expected.normalize() }]), 'REVISE');
+});
+
+test('grounded checks may cover a requirement but cannot replace a declared observation', { tags: ['grounded-coverage'] }, () => {
+  assert.equal(evaluate({ ...plan, checks: [] }, [healthy[1]], undefined, truth), 'ACCEPT');
+  assert.equal(evaluate(plan, [healthy[1]], undefined, truth), 'HOLD');
+  assert.equal(evaluate({ ...plan, requirements: ['orders','extra'] }, healthy, undefined, truth), 'HOLD');
+});
+
 test('strict Pi contracts preflight grounding and recheck fresh evidence even on proof reuse', { tags: ['ground-truth-host'] }, async t => {
   const handlers = {}, jobs = [policy()], ctx = { cwd: process.cwd(), isProjectTrusted: () => true, hasPendingMessages: () => false };
   const baseline = freezeBaseline(ctx.cwd, { tests: ['test/ground-truth.test.mjs'] });

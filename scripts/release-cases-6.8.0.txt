@@ -1,0 +1,44 @@
+Council proposals count free slots in a charged open round exactly once
+Council protects the cited model only while a required escalation needs it
+GDP: grounded verdicts require a current policy, an observation and agreement
+GDP: normalizing bound keys preserves key order, free variables and proof options
+GDP: point writes and per-key updates remain pinned across repeated compilation
+GDP: quantified decisions reach the prover and still reject changed premises and duplicate laws
+GDP: recovery before confirmation, complete mixed parents and protected escalation sources
+Pi turns: score exact replies and reject missing, stale or tool-using transcripts (native)
+a charged open Council round can admit a seat before the last full round
+a failed idle close permits only an exact retirement retry
+an interrupted active session retains its close handle for a retirement retry
+explain reports exclusions on the first call that revokes a grant for empty catalog
+explain reports exclusions on the first call that revokes a grant for empty scope
+explain reports exclusions on the first call that revokes a grant for whole catalog
+ground truth distinguishes equal counts, omitted interior IDs and changed authority
+ground truth is checked again after inspection and after a shared claim
+grounding benchmark separates false acceptance from unnecessary questions and holds
+invalid or stripped ground truth blocks before any resource callback
+native an inline sibling survives a later wave with no confirmation
+native checks the original worker again when it changes during final status (copied continuation)
+native collect rechecks copied rows at final status during interrupted withdrawal
+native detached echo cannot restore a withdrawn route
+native mismatched recovery preserves the prior escalation and the child hold
+native mixed dependencies wait for each earlier body on its exact route
+native program rejects unpaged confirmation before reservation, admission or assignment
+native recovery checks both hashes and the returned scope before confirming intact siblings
+native recovery rejects duplicate workers and operations across the whole page list
+native reviewWave rechecks copied rows at final status during interrupted withdrawal
+release requires all 13 native final-result cases even with identical tags and totals
+release requires all 13 saved final-result cases even with identical tags and totals
+retirement can be retried after a late stop without clearing other conversations or receipts
+saved an inline sibling survives a later wave with no confirmation
+saved checks the original worker again when it changes during final status (copied continuation)
+saved collect rechecks copied rows at final status during interrupted withdrawal
+saved detached echo cannot restore a withdrawn route
+saved mismatched recovery preserves the prior escalation and the child hold
+saved mixed dependencies wait for each earlier body on its exact route
+saved program rejects unpaged confirmation before reservation, admission or assignment
+saved recovery checks both hashes and the returned scope before confirming intact siblings
+saved recovery rejects duplicate workers and operations across the whole page list
+saved reviewWave rechecks copied rows at final status during interrupted withdrawal
+strict Pi contracts preflight grounding and recheck fresh evidence even on proof reuse
+the last open Council round preserves the exact escalation source (continued=false)
+the last open Council round preserves the exact escalation source (continued=true)

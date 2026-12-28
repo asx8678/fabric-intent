@@ -36,6 +36,10 @@ test('Main trial permits Pi session metadata but no opening system hints', { tag
     ...messages.map((message, i) => ({ type: 'message', id: String(i + 1), parentId: String(i), message })),
   ];
   assert.deepEqual(score(session(turns)), []);
+  assert.deepEqual(score(session(turns), { requireHeader: true }), []);
+  const branch = session(turns).slice(1);
+  assert.deepEqual(score(branch), [], 'in-memory branches have no session header');
+  assert.match(score(branch, { requireHeader: true })[0], /lineage/);
   // Without a system listing, still require an absolute Pi skill expansion.
   for (const [dir, sep, expected] of [['C:\\My Skills', '\\', []], ['relative', '/', ['version']]]) {
     const moved = structuredClone(turns);
@@ -49,6 +53,19 @@ test('Main trial permits Pi session metadata but no opening system hints', { tag
     assert.match(score(session([extra, ...turns]))[0], /unexpected messages/);
     assert.match(score(session(turns.toSpliced(2, 0, extra)))[0], /unexpected messages/);
   }
+});
+
+test('a benchmark needs exactly one recorded answer per turn, including corrections', { tags: ['benchmark-turns'] }, () => {
+  const data = arms.flatMap(arm => cases.map(c => trial(arm, c)));
+  const record = data.find(t => t.arm === 'candidate' && t.case === 'correction');
+  for (const answers of [[], ['one'], ['one','two','extra'], Array(2), ['one', ' ']]) {
+    record.answers = answers;
+    assert.throws(() => compare(data), /answers/i);
+  }
+  record.answers = ['wrong','also wrong'];
+  const report = compare(data).reports.candidate;
+  assert.equal(report.total, cases.length);
+  assert.equal(report.passed, cases.length - 1);
 });
 
 test('benchmark requires observed activation separate from normalized tasks in every arm', {tags:['benchmark-activation']}, () => {

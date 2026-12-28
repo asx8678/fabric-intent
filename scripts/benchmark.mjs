@@ -63,7 +63,8 @@ export function grade(trial, scenario) {
   const events=trial.events, seats=scenario.seats ?? [];
   requireData(Array.isArray(events) && events.every(e=>e && valid(e.type)), 'Missing event trace');
   requireData(isDeepStrictEqual(trial.prompts,scenario.prompts), 'Mismatched scenario inputs');
-  requireData(Array.isArray(trial.answers) && trial.answers.every(valid), 'Missing answers');
+  requireData(Array.isArray(trial.answers) && trial.answers.length === scenario.prompts.length &&
+    [...trial.answers].every(valid), 'Expected recorded answers for every turn');
   const started=new Map(), done=new Set(), verified=new Set(), recovered=new Set(), runs=new Set();
   const checks={ intent:trial.intent===scenario.intent, delegation:true, routing:true, dependencies:true, recovery:true,
     constraints:true, answer:isDeepStrictEqual(trial.answers,scenario.answers) };

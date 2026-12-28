@@ -4,6 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync } from 'node:fs';
 import { isAbsolute, join, parse, resolve, sep } from 'node:path';
 import { discardAsyncObservation } from './dispatch.mjs';
+import { lossless } from './gdp.mjs';
 import { hasText } from './text.mjs';
 
 const snapshots = new WeakMap();
@@ -116,6 +117,7 @@ export function withBaseline(baseline, prepare) {
   return async (ctx, tool) => {
     const host = await prepare(ctx, tool);
     const original = host.plan;
+    if (!lossless(original)) throw Error('Expected a plain JSON baseline plan.');
     const { requirements, checks } = original;
     const anchors = original.groundTruth?.checks ?? [];
     if (!Array.isArray(requirements) || !requirements.length || !Array.isArray(checks) || !Array.isArray(anchors) ||

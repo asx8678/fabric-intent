@@ -76,7 +76,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.8.0`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte. Pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
+For this checkout the reply should be exactly `Fabric Intent v6.8.1`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte. Pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -130,7 +130,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.8.0 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.8.1 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -173,13 +173,14 @@ For engineering work, including reviews and debugging, you need [GDP-wired](http
 <details>
 <summary>Check the local GDP-wired setup</summary>
 
-If you use the Node.js SDK, run this from the project you want reviewed:
+Inspect the approved dependency at the target project's `node_modules/gdp-wired` first. Node resolution alone can find an ancestor's package, which the adapter refuses. From that project, use the installed skill's [offline check](skills/fabric-intent/examples/local-proof.mjs) (adjust the skill path for a checkout):
 
 ```sh
-node --input-type=module -e "console.log(import.meta.resolve('gdp-wired'))"
+skill="$HOME/.agents/skills/fabric-intent"
+node --permission --allow-fs-read="$PWD" --allow-fs-read="$skill" "$skill/examples/local-proof.mjs"
 ```
 
-A file URL tells you which package Node would load, not whether a proof passed. If it’s missing, use your project’s approved setup or a [trusted local binding](skills/fabric-intent/references/gdp-wired.md). This repo’s release checks use `gdp-wired@0.75.1`.
+Expect `healthy: 'PROVEN'` and `negative: 'refuted'`. This exercises the real binding and a sample law, not your project's requirements. If unavailable, use the project's [approved setup](skills/fabric-intent/references/gdp-wired.md). The adapter accepts 0.75.x from 0.75.1; this checkout pins 0.75.1.
 
 </details>
 
@@ -273,7 +274,7 @@ Main can ask approved models for tool-free reviews without switching models or g
 
 ### Load the extension
 
-Workers require **Pi 1.11.0 or 1.12.0** with stock **Pi Fabric 0.154.3**. Run them in the main interactive Pi session in a trusted project. Reviewers come only from the active **`/model-roles` profile**. Intent intersects its assignments with Pi’s live scope, available built-in models and supported protocols. No default model list, aliases or fallback routes. Check `routes` in `/intent-workers status` for exact IDs, roles and efforts.
+Workers require **Pi 1.11.0 or 1.12.0** with stock **Pi Fabric 0.154.x** (minimum and tested baseline **0.154.3**). Run them in the main interactive Pi session in a trusted project. Reviewers come only from the active **`/model-roles` profile**. Intent intersects its assignments with Pi’s live scope, available built-in models and supported protocols. No default model list, aliases or fallback routes. Check `routes` in `/intent-workers status` for exact IDs, roles and efforts.
 
 Run `/intent-workers status` in Pi. If you get a status report, [check the grant and available routes](#enable-workers) below. **Only if the command is missing**, choose one of these terminal commands. Don’t load a second copy.
 
@@ -307,7 +308,7 @@ By default (and as hard upper ceilings), automatic reviews allow up to **4 concu
 | `exhausted` | The approved request count is spent. Check receipts before considering a new grant. Refresh preserves the count. |
 | `disabled` | No grant exists. Main sees only `enabled: false` and `availability: disabled`. Human recovery records remain available through `/intent-workers status` in the same session. |
 
-The optional `--max-requests N` cap counts every worker model request across reviewers, including failed sends and automatic summaries. One review can use several requests. Manual grants without this flag have no grant-wide limit; a profile can still cap each model. Approving a route doesn’t activate the skill, authorize sharing private data or set a spending budget. Provider charges can apply. Workers can’t open paths in your repo: give permission to share only the material needed, or keep the work on Main.
+The optional `--max-requests N` cap counts every worker model request across reviewers, including failed sends and automatic summaries. One review can use several requests. Manual grants without this flag have no grant-wide limit; a profile can still cap each model. A saved automatic profile skips the separate session confirmation. Main must still check each brief and any summaries against disclosure limits; the host does not classify their contents. Approving a route doesn’t activate the skill, authorize sharing private data or set a spending budget. Provider charges can apply. Workers can’t open paths in your repo: give permission to share only the material needed, or keep the work on Main.
 
 ### Try a review, then reuse it
 
@@ -339,7 +340,7 @@ Worker grants leave Main’s system prompt unchanged. Main checks the live grant
 
 A provider `output_limit` needs **reconciliation**, even if some text was generated. It is not the same as a completed response clipped locally (`replyIssue: truncated`). Don't resend or change effort to work around it.
 
-**Upgrading to 6.8.0** — Update the skill and reload the matching extensions together. Existing verification contracts remain compatible; to require [ground truth checks](docs/verification.md#ground-truth-checks), enable `requireGroundTruth` in the trusted host. The [review program](skills/fabric-intent/programs/reviews.ts) is unchanged from 6.7.7. If you already promoted that version, its digest remains valid.
+**Upgrading to 6.8.1** — Update the skill and reload the matching extensions together. Verification plans must be plain JSON, evidence must include visible text, and proof receipts are project-specific. To require [ground truth checks](docs/verification.md#ground-truth-checks), enable `requireGroundTruth` in the trusted host. The [review program](skills/fabric-intent/programs/reviews.ts) is unchanged from 6.7.7. If you already promoted that version, its digest remains valid.
 
 If you use a saved review program from 6.7.6 or earlier, review and promote the updated program. The host tracks which paginated results have been returned before allowing dependent reviews. [Raw callers](docs/workers.md) must echo ready deliveries in the same root and check diagnostic replies against focused status.
 
@@ -392,6 +393,8 @@ Use `/intent-workers disable` for immediate revocation in this session. To keep 
 Pi Fabric provides `fabric_exec` for composing authorized tool calls, coordinating workers and tracking long-running jobs. The worker extension guards the Intent worker path, not other extensions or arbitrary shell commands.
 
 The skill guides the agent. Only the host or service can enforce permissions. The portable [JavaScript module](pi/decision.mjs) provides `evaluate` to compare evidence and `guarded` to check a proposed operation before dispatch. An `ACCEPT` verdict is not permission to act.
+
+For a standalone host, vendor the [skill's `pi` directory](skills/fabric-intent/pi/) from one reviewed revision and import `decision.mjs` there. The checkout's `pi/decision.mjs` is a forwarding module, not a standalone npm package. Record the revision and update the files together.
 
 <details>
 <summary>Try the three verdicts in Node.js</summary>
@@ -460,7 +463,7 @@ Updating the skill won’t replace extensions installed from a separate copy. Re
 
 Save any [recovery IDs](#change-or-stop-workers), run `/reload` in Pi and repeat the [skill and Fabric checks](#try-it-in-pi). Confirm worker access again only if needed.
 
-Run `npm test` (alias `npm run test:core`) for the **development** suite with local GDP-wired and Node 26.2+ (26.x). No Pi SDK or workers are required. `npm run proof:example` demonstrates a fresh proof, bad control and measured reuse. Neither is release acceptance. See the [staged release plan](docs/release-plan.md) for the pinned matrix, migration and rollback.
+Run `npm test` (alias `npm run test:core`) for the **development** suite with local GDP-wired and Node 26.2+ (26.x). This includes baseline and install fixtures. No Pi SDK or workers are required. `npm run proof:example` demonstrates a fresh proof, bad control and measured reuse. Neither is release acceptance. See the [staged release plan](docs/release-plan.md) for the latest supported Pi SDK test target, migration and rollback.
 
 For [behavioral evaluation](docs/verification.md#behavioral-evaluation), run `npm run test:behavior` with the release prerequisites. Use `npm run --silent eval:main -- --prompts` to prepare a separate, human-run assessment of Main's decisions. Neither command calls a live model. To compare recorded Main-only, baseline and candidate trials, use the [matched benchmark](docs/verification.md#matched-workflow-benchmark).
 

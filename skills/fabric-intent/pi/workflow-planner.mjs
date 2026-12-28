@@ -163,27 +163,46 @@ export function planWorkflow(request, live, canEscalate = () => false) {
   const sources = live.escalationSources ?? new Map(live.workers.map(w => [w.run, w.model]));
   const protectedModels = new Set(selected.filter(j => j.escalateFrom).map(j => sources.get(j.escalateFrom)));
   const safe = r => !protectedModels.has(r.model);
+  const readyNow = job => job.dependsOn.every(id => rows.get(id)?.state === 'verified');
+  // The required jobs stay at the front of every trial matching. One safe
+  // ordinary job is enough for progress; Council must fit this round too.
+  const immediate = selected.filter(readyNow);
+  const ordinary = immediate.filter(j => j.role !== 'council');
+  const councilNow = immediate.filter(j => j.role === 'council');
+  const needed = Math.max(1, requiredCouncil.length - laterRounds * width);
+  function canStart(match) {
+    const usable = j => safe(match[selected.indexOf(j)]);
+    return (!mustJoin && ordinary.some(usable)) || (needed <= free && councilNow.filter(usable).length >= needed);
+  }
   function solve(group) {
     if (group.length > allowance) return null;
     const council = group.filter(j => j.role === 'council');
     if (council.length > councilCapacity) return null;
     const assign = now => matchModels(group, routes, (job, route) =>
       candidates.get(job).has(route) && (!now.includes(job) || safe(route)), request);
-    if (!mustJoin || !protectedModels.size) return assign([]);
-    // On the last round even optional seats must be safe or be skipped.
-    return rounds ? joinRound(requiredCouncil, mustJoin, assign) : assign(council);
+    if (mustJoin && protectedModels.size) {
+      // On the last round even optional seats must be safe or be skipped.
+      return rounds ? joinRound(requiredCouncil, mustJoin, assign) : assign(council);
+    }
+    const best = assign([]);
+    if (!best || !free || !protectedModels.size || canStart(best)) return best;
+    // A cheap cross-assignment can strand every citation. Constrain only
+    // the next seat(s), rematching the entire group under the original caps.
+    return joinRound(ordinary, 1, assign) ??
+      (needed <= free ? joinRound(councilNow, needed, assign) : null) ?? best;
   }
   let match = solve(selected);
   if (!match) for (const job of pending) block(job, 'required_group_does_not_fit');
   else {
+    const preserveStart = free > 0 && protectedModels.size > 0 && canStart(match);
     for (const job of pending.filter(j => !j.required)) {
       if (job.dependsOn.some(id => rows.get(id)?.state === 'skipped')) { block(job, 'prerequisite'); continue; }
       const trial = solve([...selected, job]);
-      if (!trial) block(job, 'optional_limit');
+      if (!trial || (preserveStart && !canStart(trial))) block(job, 'optional_limit');
       else { selected.push(job); match = trial; }
     }
     for (const [i, job] of selected.entries()) {
-      const r = match[i], ready = job.dependsOn.every(id => rows.get(id)?.state === 'verified');
+      const r = match[i], ready = readyNow(job);
       const requires = ready ? job.dependsOn.map(id => {
         const { run, model, thinking, briefHash } = rows.get(id);
         return { worker: id, operation: id, run, model, thinking, ...(briefHash && { briefHash }) };

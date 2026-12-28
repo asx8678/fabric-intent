@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { hasText, visibleText } from './text.mjs';
 import { validPreferences } from './route-diagnostics.mjs';
 import { prerequisitesLive } from './worker-batches.mjs';
-import { delivered } from './worker-recovery.mjs';
+import { delivered, pagePending } from './worker-delivery.mjs';
 import { keyOf, requireWorker, WORKER_LIMITS } from './worker-policy.mjs';
 
 // pi-model-roles v1 has a closed row schema. Bind optional, user-verified
@@ -186,7 +186,8 @@ export function reviewBrief(args, pool) {
 function eligiblePrior(slot, target, choices, root) {
   const { grant } = root, prior = slot.lastConfirmed;
   return slot.model !== target && !slot.active && !slot.retiring && !slot.uncertain &&
-    prior?.status === 'READY_FOR_REVIEW' && delivered(prior) && !prior.supersededForEscalation && !prior.stale && !prior.replyIssue &&
+    prior?.status === 'READY_FOR_REVIEW' && delivered(prior) && !pagePending(prior) &&
+    !prior.supersededForEscalation && !prior.stale && !prior.replyIssue &&
     (prior.inputId === undefined || (prior.inputId === grant.inputId && slot.answer && prerequisitesLive(root, choices, slot))) &&
     // Check live scope, not unspent attempts: the last permitted answer is still evidence.
     choices.some(c => c.key === slot.model && c.efforts.includes(slot.thinking));

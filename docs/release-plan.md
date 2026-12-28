@@ -1,6 +1,6 @@
-# Fabric Intent 6.8.0 release plan
+# Fabric Intent 6.8.1 release plan
 
-This release adds source-derived ground truth checks to 6.7.8 (`0a09dcd`) and retains the 6.7.6 release baseline at `4416774`.
+This patch builds on 6.8.0 (`ab63b0a`). Keep the 518 named tests from 6.7.6 (`4416774`) and the 44 additional cases from 6.8.0.
 The four stages below record the original 6.7.2 verification checkpoints
 (**not** separate published releases), followed by the current verification
 record. Never update an active installation, publish, start model trials or
@@ -13,17 +13,25 @@ spend review budget implicitly.
 | 6.7.0 — workflow migration | FI-13: ship the digest-pinned [guest](../skills/fabric-intent/programs/reviews.ts); preserve per-seat checks, never double-dispatch. Run `npm run build:guest` after source changes. The native-profile artifact is generated and checked byte-for-byte. Pi Fabric 0.154.3 injects TypeScript into saved calls even in native mode. Use only the separately approved top-level native integration there; see [profile selection](../skills/fabric-intent/references/workflows.md). FI-14: isolate delivery and preparation. FI-15: shorten references and use a recovery table. Check `program`, `workflow-races`, `workflows` and the installed skill. |
 | 6.7.2 — assurance | FI-16: [local proof example](../examples/local-proof.mjs) and checked controls. FI-17: [matched evaluation](verification.md#matched-workflow-benchmark). FI-18: dev/release split, compatibility pins, drift and contract checks. |
 
+## 6.8.1 checks
+
+Run the gates below on the latest supported Pi SDK only. Verify settled page recovery, escalation after presentation, safe rematching, project-bound proof reuse, contract preflight, Unicode evidence and complete trial records. Require the `gdp-remediation` controls and all prior named cases. Check both the skill and any separately installed extensions against the same release. The saved review program has not changed.
+
 ## 6.8.0 checks
 
-Run the [isolated matrix](workers.md#offline-checks-maintainers) and retain the
+Run the [isolated SDK suite](workers.md#offline-checks-maintainers) on the latest supported Pi release only. Retain the
 6.7.8 checks. Exercise [ground truth](verification.md#ground-truth-checks) with
 fresh, missing and stale observations. Verify current Pi replies and finalizers,
 legacy comparisons, shared claims, and the four faulty GDP controls. Check the
 six new matched cases without treating grader tests as live model trials.
 
+### Pre-remediation record for 6.8.0 (`ab63b0a`)
+
+Node 26.15.0 and GDP-wired 0.75.1: development 117/117; Pi 1.11.0 and 1.12.0 with Fabric 0.154.3 each passed 565/565 offline, with no skips. A separate Pi 1.12.0 / Fabric 0.154.4 replay confirmed all 518 historical names, 44 additional cases and three empty fixture entries. The additional names are pinned separately; never refresh the floor from a candidate run. These results do not certify later changes.
+
 ## 6.7.7 and 6.7.8 checks
 
-Run the [full suite](workers.md#offline-checks-maintainers) on both supported Pi versions.
+Run the [full suite](workers.md#offline-checks-maintainers) on the current test target.
 Keep all 518 named cases from `4416774` and check saved and native profiles separately.
 Exercise changed briefs, duplicate seats, recovery after interruption, a copied
 delivery status, partial mixed pages and the last Council round with a pending
@@ -34,7 +42,7 @@ the failing trace. Verify both a stable and a changed per-key update.
 
 Retain the post-6.7.5 negotiation, brief binding, delivery echo and display
 checks. Run the [complete matrix](workers.md#offline-checks-maintainers)
-on both Pi versions. The gate now requires every one of the 470 named cases
+on the current test target. The gate now requires every one of the 470 named cases
 from `eaca4da` and the new regression groups. Check paginated parents, partial
 withdrawals, replaced diagnostics, open Council rounds, durable worker limits
 and trusted strengths in both the host and the GDP models.
@@ -47,7 +55,7 @@ On Node 26.15.0, stock Pi Fabric 0.154.3 and GDP-wired 0.75.1:
 |---|---|
 | Development (`npm test`) | 93/93 passed (includes `display` metadata allowlist, retryable delivery-echo retention, Unicode SHA-256 `briefHash` parity, compatibility helpers, and GDP hardening laws). Not a substitute for the full release suite. |
 | Pi/AI/TUI 1.12.0 (`npm run test:sdk`) | 479/479 passed; 321/1,767 routes and 1,137 advertised model/effort pairs checked offline. Zero skips, cancellations or TODOs. |
-| Pi/AI/TUI 1.11.0 (`npm run test:sdk`) | Not re-run in this local checkout (1.11.0 SDK not provisioned on this host; required before cutting a tagged release). |
+| Pi/AI/TUI 1.11.0 (`npm run test:sdk`) | Not re-run in that checkout. This historical target is no longer required. |
 | Regression coverage | All 355 named baseline cases in `scripts/release-cases.txt` passed on 1.12.0, plus new tests for pre-spend `deliveryProtocol: 2` negotiation, canonical `briefHash` prerequisite binding, retryable `received` echo, and `/intent-improve` `display` metadata. |
 | Local GDP-wired models | Full suite ran 166 deduplicated fresh local executions (77 proved healthy models, 89 unproved/refuted faulty mutants, 0 failed; backend `unknown`), including 4 new hardening models (`display-lookup`, `echo-buffer`, `negotiate-pre-spend`, `brief-bound-prerequisite`). |
 | Workflow | Checked saved TypeScript and generated native top-level programs (`npm run build:guest`), pre-spend rejection of un-negotiated legacy callers, canonical `briefHash` prerequisite enforcement, and retention of un-echoed delivery IDs across transient status failures. |
@@ -80,7 +88,7 @@ and reconciliation survive, not old authority or a task-wide diversity promise.
 ## Gates and rollback
 
 1. Keep the original test identities. Demonstrate corrected cases and unhealthy controls. Run `npm test` and `npm run proof:example`. Require checked GDP laws, legal witnesses, failed mutants and independent observations. A model verdict cannot substitute for a gate.
-2. Run the [isolated matrix](workers.md#offline-checks-maintainers) with Node >=26.2.0, Pi Fabric >=0.154.3 (0.154.x), GDP-wired >=0.75.1 (<0.76.0; release pin 0.75.1) and matching Pi/AI/TUI 1.11.0 **and** 1.12.0. Require all mandatory groups and zero skips, TODOs or cancellations. Check unexpected sends at synthetic receivers. This is not a live provider trial.
+2. Run the [isolated SDK suite](workers.md#offline-checks-maintainers) with Node >=26.2.0, Pi Fabric >=0.154.3 (0.154.x), GDP-wired 0.75.1 and matching Pi/AI/TUI packages. Test only the latest supported version (`node scripts/release-sdk.mjs`, currently 1.12.0). Require all mandatory groups and zero skips, TODOs or cancellations. Check unexpected sends at synthetic receivers. This is not a live provider trial.
 3. Verify `npm run check:install -- /path/to/staged/fabric-intent` against a complete staged copy. Compare separately loaded extension folders too. Review the exact saved program and have the user promote it; never run a bare name. Raw callers must use [same-root confirmation](workers.md#worker-controls). If unsupported, HOLD dependent operations.
 4. Before claiming model reliability, obtain separate authorization and independently record matched Main-only, 6.6.2 and candidate trials with pinned builds, effects, attempts, time and context. No mocks count toward this gate. Publication and live installation require separate approval.
 5. On regression, disable workers, stop affected roots, and reconcile IDs before reload. Have the user retire the program digest. Restore a verified whole-tree backup only with approval. Keep dependent reviews disabled on older clients: rollback must not restore serialization as proof. A denied approval with no invocation holds its seat only to invalidation or root end on this Fabric version.

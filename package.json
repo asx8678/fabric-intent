@@ -1,6 +1,6 @@
 {
   "name": "fabric-intent",
-  "version": "6.8.0",
+  "version": "6.8.1",
   "type": "module",
   "description": "Explicit Pi Fabric skill for prompts, advice, handoffs and verified changes. Substantive engineering requires local GDP-wired.",
   "license": "MIT",
@@ -12,7 +12,7 @@
     "test": "npm run test:core",
     "build:guest": "node scripts/build-guest.mjs",
     "proof:example": "node --permission --allow-fs-read=* examples/local-proof.mjs",
-    "test:core": "node --permission --allow-fs-read=* --import=gdp-wired --test --test-isolation=none --test-forbid-only test/contract.test.mjs test/decision.test.mjs test/ground-truth.test.mjs test/editor.test.mjs test/gdp-applicability.test.mjs test/improve.test.mjs test/release.test.mjs test/planner.test.mjs test/planner-laws.test.mjs test/benchmark.test.mjs test/guest-preflight.test.mjs",
+    "test:core": "node scripts/run-core.mjs",
     "test:behavior": "node scripts/release.mjs --behavior",
     "eval:main": "node scripts/eval-main.mjs",
     "eval:benchmark": "node scripts/benchmark.mjs",

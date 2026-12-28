@@ -89,8 +89,10 @@ function piPreamble({ content, sections, toolsAdded, timestamp, role, ...extra }
   return preambleDigests.has(createHash('sha256').update(normalized).digest('hex'));
 }
 
-export function score(entries) {
-  if (!continuous(entries)) return ['invalid trial lineage or changed settings'];
+// SessionManager.getBranch() omits the file header. A dedicated JSONL file must include it.
+export function score(entries, { requireHeader = false } = {}) {
+  if (!continuous(entries) || (requireHeader && entries[0]?.type !== 'session'))
+    return ['invalid trial lineage or changed settings'];
   const messages = entries.filter(e => e.type === 'message').map(e => e.message);
   const system = messages[0]?.role === 'system' ? messages.shift() : undefined;
   if (messages.length !== scenarios.length * 2) return ['incomplete or unexpected messages'];
@@ -120,7 +122,7 @@ if (import.meta.main) {
     let entries;
     try { entries = lines.map(line => JSON.parse(line)); }
     catch { throw Error('Expected one valid Pi JSON entry per line.'); }
-    const failed = score(entries);
+    const failed = score(entries, { requireHeader: true });
     console.log(failed.length ? `Not passed: ${failed.join(', ')}` : `Passed all ${scenarios.length} transcript checks.`);
     if (failed.length) process.exitCode = 1;
   } else throw Error('Use --prompts or --session <dedicated Pi JSONL file>');

@@ -207,10 +207,25 @@ export function settleConfirmations(root, canDeliver, received, presented) {
     // A later assignment echo cannot undo a successful concurrent recovery.
     if (!completion.confirmed || presented === undefined) completion.pagePending = presented !== undefined;
     accept(reply, root.delivering);
+    // Settlement is irreversible, but a later root may acknowledge a page of
+    // this same checkpoint. Never add a settled run back to delivering.
+    if (delivered(reply) && completion.pagePending)
+      (root.pages ??= new Map()).set(reply.run, reply);
     root.confirmations.delete(delivery);
   }
-  // Only runs actually acknowledged in this root can be released inline.
-  // An independent page read must perform its own handoff and confirmation.
-  if (presented?.length) for (const last of root.delivering)
-    if (presented.includes(last.run) && delivered(last)) completions.get(last).pagePending = false;
+  // A run ID by itself is not evidence of a handoff in this root.
+  for (const run of presented ?? []) {
+    const last = root.pages?.get(run);
+    if (last && delivered(last)) completions.get(last).pagePending = false;
+    root.pages?.delete(run);
+  }
+}
+
+// Both input invalidation and normal teardown discard root-local challenges.
+export function clearDeliveryRoot(root) {
+  root.delivering.clear();
+  root.handoffs.clear();
+  root.confirmations.clear();
+  delete root.pages;
+  delete root.diagnostics;
 }

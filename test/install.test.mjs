@@ -3,9 +3,14 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSyn
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import test from 'node:test';
-import { differences, diagnostics, sdkLinks } from '../scripts/check-install.mjs';
+import { differences, diagnostics, requireInstallerNode, sdkLinks } from '../scripts/check-install.mjs';
 import { syncInstall } from '../scripts/sync-install.mjs';
 import { isCompatibleGDPVersion, localGDP } from '../skills/fabric-intent/pi/gdp.mjs';
+
+test('installer entry points require a supported Node runtime', () => {
+  for (const version of ['20.19.0', '24.0.0', '26.1.1']) assert.throws(() => requireInstallerNode(version), /26.2.0/);
+  for (const version of ['26.2.0', '26.15.0', '27.0.0']) requireInstallerNode(version);
+});
 
 test('a local GDP manifest cannot borrow a missing entry point from an ancestor', { tags: ['gdp-binding'] }, async t => {
   const base = mkdtempSync(join(tmpdir(), 'intent-binding-'));

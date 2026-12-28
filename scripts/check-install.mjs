@@ -3,6 +3,14 @@ import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+// Also runs when sync-install imports this module. Older runtimes can treat
+// import.meta.main as undefined and silently skip the whole command.
+export function requireInstallerNode(version) {
+  const [major, minor] = version.split('.').map(Number);
+  if (!(major > 26 || (major === 26 && minor >= 2))) throw Error('Installer commands require Node >=26.2.0.');
+}
+requireInstallerNode(process.versions.node);
+
 // A manual Pi installation can have local bindings to the pre-existing host
 // SDK. Read only the linked package manifests to check the package names.
 export function sdkLinks(dir) {

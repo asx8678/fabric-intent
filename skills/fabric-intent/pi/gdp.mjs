@@ -268,7 +268,10 @@ async function reachesTrigger(sdk, load, { method, args: [rule, laws, goal] }, w
 }
 
 export function proofMatches(receipt, pin) {
-  return typeof pin === 'string' && verified.get(receipt)?.pin === pin;
+  const proof = verified.get(receipt);
+  // Project identity must still hold at consumption, not only on cache reuse.
+  // The host remains responsible for changes within the same project.
+  return typeof pin === 'string' && proof?.pin === pin && proof.cwd === process.cwd();
 }
 
 // Helper closures and native source journals are not captured by JSON.

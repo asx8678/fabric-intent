@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluate, proofSpec, runProofs } from '../pi/decision.mjs';
 import { checkPiHost } from '../skills/fabric-intent/pi/worker-policy.mjs';
+import { RELEASE_PI_VERSION } from '../scripts/release-sdk.mjs';
 import { fixture as editor } from './improve-fixture.mjs';
 import { fixture, response, sdk as pi } from './worker-fixture.mjs';
 
@@ -132,35 +133,30 @@ test('GDP: compaction invalidates a worker root without discarding sent receipts
   }
 });
 
-// Version labels 1 and 2 mean exact releases 1.11.0 and 1.12.0. All other labels are unsupported.
+// Model the release fixture (current pin or invalid input), not every supported runtime.
 test('GDP: only the new trusted Pi host gains access; release SDK versions must match', { tags: ['gdp-profile'], skip }, () => {
-  const { rule, nat, bool, all, any, yes } = sdk;
-  const root = { pi: 2, ai: 2, tui: 1, ui: 1, child: 0, trusted: 1 };
-  const cases = { valid: root, old: root, unlisted: { ...root, pi: 0 }, untrusted: { ...root, trusted: 0 },
-    mixed: { ...root, ai: 1 } };
+  const { rule, bool, all, yes, no } = sdk;
+  const root = { pi: 1, ai: 1, tuiSdk: 1, tui: 1, ui: 1, child: 0, trusted: 1 };
+  const cases = { valid: root, rejectCurrent: root, unlisted: { ...root, pi: 0 }, untrusted: { ...root, trusted: 0 },
+    skipPi: { ...root, pi: 0 }, skipAi: { ...root, ai: 0 }, skipTui: { ...root, tuiSdk: 0 } };
   for (const [bug, sample] of Object.entries(cases)) {
-    const r = rule(`profile_${bug}`).inputs({ pi: nat, ai: nat, tui: bool, ui: bool, child: bool, trusted: bool })
+    const r = rule(`profile_${bug}`).inputs({ pi: bool, ai: bool, tuiSdk: bool, tui: bool, ui: bool, child: bool, trusted: bool })
       .state({ profile: bool.from(false), release: bool.from(false) }).step(x => {
-        const supported = v => any(v.eq(1), v.eq(2));
-        const allowed = bug === 'old' ? x.pi.eq(1) : bug === 'unlisted' ? yes : supported(x.pi);
+        const allowed = bug === 'rejectCurrent' ? no : bug === 'unlisted' ? yes : x.pi;
         return {
           profile: all(allowed, x.tui, x.ui, x.child.not(), bug === 'untrusted' ? yes : x.trusted),
-          release: all(supported(x.pi), bug === 'mixed' ? supported(x.ai) : x.pi.eq(x.ai)),
+          release: all(bug === 'skipPi' ? yes : x.pi, bug === 'skipAi' ? yes : x.ai, bug === 'skipTui' ? yes : x.tuiSdk),
         };
       });
-    const eligible = x => all(x.trusted, x.child.not(), x.tui, x.ui);
     const laws = [
-      r.stepLaw('only_add_112', (x, y) => y.profile.iff(all(x.pi.eq(1), eligible(x))), x => x.pi.eq(2).not()),
-      r.stepLaw('trusted_112', (x, y) => y.profile.iff(eligible(x)), x => x.pi.eq(2)),
-      r.stepLaw('matched_pair', (x, y) => y.release.iff(any(all(x.pi.eq(1), x.ai.eq(1)), all(x.pi.eq(2), x.ai.eq(2))))),
+      r.stepLaw('trusted_host', (x, y) => y.profile.iff(all(x.pi, x.trusted, x.child.not(), x.tui, x.ui))),
+      r.stepLaw('current_sdk', (x, y) => y.release.iff(all(x.pi, x.ai, x.tuiSdk))),
     ];
     check(r, laws, [sample], bug === 'valid');
     if (bug !== 'valid') continue;
-    for (const x of [root, { ...root, pi: 1 }, cases.unlisted, cases.untrusted,
-      { ...root, child: 1 }, { ...root, tui: 0 }, { ...root, ui: 0 }]) {
+    for (const x of [root, cases.unlisted, cases.untrusted, { ...root, child: 1 }, { ...root, tui: 0 }, { ...root, ui: 0 }]) {
       const ctx = { mode: x.tui ? 'tui' : 'rpc', hasUI: !!x.ui, isProjectTrusted: () => !!x.trusted };
-      const version = ['1.10.0', '1.11.0', '1.12.0'][x.pi];
-      const verify = () => checkPiHost(version, ctx, x.child ? 'child' : undefined);
+      const verify = () => checkPiHost(x.pi ? RELEASE_PI_VERSION : 'unknown', ctx, x.child ? 'child' : undefined);
       if (predict(r, [x]).profile) assert.doesNotThrow(verify);
       else assert.throws(verify);
     }

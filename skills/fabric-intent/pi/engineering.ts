@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { ExtensionContext, ExtensionFactory, ToolCallEvent } from '@earendil-works/pi-coding-agent';
 import { discardAsyncObservation } from './dispatch.mjs';
 import { evaluate, indexChecks } from './evidence.mjs';
-import { proofSpec, runProofs } from './gdp.mjs';
+import { lossless, proofSpec, runProofs, validProofs } from './gdp.mjs';
 import { isImproveRun } from './improve-runs.mjs';
 import { hasText } from './text.mjs';
 
@@ -36,24 +36,32 @@ export function engineering(
     async function verify(ctx: ExtensionContext, tool?: ToolCallEvent) {
       const current = () => ctx.isProjectTrusted() && process.cwd() === ctx.cwd &&
         pi.getActiveTools().includes('fabric_exec') && !ctx.signal?.aborted && !ctx.hasPendingMessages();
+      let phase = 'prepare';
       try {
         if (!current()) return stale;
         const input = tool && structuredClone(tool.input);
         const contract = await prepare(ctx, tool);
         const { plan, jobs } = contract;
         if (!current()) return stale;
+        // Check descriptors before spreading or serializing any host plan.
+        if (!lossless(plan)) return hold('Expected a plain JSON verification plan.');
         let proofs;
         try { proofs = jobs.map(proofSpec); }
         catch { return hold('Invalid GDP proof specification. Check the laws and inputs.'); }
         const target = { ...plan, engineering: true, proofs };
-        if ((requireGroundTruth && !target.groundTruth) ||
-            (target.groundTruth !== undefined && !indexChecks(target)))
-          return hold('Missing or invalid ground truth for this plan.');
+        if ((requireGroundTruth && !target.groundTruth) || !indexChecks(target)) {
+          if (!validProofs(proofs)) return hold('Invalid GDP proof specification. Check the laws and inputs.');
+          return hold(requireGroundTruth || target.groundTruth !== undefined
+            ? 'Missing or invalid ground truth or consumer checks for this plan.'
+            : 'Invalid or incomplete consumer checks for this plan.');
+        }
+        phase = 'proof';
         // Only the trusted host can offer a prior receipt. Finalizers always reprove.
         const prior = tool ? undefined : contract.receipt;
         const receipt = await runProofs(JSON.stringify(target), jobs, prior);
         // Execution accounting is independent of evidence and finalization.
         // Never hand a logger a live receipt, private proof labels or inputs.
+        phase = 'account';
         const account = receipt !== prior && receipt.telemetry.executions.length ? contract.account : undefined;
         if (account !== undefined) {
           const batch = receipt.telemetry.executions.map(({ id, method, version, backend, outcome }) =>
@@ -62,6 +70,7 @@ export function engineering(
         }
         if (receipt.status !== 'PROVEN') return hold(receipt.reason);
         if (!current()) return stale;
+        phase = 'observe';
         const live = contract.current(receipt, receipt === prior ? 'reused' : 'fresh');
         if (discardAsyncObservation(live)) return hold('Host observations must be synchronous.');
         if (live.revision !== target.revision || !current() || (tool && !isDeepStrictEqual(input, tool.input)))
@@ -71,7 +80,7 @@ export function engineering(
         if (verdict === 'REVISE') return { verdict, reason: 'Independent evidence disagrees.' };
         if (verdict === 'ACCEPT') return;
       } catch { /* Never include private contract or exception text in a reply. */ }
-      return hold('The project verification contract could not be checked.');
+      return hold(`The project verification contract could not be checked (${phase}).`);
     }
 
     pi.on('tool_call', async (tool, ctx) => {

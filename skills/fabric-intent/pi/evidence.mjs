@@ -1,5 +1,8 @@
-import { hasText } from './text.mjs';
+import { visibleText } from './text.mjs';
 import { lossless, proofMatches, validProofs } from './gdp.mjs';
+
+// Match original code units exactly; never normalize an observed value.
+const hasText = value => visibleText(value) && value.isWellFormed();
 
 // Host-owned expectations are additional obligations, not labels on candidate checks.
 // Only accept plain snapshots that survive the exact JSON proof pin.
@@ -17,7 +20,7 @@ function currentGroundTruth(pinned, live) {
 
 // The caller pins the expected contract. Evaluate only the declared observations.
 export function indexChecks(c) {
-  if (!c || ![c.operation, c.contract, c.revision].every(hasText) ||
+  if (!c || !lossless(c) || ![c.operation, c.contract, c.revision].every(hasText) ||
       !["local", "shared"].includes(c.mode) || !Array.isArray(c.requirements) || !c.requirements.length ||
       !Array.isArray(c.checks)) return null;
   if (c.engineering !== undefined && typeof c.engineering !== "boolean") return null;
