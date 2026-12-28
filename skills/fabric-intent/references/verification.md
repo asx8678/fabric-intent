@@ -1,6 +1,6 @@
 # Independent evidence
 
-Set the expected outcome and its source before checking. Prefer original
+Apply the [ground truth protocol](ground-truth.md) before checking. Prefer original
 requirements, contracts and authoritative examples. Explain conflicts.
 A legacy defect establishes baseline behavior only. Keep expectations
 independent even when you design both implementation and tests.
@@ -14,6 +14,10 @@ The gate can detect a missing observation only for a check the plan contains.
 For a once-only write, observe both the first attempt and a controlled retry
 in an isolated fixture. A check after the first attempt alone misses duplicates.
 Never repeat a real effect to test this. Require atomic admission by the service.
+
+With a grounded host plan, verify every ordinary check **and** the additional
+source-derived cases. A missing case, conflicting source or changed observer
+leaves acceptance on HOLD. Distinct labels do not establish independence.
 
 Pin target, inputs, contract and revision. Change the contract when scope
 or expectations change. Recheck affected claims after revisions, changed

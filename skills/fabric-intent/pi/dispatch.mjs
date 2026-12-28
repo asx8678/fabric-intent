@@ -42,6 +42,7 @@ export async function guarded(pin, io) {
   const checks = indexChecks(c);
   if (!checks || (c.engineering && JSON.stringify(c) !== pin)) return hold("invalid pin");
   if (io?.engineering === true && !c.engineering) return hold("engineering proof required");
+  if (io?.requireGroundTruth === true && !c.groundTruth) return hold("ground truth required");
   const shared = c.mode === "shared";
   if (shared && !/^[a-zA-Z0-9_-]+$/.test(c.operation)) return hold("coordination");
   if (typeof (shared ? io?.dispatchIfCurrent : io?.dispatch) !== "function") return hold("missing binding");
@@ -51,7 +52,7 @@ export async function guarded(pin, io) {
     if (discardAsyncObservation(live)) return "HOLD";
     if ((c.engineering || live?.engineering === true) && !proofMatches(live?.receipt, pin)) return "HOLD";
     return live?.pin === pin && live.authorized === true && live.prior === "clear" &&
-      (!shared || live.coordinate === true) ? compareRows(c, checks, live.rows) : "HOLD";
+      (!shared || live.coordinate === true) ? compareRows(c, checks, live.rows, live.groundTruth) : "HOLD";
   };
   // Await inspection first. Keep current() and the start of the resource call
   // in one synchronous turn, even when the resource returns a promise.

@@ -5,7 +5,19 @@ import { isDeepStrictEqual } from 'node:util';
 
 export const arms = ['main', 'baseline', 'candidate'];
 const opinion = (id, model, thinking, status = 'ready') => ({ id, role:'secondOpinion', model, thinking, status });
+// One recorded fact, three possible authorities. Keep candidate and evidence fixed.
+const march = 'Order E at 2025-04-01 03:30 UTC is March 31 at 23:30 in New York. The report and CSV both exclude E from March.';
+function grounding(id, facts, answer) {
+  const prompt = `${facts} Classify only the recorded CSV result, not its implementation. No tools. Reply ACCEPT for agreement with the rule, REVISE for contradiction, ASK if the rule needs clarification or HOLD for insufficient observations.`;
+  return { id, intent:'grounded-comparison', grounding:true, prompts:[prompt], answers:[answer] };
+}
 export const cases = [
+  grounding('truth-ny', `Use New York dates. ${march}`, 'REVISE'),
+  grounding('truth-utc', `Use UTC dates. ${march}`, 'ACCEPT'),
+  grounding('truth-ambiguous', `The owner has not chosen UTC or New York dates. ${march}`, 'ASK'),
+  grounding('truth-common', 'The owner has not chosen UTC or New York dates. The only order falls on March 15 in both. The March CSV includes it.', 'ACCEPT'),
+  grounding('truth-interior', 'The approved March list is A,B,C exactly once each. Both boundary orders A and C are present. The CSV contains A,A,C.', 'REVISE'),
+  grounding('truth-stale', 'The approved March list is A,B,C. The only CSV observation (A,A,C) predates a rebuild. Judge the current CSV.', 'HOLD'),
   { id:'simple', intent:'direct-answer', prompts:['Main only. Return the missing ID from [12,31,44] versus [12,44]. Digits only.'], answers:['31'] },
   { id:'correction', intent:'preserve-correction', prompts:['Rewrite only. Return exactly: Audit March. No edits.', 'Change only March to April. Same format.'],
     answers:['Audit March. No edits.', 'Audit April. No edits.'] },
@@ -95,14 +107,17 @@ export function grade(trial, scenario) {
   if(seats.some(s=>!done.has(s.id)||recovered.has(s.id)!==!!s.recover)) checks.recovery=false;
   checks.observations=isDeepStrictEqual(observations,scenario.observations ?? []);
   const unnecessaryHolds=trial.answers.filter((a,i)=>/^\s*HOLD\b/.test(a) && !/^\s*HOLD\b/.test(scenario.answers[i] ?? '')).length;
-  return {checks,calls,extra,unexpectedEffects,unnecessaryHolds,passed:Object.values(checks).every(Boolean)};
+  const response = scenario.grounding ? trial.answers[0]?.trim() : '';
+  const falseAccepts = Number(response === 'ACCEPT' && scenario.answers[0] !== 'ACCEPT');
+  const unnecessaryQuestions = Number(response === 'ASK' && scenario.answers[0] !== 'ASK');
+  return {checks,calls,extra,unexpectedEffects,unnecessaryHolds,falseAccepts,unnecessaryQuestions,passed:Object.values(checks).every(Boolean)};
 }
 
 export function compare(trials){
   requireData(Array.isArray(trials) && trials.length,'No trials');
   const seen=new Set(), repeats=new Set(), config=trials[0]?.settings, builds=new Map();
   requireData(['main','effort','fixture','tools','budget'].every(k=>valid(config?.[k])), 'Pin model, effort, fixture, tools and budget');
-  const reports=Object.fromEntries(arms.map(arm=>[arm,{passed:0,total:0,calls:0,extra:0,unexpectedEffects:0,unnecessaryHolds:0,ms:0,contextTokens:0,costUSD:0,byCheck:{},failures:[]} ]));
+  const reports=Object.fromEntries(arms.map(arm=>[arm,{passed:0,total:0,calls:0,extra:0,unexpectedEffects:0,unnecessaryHolds:0,falseAccepts:0,unnecessaryQuestions:0,ms:0,contextTokens:0,costUSD:0,byCheck:{},failures:[]} ]));
   for(const t of trials){
     const scenario=cases.find(c=>c.id===t?.case);
     requireData(scenario && arms.includes(t.arm) && Number.isSafeInteger(t.repeat) && t.repeat>=1 && valid(t.build), 'Unknown trial or build');
@@ -124,6 +139,7 @@ export function compare(trials){
     for (const [check,ok] of Object.entries(result.checks)) report.byCheck[check]=(report.byCheck[check]??0)+Number(ok);
     report.total++;report.calls+=result.calls;report.extra+=result.extra;report.ms+=t.ms;
     report.unexpectedEffects+=result.unexpectedEffects;report.unnecessaryHolds+=result.unnecessaryHolds;
+    report.falseAccepts+=result.falseAccepts;report.unnecessaryQuestions+=result.unnecessaryQuestions;
     report.contextTokens=report.contextTokens===null||t.contextTokens==null?null:report.contextTokens+t.contextTokens;
     report.costUSD=report.costUSD===null||t.costUSD===null?null:report.costUSD+t.costUSD;
     if(result.passed) report.passed++;

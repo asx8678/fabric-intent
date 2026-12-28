@@ -11,7 +11,7 @@ if (requiredCases.length !== 518 || requiredCases.some(name => !name.trim()) || 
 export const behaviorGroups = Object.freeze([
   'behavior-plain', 'behavior-quoted', 'behavior-transcript', 'behavior-join', 'behavior-partial',
   'behavior-width-1', 'behavior-width-2', 'behavior-width-3', 'behavior-width-4',
-  'behavior-ancestor', 'behavior-control', 'gdp-behavior', 'benchmark', 'benchmark-activation', 'benchmark-effects', 'benchmark-order', 'trial-lineage', 'trial-preamble',
+  'behavior-ancestor', 'behavior-control', 'gdp-behavior', 'benchmark', 'benchmark-activation', 'benchmark-effects', 'benchmark-order', 'benchmark-grounding', 'trial-lineage', 'trial-preamble',
   'trial-location-saved', 'trial-location-native',
 ]);
 export const requiredGroups = Object.freeze([
@@ -26,6 +26,7 @@ export const requiredGroups = Object.freeze([
   'worker-continuation', 'program-input', 'program-delivery', 'batch-diagnostics', 'gdp-confirmation',
   'confirmation-preflight', 'confirmation-result', 'delivery-continuation', 'delivery-retention', 'gdp-confirmed-reviews', 'gdp-confirmation-result',
   'route-wire-matrix', 'route-ceiling', 'spent-seats', 'editor-readback', 'packaged-workflow', 'packaged-native', 'candidate-contract',
+  'ground-truth', 'gdp-ground-truth', 'ground-truth-host',
   'decision', 'dispatch-local', 'dispatch-shared', 'shared-claim', 'reconcile', 'proof-gate', 'gdp-binding', 'gdp-reuse', 'pi-engineering', 'gdp-progress', 'gdp-acceptance',
   'editor', 'gdp-editor', 'improve', 'pi-improve', 'gdp-improve', 'improve-interrupt', 'improve-context', 'improve-lookups',
   'brief', 'gdp-brief', 'post-send', 'gdp-post-send', 'main-compaction', 'gdp-compaction', 'summary-model', 'receipt-scope',

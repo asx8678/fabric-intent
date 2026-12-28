@@ -10,9 +10,9 @@ const ruleOrSteps = method => method === 'proveRule' || method === 'proveSteps';
 // Number of compiled components before optional solver settings.
 const declarationLength = method => method === 'proveDecision' ? 5 : method === 'proveRule' ? 2 : 3;
 
-// A witness crosses the plan's JSON boundary. Inspect data descriptors first:
-// accessors, sparse arrays and conversion hooks must not rewrite the proof.
-function lossless(value, active = new Set()) {
+// Witnesses and ground truth cross the plan's JSON boundary. Inspect descriptors
+// first: accessors, sparse arrays and conversion hooks must not rewrite a pin.
+export function lossless(value, active = new Set()) {
   if (value === null || typeof value === 'boolean' || typeof value === 'string') return true;
   if (typeof value === 'number') return Number.isFinite(value) && !Object.is(value, -0) &&
     (!Number.isInteger(value) || Number.isSafeInteger(value));

@@ -2,6 +2,10 @@
 
 All notable changes to Fabric Intent are documented here.
 
+## [6.8.0] - 2026-12-28
+
+- Ground consequential claims in original evidence and test competing interpretations. Trusted hosts can require versioned, source-derived checks alongside existing observations and GDP proofs. Add matched grounding cases and regression controls.
+
 ## [6.7.8] - 2026-12-28
 
 - Bump the package, skill and extension versions. Runtime behavior, dependencies and the saved review program are unchanged from 6.7.7.

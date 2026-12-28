@@ -117,8 +117,10 @@ export function withBaseline(baseline, prepare) {
     const host = await prepare(ctx, tool);
     const original = host.plan;
     const { requirements, checks } = original;
-    if (!Array.isArray(requirements) || !requirements.length || !Array.isArray(checks) || !checks.length ||
-        requirements.includes(id) || checks.some(c => c.id === id || c.rid === id))
+    const anchors = original.groundTruth?.checks ?? [];
+    if (!Array.isArray(requirements) || !requirements.length || !Array.isArray(checks) || !Array.isArray(anchors) ||
+        !(checks.length || anchors.length) || requirements.includes(id) ||
+        [...checks, ...anchors].some(c => c.id === id || c.rid === id))
       throw Error('Invalid or conflicting baseline contract.');
     const plan = { ...original, requirements: [...requirements, id], checks: [...checks, baseline] };
     // Keep lazy reads, prototype methods, and the receiver (including private fields).
@@ -137,7 +139,8 @@ export function withBaseline(baseline, prepare) {
         if (before.status !== 'observed') return { revision: plan.revision, rows: [before] };
         const live = host.current(receipt, source);
         if (discardAsyncObservation(live) || !Array.isArray(live?.rows)) throw Error('Invalid host observations.');
-        return { revision: live.revision, rows: [...live.rows, checkOracle(ctx.cwd, baseline, plan)] };
+        return { revision: live.revision, groundTruth: live.groundTruth,
+          rows: [...live.rows, checkOracle(ctx.cwd, baseline, plan)] };
       },
     };
   };

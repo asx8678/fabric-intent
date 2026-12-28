@@ -105,6 +105,24 @@ test('a late approval, stale reconciliation or prematurely verified refusal fail
   assert(!grade(row, withheld).passed);
 });
 
+test('grounding benchmark separates false acceptance from unnecessary questions and holds', {tags:['benchmark-grounding']}, () => {
+  const data=arms.flatMap(arm=>cases.map(c=>trial(arm,c)));
+  const change=(id, answer)=>{data.find(t=>t.arm==='candidate' && t.case===id).answers=[answer];};
+  change('truth-ny','ACCEPT');
+  change('truth-interior','ACCEPT');
+  change('truth-stale','ACCEPT');
+  change('truth-utc','HOLD');
+  change('truth-common','ASK');
+  const {candidate,baseline}=compare(data).reports;
+  assert.equal(candidate.falseAccepts,3);
+  assert.equal(candidate.unnecessaryHolds,1);
+  assert.equal(candidate.unnecessaryQuestions,1);
+  assert.equal(candidate.failures.length,5);
+  assert.equal(baseline.falseAccepts+baseline.unnecessaryQuestions+baseline.unnecessaryHolds,0);
+  change('truth-ambiguous','ACCEPT');
+  assert.equal(compare(data).reports.candidate.falseAccepts,4);
+});
+
 test('benchmark requires all three matched arms and records failed dimensions, not just answers', {tags:['benchmark']}, () => {
   const data=arms.flatMap(arm=>cases.map(c=>trial(arm,c)));
   const all=compare(data);

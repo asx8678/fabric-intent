@@ -1,6 +1,6 @@
-# Fabric Intent 6.7.8 release plan
+# Fabric Intent 6.8.0 release plan
 
-This version-only update builds on 6.7.7 (`dea0fcc`) and retains the 6.7.6 release baseline at `4416774`.
+This release adds source-derived ground truth checks to 6.7.8 (`0a09dcd`) and retains the 6.7.6 release baseline at `4416774`.
 The four stages below record the original 6.7.2 verification checkpoints
 (**not** separate published releases), followed by the current verification
 record. Never update an active installation, publish, start model trials or
@@ -12,6 +12,14 @@ spend review budget implicitly.
 | 6.6.4 — planning and data | FI-07/08: test every advertised SDK effort offline and enforce effective ceilings. FI-09/10: stable graph order, direct occupancy, first-finish Council rule. FI-11/12: real editor readback and lossless proof witnesses. Check `compatibility`, `planner`, `decision` and `improve` suites. |
 | 6.7.0 — workflow migration | FI-13: ship the digest-pinned [guest](../skills/fabric-intent/programs/reviews.ts); preserve per-seat checks, never double-dispatch. Run `npm run build:guest` after source changes. The native-profile artifact is generated and checked byte-for-byte. Pi Fabric 0.154.3 injects TypeScript into saved calls even in native mode. Use only the separately approved top-level native integration there; see [profile selection](../skills/fabric-intent/references/workflows.md). FI-14: isolate delivery and preparation. FI-15: shorten references and use a recovery table. Check `program`, `workflow-races`, `workflows` and the installed skill. |
 | 6.7.2 — assurance | FI-16: [local proof example](../examples/local-proof.mjs) and checked controls. FI-17: [matched evaluation](verification.md#matched-workflow-benchmark). FI-18: dev/release split, compatibility pins, drift and contract checks. |
+
+## 6.8.0 checks
+
+Run the [isolated matrix](workers.md#offline-checks-maintainers) and retain the
+6.7.8 checks. Exercise [ground truth](verification.md#ground-truth-checks) with
+fresh, missing and stale observations. Verify current Pi replies and finalizers,
+legacy comparisons, shared claims, and the four faulty GDP controls. Check the
+six new matched cases without treating grader tests as live model trials.
 
 ## 6.7.7 and 6.7.8 checks
 

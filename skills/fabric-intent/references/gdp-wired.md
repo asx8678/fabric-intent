@@ -50,7 +50,11 @@ transitions and `proveLeadsTo` for eventual progress.
   Supply a legal trace when discovery misses it. A miss is inconclusive.
   For progress, reach a state where the goal is still
   pending. Check fairness and the requested domain independently.
-- **Sufficiency.** Try a plausible defect and a healthy control. Eventual
+- **Sufficiency.** Use [ground truth](ground-truth.md) to challenge the law,
+  not just the candidate. A proof covers its premises, not the choice of rule.
+  For example, four boundary probes can identify one contiguous interval on
+  integer minutes. They cannot rule out an interior omission unless contiguity
+  also holds for the consumer. Try a plausible defect and a healthy control. Eventual
   progress beyond two allows a pause or a step from two to three. Neither
   satisfies a requirement to add exactly two on each step. A finite pause
   alone cannot establish permanent failure. Check the right law.

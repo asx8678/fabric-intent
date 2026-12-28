@@ -76,7 +76,7 @@ Pi starts in your project, so relative paths in your request refer to that proje
 /skill:fabric-intent version
 ```
 
-For this checkout the reply should be exactly `Fabric Intent v6.7.8`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte. Pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
+For this checkout the reply should be exactly `Fabric Intent v6.8.0`. This identifies the skill alone. From this checkout, `npm run check:install` compares the installed files byte for byte. Pass `-- /absolute/path/to/fabric-intent` to check another copy. If an extension shows another version or no version, reload every intended extension from the same folder.
 
 **2. Check Fabric.** This example needs no project files, extra models or solver:
 
@@ -130,7 +130,7 @@ A sufficient prompt comes back unchanged. For a teammate without this conversati
 
 ### Improve a prompt in the editor
 
-If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.7.8 skill installed at the standard path, start interactive Pi in your project:
+If you used the [checkout command](#try-the-checkout), you’re ready. Otherwise, with the full v6.8.0 skill installed at the standard path, start interactive Pi in your project:
 
 ```sh
 pi -e "$HOME/.agents/skills/fabric-intent/pi/improve.ts"
@@ -163,6 +163,8 @@ The rewrite uses your current model and stays in session history. You can cancel
 With a recognized TypeScript or Python kernel in Fabric’s `full-code` or `enforce` mode, the rewrite allows only read-only lookups (`read`, `grep`, `find`, `ls`) with a 30-second limit per lookup. If the kernel is unknown or Fabric is absent, the standalone editor command announces wording-only mode and blocks all tools. The skill itself still requires Fabric. It can’t run shell commands, write files, start background jobs or delegate. This restriction doesn’t sandbox other extensions or prevent access to sensitive files. Keep secrets out of prompts.
 
 ## Review and fix code
+
+Intent [grounds consequential claims](skills/fabric-intent/references/ground-truth.md) in the request and applicable sources before judging the result. If the policy says New York time, matching a report that uses UTC is not enough. A trusted host can [require source-derived checks](docs/verification.md#ground-truth-checks) with `requireGroundTruth: true`. Existing contracts without grounding still check only what they declare.
 
 For engineering work, including reviews and debugging, you need [GDP-wired](https://github.com/monotykamary/gdp-wired) locally. Intent won’t install it. Simple lookups and wording changes don’t need a solver. A handoff passes the checks to the recipient.
 
@@ -337,7 +339,7 @@ Worker grants leave Main’s system prompt unchanged. Main checks the live grant
 
 A provider `output_limit` needs **reconciliation**, even if some text was generated. It is not the same as a completed response clipped locally (`replyIssue: truncated`). Don't resend or change effort to work around it.
 
-**Upgrading to 6.7.8** — Update the skill and reload the matching worker extension together. The [review program](skills/fabric-intent/programs/reviews.ts) is unchanged from 6.7.7. If you already promoted that version, its digest remains valid.
+**Upgrading to 6.8.0** — Update the skill and reload the matching extensions together. Existing verification contracts remain compatible; to require [ground truth checks](docs/verification.md#ground-truth-checks), enable `requireGroundTruth` in the trusted host. The [review program](skills/fabric-intent/programs/reviews.ts) is unchanged from 6.7.7. If you already promoted that version, its digest remains valid.
 
 If you use a saved review program from 6.7.6 or earlier, review and promote the updated program. The host tracks which paginated results have been returned before allowing dependent reviews. [Raw callers](docs/workers.md) must echo ready deliveries in the same root and check diagnostic replies against focused status.
 

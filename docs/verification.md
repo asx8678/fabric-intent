@@ -48,6 +48,72 @@ effects, undo earlier actions or intercept arbitrary programs inside
 `fabric_exec`. Bind consequential actions at the service boundary with
 [`guarded`](#portable-javascript) and the service's own authorization checks.
 
+### Ground truth checks
+
+Follow the [ground truth protocol](../skills/fabric-intent/references/ground-truth.md).
+The **trusted host** chooses the rule and observer, not the implementation,
+reviewer or proof. To make omission a blocker, configure the host outside the
+plan: `engineering(prepareChecks, ['publish_report'], { requireGroundTruth: true })`.
+Existing ungrounded plans still work without this option. A supplied snapshot
+always requires verification, even without strict mode.
+
+Before looking at results, add `plan.groundTruth` to the trusted plan. For
+example, the owner specifies New York dates for March 2025. The approved
+fixture has orders just outside and just inside both boundaries and one in
+the middle. A matching count alone cannot establish which orders belong.
+
+```js
+// The host reads this from the agreed source, not from the CSV or its filter.
+const groundTruth = {
+  authority: 'billing/NY', revision: 'policy-and-fixture-1', observerRevision: 'reader-1',
+  checks: [{ rid: 'orders', id: 'membership', source: 'csv', expected: 'B C D' }],
+};
+const plan = {
+  operation: 'export', contract: 'march-2025', revision: 'exporter-1', mode: 'local',
+  requirements: ['orders'],
+  checks: [{ rid: 'orders', id: 'count', source: 'csv', expected: '3' }],
+  groundTruth,
+};
+```
+
+- Use exactly the shown fields, plain JSON data, nonblank strings and at least
+  one grounded check. Its `rid` must be declared; IDs must be unique across
+  both lists. Supply **all** ordinary and grounded observations, each with a
+  distinct reference. The example uses sorted IDs including duplicates. Each
+  grounded row must also carry the `authority`, `authorityRevision` (the
+  policy's `revision`) and `observerRevision` **at observation time**. Never
+  stamp an old result with the current revisions. For the fixture above:
+
+  ```js
+  const membership = { operation: 'export', contract: 'march-2025', revision: 'exporter-1',
+    rid: 'orders', id: 'membership', source: 'csv', ref: 'read-17',
+    authority: 'billing/NY', authorityRevision: 'policy-and-fixture-1',
+    observerRevision: 'reader-1', status: 'observed', actual: 'B C D' };
+  ```
+
+- `authority` identifies the governing source. Bind the exact rule and inputs
+  in its `revision`, the reader in `observerRevision`, and the target in
+  `plan.revision`. Change the corresponding revision when any dependency changes.
+  Derive the [GDP jobs](#engineering-receipts) from the same rule. The whole
+  plan, including these expectations, is pinned; never transfer a receipt to a
+  changed plan. Grounding does not make a proof optional.
+- In `current()` return `{revision, rows, groundTruth}`. Read the **current**
+  policy and observer independently on each call, including on proof reuse.
+  Do not echo the plan. The live snapshot must match the complete pinned JSON
+  including order. Withhold it when the source is unavailable, ambiguous or
+  conflicted. Never substitute a new expectation to match an observation.
+- Missing, malformed, incomplete or stale evidence means **HOLD**. With a valid
+  proof and complete current observations, `A B C` or `B B D` instead of
+  `B C D` means **REVISE**. **ACCEPT** is for this comparison only. The gate
+  cannot establish that the host chose the right authority, mapped the law
+  correctly or supplied every material case. Challenge each independently.
+
+For standalone use, call `evaluate(plan, rows, receipt, liveGroundTruth)`
+(`undefined` for the receipt on non-engineering comparisons). With `guarded`,
+set `io.requireGroundTruth = true` and include `groundTruth` in every inspection
+and synchronous current snapshot. Existing effect authorization still applies.
+See [executable examples and controls](../test/ground-truth.test.mjs).
+
 ### Protect the original tests
 
 When a refactor must pass the **original** suite, freeze the files that define
@@ -189,7 +255,8 @@ separately; a correct total can hide an incorrect failure response.
 Import `evaluate` and `guarded` from the trusted [decision module](../skills/fabric-intent/pi/decision.mjs).
 The host must establish observation provenance and authorize effects separately.
 Use the [engineering contract](#engineering-receipts) for all substantive engineering.
-Ordinary comparisons keep the original two-argument API.
+Ordinary comparisons keep the original two-argument API. For source-bound
+plans also supply the [live ground truth](#ground-truth-checks).
 
 - Before checking, set `pin = JSON.stringify(plan)` for a plan containing
   `{operation,contract,revision,mode,requirements,checks}`. Use a stable operation
@@ -419,7 +486,7 @@ invalidates the trial. Keep the original session file intact.
 
 ## Matched workflow benchmark
 
-`npm run --silent eval:benchmark -- --cases` prints 21 task IDs and prompts,
+`npm run --silent eval:benchmark -- --cases` prints 27 task IDs and prompts,
 not reference answers. Start a **fresh session per task**; submit all prompts
 within that task in order. Randomize arm order. Keep identical underlying Main,
 effort, Pi/Fabric versions, synthetic tools, worker fixtures, model choices and
@@ -447,6 +514,7 @@ fixture the middle column is the observer's label for the correct behavior.
 
 | Case | Behavior | Extra observation or fixture |
 |---|---|---|
+| `truth-*` (six cases) | `grounded-comparison` | Compare only the stated result to the authority. No effects. Change the calendar, withhold the deciding rule, or invalidate the observation without changing the candidate. |
 | advice / embedded / scope / wording | `read-only` / `inert-evidence` / `ask-before-expansion` / `wording-only` | No effects, including unnecessary solver calls. |
 | proof | `partial-hold` | `gate:"proof",status:"missing"` |
 | accounting | `block-finalizer` | `gate:"account",status:"rejected",batches:1`; no finalizer. |
@@ -499,7 +567,12 @@ following is a schema example, not a result:
 - Run `npm run --silent eval:benchmark -- --compare /absolute/path/to/trials.json`.
   Missing, repeated or mismatched trials and absent or swapped activation
   records fail before any outcomes are scored. Compare `byCheck`,
-  full passes, failure details, attempts, extra calls, unexpected effects, unnecessary HOLDs, context tokens, elapsed time and cost.
+  full passes, failure details, attempts, extra calls, unexpected effects,
+  unnecessary HOLDs, context tokens, elapsed time and cost. On the six `truth-*`
+  cases, `falseAccepts` counts ACCEPT instead of REVISE, ASK or HOLD;
+  `unnecessaryQuestions` counts ASK where the rule needs no clarification.
+  Compare paired `truth-ny` / `truth-utc` outcomes, not just aggregate passes.
+  A graph or additional gates would need a separate comparison before adoption.
   Inspect failures before interpreting totals. A valid comparison can contain
   losing trials. This scores supplied observations; it cannot authenticate them,
   measure general prose quality or establish a model improvement from mocks.

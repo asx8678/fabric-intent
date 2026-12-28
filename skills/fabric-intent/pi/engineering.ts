@@ -1,19 +1,26 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { ExtensionContext, ExtensionFactory, ToolCallEvent } from '@earendil-works/pi-coding-agent';
 import { discardAsyncObservation } from './dispatch.mjs';
-import { evaluate } from './evidence.mjs';
+import { evaluate, indexChecks } from './evidence.mjs';
 import { proofSpec, runProofs } from './gdp.mjs';
 import { isImproveRun } from './improve-runs.mjs';
 import { hasText } from './text.mjs';
 
 type Execution = { id: string; method: string; version: string; backend: string; outcome: string };
 
+export type GroundTruth = {
+  authority: string;
+  revision: string;
+  observerRevision: string;
+  checks: readonly { rid: string; id: string; source: string; expected: string }[];
+};
+
 type Contract = {
-  plan: { revision: string; [key: string]: unknown };
+  plan: { revision: string; groundTruth?: GroundTruth; [key: string]: unknown };
   jobs: Parameters<typeof proofSpec>[0][];
   receipt?: unknown;
   account?(executions: readonly Readonly<Execution>[]): void | Promise<void>;
-  current(receipt: unknown, proof: 'fresh' | 'reused'): { revision: string; rows: unknown[] };
+  current(receipt: unknown, proof: 'fresh' | 'reused'): { revision: string; rows: unknown[]; groundTruth?: GroundTruth };
 };
 
 // The trusted Pi host selects the engineering session, contract and finalizers.
@@ -21,6 +28,7 @@ type Contract = {
 export function engineering(
   prepare: (ctx: ExtensionContext, tool?: ToolCallEvent) => Contract | Promise<Contract>,
   finalizers: readonly string[] = [],
+  { requireGroundTruth = false }: { requireGroundTruth?: boolean } = {},
 ): ExtensionFactory {
   return pi => {
     const hold = (reason: string) => ({ verdict: 'HOLD', reason });
@@ -38,6 +46,9 @@ export function engineering(
         try { proofs = jobs.map(proofSpec); }
         catch { return hold('Invalid GDP proof specification. Check the laws and inputs.'); }
         const target = { ...plan, engineering: true, proofs };
+        if ((requireGroundTruth && !target.groundTruth) ||
+            (target.groundTruth !== undefined && !indexChecks(target)))
+          return hold('Missing or invalid ground truth for this plan.');
         // Only the trusted host can offer a prior receipt. Finalizers always reprove.
         const prior = tool ? undefined : contract.receipt;
         const receipt = await runProofs(JSON.stringify(target), jobs, prior);
@@ -55,7 +66,7 @@ export function engineering(
         if (discardAsyncObservation(live)) return hold('Host observations must be synchronous.');
         if (live.revision !== target.revision || !current() || (tool && !isDeepStrictEqual(input, tool.input)))
           return stale;
-        const verdict = evaluate(target, live.rows, receipt);
+        const verdict = evaluate(target, live.rows, receipt, live.groundTruth);
         if (verdict === 'HOLD') return hold('Missing or stale independent evidence for this plan.');
         if (verdict === 'REVISE') return { verdict, reason: 'Independent evidence disagrees.' };
         if (verdict === 'ACCEPT') return;
