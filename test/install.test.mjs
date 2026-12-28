@@ -120,4 +120,6 @@ test('an in-place upgrade refuses mixed cached and installed skill versions', {t
   assert.throws(checkRelease,/Restart Pi/);
   writeFileSync(file,original.replace(/\r?\n/g,'\r\n'));
   checkRelease();
+  rmSync(file);
+  checkRelease(); // Standalone extension, no installed skill to compare.
 });
