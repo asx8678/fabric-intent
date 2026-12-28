@@ -219,6 +219,58 @@ hostTest('a charged open Council round can admit a seat before the last full rou
   assert.equal(end.reviewAuthorization.councilRoundsUsed, 2);
 }, 'planner-council');
 
+for (const continued of [false,true]) hostTest(`the last open Council round preserves the exact escalation source (continued=${continued})`, async t => {
+  const policy = manualProfile(), alternative = 'deepseek/deepseek-v4-pro';
+  const limit = continued ? 5 : 4;
+  policy.reviewAuthorization = {maxParallel:3, maxRequestsPerTask:limit, maxCouncilRounds:1};
+  policy.models[0].roles.push('secondOpinion','council');
+  policy.models[1].roles.push('secondOpinion');
+  policy.models[1].activation = 'escalation';
+  policy.models.push({...policy.models[0], model:alternative, tier:'premium', maxRequests:2});
+  const f = await fixture(t, {readPolicy:() => policy});
+  f.ctx.scopedModels.push({model:f.model(alternative)});
+  await f.host.start({}, f.ctx);
+  const {grant,inputId} = await f.status(), scope = {grant,task:'job',revision:'r1',boundary:'fixture'};
+  const send = ({id,model,thinking = 'high',role = 'council',escalateFrom}) =>
+    f.invoke('assign', {...scope,worker:id,operation:id,model,thinking,role,question:'Check?',prompt:'Test',
+      ...(escalateFrom && {escalateFrom})});
+  const prior = continued ? await f.ask({worker:'prior',thinking:'high'})
+    : await send({id:'prior',model:deep,role:'secondOpinion'});
+  assert.equal(prior.text, 'OK');
+  if (continued) {
+    f.state.answer = 'QUESTION: Which revision?';
+    const question = await f.ask({worker:'prior',thinking:'high',replyTo:prior.run});
+    assert.equal(question.status, 'QUESTION');
+    assert.equal((await f.status()).workers[0].run, question.run);
+  }
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  f.state.respond = async () => {
+    const {body} = f.sent.at(-1);
+    if (f.sent.length === limit - 2) { entered.resolve(); await release.promise; }
+    return response(body, 'READY_FOR_REVIEW: OK');
+  };
+  const open = send({id:'occupied',model:alternative});
+  try {
+    await Promise.race([entered.promise, open]);
+    const propose = async (allowance,models) => (await f.invoke('workers',{plan:{...scope,inputId,allowance,jobs:[
+      {id:'escalate',thinking:'xhigh',models:[neon],escalateFrom:prior.run},
+      {id:'seat',role:'council',thinking:'high',models}]}})).plan;
+    const conflict = await propose(2,[deep]);
+    assert.equal(conflict.status,'HOLD');
+    assert.deepEqual(conflict.next,[]);
+    assert.equal(f.sent.length,limit - 2);
+    const first = await propose(2,[deep,alternative]);
+    assert.deepEqual(first.next,['seat']);
+    assert.equal(first.assignments[1].model,alternative);
+    assert.equal((await send(first.assignments[1])).text,'OK');
+    const later = await propose(1,[deep,alternative]);
+    assert.deepEqual(later.next,['escalate']);
+    assert.equal((await send(later.assignments[0])).text,'OK');
+    assert.equal(f.sent.length,limit);
+    assert.equal((await f.status()).reviewAuthorization.councilRoundsUsed,1);
+  } finally { release.resolve(); await open; }
+}, 'planner-escalation-source-host');
+
 hostTest('last Council round waits for a competing hold, then fits both seats in one round',async t=>{
   const f=await setup(t), c=f.call();
   const plan={...f.scope,inputId:f.inputId,allowance:2,jobs:[

@@ -2,7 +2,14 @@
 
 All notable changes to Fabric Intent are documented here.
 
-## [Unreleased]
+## [6.7.7] - 2026-12-27
+
+Update the skill and worker extension together. Review and promote the changed saved reviews program before use.
+
+- Check the original question and prompt before fetching and confirming a recovery. Reject duplicate workers or operations before reading any page.
+- Hold dependent reviews until each required body is returned. Recheck live status after a delivery echo to handle a copied snapshot followed by a route withdrawal.
+- Protect pending escalation sources when filling the last open Council round. Choose compatible seats or hold the group before spending.
+- Validate GDP map updates before host observation and preserve the identity of per-key updates across recompilation. Match dedicated trial listings to the activated skill. Require all 518 named 6.7.6 checks, including both saved and native profiles.
 
 - Allow an unconfirmed retirement to be retried for the same run once the turn settles. Keep other conversations and reconciliation records intact.
 - Give bound GDP keys stable names and reject duplicate decision laws under different labels. Rebuild saved declarations that use quantified keys.

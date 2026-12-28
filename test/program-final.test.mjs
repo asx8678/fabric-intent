@@ -163,3 +163,85 @@ for (const native of [false, true]) {
     }
   }
 }
+
+for (const native of [false, true]) {
+  const profile = native ? 'native' : 'saved';
+  workflowCase('mixed-pages-' + profile, `${profile} mixed dependencies wait for each earlier body on its exact route`, async f => {
+    const { scope, base, state, run, status } = await reviewProgram(f);
+    const seats = [seat('left'), seat('right')];
+    const jobs = [{ id: 'left', thinking: 'high', models: [scope.model] },
+      { id: 'right', thinking: 'xhigh', models: [neon] },
+      { id: 'child', thinking: 'high', dependsOn: ['left', 'right'] }];
+    const initial = { ...base, inputId: state.inputId, allowance: 3, jobs };
+    const plan = request => run({ action: 'propose', request });
+    const stage = await run({ action: 'reviewWave', request: initial, approved: await plan(initial), seats });
+    assert.equal(stage.covered, true);
+    assert.equal(stage.next, 0);
+    assert(stage.rows.every(r => !('text' in r)));
+    const request = { ...initial, allowance: 1, jobs: jobs.map((job, i) => i === 2 ? job :
+      { ...job, run: stage.rows[i].run, briefHash: stage.rows[i].briefHash }) };
+    const child = approved => run({ action: 'reviewWave', request, approved, seats: [seat('child')] });
+    const starts = [];
+    f.observe(e => {
+      if (['intent.reserve', 'intent.admit', 'intent.assign'].includes(e.toolName)) starts.push(e.toolName);
+    });
+    for (const [i, required] of seats.entries()) {
+      const held = await plan(request);
+      assert.equal(held.status, 'HOLD');
+      assert.deepEqual(held.next, []);
+      assert.equal((await child(held)).covered, false);
+      assert.deepEqual(starts, []);
+      const { model, thinking, run: expected } = stage.rows[i];
+      const page = await run({ action: 'recoverPage', scope: { ...scope, model, thinking }, required: [required], start: 0 });
+      assert.deepEqual(page.unresolved, []);
+      assert.equal(page.next, null);
+      assert.equal(page.rows[0].run, expected);
+      assert.equal(page.rows[0].text.length, 4000);
+    }
+    assert.equal((await status()).requestBudget.used, 2);
+    const approved = await plan(request);
+    assert.deepEqual(approved.next, ['child']);
+    assert.equal((await child(approved)).covered, true);
+    assert.deepEqual(starts, ['intent.reserve', 'intent.admit', 'intent.assign']);
+    assert.deepEqual(f.sent.toSorted(), ['child', 'left', 'right']);
+  }, { native, width: 2, twoRoutes: true, limit: 3, answer: id => id === 'child' ? 'done' : id.padEnd(3999, '\u0001') + '.' });
+
+  workflowCase('status-copy-' + profile, `${profile} detached echo cannot restore a withdrawn route`, async f => {
+    const { scope, run } = await reviewProgram(f);
+    let copies = 0;
+    f.observe(e => {
+      if (e.toolName !== 'intent.workers' || !e.input.received) return;
+      const copy = JSON.parse(JSON.stringify(e.details.result));
+      copies++;
+      f.dropRoute();
+      return { details: { ...e.details, result: copy } };
+    });
+    const stage = await run({ action: 'collect', scope, required: [seat('left')], allowance: 1 });
+    assert.equal(copies, 1);
+    assert.equal(stage.covered, false);
+    assert.equal(stage.rows[0].text, undefined);
+    assert.equal(stage.rows[0].usage, undefined);
+    assert.deepEqual(f.sent, ['left']);
+  }, { native, width: 1, twoRoutes: true });
+}
+
+for (const native of [false, true]) {
+  const profile = native ? 'native' : 'saved';
+  workflowCase('mixed-pages-' + profile, `${profile} an inline sibling survives a later wave with no confirmation`, async f => {
+    const { scope, run, state, base } = await reviewProgram(f);
+    const required = [seat('earlier'), seat('ask-1'), seat('unused')];
+    const stage = await run({ action: 'collect', scope, required, allowance: 3 });
+    assert.equal(stage.covered, false);
+    assert.equal(stage.next, null);
+    assert.deepEqual(stage.notStarted, ['unused']);
+    assert.equal(stage.rows[0].text, 'checked');
+    assert.equal(stage.rows[1].status, 'QUESTION');
+    const { run: prior, briefHash } = stage.rows[0];
+    const request = { ...base, inputId: state.inputId, allowance: 1, jobs: [
+      { id: 'earlier', thinking: 'high', run: prior, briefHash },
+      { id: 'separate', thinking: 'high', dependsOn: ['earlier'] },
+    ] };
+    assert.deepEqual((await run({ action: 'propose', request })).next, ['separate']);
+    assert.deepEqual(f.sent, ['earlier', 'ask-1']);
+  }, { native, width: 1, limit: 3 });
+}

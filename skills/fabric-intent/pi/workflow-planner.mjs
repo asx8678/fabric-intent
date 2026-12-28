@@ -88,6 +88,17 @@ function supports(job, route, parents, canEscalate) {
   return route.activation === 'escalation' && !parents.has(job.id) && !job.dependsOn.length && canEscalate(job, route);
 }
 
+// Pick only the seats that cannot wait for a later round. Try them in job
+// order, rematching the whole group so pins and model caps still apply.
+function joinRound(seats, count, assign, start = 0, now = []) {
+  if (now.length === count) return assign(now);
+  for (let i = start; i <= seats.length - (count - now.length); i++) {
+    const match = joinRound(seats, count, assign, i + 1, [...now, seats[i]]);
+    if (match) return match;
+  }
+  return null;
+}
+
 // Pure proposal over a single trusted host snapshot. No discovery, approvals,
 // budget mutations or dispatch. Recompute after each wave; never retry an ID.
 export function planWorkflow(request, live, canEscalate = () => false) {
@@ -144,12 +155,24 @@ export function planWorkflow(request, live, canEscalate = () => false) {
   const joining = live.capacity.chargedCouncilRoundOpen === true;
   const councilCapacity = rounds * width + (joining ? free : 0);
   const laterRounds = joining ? rounds : Math.max(0, rounds - 1);
+  const selected = pending.filter(j => j.required);
+  const requiredCouncil = selected.filter(j => j.role === 'council');
+  const mustJoin = joining ? Math.max(0, requiredCouncil.length - rounds * width) : 0;
+  // A new delivery on the cited model supersedes its earlier run. The host
+  // retains the confirmed citation even after a continuation asks a question.
+  const sources = live.escalationSources ?? new Map(live.workers.map(w => [w.run, w.model]));
+  const protectedModels = new Set(selected.filter(j => j.escalateFrom).map(j => sources.get(j.escalateFrom)));
+  const safe = r => !protectedModels.has(r.model);
   function solve(group) {
     if (group.length > allowance) return null;
-    if (group.filter(j => j.role === 'council').length > councilCapacity) return null;
-    return matchModels(group, routes, (job, route) => candidates.get(job).has(route), request);
+    const council = group.filter(j => j.role === 'council');
+    if (council.length > councilCapacity) return null;
+    const assign = now => matchModels(group, routes, (job, route) =>
+      candidates.get(job).has(route) && (!now.includes(job) || safe(route)), request);
+    if (!mustJoin || !protectedModels.size) return assign([]);
+    // On the last round even optional seats must be safe or be skipped.
+    return rounds ? joinRound(requiredCouncil, mustJoin, assign) : assign(council);
   }
-  const selected = pending.filter(j => j.required);
   let match = solve(selected);
   if (!match) for (const job of pending) block(job, 'required_group_does_not_fit');
   else {
@@ -175,12 +198,11 @@ export function planWorkflow(request, live, canEscalate = () => false) {
   // Starting even one Council seat can close a round. Defer that role if
   // the free slots now plus all later waves cannot cover the required seats.
   // Optional seats never delay a required one; unrelated roles can still run.
-  const requiredCouncil = ready.filter(r => r.required && r.role === 'council').length;
-  const deferCouncil = requiredCouncil > free + laterRounds * width;
-  // An unrelated wave could let the open round close and strand required seats.
-  const mustJoin = joining && requiredCouncil > rounds * width;
-  const wave = mustJoin ? ready.filter(r => r.role === 'council')
-    : deferCouncil ? ready.filter(r => r.role !== 'council') : ready;
+  const available = ready.filter(safe);
+  const council = available.filter(r => r.role === 'council');
+  const seats = Math.min(free, council.filter(r => r.required).length);
+  const deferCouncil = requiredCouncil.length > seats + laterRounds * width;
+  const wave = mustJoin ? council : deferCouncil ? available.filter(r => r.role !== 'council') : available;
   // Never mix a direct consultation with an all-reserved wave.
   const next = wave.filter(r => r.mode === wave[0].mode && r.role === wave[0].role).slice(0, free).map(r => r.id);
   const status = assignments.some(r => r.state === 'blocked') ? 'HOLD' : next.length ? 'READY'

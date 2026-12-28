@@ -712,11 +712,12 @@ mounted('workflow-focus', 'focused discovery omits obsolete replies, detects old
     const stage = await execute(`return await collect(scope,seats('new',2),2);`);
     assert(stage.covered);
     const current = ['new-0','new-1'];
-    assert.deepEqual(snapshots,[['taken-0','taken-1','old-1'],current,current,current]);
+    // Both delivery echoes are followed by one independent, equally focused read.
+    assert.deepEqual(snapshots,[['taken-0','taken-1','old-1'],current,current,current,current]);
     const before = snapshots.length;
     const page = await execute(`return await recoverCompleted(scope,seats('new',2));`);
     assert.deepEqual(page.rows.map(r=>r.run),stage.rows.map(r=>r.run));
-    assert.deepEqual(snapshots.slice(before),[current,current]);
+    assert.deepEqual(snapshots.slice(before),[current,current,current]);
     const full = await execute(`return await get();`);
     assert.equal(full.workers.length,4);assert.equal(full.requestBudget.used,2);assert.equal(sent.length,4);
   });

@@ -672,3 +672,73 @@ test('GDP: complete parent, current reports, open Council seats, durable limits 
     ], [0,1,2,3,4].map(i => ({ allowed:i!==1, sameProfile:i!==2, sameRevision:i!==3, listed:i!==4, hint:i===4 })), broken);
   }
 });
+
+test('GDP: recovery before confirmation, complete mixed parents and protected escalation sources', {
+  tags: ['gdp-review-677'], skip: gdp ? false : 'HOLD: local GDP-wired required',
+}, async t => {
+  const { rule, bool, oneOf, all, any, yes, when } = gdp;
+  const check = checker(t, 'review-677', 'Bind recovery to the approved brief, finish parent pages and retain required escalation evidence');
+  for (const broken of [false, true]) {
+    // One pending answer and one older citation on the same model. The
+    // faulty guest checks the brief only when returning the page, after echo.
+    const recovery = rule('recovery-brief-' + broken).inputs({
+      current: bool, checkpointMatches: bool, receiptMatches: bool, echoed: bool,
+    }).state({ pending: bool.from(true), priorEligible: bool.from(true), returned: bool.from(false) })
+      .step(x => {
+        const matches = all(x.checkpointMatches, x.receiptMatches);
+        const delivered = all(x.current, x.echoed, broken ? yes : matches);
+        return { pending: all(x.pending, delivered.not()), priorEligible: all(x.priorEligible, delivered.not()),
+          returned: all(delivered, matches) };
+      });
+    const valid = { current: true, checkpointMatches: true, receiptMatches: true, echoed: true };
+    await check(recovery, [
+      recovery.stepLaw('no invisible delivery or loss of the earlier citation', (x, y) =>
+        all(y.pending.iff(x.pending), y.priorEligible.iff(x.priorEligible), y.returned.not()),
+        x => any(x.current.not(), x.checkpointMatches.not(), x.receiptMatches.not(), x.echoed.not())),
+      recovery.stepLaw('successful recovery delivers the body and replaces the earlier citation', (_, y) =>
+        all(y.returned, y.pending.not(), y.priorEligible.not()),
+        x => all(x.current, x.checkpointMatches, x.receiptMatches, x.echoed)),
+      recovery.stepLaw('a later retry cannot reopen delivery', (_, y) => y.pending.not(), x => x.pending.not()),
+    ], [{ ...valid, echoed: false }, { ...valid, checkpointMatches: false, receiptMatches: false },
+      { ...valid, checkpointMatches: false }, { ...valid, receiptMatches: false }, valid, valid, { ...valid, current: false }], broken);
+
+    // Completion is an inline report or an explicit acknowledgement for
+    // the original run and brief. A fresh proposal alone supplies neither.
+    const parent = rule('mixed-parent-' + broken).inputs({
+      mixed: bool, live: bool, sameRunAndBrief: bool, completion: oneOf('missing', 'unread', 'inline', 'acknowledged'),
+    }).state({ reserve: bool.from(false) }).step(x => {
+      const complete = any(x.completion.is('inline'), x.completion.is('acknowledged'));
+      return { reserve: all(x.live, x.sameRunAndBrief, broken ? any(x.mixed, complete) : complete) };
+    });
+    await check(parent, [
+      parent.stepLaw('both paths wait for the last page', (_, y) => y.reserve.not(),
+        x => any(x.completion.is('missing'), x.completion.is('unread'))),
+      parent.stepLaw('an acknowledgement cannot revive or replace a parent', (_, y) => y.reserve.not(),
+        x => any(x.live.not(), x.sameRunAndBrief.not())),
+      parent.stepLaw('a complete current parent permits a child', (_, y) => y.reserve,
+        x => all(x.live, x.sameRunAndBrief, any(x.completion.is('inline'), x.completion.is('acknowledged')))),
+    ], [false, true].flatMap(mixed => [
+      ...['unread', 'missing', 'inline', 'acknowledged'].map(completion => ({ mixed, live: true, sameRunAndBrief: true, completion })),
+      { mixed, live: false, sameRunAndBrief: true, completion: 'acknowledged' },
+      { mixed, live: true, sameRunAndBrief: false, completion: 'acknowledged' },
+    ]), broken);
+
+    // One required Council seat must join the final round. A is preferred,
+    // but another delivery on A would supersede the only escalation source.
+    const council = rule('council-source-' + broken).inputs({ open: bool, needsA: bool, spareC: bool })
+      .state({ chooseA: bool.from(false), chooseC: bool.from(false), attempts: 0 }).step(x => {
+        const safeA = broken ? yes : x.needsA.not();
+        const chooseA = all(x.open, safeA), chooseC = all(x.open, safeA.not(), x.spareC);
+        return { chooseA, chooseC, attempts: x.attempts.plus(when(any(chooseA, chooseC), 1, 0)) };
+      });
+    await check(council, [
+      council.stepLaw('join on C and preserve the only source', (x, y) =>
+        all(y.chooseA.not(), y.chooseC, y.attempts.eq(x.attempts.plus(1))), x => all(x.open, x.needsA, x.spareC)),
+      council.stepLaw('hold without spending if no safe seat fits', (x, y) =>
+        all(y.chooseA.not(), y.chooseC.not(), y.attempts.eq(x.attempts)), x => any(x.open.not(), all(x.needsA, x.spareC.not()))),
+      council.stepLaw('retain ordinary priority when A is safe', (x, y) =>
+        all(y.chooseA, y.chooseC.not(), y.attempts.eq(x.attempts.plus(1))), x => all(x.open, x.needsA.not())),
+    ], [[false, true, true], [true, true, true], [true, true, false], [true, false, true]]
+      .map(([open, needsA, spareC]) => ({ open, needsA, spareC })), broken);
+  }
+});

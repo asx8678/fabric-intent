@@ -34,7 +34,7 @@ workflowCase('batch-diagnostics', 'recovery leaves room for a late escalation fl
 
 for (const native of [false, true]) {
   const profile = native ? 'native' : 'saved';
-  for (const change of ['retire', 'continue']) workflowCase('program-delivery',
+  for (const change of ['retire', 'continue', 'copied continuation']) workflowCase('program-delivery',
     `${profile} checks the original worker again when it changes during final status (${change})`, async f => {
       const { scope, run, status } = await reviewProgram(f);
       const args = { ...scope, worker: 'march', operation: 'march', prompt: 'fixture:march' };
@@ -42,12 +42,14 @@ for (const native of [false, true]) {
       f.observe(async event => {
         if (original || event.toolName !== 'intent.workers' || !event.input.focus?.includes('march')) return;
         original = event.details.result.workers[0].run;
+        const copy = change === 'copied continuation' && JSON.parse(JSON.stringify(event.details.result));
         if (change === 'retire') {
           await f.execute(`return await fabric.tools.call({ref:'intent.retire',
             args:{grant:π.grant,worker:'march',replyTo:π.run}});`, { payloads: { grant: scope.grant, run: original } });
         } else {
           const next = await run({ action: 'assign', args: { ...args, operation: 'later', replyTo: original } });
           assert.equal(next.status, 'READY_FOR_REVIEW');
+          if (copy) return { details: { ...event.details, result: copy } };
         }
       });
       const row = await run({ action: 'assign', args });

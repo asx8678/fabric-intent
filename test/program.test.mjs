@@ -47,6 +47,8 @@ for (const native of [false, true]) workflowCase('workflow-paging',
     const { next, ...missing } = stage;
     assert.equal((await child(missing)).reason, 'Incomplete prerequisite');
     assert.equal((await child(stage)).reason, 'Incomplete prerequisite');
+    // A cursor edit cannot stand in for an actual read at the host.
+    assert.equal((await child({ ...stage, next: null })).reason, 'Plan not reserved');
     assert.deepEqual(started, []);
     assert.equal(f.sent.length, 2);
     const rows = [];

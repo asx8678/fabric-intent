@@ -80,7 +80,9 @@ try {
     '--test-reporter=./scripts/release-reporter.mjs', '--test-reporter-destination=stdout',
     ...(behavior ? ['test/behavior.test.mjs', 'test/benchmark.test.mjs'] : []),
   ], {
-    cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: behavior ? 120_000 : 300_000,
+    // The complete offline SDK suite includes both saved and native programs.
+    // Allow seven minutes overall, preserving each test's individual deadline.
+    cwd: root, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', timeout: behavior ? 120_000 : 420_000,
     env: { PATH: process.env.PATH, HOME: home, TMPDIR: home, TEMP: home, TMP: home, PI_CODING_AGENT_DIR: agent,
       ...(process.env.USERPROFILE && { USERPROFILE: home }),
       ...(process.env.SystemRoot && { SystemRoot: process.env.SystemRoot }),

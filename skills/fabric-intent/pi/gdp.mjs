@@ -72,10 +72,16 @@ function optionalRecord(fields, valid) {
   return fields === undefined || (record(fields) && Object.values(fields).every(valid));
 }
 
+function mapUpdate(write) {
+  return record(write) && term(write.value) &&
+    (write.each === undefined ? term(write.key) : write.key === undefined && hasText(write.each));
+}
+
 function validMachine(machine, subject) {
   return machine?.name === subject && record(machine.step) && record(machine.state) &&
     [machine.params, machine.inputs].every(xs => Array.isArray(xs) && xs.every(hasText)) &&
     Object.values(machine.state).every(term) && optionalRecord(machine.step.state, term) &&
+    optionalRecord(machine.maps, Number.isSafeInteger) && optionalRecord(machine.step.maps, mapUpdate) &&
     optionalRecord(machine.step.flags, condition) &&
     [machine.pre, machine.assume].every(c => c === undefined || condition(c));
 }
@@ -142,7 +148,7 @@ export function validProofs(proofs) {
   } catch { return false; }
 }
 
-// Reading Rule.machine may allocate fresh everyKey names on every access.
+// Reading Rule.machine may allocate fresh everyKey and map.each names on every access.
 // Alpha-normalize only bound keys and their references in the serialized
 // declaration. Never rewrite free variables, rule names or solver options.
 function pinStatement(parts, method) {
@@ -151,18 +157,20 @@ function pinStatement(parts, method) {
   const raw = JSON.stringify(parts, (_, v) => {
     if (typeof v === 'function' || typeof v === 'bigint' || typeof v === 'number' && !Number.isFinite(v))
       throw Error('GDP obligations must be serializable');
-    if (v?.op === 'all') quantified = true;
+    if (v?.op === 'all' || typeof v?.each === 'string') quantified = true;
     if (v?.op === 'var' && typeof v.name === 'string') names.add(v.name);
     return v;
   });
   if (!quantified) return raw;
   const data = JSON.parse(raw);
+  const machines = method === 'proveDecision' ? [data[0], data[4]?.[0]] : [data[0]];
+  const eachWrites = new Set(machines.flatMap(m => Object.values(m?.step?.maps ?? {})).filter(w => w?.each !== undefined));
   let prefix = '@bound:';
   while ([...names].some(name => name.startsWith(prefix))) prefix = '@' + prefix;
   function visit(node, env) {
     if (!node || typeof node !== 'object') return;
     if (node.op === 'var' && env.has(node.name)) node.name = env.get(node.name);
-    if (node.op === 'all') {
+    if (node.op === 'all' || eachWrites.has(node)) {
       const local = new Map(env);
       const bind = name => {
         if (!hasText(name) || local.has(name)) throw Error('Invalid quantified key');
@@ -170,10 +178,15 @@ function pinStatement(parts, method) {
         local.set(name, label);
         return label;
       };
-      node.key = bind(node.key);
-      if (node.keys !== undefined) node.keys = node.keys.map(bind);
-      visit(node.c, local);
-      visit(node.witness, env);
+      if (eachWrites.has(node)) {
+        node.each = bind(node.each);
+        visit(node.value, local);
+      } else {
+        node.key = bind(node.key);
+        if (node.keys !== undefined) node.keys = node.keys.map(bind);
+        visit(node.c, local);
+        visit(node.witness, env);
+      }
       return;
     }
     for (const value of Object.values(node)) visit(value, env);

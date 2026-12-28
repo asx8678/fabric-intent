@@ -108,28 +108,38 @@ test('malformed plans fail before binding selection, inspection or live authoriz
   assert.deepEqual(calls, []);
 });
 
-test('GDP step state and flags must be records before any host observation', { tags: ['gdp-declaration'] }, async () => {
+test('GDP step state and flags must be records before any host observation', { tags: ['gdp-declaration', 'gdp-decision-law'] }, async () => {
   const zero = { op: 'const', value: 0 }, holds = { op: '=', a: { op: 'var', name: 'n' }, b: zero };
-  const machine = step => ({ name: 'counter', params: [], inputs: [], state: { n: zero }, step });
+  const machine = step => ({ name: 'counter', params: [], inputs: [], state: { n: zero }, maps: { count: 0 }, step });
   const proof = step => ({ id: 'check', method: 'proveRule', subject: 'counter',
     statement: JSON.stringify([machine(step), [{ name: 'zero', holds }]]) });
-  const decision = step => ({ id: 'check', method: 'proveDecision', subject: 'counter',
+  const law = { name: 'zero', then: holds };
+  const decision = (step, nested = law) => ({ id: 'check', method: 'proveDecision', subject: 'counter',
     statement: JSON.stringify([machine({}), { name: 'zero', hyps: [holds] }, [holds], holds,
-      [machine(step), { name: 'zero', then: holds }]]) });
+      [machine(step), nested]]) });
+  const calls = [];
+  const io = { inspect: () => calls.push('inspect'), current: () => calls.push('current'),
+    dispatch: () => calls.push('dispatch') };
+  const reject = async declaration => {
+    const pin = JSON.stringify({ ...plan, engineering: true, proofs: [declaration] });
+    assertOutcome(await guarded(pin, io), 'HOLD', 'not_started', 'invalid pin');
+  };
+  const point = { key: zero, value: zero }, each = { each: 'k', value: { op: 'var', name: 'k' } };
   for (const declare of [proof, decision]) {
-    for (const step of [{}, { state: {}, flags: {} }, { state: { n: zero }, flags: { ok: holds } }])
+    for (const step of [{}, { state: {}, flags: {}, maps: {} }, { state: { n: zero }, flags: { ok: holds } },
+      { maps: { count: point } }, { maps: { count: each } }])
       assert(validProofs([declare(step)]));
-    const calls = [];
-    const io = { inspect: () => calls.push('inspect'), current: () => calls.push('current'),
-      dispatch: () => calls.push('dispatch') };
-    for (const [field, value] of [['state', zero], ['flags', holds]]) {
-      for (const invalid of [123, false, null, '', [], [value], { invalid: 123 }]) {
-        const pin = JSON.stringify({ ...plan, engineering: true, proofs: [declare({ [field]: invalid })] });
-        assertOutcome(await guarded(pin, io), 'HOLD', 'not_started', 'invalid pin');
-      }
+    for (const [field, value] of [['state', zero], ['flags', holds], ['maps', point]]) {
+      for (const invalid of [123, false, null, '', [], [value], { invalid: 123 }])
+        await reject(declare({ [field]: invalid }));
     }
-    assert.deepEqual(calls, []);
+    for (const count of [null, [], {}, { key: zero }, { value: zero }, { ...point, key: holds },
+      { ...point, value: holds }, { ...each, each: ' ' }, { ...each, value: 0 }, { ...each, key: zero }])
+      await reject(declare({ maps: { count } }));
   }
+  for (const nested of [null, {}, { name: 'zero' }, { ...law, name: '' }, { ...law, then: zero },
+    { ...law, when: [zero] }, { ...law, steps: 0 }]) await reject(decision({}, nested));
+  assert.deepEqual(calls, []);
 });
 
 const identityFields = ['operation', 'contract', 'revision', 'rid', 'source', 'id', 'status'];

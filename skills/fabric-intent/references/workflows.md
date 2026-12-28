@@ -64,7 +64,7 @@ when setting the outer timeout. Keep original inputs.
   Only an approved host may supply [reviews.native.js](../programs/reviews.native.js)
   verbatim as top-level `fabric_exec` code with `request` JSON in payloads.
 - **Pre-spend protocol negotiation:** `propose` is read-only. Other actions
-  verify `intent.confirm`, `intent.workers.received`, and negotiate
+  verify `intent.confirm`, `intent.workers.received`, `presented`, and negotiate
   `deliveryProtocol: 2` before reserving, sending or recovering. If the check
   fails, stop and reload the matching extension. A changed saved program needs
   a new digest and user promotion. Pending `delivery` IDs are cleared only after
@@ -84,7 +84,9 @@ when setting the outer timeout. Keep original inputs.
   stop on any unresolved seat. Once the last page returns `next:null`, pass the
   original compact report with `next:null` in `after.stage` and keep the
   original `after.required`. Omitting the cursor blocks the child. A single
-  page cannot make an incomplete parent covered.
+  page cannot make an incomplete parent covered. For mixed waves, recover
+  each exact route before replanning. The host holds unread parent runs even
+  when the compact report includes a valid run and brief hash.
 - **Incomplete joins:** `collect` and `reviewWave` keep text only for rows
   matching live receipts. Changed diagnostics and uncertain replies are
   `UNVERIFIED`, including when the final status response is lost. Withdrawn

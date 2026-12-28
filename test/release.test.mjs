@@ -45,6 +45,28 @@ test('release catches a lost case even with every group and an unchanged count',
   assert.equal(await releaseFailure([...passes, tagged[0], summary(passes.length + 1)]), undefined);
 });
 
+for (const profile of ['saved', 'native']) test(`release requires all 13 ${profile} final-result cases even with identical tags and totals`,
+  { tags: [`release-final-${profile}`] }, async () => {
+    const other = profile === 'saved' ? 'native' : 'saved';
+    const names = requiredCases.filter(name => name.startsWith(profile + ' ') &&
+      /direct assignment and recovery distinguish|rechecks copied rows at final status|verifies same-status questions/.test(name));
+    assert.equal(names.length, 13);
+    // Replace one profile's results with duplicates from the other. No group
+    // disappears and the summary still counts the same number of passes.
+    const check = omitted => {
+      const events = passes.map(e => {
+        if (!omitted.includes(e.data.name)) return e;
+        const name = e.data.name.replace(profile, other);
+        assert(requiredCases.includes(name));
+        return { ...e, data: { ...e.data, name } };
+      });
+      return releaseFailure([...events, summary(passes.length)]);
+    };
+    assert.equal(await check([]), undefined);
+    for (const omitted of [names, ...names.map(name => [name])])
+      assert.equal(await check(omitted), `Missing release cases: ${omitted.join(', ')}.`);
+  });
+
 test('raw guide checks cannot replace the six saved and native confirmation checks', { tags: ['release-confirmation'] }, async () => {
   const group = 'confirmation-preflight';
   const raw = ['current', 'retired', 'legacy'].map(mode =>

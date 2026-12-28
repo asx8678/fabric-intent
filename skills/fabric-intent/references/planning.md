@@ -39,7 +39,9 @@ in the [packaged program](workflows.md). A schema rejection or missing plan mean
   held attempts are not fresh capacity. Plan `maxParallel` limits each wave.
   The profile caps all concurrent seats. An open, charged Council round
   can still take free seats until the first finish. Council goes first if
-  required seats would otherwise be lost. A short required budget starts nothing.
+  required seats would otherwise be lost. When that round is essential, the
+  planner chooses seats that preserve required escalation sources or holds
+  the group. A short required budget starts nothing.
   Only start `next`. `waiting` needs parents; `BUSY` may protect a Council
   round. `HOLD` can retain independent work. `COMPLETE` is not acceptance.
   Recheck a withdrawn `plan_changed` or `input_changed` proposal from scratch.
