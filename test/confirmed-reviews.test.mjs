@@ -284,7 +284,8 @@ for (const first of ['assignment', 'recovery']) for (const echo of [true, false]
 workflowCase('delivery-negotiation', 'host rejects un-negotiated legacy callers and wrong deliveryProtocol before reserving or spending', async f => {
   const { status, scope } = await reviewProgram(f);
   const initial = await status();
-  assert.equal(initial.deliveryProtocol, 3);
+  // The workflow fixture explicitly negotiates v2 in its setup call.
+  assert.equal(initial.deliveryProtocol, 2);
   const fabric = f.session.agent.state.tools.find(tool => tool.name === 'fabric_exec');
   const rawRoot = async code => {
     const toolCallId = crypto.randomUUID();
@@ -297,6 +298,10 @@ workflowCase('delivery-negotiation', 'host rejects un-negotiated legacy callers 
     assert(match, text.slice(0, 500));
     return JSON.parse(match[1]);
   };
+  // Discovery without a prior negotiation advertises the newest version.
+  assert.equal(await rawRoot(`
+    const st = await fabric.tools.call({ref:'intent.workers', args:{}}) as any;
+    return st.deliveryProtocol;`), 3);
   const legacyAssign = await rawRoot(`
     const st = await fabric.tools.call({ref:'intent.workers', args:{}}) as any;
     try {
