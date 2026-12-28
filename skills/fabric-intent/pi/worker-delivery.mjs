@@ -20,6 +20,9 @@ export function recordResult(pool, slot, receipt, delivering) {
 }
 
 export const delivered = last => !last?.stale && completions.get(last)?.confirmed === true;
+// The guest can acknowledge a batch while returning only compact receipts.
+// Such a run may advance the batch, but cannot fund a new dependent review.
+export const pagePending = last => completions.get(last)?.pagePending === true;
 
 function detach(completion, last) {
   for (const owner of completion.owners) owner.delete(last);
@@ -195,11 +198,19 @@ export function confirmDelivery(root, { handoff, run }, signal) {
 
 // Only the guest's same-root echo establishes receipt. Teardown can also
 // follow cancellation or interruption while a result hook is still pending.
-export function settleConfirmations(root, canDeliver, received) {
+export function settleConfirmations(root, canDeliver, received, presented) {
   for (const delivery of received) {
     const result = root.confirmations.get(delivery);
     if (!result || !canDeliver?.(result)) continue;
-    accept(acknowledgements.get(result).reply, root.delivering);
+    const { reply } = acknowledgements.get(result);
+    const completion = completions.get(reply);
+    // A later assignment echo cannot undo a successful concurrent recovery.
+    if (!completion.confirmed || presented === undefined) completion.pagePending = presented !== undefined;
+    accept(reply, root.delivering);
     root.confirmations.delete(delivery);
   }
+  // Only runs actually acknowledged in this root can be released inline.
+  // An independent page read must perform its own handoff and confirmation.
+  if (presented?.length) for (const last of root.delivering)
+    if (presented.includes(last.run) && delivered(last)) completions.get(last).pagePending = false;
 }

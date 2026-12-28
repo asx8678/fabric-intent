@@ -1,20 +1,23 @@
 import { readFileSync } from 'node:fs';
 
-// The reviewed 6.7.5 inventory excludes the runner's three empty fixture
-// entries. New tests can pass alongside these 470 independently pinned names.
+// Both 6.7.6 SDK runs had the same 470 earlier cases and 48 additions.
+// Exclude the three empty fixture modules and allow additional passing cases.
 export const requiredCases = Object.freeze(readFileSync(new URL('./release-cases.txt', import.meta.url), 'utf8')
   .trim().split(/\r?\n/));
-if (requiredCases.length !== 470 || requiredCases.some(name => !name.trim()) || new Set(requiredCases).size !== requiredCases.length)
-  throw Error('Expected 470 distinct release case names from 6.7.5.');
+if (requiredCases.length !== 518 || requiredCases.some(name => !name.trim()) || new Set(requiredCases).size !== requiredCases.length)
+  throw Error('Expected 518 distinct release case names from 6.7.6.');
 
 // Only actual passes in every group qualify. Node emits test:pass even on a skip.
 export const behaviorGroups = Object.freeze([
   'behavior-plain', 'behavior-quoted', 'behavior-transcript', 'behavior-join', 'behavior-partial',
   'behavior-width-1', 'behavior-width-2', 'behavior-width-3', 'behavior-width-4',
   'behavior-ancestor', 'behavior-control', 'gdp-behavior', 'benchmark', 'benchmark-activation', 'benchmark-effects', 'benchmark-order', 'trial-lineage', 'trial-preamble',
+  'trial-location-saved', 'trial-location-native',
 ]);
 export const requiredGroups = Object.freeze([
   ...behaviorGroups,
+  'planner-escalation-source', 'planner-escalation-source-host', 'recovery-saved', 'recovery-native', 'mixed-pages-saved', 'mixed-pages-native',
+  'status-copy-saved', 'status-copy-native', 'gdp-review-677', 'gdp-map-updates', 'gdp-decision-law', 'release-final-saved', 'release-final-native',
   'gdp-hardening', 'delivery-echo-retry', 'delivery-negotiation', 'brief-binding',
   'final-projection', 'final-diagnostic', 'role-capabilities', 'planner-capability', 'planner-open-round', 'planner-open-round-host', 'planner-summary-budget',
   'planner-summary-host', 'gdp-review-676', 'release-confirmation', 'gdp-declaration', 'baseline-current', 'engineering-current',

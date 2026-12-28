@@ -124,14 +124,16 @@ async function requireConfirmation() {
   const workers = await describe('intent.workers');
   const echo = workers?.inputSchema?.properties?.received;
   const proto = workers?.inputSchema?.properties?.deliveryProtocol;
+  const pages = workers?.inputSchema?.properties?.presented;
   const contract = action?.inputSchema;
   const keys = contract?.required;
   if (action?.ref !== 'intent.confirm' || contract?.type !== 'object' || !Array.isArray(keys) || keys.length !== 3 ||
       !['grant', 'run', 'handoff'].every(key => keys.includes(key) && contract.properties?.[key]?.type === 'string') ||
       workers?.ref !== 'intent.workers' || workers.inputSchema?.type !== 'object' ||
       echo?.type !== 'array' || echo.items?.type !== 'string' || (echo.maxItems ?? 15) < 15 ||
-      (proto !== undefined && proto.type !== 'integer'))
-    throw Error('This workflow requires intent.confirm and intent.workers received. Reload the matching Intent worker extension.');
+      (proto !== undefined && (proto.type !== 'integer' || pages?.type !== 'array' ||
+        pages.items?.type !== 'string' || (pages.maxItems ?? 15) < 15)))
+    throw Error('This workflow requires intent.confirm and compatible intent.workers delivery and paging. Reload the matching Intent worker extension.');
   deliveryProtocol = proto?.type === 'integer' ? 2 : undefined;
 }
 
@@ -144,18 +146,26 @@ function batchSize(left: number, slots: number, busy: number, task: number, mode
 // status check. Keep these one-use IDs out of reports and recovery pages,
 // and delete echoed IDs only after intent.workers succeeds.
 const received = new Set<string>();
-async function getLive(required: { worker: string }[] = []) {
+async function getLive(required: { worker: string }[] = [], batch = false, presented?: string[]): Promise<Snapshot> {
   const focus = required.map(s => s.worker);
   const ids = [...received].slice(0, 15);
-  const snapshot = await fabric.tools.call({
-    ref: 'intent.workers',
-    args: { focus, ...(ids.length && { received: ids }), ...(deliveryProtocol && { deliveryProtocol }) },
-  }) as Snapshot;
-  if (typeof snapshot?.enabled !== 'boolean' || (snapshot.enabled && (!Array.isArray(snapshot.workers) ||
-      snapshot.workers.some(w => typeof w?.worker !== 'string')))) throw Error('Missing worker status');
-  if (deliveryProtocol) protocolNegotiated = true;
+  const args = { focus, ...(deliveryProtocol && { deliveryProtocol }) };
+  const read = async (extra: Record<string, unknown> = {}) => {
+    const snapshot = await fabric.tools.call({ ref: 'intent.workers', args: { ...args, ...extra } }) as Snapshot;
+    if (typeof snapshot?.enabled !== 'boolean' || (snapshot.enabled && (!Array.isArray(snapshot.workers) ||
+        snapshot.workers.some(w => typeof w?.worker !== 'string')))) throw Error('Missing worker status');
+    if (deliveryProtocol) protocolNegotiated = true;
+    return snapshot;
+  };
+  if (!ids.length) return await read(presented ? { presented } : {});
+  const echo: Record<string, unknown> = { received: ids };
+  // Keep each batch private until the terminal report is sized and checked.
+  if (batch && deliveryProtocol) echo.presented = [];
+  const snapshot = await read(echo);
   for (const id of ids) received.delete(id);
-  return snapshot;
+  // A result hook can detach the echo snapshot before withdrawing a route.
+  // Read once after that hook finishes, without replaying any delivery ID.
+  return deliveryProtocol && !batch ? await read() : snapshot;
 }
 
 function workersById(live: Snapshot) {
@@ -223,9 +233,10 @@ function validBriefs(required: Seat[], live: Snapshot) {
 
 // Leave space for formatting under the stock 50,000-character output cap.
 const pageChars = 30000;
-function report(stage: { covered: boolean; rows: Receipt[]; notStarted: string[]; reason?: string }) {
+function report(stage: { covered: boolean; rows: Receipt[]; notStarted: string[]; reason?: string }, paged = false) {
   const inline = { ...stage, next: null };
-  if (JSON.stringify(inline).length <= pageChars) return inline;
+  // A sibling can change the escalation flag during the final status read.
+  if (!paged && JSON.stringify(inline).length + stage.rows.reduce((n, row) => n + escalationRoom(row), 0) <= pageChars) return inline;
   // Retain status and diagnostics, but page every body, including questions.
   const rows = stage.rows.map(({ text, ...receipt }) => receipt);
   return { ...stage, rows, next: 0 };
@@ -307,12 +318,15 @@ async function receive(action: 'assign' | 'recover', args: Receipt) {
     inputId: reserved ? live.inputId : undefined,
     ...(expectedBrief && (typeof row.briefHash === 'string' || typeof current?.briefHash === 'string') && { briefHash: expectedBrief }),
   };
-  if (!live.enabled || live.grant !== grant || ((reserved || live.reviewAuthorization) && !live.inputId))
+  // A continuation during the echo can put a different run in the fresh
+  // snapshot. Retain the original stop handle, never the newer answer.
+  if (!live.enabled || live.grant !== grant || ((reserved || live.reviewAuthorization) && !live.inputId) ||
+      (typeof current?.run === 'string' && current.run !== row.run))
     return row.stale ? row : withdrawn(row);
   return checkReceipt(row, current, expected) ? row : withheld(row, current);
 }
 
-function joined(stage: Parameters<typeof report>[0], live: Snapshot | 'stale' | 'interrupted', verified: Receipt[] = []) {
+function joined(stage: Parameters<typeof report>[0], live: Snapshot | 'stale' | 'interrupted', verified: Receipt[] = [], paged = false) {
   const workers = typeof live === 'string' ? undefined : workersById(live);
   let recoverable = live === 'interrupted' && stage.rows.length > 0;
   const rows = stage.rows.map(r => {
@@ -325,8 +339,31 @@ function joined(stage: Parameters<typeof report>[0], live: Snapshot | 'stale' | 
           typeof w.recoveryChars === 'number'))) recoverable = true;
     return receipt;
   });
-  const result = report({ ...stage, rows });
+  const result = report({ ...stage, rows }, paged);
   return recoverable ? { ...result, next: 0 } : result;
+}
+
+// Only release verified runs whose bodies made the actual report. This also
+// handles a small earlier wave followed by a question with no delivery ID.
+async function finish(stage: Parameters<typeof report>[0], live: Snapshot, verified: Receipt[], required: Seat[]) {
+  const result = joined(stage, live, verified);
+  if (!deliveryProtocol || !verified.some(r => r.status === 'READY_FOR_REVIEW')) return result;
+  const presented = result.rows.flatMap(r => r.status === 'READY_FOR_REVIEW' && typeof r.run === 'string' &&
+    typeof r.text === 'string' ? [r.run] : []);
+  let now: Snapshot;
+  try { now = await getLive(required, false, presented); }
+  catch { return joined({ ...stage, covered: false, reason: 'Reconcile delivery' }, 'interrupted'); }
+  if (!now.enabled || now.grant !== live.grant || now.inputId !== live.inputId)
+    return joined({ ...stage, covered: false, reason: 'Check grant and input' }, 'stale');
+  const workers = workersById(now);
+  const keep = verified.filter(row => {
+    const { worker, operation, role, model, thinking, task, revision, boundary, inputId, briefHash } = row;
+    return checkReceipt(row, workers.get(worker), { worker, operation, role, model, thinking, task, revision, boundary, inputId, briefHash });
+  });
+  // Never turn a compact receipt into an inline answer just because a
+  // sibling was withdrawn during the final read. Refresh compact flags too.
+  if (keep.length === verified.length) return presented.length ? result : joined(stage, now, keep, true);
+  return joined({ ...stage, covered: false, reason: stage.reason ?? 'Incomplete batch' }, now, keep, !presented.length);
 }
 
 function sendWave(wave: { scope: Scope; seat: Seat }[]) {
@@ -379,13 +416,13 @@ async function reviewWave(request:RequestPlan, approved:Proposal, seats:Seat[]) 
   } catch { return stop('Reservation or admission refused; reconcile IDs'); }
   const rows = await sendWave(wave);
   let now:Snapshot;
-  try {now=await getLive(seats);} catch {return joined({covered:false,rows,notStarted:[],reason:'Reconcile delivery'},'interrupted');}
+  try {now=await getLive(seats,true);} catch {return joined({covered:false,rows,notStarted:[],reason:'Reconcile delivery'},'interrupted');}
   if (!now.enabled || now.grant !== grant || now.inputId !== inputId)
     return joined({ covered: false, rows, notStarted: [], reason: 'Check grant and input' }, 'stale');
   const verified = wave.flatMap(({ scope, seat }, i) => currentReceipts(scope, [seat], [rows[i]], now));
   const allOk = allReady(seats.length, verified);
-  return joined({ covered: allOk, rows, notStarted: [],
-    ...(!allOk && { reason: 'Incomplete wave' }) }, now, verified);
+  return finish({ covered: allOk, rows, notStarted: [],
+    ...(!allOk && { reason: 'Incomplete wave' }) }, now, verified, seats);
 }
 
 // Single-route groups.
@@ -409,9 +446,11 @@ async function collect(scope: Scope, required: Seat[], allowance: number, after?
   const parent = after === undefined ? undefined : copyParent(after);
   const rows: Receipt[] = [];
   let submitted = 0, reserved = false, inputId: string | undefined;
+  let live: Snapshot | undefined;
   const hold = (reason: string, state?: 'stale' | 'interrupted') => {
     const stage = { covered: false, reason, rows, notStarted: required.slice(submitted).map(s => s.operation) };
-    return state ? joined(stage, state) : report(stage);
+    if (state) return joined(stage, state);
+    return live && rows.length ? finish(stage, live, rows, required) : report(stage);
   };
   if (parent && (parent.stage.covered !== true || parent.stage.next !== null))
     return hold('Incomplete prerequisite');
@@ -421,8 +460,7 @@ async function collect(scope: Scope, required: Seat[], allowance: number, after?
 
   await requireConfirmation();
   for (;;) {
-    let live: Snapshot;
-    try { live = await getLive(required); }
+    try { live = await getLive(required, true); }
     catch { return hold('Discovery failed', 'interrupted'); }
     inputId ??= live.inputId;
     if (!live.enabled || !inputId || live.inputId !== inputId || live.grant !== scope.grant)
@@ -430,10 +468,10 @@ async function collect(scope: Scope, required: Seat[], allowance: number, after?
     const missingParent = parent && !covered(scope, parent.required, parent.stage.rows, live);
     const verified = submitted ? currentReceipts(scope, required.slice(0, submitted), rows, live) : [];
     if (missingParent || (submitted && !allReady(submitted, verified))) {
-      return joined({ covered: false, reason: missingParent ? 'Incomplete prerequisite' : 'Incomplete batch',
-        rows, notStarted: required.slice(submitted).map(s => s.operation) }, live, verified);
+      return finish({ covered: false, reason: missingParent ? 'Incomplete prerequisite' : 'Incomplete batch',
+        rows, notStarted: required.slice(submitted).map(s => s.operation) }, live, verified, required);
     }
-    if (submitted === required.length) return report({ covered: true, rows, notStarted: [] });
+    if (submitted === required.length) return finish({ covered: true, rows, notStarted: [] }, live, verified, required);
     if (!reserved && !validBriefs(required, live)) return hold('Check review briefs and host limits');
     const taken = new Set(live.workers.map(w => w.worker));
     if (required.slice(submitted).some(s => taken.has(s.worker))) return hold('Use fresh worker IDs');
@@ -483,16 +521,28 @@ function escalationRoom(row: Receipt) {
     ? ',"supersededForEscalation":true'.length : 0;
 }
 
-// Read only. The cursor counts original seats, including missing results.
+// A pending answer is eligible here. Only the final join can establish delivery.
+function matchesRecovery(row: Receipt, expected: Receipt) {
+  return checkpoint(row) && !row.stale && (!row.truncated || row.replyIssue === 'truncated') &&
+    Object.entries(expected).every(([key, value]) => row[key] === value);
+}
+
+// The cursor counts original seats, including missing results.
 async function recoverCompleted(scope: Scope, required: Seat[], start = 0) {
   required = copySeats(required);
   scope = copyScope(scope);
   if (!Number.isSafeInteger(start) || start < 0 || start > required.length) throw Error('Invalid page');
+  if (new Set(required.map(s => s.worker)).size !== required.length ||
+      new Set(required.map(s => s.operation)).size !== required.length)
+    throw Error('Invalid Intent reviews recovery. Use distinct workers and operations.');
   await requireConfirmation();
   const live = await getLive(required), workers = workersById(live);
   const rows: Receipt[] = [], seats: Seat[] = [];
   const stopped = () => ({ covered: false, rows: [], unresolved: required.slice(start).map(s => s.operation), next: null });
-  if (!live.enabled || live.grant !== scope.grant || !live.inputId) return stopped();
+  const { grant, ...target } = scope;
+  if (!live.enabled || live.grant !== grant || !live.inputId || !live.roleProfile ||
+      (live.task && live.task !== scope.task)) return stopped();
+  const legacy = !deliveryProtocol && !('deliveryProtocol' in live);
   const end = Math.min(required.length, start + 5);
   // Reserve room for the envelope and every possible unresolved ID.
   let i = start, chars = JSON.stringify({ covered: false, rows, next: null,
@@ -500,13 +550,18 @@ async function recoverCompleted(scope: Scope, required: Seat[], start = 0) {
   for (; i < end; i++) {
     const seat = required[i], { worker, operation } = seat;
     const w = workers.get(worker);
-    if (w && w.inputId === live.inputId && w.operation === operation && checkpoint(w)) {
+    if (w && typeof w.run === 'string' && w.run && typeof w.recoveryChars === 'number') {
+      // Bind both sides before accepting a handoff. Only older hosts may
+      // omit the brief hash, and then both sides must omit it.
+      const expected = { ...target, worker, operation, inputId: live.inputId, role: 'secondOpinion',
+        briefHash: legacy && w.briefHash === undefined ? undefined : briefHash('secondOpinion', seat.question, seat.prompt) };
+      if (!matchesRecovery(w, expected)) continue;
       // Don't fetch and discard the first answer of the next page. Never
       // trust the hint alone: the receipt can change while the read is pending.
-      if (rows.length && typeof w.recoveryChars === 'number' &&
-          chars + w.recoveryChars + escalationRoom(w) + 1 > pageChars) break;
+      if (rows.length && chars + w.recoveryChars + escalationRoom(w) + 1 > pageChars) break;
       try {
         const { row, handoff } = await fetchReceipt('recover', { ...scope, worker, operation, replyTo: w.run });
+        if (row.status !== w.status || row.replyIssue !== w.replyIssue || !matchesRecovery(row, expected)) continue;
         const size = JSON.stringify(row).length + escalationRoom(row) + 1;
         if (typeof row.text !== 'string' || (!rows.length && chars + size > pageChars)) throw Error('Missing or oversized reply');
         if (chars + size > pageChars) break;

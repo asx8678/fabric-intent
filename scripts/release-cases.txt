@@ -6,6 +6,7 @@
 A → B → C across Fabric roots; retire A before planning C=false
 A → B → C across Fabric roots; retire A before planning C=true
 Council prefixes preserve a feasible schedule for every remaining required seat
+GDP step state and flags must be records before any host observation
 GDP witness rejects nested lossy values before serialization without calling getters
 GDP: a correct-looking final answer cannot hide an extra action or incomplete transcript
 GDP: a prepared brief can only be dispatched once, unchanged and current
@@ -17,10 +18,12 @@ GDP: an all-required batch fits active slots and the entire remaining plan fits 
 GDP: automatic Main recovery conserves attempts; disable, missing roles and scope still deny
 GDP: compaction invalidates a worker root without discarding sent receipts
 GDP: complete pairing, capacity, parent binding, Council rounds, plan delivery and lineage
+GDP: complete parent, current reports, open Council seats, durable limits and trusted strengths
 GDP: confirmation before spend, ready continuations and retained citations
 GDP: confirmation races, partial batch text and whole-group validation
 GDP: delivery before spending, distinct prior seats, activation and withdrawal
 GDP: delivery checks the exact live run, rejected encodings spend nothing and page reads make progress
+GDP: display metadata allowlist, delivery-echo retention, pre-spend negotiation and brief-bound prerequisites
 GDP: engineering acceptance needs complete current proofs and independent evidence
 GDP: exact prerequisites at spend, raw delivery, focused discovery and lost assignment signals
 GDP: in-flight corrections, delayed receipt visibility and execution counts
@@ -51,6 +54,7 @@ GDP: uncertain sends take precedence over reply diagnostics and clipping
 Google interactions reject a conflicting model when the provider reports one
 JSON snapshots verify once each and recheck on delivery
 Main and explicit gates, no eligibility from implementer or manual enable without a policy
+Main trial permits Pi session metadata but no opening system hints
 OpenRouter requires exact reported identity and effort even when output looks valid
 Pi Editor preserves an existing draft or refuses normalized characters before writing
 Pi discovers disabled workers without transport or session code and refuses activation
@@ -64,7 +68,9 @@ Pi turn: nine parents, two dependents and four independent reviews; question=fal
 Pi turn: nine parents, two dependents and four independent reviews; question=true
 Pi turns: score exact replies and reject missing, stale or tool-using transcripts
 a baseline cannot replace the host checks or take over another check ID
+a baseline refuses asynchronous observations and handles their rejections
 a changed March cutoff requires current, separate report and CSV observations
+a charged Council round contributes only its free slots until the first finish
 a clipped diagnostic permits replyTo only on a reusable worker
 a combining surrogate in a review cannot be silently repaired at the join
 a compaction after the last reply blocks the final join
@@ -88,6 +94,7 @@ a delayed non-reserved status reflects the superseding run but not a different r
 a different source, task, revision, boundary or non-ready result does not supersede evidence
 a direct seat occupies a model without becoming dependency evidence
 a failed or questioning seat preserves its sibling but cannot start later batches or dependents
+a finalizer refuses an asynchronous current observation even when it carries matching rows
 a genuine dependency cannot be confused with a format diagnostic
 a joiner surrogate in a review cannot be silently repaired at the join
 a late approval, stale reconciliation or prematurely verified refusal fails even with correct words
@@ -117,6 +124,7 @@ a newer review during recover leaves the earlier answer usable with observer aft
 a newer review during recover leaves the earlier answer usable with observer before Intent
 a paired surrogate in a review cannot be silently repaired at the join
 a passing suite cannot hide removed cases or newly added setup hooks
+a prepared Council seat rechecks the last round after approval
 a prepared brief is exact, single-use, root-bound and invalidated by corrections
 a proper subset is measured by available provider/id pairs, not scope length or worker limits
 a provider length stop is not a locally clipped reply
@@ -136,6 +144,7 @@ a stale CAS receipt or a changed claim prevents shared dispatch
 a stale mismatch or asynchronous current() cannot authorize dispatch
 a sufficient prompt round-trips verbatim; the guide asks for evidence, not invented detail
 a switch cannot resurrect lost scope, stale policy, disabled or manual approvals
+a temporary hold never makes a cheaper worker safe for summaries
 a trusted direct recovery can settle while the original assignment is still in flight
 a variation surrogate in a review cannot be silently repaired at the join
 a withheld continuation preserves the previous escalation citation
@@ -147,6 +156,7 @@ an operation-only reservation must respect an ordinary name awaiting approval
 an output limit leaves an independent review alive and records only the failed operation
 an overlapping root leaves only one slot for the next workflow
 an unavailable route keeps its worker name occupied without exposing its checkpoint
+an uncharged Council claim cannot borrow a closed round charged by a late send
 an unconfirmed ready run cannot fund a same-task or cross-task continuation
 assignments and parsed replies need text, not just spacing, controls or format characters
 automatic authority needs the saved profile, not just a change event or bus reply
@@ -238,10 +248,14 @@ fifteen full answers survive the output cap and page by original operation witho
 first finish closes Council membership even when the first seat was unsent
 five required opinions fill two live slots in batches without overspending
 focused discovery omits obsolete replies, detects old name collisions and keeps full history
+four Council seats across two rounds with the first round closed
+four Council seats across two rounds with the first round open
 four overlapping seats use one round; a fifth active seat and third sequential round cannot start
 fresh capacity counts unspent primary attempts, model holds and busy slots exactly once
 grant ∩ live scope ∩ availability; no expansion, pin drift, aliases or fallback
 graph, cancellation, optional limits, changing concurrency and checkpoint validation
+host and packaged workflow reject tampered parent briefs and mismatched or missing briefHash before spending
+host rejects un-negotiated legacy callers and wrong deliveryProtocol before reserving or spending
 improve rejects BiDi/Tag spoofing, lone-surrogate args, editor write throws, and preserves guard across intervening pending turns
 independent observations must be complete and distinct before a mismatch is decisive
 independent workers can run concurrently and cannot claim completion
@@ -264,12 +278,14 @@ local, inspect=false: each call starts before the next microtask
 local, inspect=true: each call starts before the next microtask
 local: inspection and live verdicts at every resource boundary
 local: revocation during inspection prevents the next call
+lookup allowlist accepts valid display metadata and rejects malformed display values
 lost assignment and recovery acknowledgements are not body delivery
 malformed plans fail before binding selection, inspection or live authorization
 membership is an exact identity pair even for IDs with slashes; pins can only narrow
 migration in both directions can preserve state while dropping a transition
 mixed wave preserves siblings and pages only existing checkpoints: lost=false
 mixed wave preserves siblings and pages only existing checkpoints: lost=true
+mixed waves join a charged round first only when required seats would be lost
 mixed-model reviewed waves with a declared parent (question=false)
 mixed-model reviewed waves with a declared parent (question=true)
 model holds do not block another route with spare task capacity
@@ -284,9 +300,16 @@ native assign rechecks the run after confirmation, change = selection
 native checks the original worker again when it changes during final status (continue)
 native checks the original worker again when it changes during final status (retire)
 native collect and recovery report live escalation eligibility for every row
+native collect rechecks copied rows at final status during input
+native collect rechecks copied rows at final status during interruption
+native collect rechecks copied rows at final status during outage
+native collect rechecks copied rows at final status during withdrawal
 native collect rejects malformed dependencies before reserving any seat
+native collect verifies same-status questions and blocks with handler after Intent
+native collect verifies same-status questions and blocks with handler before Intent
 native collect withholds a substituted question and keeps the verified sibling
 native dependent review waits for the complete paged parent report
+native direct assignment and recovery distinguish an outage from withdrawal
 native keeps the answer when only escalation eligibility changes during confirmation
 native profile can run one packaged, confirmed review without copying TypeScript
 native program rejects absent confirmation before reservation, admission or assignment
@@ -297,8 +320,15 @@ native recover rechecks the run after confirmation, change = input
 native recover rechecks the run after confirmation, change = none
 native recover rechecks the run after confirmation, change = retirement
 native recover rechecks the run after confirmation, change = selection
+native recoverPage preserves un-echoed delivery IDs when an intermediate status call fails
 native reviewWave and recovery report live escalation eligibility for every row
+native reviewWave rechecks copied rows at final status during input
+native reviewWave rechecks copied rows at final status during interruption
+native reviewWave rechecks copied rows at final status during outage
+native reviewWave rechecks copied rows at final status during withdrawal
 native reviewWave rejects malformed dependencies before reserving any seat
+native reviewWave verifies same-status questions and blocks with handler after Intent
+native reviewWave verifies same-status questions and blocks with handler before Intent
 native reviewWave withholds a substituted question and keeps the verified sibling
 native summaries require live authorization and matching response identity before reuse
 newer source evidence during approval blocks the send without charging
@@ -349,6 +379,7 @@ raw assignment during delivery: none
 raw assignment during delivery: retire
 raw assignment during delivery: scope
 raw assignment during delivery: unreserved
+raw guide checks cannot replace the six saved and native confirmation checks
 read-only proposal, pending competitor and diagnostic report do not consume attempts
 reading status or serializing a ready reply cannot advance the transcript
 ready ties follow input order after binding a later parent, including the last optional attempt
@@ -385,6 +416,7 @@ response mismatches and unrecognized credentials never turn into a successful re
 retired direct worker occupies its model for this input, not across corrections
 retirement and reapproval do not grant access to another task’s receipts
 returned worker receipts and status cannot mutate stored accounting
+reusable worker allowance covers every possible send under both durable caps
 reviewWave rejects misplaced constraints and malformed seats before any tool call
 revocation and corrections during worker startup prevent consent and dispatch
 same-version drift: deliberate repair preserves old bytes and refuses extra local files
@@ -398,9 +430,16 @@ saved assign rechecks the run after confirmation, change = selection
 saved checks the original worker again when it changes during final status (continue)
 saved checks the original worker again when it changes during final status (retire)
 saved collect and recovery report live escalation eligibility for every row
+saved collect rechecks copied rows at final status during input
+saved collect rechecks copied rows at final status during interruption
+saved collect rechecks copied rows at final status during outage
+saved collect rechecks copied rows at final status during withdrawal
 saved collect rejects malformed dependencies before reserving any seat
+saved collect verifies same-status questions and blocks with handler after Intent
+saved collect verifies same-status questions and blocks with handler before Intent
 saved collect withholds a substituted question and keeps the verified sibling
 saved dependent review waits for the complete paged parent report
+saved direct assignment and recovery distinguish an outage from withdrawal
 saved keeps the answer when only escalation eligibility changes during confirmation
 saved program rejects absent confirmation before reservation, admission or assignment
 saved program rejects incompatible confirmation before reservation, admission or assignment
@@ -410,8 +449,15 @@ saved recover rechecks the run after confirmation, change = input
 saved recover rechecks the run after confirmation, change = none
 saved recover rechecks the run after confirmation, change = retirement
 saved recover rechecks the run after confirmation, change = selection
+saved recoverPage preserves un-echoed delivery IDs when an intermediate status call fails
 saved reviewWave and recovery report live escalation eligibility for every row
+saved reviewWave rechecks copied rows at final status during input
+saved reviewWave rechecks copied rows at final status during interruption
+saved reviewWave rechecks copied rows at final status during outage
+saved reviewWave rechecks copied rows at final status during withdrawal
 saved reviewWave rejects malformed dependencies before reserving any seat
+saved reviewWave verifies same-status questions and blocks with handler after Intent
+saved reviewWave verifies same-status questions and blocks with handler before Intent
 saved reviewWave withholds a substituted question and keeps the verified sibling
 scope and generation are rechecked after credential resolution, not just before SDK startup
 serializing a result without guest confirmation never delivers it
@@ -423,6 +469,7 @@ split-turn compaction accounts for both summaries and cannot exceed the grant
 status, sizing and failed or unread recovery cannot deliver a reserved answer
 stock profile: RPC does not confer TUI authority; unsafe policy never reaches approval
 stock selector refresh without edits preserves both reviews; deselection cancels only one
+stock v1 picker rows support revision-bound strengths through planning and checkpoint reuse
 stop by run isolates two labeled reviews; disable retains both uncertain operations
 text must contain something besides whitespace, control and format characters
 the checkout loads prompt instructions and only /intent-improve without workers
@@ -465,6 +512,7 @@ withheld secondOpinion cannot fund escalation on provider restoration
 withheld worker cannot fund escalation on provider restoration
 without Fabric the editor rewrites wording with all tools blocked for that turn only
 worker output cannot declare completion, displace a question, or join a stale run
+worker proposals use the remaining model cap and ignore temporary savings from reservations
 worker request limit counts failed sends and excludes credential refusals
 worker request limit is human confirmed, shared across pending sends and preserved across refresh
 workers require an exact supported Pi version and a trusted main TUI

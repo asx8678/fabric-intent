@@ -169,7 +169,7 @@ workflowCase('delivery-retention', 'a newer confirmed sibling supersedes the ret
   assert.equal(f.sent.length, 3);
 }, reusable);
 
-for (const native of [false, true]) for (const deliveryContract of ['absent', 'incompatible', 'legacy']) {
+for (const native of [false, true]) for (const deliveryContract of ['absent', 'incompatible', 'legacy', 'unpaged']) {
   workflowCase('confirmation-preflight',
     `${native ? 'native' : 'saved'} program rejects ${deliveryContract} confirmation before reservation, admission or assignment`,
     async f => {

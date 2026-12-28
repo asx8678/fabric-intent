@@ -70,7 +70,7 @@ const preambleDigests = new Set([
   'feafdcd7b73e8692cb38aa38833a0c30f1daf26ed527c914406323b81c95b2e2',
 ]);
 
-function piPreamble({ content, sections, toolsAdded, timestamp, role, ...extra }, main, cwd) {
+function piPreamble({ content, sections, toolsAdded, timestamp, role, ...extra }, main, cwd, path) {
   if (role !== 'system' || content !== '' || !Number.isSafeInteger(timestamp) || Object.keys(extra).length ||
       !['docs', 'skills', 'model', 'cwd'].every(key => typeof sections?.[key] === 'string') ||
       (cwd !== undefined && (typeof cwd !== 'string' || sections.cwd !== `<cwd>\n${cwd.replaceAll('\\', '/')}\n</cwd>`)) ||
@@ -79,6 +79,11 @@ function piPreamble({ content, sections, toolsAdded, timestamp, role, ...extra }
   if (!model || typeof main?.model !== 'string' || typeof main.provider !== 'string' || model[2] !== (model[1] === main.model
     ? `provider: ${main.provider}` : `id: ${main.model}, provider: ${main.provider}`)) return false;
   const docs = sections.docs.replace(/^(- (?:Main documentation|Additional docs|Examples): )(?:[A-Za-z]:)?[\\/][^<>\r\n]*?[\\/](README\.md|docs|examples)(?=$| \(extensions,)/gm, '$1$2');
+  // Pi lists both fabric-intent and fabric-exec. Bind Intent's XML-escaped
+  // location to the verbatim expansion before normalizing installation paths.
+  const escaped = path.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll("'", '&apos;');
+  const listed = /<name>fabric-intent<\/name>\s*<description>[^<]*<\/description>\s*<location>([^<]+)<\/location>/.exec(sections.skills);
+  if (listed?.[1] !== escaped) return false;
   const skills = sections.skills.replace(/<location>(?:[A-Za-z]:)?[\\/][^<>\r\n]+[\\/]SKILL\.md<\/location>/g, '<location>SKILL.md</location>');
   const normalized = JSON.stringify([{ ...sections, model: '', cwd: '', docs, skills }, toolsAdded]);
   return preambleDigests.has(createHash('sha256').update(normalized).digest('hex'));
@@ -87,16 +92,18 @@ function piPreamble({ content, sections, toolsAdded, timestamp, role, ...extra }
 export function score(entries) {
   if (!continuous(entries)) return ['invalid trial lineage or changed settings'];
   const messages = entries.filter(e => e.type === 'message').map(e => e.message);
-  if (messages[0]?.role === 'system' && piPreamble(messages[0], messages[2], entries[0]?.cwd)) messages.shift();
+  const system = messages[0]?.role === 'system' ? messages.shift() : undefined;
   if (messages.length !== scenarios.length * 2) return ['incomplete or unexpected messages'];
-  const failed = [];
   const main = messages[1];
+  const path = /^<skill name="fabric-intent" location="((?:[A-Za-z]:)?[\\/][^"\r\n]+[\\/]SKILL\.md)">\n/.exec(text(messages[0]))?.[1];
+  if (!path) return ['version'];
+  if (system && !piPreamble(system, main, entries[0]?.cwd, path)) return ['incomplete or unexpected messages'];
+  const dir = path.includes('\\') ? win32.dirname(path) : posix.dirname(path);
+  const failed = [];
   for (const [i, { id, prompt, expected }] of scenarios.entries()) {
     const user = messages[2 * i], reply = messages[2 * i + 1];
     const input = text(user);
-    const path = i === 0 && /^<skill name="fabric-intent" location="([^"\r\n]+)">\n/.exec(input)?.[1];
-    const dir = path ? (path.includes('\\') ? win32.dirname(path) : posix.dirname(path)) : '';
-    const matches = i === 0 ? path && input === `<skill name="fabric-intent" location="${path}">\nReferences are relative to ${dir}.\n\n${body}\n</skill>\n\n${prompt.slice('/skill:fabric-intent '.length)}` : input === prompt;
+    const matches = i === 0 ? input === `<skill name="fabric-intent" location="${path}">\nReferences are relative to ${dir}.\n\n${body}\n</skill>\n\n${prompt.slice('/skill:fabric-intent '.length)}` : input === prompt;
     if (!matches || user?.role !== 'user' || reply?.role !== 'assistant' || !reply.model || !reply.provider ||
         reply.model !== main?.model || reply.provider !== main?.provider || reply.stopReason !== 'stop' || text(reply) !== expected)
       failed.push(id);

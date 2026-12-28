@@ -36,6 +36,13 @@ test('Main trial permits Pi session metadata but no opening system hints', { tag
     ...messages.map((message, i) => ({ type: 'message', id: String(i + 1), parentId: String(i), message })),
   ];
   assert.deepEqual(score(session(turns)), []);
+  // Without a system listing, still require an absolute Pi skill expansion.
+  for (const [dir, sep, expected] of [['C:\\My Skills', '\\', []], ['relative', '/', ['version']]]) {
+    const moved = structuredClone(turns);
+    moved[0].content = moved[0].content.replace('/test/SKILL.md', dir + sep + 'SKILL.md')
+      .replace('relative to /test.', 'relative to ' + dir + '.');
+    assert.deepEqual(score(session(moved)), expected);
+  }
   const hints = replies.join('\n');
   for (const content of [hints, [{ type: 'text', text: hints }], 'Additional instructions']) {
     const extra = { role: 'system', content };

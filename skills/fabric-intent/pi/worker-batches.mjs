@@ -1,5 +1,6 @@
 import { authorized, identifier, requireWorker } from './worker-policy.mjs';
 import { delivered, reviewReceipt } from './worker-recovery.mjs';
+import { pagePending } from './worker-delivery.mjs';
 
 const validId = new RegExp(identifier);
 const fields = ['task', 'revision', 'boundary', 'model', 'thinking'];
@@ -121,6 +122,8 @@ export function checkBatch(args, choices, root, calls, action, requireBrief = fa
         (r.briefHash === undefined || (typeof r.briefHash === 'string' && validHash.test(r.briefHash)))) &&
       new Set(refs.map(r => r.run)).size === refs.length, 'Expected distinct prerequisite runs.');
     checkRequired(root, choices, args, refs, requireBrief);
+    for (const { worker } of refs)
+      requireWorker(!pagePending(root.grant.pool.get(worker).last), 'Read the required review page first.');
   }
   requireWorker(ids.length <= freeAttempts(calls, budget, args.model, route.access.maxRequests, true),
     'Insufficient uncommitted attempts for the required reviews.');

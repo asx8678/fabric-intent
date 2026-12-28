@@ -6,7 +6,7 @@ import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { getAgentDir, VERSION } from '@earendil-works/pi-coding-agent';
 import { authorized, capture, checkAssignment, checkPiHost, DELIVERY_PROTOCOL, identifier, isCompatibleFabricVersion, liveChoices, Refusal, requestBudget, requireWorker, SUPPORTED_FABRIC_MIN, WORKER_LIMITS } from './worker-policy.mjs';
-import { confirmDelivery, delivered, issueHandoff, recordResult, settleConfirmations, settleDelivery } from './worker-delivery.mjs';
+import { confirmDelivery, delivered, issueHandoff, pagePending, recordResult, settleConfirmations, settleDelivery } from './worker-delivery.mjs';
 import { pinBrief, takeBrief } from './worker-preparation.mjs';
 import { accounting, approved, createRecovery, reviewReceipt, statusRows, superseded, withdraw, workerStatus } from './worker-recovery.mjs';
 import { admitWave, checkBatch, checkRequired, currentOpinion, freeAttempts, heldSlots, planCapacity, plannerSeats, recoverAnswer, recoveryChars, reserveBatch } from './worker-batches.mjs';
@@ -23,10 +23,11 @@ const batch = { ...scope, operations: { type: 'array', items: token, minItems: 1
 const prerequisite = { type: 'object', additionalProperties: false, required: ['worker', 'operation', 'run'],
   properties: { worker: token, operation: token, run: token, model: scope.model, thinking: scope.thinking, briefHash: digest } };
 const actions = [
-  ['workers', 'List live grant, routes and workers. Optional focus filters old receipts. Echo delivery IDs from confirmed replies in received. Pass deliveryProtocol: 2 before reserving or sending. Optional plan proposes a bounded workflow without reserving or sending.', {
+  ['workers', 'List live grant, routes and workers. Optional focus filters old receipts. Echo delivery IDs in received. For paged batches, include only inline run IDs in presented. Pass deliveryProtocol: 2 before reserving or sending. Optional plan proposes a bounded workflow without reserving or sending.', {
     plan: planSchema,
     focus: { type: 'array', items: token, maxItems: 15, uniqueItems: true },
     received: { type: 'array', items: token, maxItems: 15, uniqueItems: true },
+    presented: { type: 'array', items: token, maxItems: 15, uniqueItems: true },
     deliveryProtocol: protocol,
   }],
   ['assign', 'Tool-free review. Default role worker; for an allowed secondOpinion or council use a new worker, question and prompt (evidence only). Escalation needs another model’s latest matching delivered READY_FOR_REVIEW run in escalateFrom. Check disclosure and task limits. Use a new operation ID.', {
@@ -46,7 +47,7 @@ const actions = [
 ].map(([name, description, properties]) => ({
   name, description, risk: 'agent', effect: { kind: 'emission', ordering: 'ordered' },
   inputSchema: { type: 'object', properties, additionalProperties: false,
-    required: Object.keys(properties).filter(k => !['focus', 'received', 'deliveryProtocol', 'workers', 'requires', 'plan'].includes(k) &&
+    required: Object.keys(properties).filter(k => !['focus', 'received', 'presented', 'deliveryProtocol', 'workers', 'requires', 'plan'].includes(k) &&
       (name !== 'assign' || !['replyTo', 'role', 'question', 'escalateFrom'].includes(k))) },
 }));
 
@@ -363,7 +364,7 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
     const unavailableIds = request.jobs.filter(j => recovery.spent(j.id) || names.has(j.id)).map(j => j.id);
     const validCheckpoint = (job, rows) => {
       const slot = currentOpinion(root, choices, job.id, job.run);
-      if (!slot) return false;
+      if (!slot || pagePending(slot.last)) return false;
       const route = choices.find(c => c.key === slot.model);
       if ((job.minTokens && !(route.access.maxTokens >= job.minTokens)) ||
           (job.minContext && !(route.model.contextWindow >= job.minContext)) ||
@@ -373,7 +374,11 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
       return job.dependsOn.every(id => slot.answer.prior.some(ref =>
         ref.worker === id && ref.operation === id && ref.run === rows.get(id).run));
     };
-    return planWorkflow(request, { ...live, routes, unavailableIds, validCheckpoint, usedSeats }, (job, route) => {
+    // A reusable worker may have a newer, unconfirmed continuation.
+    const escalationSources = new Map();
+    for (const slot of grant.pool.values())
+      if (slot.lastConfirmed) escalationSources.set(slot.lastConfirmed.run, slot.model);
+    return planWorkflow(request, { ...live, routes, unavailableIds, validCheckpoint, usedSeats, escalationSources }, (job, route) => {
       const choice = choices.find(c => c.key === route.model);
       try {
         checkEscalation(choice, { ...request, model: route.model, escalateFrom: job.escalateFrom }, root, choices);
@@ -815,9 +820,10 @@ export function createWorkerHost({ send = globalThis.fetch, profile = stockProfi
         if (name === 'confirm') return confirmDelivery(target, args, call.signal);
         if (name === 'workers') {
           const root = calls.get(call.parentToolCallId);
-          if (root && args.received) {
-            requireWorker(!args.plan && Array.isArray(args.received) && args.received.length <= 15, 'Check received deliveries separately from planning.');
-            settleConfirmations(root, canDeliver, args.received);
+          if (root && (args.received || args.presented)) {
+            requireWorker(!args.plan && [args.received, args.presented].every(ids =>
+              ids === undefined || (Array.isArray(ids) && ids.length <= 15)), 'Check received deliveries separately from planning.');
+            settleConfirmations(root, canDeliver, args.received ?? [], args.presented);
           }
           return discovery(call.extensionContext, target, root, args);
         }

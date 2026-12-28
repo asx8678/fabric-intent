@@ -1,7 +1,8 @@
 # Recover without retrying
 
 Keep the original operation, grant, task, revision, boundary, route, effort,
-worker and full run. Report the impact, what remains verified and the next
+worker and full run. Use distinct workers and operations and the original
+question and prompt. A changed brief leaves the answer unresolved. Report the impact, what remains verified and the next
 safe action. Missing data is not proof of no send. Keep independent results.
 
 | Observation | Action |

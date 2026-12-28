@@ -12,6 +12,27 @@ const plan = (jobs, expected = '1') => ({ ...target, mode: 'local', engineering:
 const prove = (...jobs) => runProofs(JSON.stringify(plan(jobs)), jobs);
 const job = (rule, steps, witness) => ({ id: 'use', method: 'proveSteps', args: [rule, [], steps], witness });
 
+test('GDP: point writes and per-key updates remain pinned across repeated compilation', {
+  tags: ['gdp-map-updates'], skip,
+}, async () => {
+  const writes = (value, useInput) => {
+    const r = sdk.rule('writes').inputs({ n: sdk.nat }).maps({ A: 0, B: 0 })
+      .step(({ n, A, B }) => ({ A: A.set(n, value), B: B.each(k => B.at(useInput ? n : k)) }));
+    const bound = r.law('bound', x => x.A.at(0).atMost(1).and(x.B.at(0).eq(0)));
+    return { id: 'writes', method: 'proveRule', args: [r, [bound]] };
+  };
+  const good = writes(1, false), pin = JSON.stringify(plan([good]));
+  const result = await runProofs(pin, [good]);
+  assert.equal(result.status, 'PROVEN', result.reason);
+  assert.equal(result.telemetry.runs, 1);
+  assert.equal(JSON.stringify(plan([writes(1, false)])), pin);
+  for (const changed of [writes(2, false), writes(1, true)]) {
+    const stale = await runProofs(pin, [changed], result);
+    assert.equal(stale.code, 'stale');
+    assert.equal(stale.telemetry.runs, 0);
+  }
+});
+
 test('GDP: quantified decisions reach the prover and still reject changed premises and duplicate laws', {
   tags: ['gdp-binding'], skip,
 }, async () => {

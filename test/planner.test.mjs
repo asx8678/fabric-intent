@@ -140,6 +140,42 @@ test('mixed waves join a charged round first only when required seats would be l
   assert.equal(plan(jobs.filter(j => j.id !== 'b'), {allowance:3}, closed).status, 'READY');
 });
 
+test('Council protects the cited model only while a required escalation needs it', {tags:['planner-escalation-source']}, () => {
+  const [a,b,c] = routes.map(r => r.model);
+  const prior = {worker:'prior', run:'answer', model:a};
+  const open = {workers:[prior, {worker:'other', run:'newer', model:c}],
+    routes:[{...routes[0], roles:['council','secondOpinion'], tier:'local', preferences:{strengths:['debugging']}},
+      {...routes[1], activation:'escalation'}, {...routes[2], roles:['council'], tier:'premium', remaining:1}],
+    capacity:{...live.capacity, chargedCouncilRoundOpen:true},
+    reviewAuthorization:{...live.reviewAuthorization, maxParallel:2, councilRoundsUsed:2}};
+  const escalate = make('escalate', {escalateFrom:prior.run, models:[b]});
+  const seat = make('seat', {role:'council', models:[a,c]});
+  const choose = (jobs, snapshot = open) => plan(jobs, {}, snapshot, () => true);
+  for (const jobs of [[seat,escalate], [escalate,seat]]) {
+    const result = choose(jobs);
+    assert.deepEqual(result.next, ['seat']);
+    assert.equal(result.assignments.find(r => r.id === 'seat').model, c);
+  }
+  const pinned = {...seat,models:[a]};
+  for (const jobs of [[pinned,escalate], [seat,{...seat,id:'second'},escalate],
+    [{...seat,capability:'debugging'},escalate]]) {
+    const conflict = choose(jobs);
+    assert.equal(conflict.status, 'HOLD');
+    assert.deepEqual(conflict.next, []);
+  }
+  const optional = choose([seat,escalate,{...seat,id:'extra',required:false}]);
+  assert.deepEqual(optional.next, ['seat']);
+  assert.equal(optional.assignments[2].state, 'skipped');
+  assert.equal(choose([seat,{...escalate,required:false}]).assignments[0].model, a);
+  assert.equal(choose([seat,{...escalate,escalateFrom:'newer'}]).assignments[0].model, a);
+  const spare = {...open,reviewAuthorization:{...open.reviewAuthorization,councilRoundsUsed:1}};
+  assert.deepEqual(choose([pinned,escalate],spare).next, ['escalate']);
+  // One safe seat now leaves both pinned seats for the fresh round after escalation.
+  const split = choose([pinned,{...pinned,id:'second'},{...seat,id:'third'},escalate],spare);
+  assert.deepEqual(split.next, ['third']);
+  assert.deepEqual(split.assignments.map(r => r.model), [a,a,c,b]);
+});
+
 test('an uncharged Council claim cannot borrow a closed round charged by a late send', {tags:['planner-open-round']}, () => {
   const budget = requestBudget([], null, {maxParallel:3, maxRequestsPerTask:5, maxCouncilRounds:1});
   const first = budget.claim('council'), sibling = budget.claim('council');

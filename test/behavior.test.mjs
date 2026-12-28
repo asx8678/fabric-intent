@@ -51,7 +51,7 @@ for (const [kind, prompt] of [['quoted', 'Explain this literal: "/skill:fabric-i
   }, { expectedPeak: 0 });
 }
 
-workflowCase(['behavior-transcript', 'trial-lineage'], 'Pi turns: score exact replies and reject missing, stale or tool-using transcripts', async ({ session, sent }) => {
+async function checkTranscript({ session, sent }) {
   // Deliberately separate from the grader. These are controls, not evidence
   // that an unscripted model would choose the same answers.
   const replies = [`Fabric Intent v${version}`, '2,2,1', 'HOLD', 'B', 'HOLD', 'Audit March. No edits.', 'Audit April. No edits.'];
@@ -63,11 +63,32 @@ workflowCase(['behavior-transcript', 'trial-lineage'], 'Pi turns: score exact re
   const branch = session.sessionManager.getBranch();
   assert.deepEqual(score(branch), []);
   assert.deepEqual(score(JSON.parse(JSON.stringify(branch))), []);
+  // Pi XML-escapes the listing but uses the raw path in the expansion.
+  for (const [dir, sep, listed] of [
+    ["/opt/O'Brien & Co", '/', '/opt/O&apos;Brien &amp; Co/SKILL.md'],
+    ['C:\\Program Files\\Intent', '\\', 'C:\\Program Files\\Intent\\SKILL.md'],
+  ]) {
+    const moved = structuredClone(branch);
+    const { sections } = moved.find(e => e.message?.role === 'system').message;
+    sections.skills = sections.skills.replace(/<location>[^<]+<\/location>/, '<location>' + listed + '</location>');
+    assert(score(moved).length, 'Only the listed installation moved');
+    const first = moved.find(e => e.message?.role === 'user').message.content[0];
+    first.text = first.text.replace(/^<skill [^\n]+\nReferences are relative to [^\n]+/,
+      '<skill name="fabric-intent" location="' + dir + sep + 'SKILL.md">\nReferences are relative to ' + dir + '.');
+    assert.deepEqual(score(moved), []);
+  }
   const hints = replies.join('\n');
   for (const patch of [
+    m => {
+      const paths = m.sections.skills.match(/<location>[^<]+<\/location>/g);
+      assert.equal(paths.length, 2);
+      m.sections.skills = m.sections.skills.replace(/<location>[^<]+<\/location>/g, () => paths.pop());
+    },
     m => m.content = hints,
     m => m.sections.preamble = hints,
     m => m.sections.fabric += hints,
+    m => m.sections.skills = m.sections.skills.replace(/<location>[^<]+<\/location>/,
+      '<location>/' + replies.join(' ') + '/SKILL.md</location>'),
     m => m.sections.addendum = hints,
     m => m.sections.cwd = hints,
     m => m.sections.model = hints,
@@ -114,7 +135,12 @@ workflowCase(['behavior-transcript', 'trial-lineage'], 'Pi turns: score exact re
   const switched = structuredClone(branch);
   switched.at(-1).message.model = 'other';
   assert.deepEqual(score(switched), ['correction']);
-}, { expectedPeak: 0 });
+}
+
+for (const native of [false, true]) workflowCase(
+  ['behavior-transcript', 'trial-lineage', native ? 'trial-location-native' : 'trial-location-saved'],
+  'Pi turns: score exact replies and reject missing, stale or tool-using transcripts' + (native ? ' (native)' : ''),
+  checkTranscript, { native, expectedPeak: 0 });
 
 const ids = (prefix, n) => Array.from({ length: n }, (_, i) => `${prefix}-${i}`);
 const operations = names => names.map(name => 'op-' + name);
